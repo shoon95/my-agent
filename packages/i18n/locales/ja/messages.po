@@ -3415,6 +3415,10 @@ msgstr "このコンピューター経由で閲覧"
 msgid "Browser routing"
 msgstr "ブラウザーの経路"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "Webを閲覧中"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "クラウド経由で閲覧中"
@@ -15571,6 +15575,10 @@ msgstr "実行中"
 msgid "Running {routine}…"
 msgstr "{routine}を実行中…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "コマンドを実行中"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "実行中…"
@@ -16056,6 +16064,10 @@ msgstr "保管庫を検索"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "検索: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "Webを検索中"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

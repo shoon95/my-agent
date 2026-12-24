@@ -3409,6 +3409,10 @@ msgstr "Jelajahi melalui komputer ini"
 msgid "Browser routing"
 msgstr "Perutean browser"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "Menjelajahi web"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "Menjelajah melalui cloud"
@@ -15565,6 +15569,10 @@ msgstr "Berjalan"
 msgid "Running {routine}…"
 msgstr "Menjalankan {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "Menjalankan perintah"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "Menjalankan…"
@@ -16050,6 +16058,10 @@ msgstr "Cari Brankas"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "Cari: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "Mencari di web"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

@@ -21,7 +21,7 @@ import { cronLabels } from "@rakazo/i18n/cron";
 import { imageSkipFailedLabel } from "@rakazo/i18n/image-skip";
 import { replyPageDescription } from "@rakazo/i18n/page-review";
 import { modelRetryLabel } from "@rakazo/i18n/run-error";
-import { workingFallback } from "@rakazo/i18n/working-label";
+import { workingLabel } from "@rakazo/i18n/working-label";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
@@ -409,7 +409,6 @@ function OpenThread({ sessionEpoch, userId, comments }: ThreadProps & { comments
   const hasLiveProgress = visibleMessages.some(isComposingProgress);
   const activity = liveActivityLine(snap?.messages ?? []);
   const retryLabel = modelRetryLabel(activity);
-  const activityLine = retryLabel ?? (activity?.text.trim() || undefined);
   useEffect(() => {
     if (focused && retryLabel) announceToScreenReader(retryLabel);
   }, [focused, retryLabel]);
@@ -776,7 +775,7 @@ function OpenThread({ sessionEpoch, userId, comments }: ThreadProps & { comments
         composing: composingBots.split(",").includes(bot.id),
       }))}
       atBottom={!scroll.state.detached}
-      label={activityLine ?? workingFallback(snap?.messages ?? [], workingRoutine)}
+      label={workingLabel(activity, snap?.messages ?? [], workingRoutine)}
     />
   );
 

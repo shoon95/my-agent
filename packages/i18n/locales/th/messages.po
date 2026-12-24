@@ -3409,6 +3409,10 @@ msgstr "ท่องเว็บผ่านคอมพิวเตอร์เ
 msgid "Browser routing"
 msgstr "เส้นทางเบราว์เซอร์"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "กำลังท่องเว็บ"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "กำลังท่องเว็บผ่านคลาวด์"
@@ -15565,6 +15569,10 @@ msgstr "กำลังรัน"
 msgid "Running {routine}…"
 msgstr "กำลังรัน {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "กำลังรันคำสั่ง"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "กำลังรัน…"
@@ -16050,6 +16058,10 @@ msgstr "ค้นหาห้องนิรภัย"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "ค้นหา: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "กำลังค้นหาเว็บ"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

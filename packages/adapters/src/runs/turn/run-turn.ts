@@ -1,4 +1,5 @@
 import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
+import type { ToolActivityStep } from "@rakazo/contracts";
 import {
   createStreamingRedactor,
   isBackgroundRunTrigger,
@@ -399,6 +400,14 @@ async function streamText(ctx: RunContext, event: RuntimeEvent<"text">, held: He
   }
 }
 
+function redactedStep({ kind, app, name }: ToolActivityStep, secrets: string[]): ToolActivityStep {
+  return {
+    kind,
+    ...(app ? { app: redactSecrets(app, secrets) } : {}),
+    ...(name ? { name: redactSecrets(name, secrets) } : {}),
+  };
+}
+
 async function streamProgress(ctx: RunContext, event: RuntimeEvent<"progress">) {
   const { deps, run, runId, bot, thread } = ctx;
   const { reply } = ctx.state;
@@ -419,6 +428,7 @@ async function streamProgress(ctx: RunContext, event: RuntimeEvent<"progress">) 
     payload: {
       text: redactSecrets(text, ctx.secrets),
       ...(event.activity ? { activity: true } : {}),
+      ...(event.step ? { step: redactedStep(event.step, ctx.secrets) } : {}),
       ...(event.modelRetry && event.text ? { modelRetry: true } : {}),
     },
   });

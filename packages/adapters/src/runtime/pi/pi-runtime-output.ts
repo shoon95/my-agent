@@ -1,6 +1,7 @@
 import type { Agent } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 import { ModelOutputError } from "@rakazo/adapter-kit";
+import type { ToolActivityStep } from "@rakazo/contracts";
 import {
   MISSING_TOOL_FINAL_RESPONSE_ERROR,
   MODEL_OUTPUT_CUT_ERROR,
@@ -41,7 +42,7 @@ import {
   toolCallBudgetExceededMessage,
   WRAP_UP_STOPPED_NOTE,
 } from "./tools/pi-runtime-tools.js";
-import { describeToolActivity } from "./tools/tool-activity.js";
+import { describeToolActivity, toolActivityStep } from "./tools/tool-activity.js";
 
 // Some OpenAI-compatible models return EOS immediately after a tool result
 // instead of taking another assistant turn. A bounded internal follow-up keeps
@@ -61,7 +62,7 @@ export function createTurnOutput(host: ToolHost, quotaContinuation?: { text: str
   let assistantTextStart = 0;
   let toolCalls = 0;
   let toolActivityShowing = false;
-  const runningToolSteps = new Map<string, string>();
+  const runningToolSteps = new Map<string, { text: string; step: ToolActivityStep }>();
   let silentToolContinuations = 0;
   // A reply cut off by a dropped connection continues in the same bubble: no turn break,
   // and a continuation that starts by repeating the end of the cut text loses that repeat.
@@ -134,9 +135,9 @@ export function createTurnOutput(host: ToolHost, quotaContinuation?: { text: str
         const shown = [...runningToolSteps.keys()].at(-1) === event.toolCallId;
         runningToolSteps.delete(event.toolCallId);
         if (shown && toolActivityShowing) {
-          const next = [...runningToolSteps.values()].at(-1) ?? "";
+          const next = [...runningToolSteps.values()].at(-1);
           toolActivityShowing = Boolean(next);
-          queue.push({ type: "progress", text: next, activity: true });
+          queue.push({ type: "progress", activity: true, ...(next ?? { text: "" }) });
         }
       }
       if (event.type === "message_end") {
@@ -156,15 +157,17 @@ export function createTurnOutput(host: ToolHost, quotaContinuation?: { text: str
         // A call past the limit is refused, not run.
         if (budget.limit > 0 && budget.count >= budget.limit) return;
         toolCalls += 1;
-        const step = describeToolActivity(event.toolName, event.args, (name) =>
-          toolsByAgentName.get(name),
-        );
+        const findTool = (name: string) => toolsByAgentName.get(name);
+        const line = {
+          text: describeToolActivity(event.toolName, event.args, findTool),
+          step: toolActivityStep(event.toolName, event.args, findTool),
+        };
         runningToolSteps.delete(event.toolCallId);
-        runningToolSteps.set(event.toolCallId, step);
+        runningToolSteps.set(event.toolCallId, line);
         // Live activity feedback: without this the thread shows a bare
         // "working…" for the whole tool call with nothing actionable.
         toolActivityShowing = true;
-        queue.push({ type: "progress", text: step, activity: true });
+        queue.push({ type: "progress", activity: true, ...line });
       }
       if (event.type === "message_start" && event.message.role === "assistant") {
         host.modelResponses = (host.modelResponses ?? 0) + 1;

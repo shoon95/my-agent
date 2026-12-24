@@ -1,6 +1,8 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ToolActivityStep, ToolActivityStepKind } from "@rakazo/contracts";
 import { batchActions, humanizeToolName } from "@rakazo/core";
 import { FIND_TOOL, USE_TOOL } from "../../../tools/builtin.tool-definition.js";
+import { isLazyCatalogControlRoute } from "../../../tools/lazy-tool-catalog.js";
 import { sanitizeSensitiveText } from "../pi-runtime-errors.js";
 import { clipToolResultText } from "../pi-runtime-limits.js";
 
@@ -42,12 +44,6 @@ export function describeToolActivity(
   if (actions.length > 0) return `Using ${actions.join(", ")}`;
   if (tool?.label) return tool.label;
   if (toolName === FIND_TOOL) return "Finding a tool";
-  const detail = (value: unknown): string => {
-    const text = sanitizeSensitiveText(String(value ?? ""))
-      .replaceAll(/\s+/g, " ")
-      .trim();
-    return clipToolResultText(text, ACTIVITY_DETAIL_LIMIT);
-  };
   if (toolName === "shell") return "Running a command";
   if (toolName === "user_computer_shell") return "Running on your computer";
   if (toolName === "user_computer_observe") return `Looking at ${detail(record.app)}`;
@@ -104,10 +100,115 @@ export function describeToolActivity(
   return `Using ${toolName}`;
 }
 
-/** Keep the site recognizable without showing a path, credentials or search terms. */
+function detail(value: unknown): string {
+  const text = sanitizeSensitiveText(String(value ?? ""))
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  return clipToolResultText(text, ACTIVITY_DETAIL_LIMIT);
+}
+
 function pageActivity(action: string, value: unknown): string {
+  const site = pageSite(value);
+  if (!site) return action === "Reading" ? "Reading a page" : "Opening a page";
+  return `${action} ${site}`;
+}
+
+/** Keep the site recognizable without showing a path, credentials or search terms. */
+function pageSite(value: unknown): string | undefined {
   const url = typeof value === "string" ? URL.parse(value) : null;
-  if (!url || (url.protocol !== "https:" && url.protocol !== "http:"))
-    return action === "Reading" ? "Reading a page" : "Opening a page";
-  return `${action} ${clipToolResultText(url.hostname.replace(/^www\./, ""), ACTIVITY_DETAIL_LIMIT)}`;
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) return undefined;
+  return clipToolResultText(url.hostname.replace(/^www\./, ""), ACTIVITY_DETAIL_LIMIT);
+}
+
+/** Built-in tools by the kind of work they do. The rest are "other". */
+const STEP_TOOLS: Partial<Record<ToolActivityStepKind, string>> = {
+  search: "web_search",
+  web: "web_fetch browser_navigate browser_snapshot browser_act",
+  command: "shell sandbox",
+  yourComputer: "user_computer_list user_computer_shell user_computer_observe user_computer_act",
+  computer: "computer_observe computer_act launch_app",
+  file: "list_files read_file write_file attach_file open_path",
+  memory:
+    "remember save_memory recall_memory reflect_memory forget_memory delete_shared_memory suggest_team_learning",
+  skill: "skill_read skill_create skill_update skill_delete",
+  page: "save_page",
+  helper: "run_subagent stop_subagent",
+  bot: "list_fleet spawn_bot update_bot archive_bot organize_bot set_child_instructions set_child_bot_model message_bot handoff_to_bot",
+  group: "create_group update_group post_to_group",
+  space: "create_space",
+  routine:
+    "create_child_routine routine_items schedule_create schedule_events schedule_list schedule_update schedule_cancel",
+  mail: "send_email read_email delete_email claim_email_address open_mail_attachment search_mac_mail read_mac_mail draft_mac_mail",
+  calendar: "workspace_calendar list_calendars list_calendar_events create_calendar_event",
+};
+/** A map because the model writes the names looked up in it. */
+const STEP_KINDS = new Map(
+  Object.entries(STEP_TOOLS).flatMap(([kind, tools]) =>
+    tools.split(" ").map((tool) => [tool, kind] as const),
+  ),
+);
+
+/** What the call's line is about, for an app to say in its own language. Names only what it does. */
+export function toolActivityStep(
+  toolName: string,
+  args: unknown,
+  findTool?: (name: string) => ConnectorTool | undefined,
+): ToolActivityStep {
+  const record = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+  if (toolName === USE_TOOL)
+    return toolActivityStep(String(record.name), record.arguments, findTool);
+  const tool = findTool?.(toolName);
+  const mcp = toolName.match(/^mcp__(.+?)__(.+)$/);
+  if (tool?.route || tool?.batch || mcp) {
+    const unnamed = tool?.label || isLazyCatalogControlRoute(tool?.route);
+    return step("app", {
+      app: tool?.route?.catalogGroup ?? mcp?.[1],
+      name:
+        batchStepActions(tool, args).join(", ") ||
+        (unnamed ? undefined : readableToolName(mcp?.[2] ?? toolName)),
+    });
+  }
+  if (toolName === "service_call") return step("app", { app: record.service });
+  return step(STEP_KINDS.get(toolName) ?? "other", { name: stepName(toolName, record) });
+}
+
+function step(kind: string, names: { app?: unknown; name?: unknown }): ToolActivityStep {
+  const app = detail(names.app);
+  const name = detail(names.name);
+  return { kind, ...(app ? { app } : {}), ...(name ? { name } : {}) };
+}
+
+/** `listIssues` already reads as words; lowering it would not. */
+function readableToolName(name: string): string {
+  return /[a-z][A-Z]/.test(name) ? name : humanizeToolName(name);
+}
+
+/** The same details describeToolActivity shows. */
+function stepName(toolName: string, record: Record<string, unknown>): unknown {
+  switch (toolName) {
+    case "user_computer_observe":
+    case "user_computer_act":
+      return record.app;
+    case "web_fetch":
+    case "browser_navigate":
+      return pageSite(record.url);
+    case "delete_shared_memory":
+      return record.path;
+    case "update_group":
+      return record.group_name ?? record.name;
+    case "skill_update":
+    case "skill_delete":
+      return record.name ?? record.skillId;
+    case "skill_read":
+    case "skill_create":
+    case "run_subagent":
+    case "create_space":
+    case "create_group":
+    case "create_child_routine":
+    case "add_mcp_server":
+    case "remove_mcp_server":
+      return record.name;
+    default:
+      return undefined;
+  }
 }

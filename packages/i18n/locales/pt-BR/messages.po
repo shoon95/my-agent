@@ -3415,6 +3415,10 @@ msgstr "Navegar por este computador"
 msgid "Browser routing"
 msgstr "Roteamento do navegador"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "Navegando na web"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "Navegando pela nuvem"
@@ -15571,6 +15575,10 @@ msgstr "Em execução"
 msgid "Running {routine}…"
 msgstr "Executando {routine}..."
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "Executando um comando"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "Executando..."
@@ -16056,6 +16064,10 @@ msgstr "Pesquisar no cofre"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "Pesquisa: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "Pesquisando na web"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

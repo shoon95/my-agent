@@ -3415,6 +3415,10 @@ msgstr "גלישה דרך המחשב הזה"
 msgid "Browser routing"
 msgstr "ניתוב דפדפן"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "גולש באינטרנט"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "גלישה דרך הענן"
@@ -15571,6 +15575,10 @@ msgstr "פועל"
 msgid "Running {routine}…"
 msgstr "מריץ את {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "מריץ פקודה"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "מריץ…"
@@ -16056,6 +16064,10 @@ msgstr "חיפוש בכספת"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "חיפוש: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "מחפש באינטרנט"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx
