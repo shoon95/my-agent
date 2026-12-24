@@ -2,7 +2,6 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
-import { z } from "zod";
 import type { QuietHours } from "@rakazo/contracts";
 import type { Store } from "./store";
 import { wake } from "./settings";
@@ -169,13 +168,19 @@ export async function readCore(root: string, account: string, run?: string) {
   return JSON.parse(stdout.trim());
 }
 
-const calendarEntry = z.object({
-  title: z.string(),
-  at: z.number(),
-  allDay: z.boolean(),
-});
-/** 본체 달력의 일정이나 회의. at은 시작한 때다. */
-export type CalendarEntry = z.infer<typeof calendarEntry>;
+/** 본체 달력의 일정이나 회의. at은 시작한 때, end는 정해 뒀으면 끝나는 때다. */
+export type CalendarEntry = {
+  title: string;
+  at: number;
+  end: number | null;
+  allDay: boolean;
+};
+// 본체의 시험도 이 파일을 부른다. 거기에는 개인 비서의 패키지(zod)가 없다.
+const isEntry = (value: Partial<CalendarEntry> | null) =>
+  typeof value?.title === "string" &&
+  typeof value.at === "number" &&
+  (value.end === null || typeof value.end === "number") &&
+  typeof value.allDay === "boolean";
 export type Calendar = (from: number, to: number) => Promise<CalendarEntry[]>;
 
 /**
@@ -202,7 +207,9 @@ export function readCalendar(
         ],
         { cwd, timeout: 30000, maxBuffer: 200000 },
       );
-      return calendarEntry.array().parse(JSON.parse(stdout));
+      const entries: CalendarEntry[] = JSON.parse(stdout);
+      if (!entries.every(isEntry)) throw new Error("unexpected calendar");
+      return entries;
     } catch {
       // 오류에 일정 제목이 섞일 수 있어 내용은 남기지 않는다.
       console.warn("private calendar unavailable");

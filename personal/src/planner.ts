@@ -29,6 +29,7 @@ import {
   mailRead,
   morningDue,
   morningHour,
+  morningWaits,
   saveMorning,
   setMorningHour,
   startMorning,
@@ -290,7 +291,8 @@ export async function reviewWithMail(
 ) {
   if (readingCalendar.has(db)) return false;
   const recovering = recoverFailed(db, now);
-  const scheduled = Number(setting(db, "review")) <= now;
+  const scheduled =
+    Number(setting(db, "review")) <= now && !morningWaits(db, now);
   const morning = calendar && morningDue(db, now);
   let waiting: Unanswered[] = [];
   if (morning || (scheduled && setting(db, "proactive") !== "off")) {
@@ -307,12 +309,17 @@ export async function reviewWithMail(
     const entries = await calendar(morning.at(0), morning.at(24)).finally(() =>
       readingCalendar.delete(db),
     );
-    startMorning(db, morning.date, entries, now, waiting);
+    // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑을 껐을 수 있다.
+    now = Date.now();
+    if (morningDue(db, now))
+      startMorning(db, morning.date, entries, now, waiting);
   }
   const briefed = !!morning || finishMorning(db, now);
-  const reviewed = db.review(new Date(now));
-  const planned = runPlanner(db, scheduled, now);
-  return planned || reviewed || scheduled || briefed || recovering;
+  // 브리핑에 실을 할 일을 먼저 말하지 않도록 정기 확인은 브리핑이 나간 뒤에 한다. 정해 둔 알림은 제때 보낸다.
+  const periodic = scheduled && !morningWaits(db, now);
+  const reviewed = periodic && db.review(new Date(now));
+  const planned = runPlanner(db, periodic, now);
+  return planned || reviewed || periodic || briefed || recovering;
 }
 
 // This runs only in the owner's private store. It has no messaging or external action tools.
