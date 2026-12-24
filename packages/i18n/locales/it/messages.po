@@ -6979,6 +6979,10 @@ msgstr "Impossibile cambiare l'icona dell'app"
 msgid "Couldn’t confirm the routine started"
 msgstr "Impossibile confermare l'avvio della routine"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "Impossibile verificare con il server: le notifiche potrebbero mostrare ancora nomi e messaggi. Riapri l'app quando sei online."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Impossibile copiare il comando"

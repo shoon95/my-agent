@@ -33,20 +33,25 @@ async function resumePersonalSession() {
   );
 }
 
-export async function registerPushToken() {
-  if (!(await notificationsAllowed())) return;
+/**
+ * On Android, false means the server may still send pushes the system draws as they arrive,
+ * so the app cannot hide what they say.
+ */
+export async function registerPushToken(): Promise<boolean> {
+  if (!(await notificationsAllowed())) return true;
   if (personalServer()) await resumePersonalSession();
+  let drawnByApp = false;
   try {
     const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
-    if (!projectId) return;
+    if (!projectId) return true;
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    if (!token) return;
+    if (!token) return false;
     const generation = currentSessionGeneration();
     const apiBase = currentApiBase();
     const sessionToken = await loadSessionToken();
     // A sign-in still saving its token registers again once the session lands.
-    if (!sessionToken) return;
-    if (generation !== currentSessionGeneration() || apiBase !== currentApiBase()) return;
+    if (!sessionToken) return false;
+    if (generation !== currentSessionGeneration() || apiBase !== currentApiBase()) return false;
     // The server can push the moment this registration lands, before any Space load
     // resumes native notifications; sync the session first, so Android's signed-out
     // drop rule sees this account instead of the blank of a fresh sign-in. A rejected
@@ -58,23 +63,25 @@ export async function registerPushToken() {
     try {
       nativeSession = await resumeLiveNotifications(apiBase, sessionToken, selectedSpaceId() ?? "");
     } catch {
-      return;
+      return false;
     }
-    if (generation !== currentSessionGeneration() || apiBase !== currentApiBase()) return;
-    await rpc("notifications/registerPush", {
-      token,
-      ...(Platform.OS === "android" &&
+    if (generation !== currentSessionGeneration() || apiBase !== currentApiBase()) return false;
+    const senderDelivery =
+      Platform.OS === "android" &&
       nativeSession &&
       requireOptionalNativeModule<{ supportsSenderAvatars?: boolean }>("RakazoNotifications")
-        ?.supportsSenderAvatars
-        ? { presentation: "android_sender" as const }
-        : {}),
+        ?.supportsSenderAvatars === true;
+    await rpc("notifications/registerPush", {
+      token,
+      ...(senderDelivery ? { presentation: "android_sender" as const } : {}),
     });
+    drawnByApp = senderDelivery;
     await registerCallPushToken({ expoToken: token });
   } catch {
     // Expo Go without an EAS project id and Android builds without a Firebase config
     // cannot mint an Expo push token.
   }
+  return drawnByApp;
 }
 
 let callTokens: { expoToken?: string; voipToken?: string } = {};

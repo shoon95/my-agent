@@ -6985,6 +6985,10 @@ msgstr "アプリアイコンを変更できませんでした"
 msgid "Couldn’t confirm the routine started"
 msgstr "ルーティンの開始を確認できませんでした"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "サーバーに確認できなかったため、通知に名前とメッセージが引き続き表示されることがあります。オンラインになったらアプリをもう一度開いてください。"
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "コマンドをコピーできませんでした"

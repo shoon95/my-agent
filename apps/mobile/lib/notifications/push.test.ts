@@ -245,7 +245,7 @@ it("does not register the push token when the native session sync fails", async 
   vi.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
   vi.mocked(resumeLiveNotifications).mockRejectedValueOnce(new Error("native sync failed"));
 
-  await registerPushToken();
+  expect(await registerPushToken()).toBe(false);
 
   // Registering now would have Android drop every push as signed-out; the next
   // registration attempt retries the session sync first.
@@ -273,7 +273,7 @@ it("registers native sender delivery only when the installed Android module supp
   Platform.OS = "android";
   vi.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
   vi.mocked(requireOptionalNativeModule).mockReturnValue({ supportsSenderAvatars: true });
-  await registerPushToken();
+  expect(await registerPushToken()).toBe(true);
   const call = fetch.mock.calls.find(([url]) => url.endsWith("/rpc/notifications/registerPush"));
   const options = (call as unknown as [string, RequestInit])[1];
   expect(JSON.parse(String(options.body)).json).toMatchObject({ presentation: "android_sender" });
@@ -285,9 +285,17 @@ it("registers plain delivery when the native module does not keep the session", 
   vi.mocked(requireOptionalNativeModule).mockReturnValue({ supportsSenderAvatars: true });
   // A public http server: native notifications skip it and store no session.
   vi.mocked(resumeLiveNotifications).mockResolvedValueOnce(false);
-  await registerPushToken();
+  expect(await registerPushToken()).toBe(false);
   const call = fetch.mock.calls.find(([url]) => url.endsWith("/rpc/notifications/registerPush"));
   const options = (call as unknown as [string, RequestInit])[1];
   // Sender delivery would drop every push as signed out; plain pushes are still shown.
   expect(JSON.parse(String(options.body)).json).not.toHaveProperty("presentation");
+});
+
+it("cannot tell who draws pushes when the server does not take the registration", async () => {
+  Platform.OS = "android";
+  vi.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as never);
+  vi.mocked(requireOptionalNativeModule).mockReturnValue({ supportsSenderAvatars: true });
+  fetch.mockRejectedValueOnce(new Error("offline"));
+  expect(await registerPushToken()).toBe(false);
 });

@@ -6985,6 +6985,10 @@ msgstr "ऐप आइकन नहीं बदला जा सका"
 msgid "Couldn’t confirm the routine started"
 msgstr "रूटीन शुरू होने की पुष्टि नहीं हो सकी"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "सर्वर से जाँच नहीं हो सकी, इसलिए सूचनाओं में नाम और संदेश अब भी दिख सकते हैं। ऑनलाइन होने पर ऐप फिर से खोलें।"
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "कमांड कॉपी नहीं की जा सकी"

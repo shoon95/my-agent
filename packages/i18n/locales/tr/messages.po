@@ -6985,6 +6985,10 @@ msgstr "Uygulama simgesi değiştirilemedi"
 msgid "Couldn’t confirm the routine started"
 msgstr "Rutinin başladığı doğrulanamadı"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "Sunucuyla kontrol edilemedi, bu yüzden bildirimler adları ve mesajları göstermeye devam edebilir. Çevrimiçi olduğunuzda uygulamayı yeniden açın."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Komut kopyalanamadı"

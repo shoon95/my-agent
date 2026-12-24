@@ -57,10 +57,10 @@ describe("알림에 내용 보이기", () => {
     const content = source("NotificationContent.kt");
     expect(content).toContain("if (storage.showsContent) return copy");
     expect(content).toMatch(
-      /synchronized\(sessionLock\) \{[\s\S]*storage\.showsContent = shown\n\s+if \(!shown\) \{[\s\S]*manager\.cancel\(it\.tag, it\.id\)[\s\S]*RakazoCallService\.redraw\(\)[\s\S]*ACTION_CONTENT_CHANGED/,
+      /synchronized\(sessionLock\) \{[\s\S]*storage\.showsContent = shown\n\s+if \(!shown\) \{[\s\S]*manager\.cancel\(it\.tag, it\.id\)[\s\S]*ACTION_CONTENT_CHANGED\)\n\s+RakazoCallService\.redraw\(\)/,
     );
     expect(source("RakazoNotificationService.kt")).toContain(
-      "intent?.action == ACTION_CONTENT_CHANGED) clearLive()",
+      "ACTION_CONTENT_CHANGED) runCatching { redrawLive?.invoke() }.onFailure { clearLive() }",
     );
     expect(source("SenderPush.kt")).toMatch(/synchronized\(sessionLock\) \{\s+post\(/);
   });

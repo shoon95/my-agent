@@ -6992,6 +6992,10 @@ msgstr "앱 아이콘을 변경할 수 없습니다"
 msgid "Couldn’t confirm the routine started"
 msgstr "자동 실행이 시작되었는지 확인하지 못했습니다"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "서버에 확인하지 못해서 알림에 이름과 메시지가 계속 보일 수 있어요. 인터넷에 연결된 뒤 앱을 다시 열어 주세요."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "명령어를 복사하지 못했습니다"

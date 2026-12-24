@@ -6980,6 +6980,10 @@ msgstr "Не вдалося змінити значок застосунку"
 msgid "Couldn’t confirm the routine started"
 msgstr "Не вдалося підтвердити запуск рутини"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "Не вдалося перевірити на сервері, тому сповіщення й далі можуть показувати імена та повідомлення. Відкрийте застосунок знову, коли з'явиться інтернет."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Не вдалося скопіювати команду"

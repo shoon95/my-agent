@@ -59,6 +59,8 @@ class RakazoNotificationService : Service() {
   private val mail by lazy { PersonalMail(this) }
   private val quietNews by lazy { QuietNews(AndroidQuietPhone(this)) }
   @Volatile private var showingMailStandby = false
+  /** 떠 있는 작업 표시를 그대로 다시 그린다. */
+  private var redrawLive: (() -> Unit)? = null
   private val knownCompleted = mutableSetOf<String>()
   private val completions = PollCompletions(knownCompleted)
   private val alertedAttention = mutableSetOf<String>()
@@ -92,7 +94,9 @@ class RakazoNotificationService : Service() {
       }
       sessionGeneration.incrementAndGet().also {
         val opened = intent?.action == ACTION_THREAD_CHANGED && (openBotId != null || openThreadId != null)
-        if (opened || intent?.action == ACTION_CONTENT_CHANGED) clearLive()
+        if (opened) clearLive()
+        // 서버에 닿지 않아도 작업 표시를 잃지 않고 바로 가린다.
+        else if (intent?.action == ACTION_CONTENT_CHANGED) runCatching { redrawLive?.invoke() }.onFailure { clearLive() }
       }
     }
     mail.refresh(scope)
@@ -337,6 +341,7 @@ class RakazoNotificationService : Service() {
       liveBuilder.setShortCriticalText(context.getString(R.string.rakazo_live_working))
     }
     foreground(liveBuilder.build())
+    redrawLive = { showLive(active, avatarStyle, context) }
   }
 
   private fun foreground(notification: Notification, standby: Boolean = false) {
@@ -350,6 +355,7 @@ class RakazoNotificationService : Service() {
       startForeground(LIVE_NOTIFICATION_ID, notification)
     }
     showingMailStandby = standby
+    redrawLive = null
   }
 
   private fun liveStatusIcon(bot: NotificationSender?, avatarStyle: String): Icon {
@@ -412,6 +418,7 @@ class RakazoNotificationService : Service() {
     if (mail.activeStream() != null && showMailStandby()) return
     stopForeground(STOP_FOREGROUND_REMOVE)
     showingMailStandby = false
+    redrawLive = null
     manager.cancel(LIVE_NOTIFICATION_ID)
   }
 
@@ -439,6 +446,7 @@ class RakazoNotificationService : Service() {
   }
 
   private fun stop() {
+    redrawLive = null
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }

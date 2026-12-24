@@ -13,7 +13,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.util.Log
 
 /**
  * Keeps a voice call alive with a microphone foreground service. The app's call
@@ -53,17 +52,21 @@ class RakazoCallService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onDestroy() {
-    running = null
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
-    stopForeground(STOP_FOREGROUND_REMOVE)
+    synchronized(sessionLock) {
+      running = null
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      // 끝나는 사이에 다시 그린 알림은 서비스와 함께 사라지지 않는다.
+      getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+    }
     super.onDestroy()
   }
 
-  private fun startForegroundCompat(copyContext: Context) = synchronized(sessionLock) {
+  private fun notification(copyContext: Context): Notification {
     val shows = NotificationStorage(this).showsContent
     val microphone = copyContext.getString(R.string.rakazo_call_text)
-    val notification = builder()
+    return builder()
       .setSmallIcon(R.drawable.ic_rakazo_notification)
       .setContentTitle(if (shows) title else microphone)
       .setContentText(if (shows) microphone else null)
@@ -72,6 +75,10 @@ class RakazoCallService : Service() {
       .setOnlyAlertOnce(true)
       .setCategory(Notification.CATEGORY_CALL)
       .build()
+  }
+
+  private fun startForegroundCompat(copyContext: Context) = synchronized(sessionLock) {
+    val notification = notification(copyContext)
     if (Build.VERSION.SDK_INT >= 29) {
       startForeground(
         NOTIFICATION_ID,
@@ -134,10 +141,10 @@ class RakazoCallService : Service() {
     @Volatile private var running: RakazoCallService? = null
 
     /** 통화 중에 내용을 가리면 떠 있는 알림에서도 바로 이름을 뺀다. */
-    fun redraw() {
+    fun redraw() = synchronized(sessionLock) {
       val service = running ?: return
-      runCatching { service.startForegroundCompat(localizedContext(service, NotificationStorage(service).locale)) }
-        .onFailure { Log.w("RakazoCallService", "Could not redraw the call notification", it) }
+      service.getSystemService(NotificationManager::class.java)
+        .notify(NOTIFICATION_ID, service.notification(localizedContext(service, NotificationStorage(service).locale)))
     }
 
     /** Answers the start request that is still waiting for [onStartCommand]. */

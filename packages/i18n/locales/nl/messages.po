@@ -6985,6 +6985,10 @@ msgstr "App-icoon wijzigen mislukt"
 msgid "Couldn’t confirm the routine started"
 msgstr "Kon niet bevestigen dat de routine is gestart"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "Kon dit niet bij de server controleren, dus meldingen kunnen nog namen en berichten tonen. Open de app opnieuw als je online bent."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Kon opdracht niet kopiëren"

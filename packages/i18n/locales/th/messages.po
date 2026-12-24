@@ -6979,6 +6979,10 @@ msgstr "เปลี่ยนไอคอนแอปไม่สำเร็จ
 msgid "Couldn’t confirm the routine started"
 msgstr "ยืนยันไม่ได้ว่ารูทีนเริ่มทำงานแล้ว"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "ตรวจสอบกับเซิร์ฟเวอร์ไม่ได้ การแจ้งเตือนจึงอาจยังแสดงชื่อและข้อความอยู่ เปิดแอปอีกครั้งเมื่อออนไลน์"
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "คัดลอกคำสั่งไม่ได้"

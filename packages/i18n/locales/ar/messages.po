@@ -6985,6 +6985,10 @@ msgstr "تعذّر تغيير أيقونة التطبيق"
 msgid "Couldn’t confirm the routine started"
 msgstr "تعذّر تأكيد بدء الروتين"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "تعذّر التحقق من الخادم، لذا قد تستمر الإشعارات في إظهار الأسماء والرسائل. افتح التطبيق مرة أخرى عندما تكون متصلاً بالإنترنت."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "تعذّر نسخ الأمر"

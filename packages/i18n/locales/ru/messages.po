@@ -6985,6 +6985,10 @@ msgstr "Не удалось сменить иконку приложения"
 msgid "Couldn’t confirm the routine started"
 msgstr "Не удалось подтвердить запуск задачи"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "Не удалось проверить на сервере, поэтому уведомления могут по-прежнему показывать имена и сообщения. Откройте приложение снова, когда появится интернет."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Не удалось скопировать команду"

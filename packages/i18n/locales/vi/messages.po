@@ -6985,6 +6985,10 @@ msgstr "Không đổi được biểu tượng ứng dụng"
 msgid "Couldn’t confirm the routine started"
 msgstr "Không xác nhận được tác vụ định kỳ đã bắt đầu"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "Không thể kiểm tra với máy chủ nên thông báo có thể vẫn hiện tên và tin nhắn. Hãy mở lại ứng dụng khi bạn có mạng."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Không sao chép được lệnh"

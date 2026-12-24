@@ -6986,6 +6986,10 @@ msgstr "無法變更 應用程式圖示"
 msgid "Couldn’t confirm the routine started"
 msgstr "無法確認例行任務已開始"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "無法向伺服器確認，通知可能仍會顯示姓名和訊息。連上網路後請重新開啟應用程式。"
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "無法複製指令"

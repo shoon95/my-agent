@@ -6979,6 +6979,10 @@ msgstr "Tidak dapat mengubah ikon aplikasi"
 msgid "Couldn’t confirm the routine started"
 msgstr "Tidak dapat memastikan rutinitas telah dimulai"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
+msgstr "Tidak dapat memeriksa ke server, jadi notifikasi mungkin masih menampilkan nama dan pesan. Buka lagi aplikasi saat Anda online."
+
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Tidak dapat menyalin perintah"
