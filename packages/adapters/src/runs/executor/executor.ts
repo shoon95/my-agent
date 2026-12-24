@@ -8,6 +8,7 @@ import { createMediaGenerationProvider } from "../../media/media-generation-fact
 import { createPaidServiceProvider } from "../../payments/paid-services-factory.js";
 import { promptTaskCallback } from "../../tasks/task-callbacks.js";
 import { createTransit } from "../../transit/transit-factory.js";
+import { createWeather } from "../../weather/weather-factory.js";
 import { createWebProvider } from "../../web/web-provider-factory.js";
 import { assembleRunTurn } from "../assembly/run-assembly.js";
 import {
@@ -79,6 +80,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
     credentialProxy,
     browser,
     transit: createTransit(),
+    weather: createWeather(),
     resolveConnectedModel,
   };
   return {

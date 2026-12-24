@@ -28,15 +28,21 @@ export const macAppTool: ToolHandler = async (ctx, call) => {
       );
   if (result.status !== "ok" || operation.action !== "get_current_location")
     return call.finish(macAppOutcome(ctx, operation, result));
-  const answer = locationAnswer(LocationResults.get_current_location.parse(result.data));
-  // The model sees the position for this run; what the run stores and shows has it redacted.
-  const coordinates = locationSecrets(answer.latitude, answer.longitude);
-  ctx.state.locationSecrets ??= [];
-  ctx.state.locationSecrets.push(...coordinates);
-  addRunSecrets(ctx, coordinates);
+  const answer = shareLocation(ctx, LocationResults.get_current_location.parse(result.data));
   const stored = await call.persistEffectResult(redactConnectorPayload(answer, ctx.secrets));
   return stored ? answer : uncertainEffectResult(call.name, call.args);
 };
+
+/** The model sees the position for this run; what the run stores and shows has it redacted. */
+export function shareLocation(ctx: RunContext, fix: LocationFix) {
+  const answer = locationAnswer(fix);
+  const coordinates = locationSecrets(answer.latitude, answer.longitude);
+  ctx.state.position = { latitude: fix.latitude, longitude: fix.longitude };
+  ctx.state.locationSecrets ??= [];
+  ctx.state.locationSecrets.push(...coordinates);
+  addRunSecrets(ctx, coordinates);
+  return answer;
+}
 
 export function locationAnswer({ ageSeconds, ...fix }: LocationFix) {
   const minutesAgo = Math.floor((ageSeconds ?? 0) / 60);
