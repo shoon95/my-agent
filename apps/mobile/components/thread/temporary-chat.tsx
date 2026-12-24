@@ -10,6 +10,7 @@ import { useContentBottomInset } from "../../lib/layout/content-bottom-inset";
 import { announceToScreenReader } from "../../lib/native/announce";
 import { useMobileTokens } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
+import type { KeptComments } from "../../lib/thread/send/returned-text";
 import { useReturnedText } from "../../lib/thread/send/returned-text";
 import {
   cancelOr,
@@ -97,8 +98,17 @@ export function useTemporaryChat(id: string | undefined) {
 }
 
 /** 끝난 임시 대화. 나눈 말은 없고, 보내지 못한 글이 있으면 돌려준다. */
-export function EndedSideChat(props: { id: string; userId: string; unknownTitle: string }) {
-  const { id, userId, unknownTitle } = props;
+export function EndedSideChat({
+  id,
+  userId,
+  unknownTitle,
+  comments,
+}: {
+  id: string;
+  userId: string;
+  unknownTitle: string;
+  comments: KeptComments;
+}) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const router = useRouter();
@@ -106,7 +116,7 @@ export function EndedSideChat(props: { id: string; userId: string; unknownTitle:
   const focused = useIsFocused();
   const bottomInset = useContentBottomInset();
   const end = useSideChatEnd(id);
-  const text = useReturnedText(id, composerDraftScope(userId, botId, undefined, id, id));
+  const text = useReturnedText(id, composerDraftScope(userId, botId, undefined, id, id), comments);
   const copy = text ? copyReturnedText(text) : null;
   useEffect(() => announceToScreenReader(endedChatText(end)), [id]);
   useForgetSideChatEnd(id);
