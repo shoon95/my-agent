@@ -179,8 +179,14 @@ describe("the card of a built-in tool", () => {
     ],
     // No words fit it, so the card shows it as it is, with what hides in it.
     [{ cron: "7 3-5/2 1 * 2\u202e" }, "<schedule>: 7 3-5/2 1 * 2\\u{202e} (Asia/Seoul)"],
-    [{ cron: "", every: 30, unit: "minutes" }, "<schedule>: <interval 30 minutes>"],
+    // A daily one starts at midnight of the zone, which the account gives if the call does not.
+    [{ cron: "", every: 1, unit: "days" }, "<schedule>: <interval 1 days> (Asia/Seoul)"],
+    [
+      { every: 30, unit: "minutes", timezone: "Europe/Paris" },
+      "<schedule>: <interval 30 minutes> (Europe/Paris)",
+    ],
     [{ runAt: "2026-12-25T09:30" }, "<runAt>: <moment 2026-12-25T09:30:00+09:00 Asia/Seoul>"],
+    [{ runAt: "2026-12-25T00:30:59.9Z" }, "<runAt>: <moment 2026-12-25T09:30:59+09:00 Asia/Seoul>"],
     [{ delayMinutes: 10 }, "<runAt>: +<minutes 10>"],
     [{ delaySeconds: 30 }, "<runAt>: +<seconds 30>"],
   ])("says when a new routine runs, given %j", (when, time) => {
@@ -286,6 +292,9 @@ describe("the card of a built-in tool", () => {
     );
     const request = { name: "KEY hush-1", url: "https://example.test/hush-1" };
     expect(drawn("secret_request", request, ["hush-1"]).join()).not.toContain("hush");
+    // A site is in small letters, where the search would miss the secret.
+    const host = { name: "KEY", url: "https://TeamKey42.github.io/" };
+    expect(drawn("secret_request", host, ["TeamKey42"])[0]).toBe("<allow Secret request>");
     // An address in a question would read as the recipient.
     expect(drawn("create_note", { title: "To a@example.test" })[0]).toBe("<allow Create note>");
   });

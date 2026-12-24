@@ -6,7 +6,7 @@ import { urlSite } from "@rakazo/core/egress";
 import { hostScreenAction } from "../computers/screens/host-screen.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
-import { cronWords, moment } from "./schedule-words.js";
+import { cronWords, moment, SECOND } from "./schedule-words.js";
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
 const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
@@ -116,15 +116,19 @@ const mostCost = (toolName: string, { service, max_cost_usd }: Record<string, un
     ? `$${max_cost_usd}`
     : undefined;
 
-/** What a call that spends money or uses a secret asks. `named` makes a name safe for it. */
+/**
+ * What a call that spends money or uses a secret asks. `named` makes a name safe for it. `hide`
+ * goes first on an address, whose site is in small letters, where a search misses a secret.
+ */
 export function usingQuestion(
   toolName: string,
   args: Record<string, unknown>,
   named: (name: string) => string,
+  hide: (text: string) => string,
 ): WordedText | undefined {
   const cost = mostCost(toolName, args);
   if (cost) return say("paidService", named(String(args.service)), cost);
-  const site = toolName === "secret_request" ? urlSite(String(args.url)) : undefined;
+  const site = toolName === "secret_request" ? urlSite(hide(String(args.url))) : undefined;
   if (!site || !args.name) return undefined;
   return say("secretRequest", named(site), named(String(args.name)));
 }
@@ -141,10 +145,12 @@ function runTime(
   const words = typeof cron === "string" && cron.trim() && zone && cronWords(cron.trim(), zone);
   if (words && typeof words !== "string")
     return { name: "schedule", when: words, keys: ["cron", "timezone"] };
-  if (typeof every === "number" && typeof unit === "string")
-    return { name: "schedule", when: say("interval", `${every}`, unit), keys: ["every", "unit"] };
+  if (typeof every === "number" && typeof unit === "string" && zone) {
+    const when = joinWords([say("interval", `${every}`, unit), ` (${zone})`]);
+    return { name: "schedule", when, keys: ["every", "unit", "timezone"] };
+  }
   const at = typeof runAt === "string" && zone && zonedDateTime(runAt.trim(), zone);
-  if (at) return { name: "runAt", when: moment(at, zone), keys: ["runAt", "timezone"] };
+  if (at) return { name: "runAt", when: moment(at, zone, SECOND), keys: ["runAt", "timezone"] };
   const minutes = typeof delayMinutes === "number" && say("minutes", `${delayMinutes}`);
   const later = minutes || (typeof delaySeconds === "number" && say("seconds", `${delaySeconds}`));
   const keys = [minutes ? "delayMinutes" : "delaySeconds"];

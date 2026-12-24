@@ -491,7 +491,7 @@ function approvalQuestion(
   const named = (name: string) => cardTitleText(nameInTitle(name, secrets));
   const deleted = deletion(toolName, args)?.name;
   if (deleted) return say("delete", named(deleted));
-  const using = usingQuestion(toolName, args, named);
+  const using = usingQuestion(toolName, args, named, (text) => redactSecrets(text, secrets));
   if (using) return using;
   const target = questionTarget(args, secrets);
   // Without a recipient, the target is something else, such as the title.

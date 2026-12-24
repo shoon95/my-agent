@@ -3,11 +3,14 @@ import { ENGLISH_CRON_LABELS, formatCron, say, wallClock } from "@rakazo/core";
 
 const pad = (part: number) => String(part).padStart(2, "0");
 
-/** An instant on the clock of `zone`, to the minute as routines show their times. */
-export function moment(at: Date, zone: string): WordedText {
-  const minute = Math.floor(at.getTime() / 60_000);
-  const clock = wallClock(new Date(minute * 60_000), zone);
-  const offset = Date.parse(`${clock}Z`) / 60_000 - minute;
+export const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+
+/** An instant on the clock of `zone`, to the minute as routines show their times, or to `step`. */
+export function moment(at: Date, zone: string, step = MINUTE): WordedText {
+  const shown = Math.floor(at.getTime() / step) * step;
+  const clock = wallClock(new Date(shown), zone);
+  const offset = (Date.parse(`${clock}Z`) - shown) / MINUTE;
   const [hours, minutes] = [Math.floor(Math.abs(offset) / 60), Math.abs(offset) % 60].map(pad);
   return say("moment", `${clock}${offset < 0 ? "-" : "+"}${hours}:${minutes}`, zone);
 }
