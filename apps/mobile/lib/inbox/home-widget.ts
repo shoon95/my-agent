@@ -39,7 +39,12 @@ const isAsking = (bot: Bot) => isRunWaitingOnUser(bot.threadStatus ?? bot.status
  * 보는 목록에 읽고 답하지 않은 질문을 더한 것이다. 둘 다 작업 번호로 세어, 앱이 센 것을 알림 통로가 또
  * 더하지 않는다.
  */
-export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], at: number) {
+export function widgetWork(
+  { cards, more, moreRunIds }: Waiting,
+  runs: Run[],
+  bots: Bot[],
+  at: number,
+) {
   const asked = runs.filter((run) => isRunWaitingOnUser(run.status));
   // 옛 서버는 읽지 않은 질문만 준다. 목록에 없는 것은 봇의 상태로 세고, 이미 센 봇은 뺀다.
   const counted = new Set([
@@ -48,9 +53,6 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
     ),
     ...asked.flatMap((run) => (run.groupId || run.sideThreadId ? [] : [run.botId])),
   ]);
-  // 카드로 오지 않은 승인은 수만 오는데, 그 작업이 `asked`에도 있다. 거기서 센 만큼 덜 더한다.
-  const carded = new Set(cards.map(({ message }) => message.runId));
-  const beyond = asked.filter((run) => !carded.has(run.runId)).length;
   const [favorite] = [...bots].sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt),
   );
@@ -64,10 +66,12 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
       ...new Set([
         ...cards.map(({ message }) => message.runId ?? message.id),
         ...asked.map((run) => run.runId),
+        ...(moreRunIds ?? []),
       ]),
       ...bots.filter((bot) => isAsking(bot) && !counted.has(bot.id)).map((bot) => `bot:${bot.id}`),
     ],
-    more: Math.max(0, more - beyond),
+    // 옛 서버는 카드로 오지 않은 승인을 수로만 준다.
+    more: moreRunIds ? 0 : more,
     at,
     open: cards.length + more ? "pending-approvals" : chat ? chatLink(spaceId, chat) : null,
     talk: favorite ? chatLink(spaceId, { botId: favorite.id, groupId: null }) : null,

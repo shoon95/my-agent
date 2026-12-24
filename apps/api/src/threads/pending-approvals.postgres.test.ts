@@ -467,6 +467,12 @@ describe.skipIf(!enabled)("runs.approvals (PostgreSQL)", () => {
     const { waiting } = await as(me).runs.approvals();
     expect(titles(waiting)).toEqual(Array.from({ length: 50 }, (_, index) => `card ${index}`));
     expect(waiting.more).toBe(2);
+    const listed = new Set(waiting.cards.map(({ message }) => message.runId));
+    const all = await system.run.findMany({
+      where: { userId: me.userId, status: "waiting_input" },
+    });
+    const further = all.map(({ id }) => id).filter((id) => !listed.has(id));
+    expect([...waiting.moreRunIds!].sort()).toEqual(further.sort());
     const missed: string[] = [];
     for (let index = 0; index < 51; index += 1)
       missed.push(await ask("missed", {}, { expiredAgo: index * 1000 }));

@@ -114,19 +114,19 @@ describe("위젯에 보낼 것", () => {
   });
 
   it("카드로 오지 않은 승인이 질문 목록에도 있으면 한 번만 센다", () => {
-    const side = (id: number) => ({ ...run(`run-${id}`, "coder"), sideThreadId: "side" });
-    const all = Array.from({ length: 51 }, (_, id) => side(id));
-    const cards = all
-      .slice(0, 50)
-      .map(({ runId }) => card(runId, "coder", { kind: "bot", sideThreadId: "side" }));
-    const count = (runs: typeof all) => {
-      const { waiting, more } = widgetWork({ cards, more: 1 }, runs, [bot("coder")], 0);
-      return waiting.length + more;
+    const chat = { kind: "bot", sideThreadId: "side" } as const;
+    const side = (runId: string) => ({ ...run(runId, "coder"), sideThreadId: "side" });
+    const count = (over: Partial<Waiting>, ...runs: ReturnType<typeof side>[]) => {
+      const waiting = { cards: [card("run-1", "coder", chat)], more: 1, ...over };
+      const work = widgetWork(waiting, runs, [bot("coder")], 0);
+      return work.waiting.length + work.more;
     };
-    expect(count(all)).toBe(51);
-    expect(count([])).toBe(51);
-    // 승인이 아닌 질문은 그만큼 더 센다.
-    expect(count([...all, side(51)])).toBe(52);
+    const further = { moreRunIds: ["run-2"] };
+    expect(count(further, side("run-1"), side("run-2"))).toBe(2);
+    // 외부 대화의 승인은 질문 목록에 없다. 다른 질문이 그 자리를 채우지 않는다.
+    expect(count(further, side("run-1"), side("question"))).toBe(3);
+    // 옛 서버는 수만 준다.
+    expect(count({})).toBe(2);
   });
 
   it("승인이 없으면 기다리는 봇을, 그룹이나 곁가지에서만 물었으면 그곳을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {

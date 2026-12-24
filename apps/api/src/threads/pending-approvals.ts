@@ -108,13 +108,9 @@ export async function listPendingApprovals(
     run: { userId, bot, thread: chat },
   };
   const take = PENDING_APPROVALS_MAX + 1;
+  const longestWait: Prisma.RunFindManyArgs["orderBy"] = [{ updatedAt: "asc" }, { id: "asc" }];
   const [waiting, expired] = await Promise.all([
-    prisma.run.findMany({
-      where: waits,
-      orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
-      take,
-      select: runSelect,
-    }),
+    prisma.run.findMany({ where: waits, orderBy: longestWait, take, select: runSelect }),
     prisma.externalEffect.findMany({
       where: missed,
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -122,6 +118,15 @@ export async function listPendingApprovals(
       select: { id: true, run: { select: runSelect } },
     }),
   ]);
+  const further =
+    waiting.length < take
+      ? []
+      : await prisma.run.findMany({
+          where: waits,
+          orderBy: longestWait,
+          skip: PENDING_APPROVALS_MAX,
+          select: { id: true },
+        });
   return {
     waiting: {
       cards: await forAnsweringTogether(
@@ -131,10 +136,8 @@ export async function listPendingApprovals(
           waiting.slice(0, PENDING_APPROVALS_MAX).map((run) => ({ run })),
         ),
       ),
-      more:
-        waiting.length < take
-          ? 0
-          : (await prisma.run.count({ where: waits })) - PENDING_APPROVALS_MAX,
+      more: further.length,
+      moreRunIds: further.map((run) => run.id),
     },
     expired: {
       cards: await loadCards(prisma, expired.slice(0, PENDING_APPROVALS_MAX), userId),
