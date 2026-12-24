@@ -67,11 +67,12 @@ describe.skipIf(!enabled)("organization app connections (PostgreSQL)", () => {
     role: (typeof people)[number],
     spaceId = main,
     messaging?: RouterDeps["messaging"],
+    connectors = new ConnectorRegistry([connector]),
   ) =>
     createRouterClient(
       createRouter({
         prisma,
-        connectors: new ConnectorRegistry([connector]),
+        connectors,
         jobs: { enqueueIn, cancelIn: vi.fn() },
         events: { publishSpaceChange },
         messaging,
@@ -629,6 +630,9 @@ describe.skipIf(!enabled)("organization app connections (PostgreSQL)", () => {
       });
 
     const removed = await signedOut("Left signed out");
+    const notSetUp = client("owner", main, undefined, new ConnectorRegistry([]));
+    await expect(notSetUp.revoke(removed)).rejects.toThrow("not configured");
+    expect(await status(removed)).toBe("connected");
     await owner.revoke(removed);
     expect(await status(removed)).toBe("revoked");
     expect(connector.revoke).toHaveBeenCalledWith("old-account", expect.anything());

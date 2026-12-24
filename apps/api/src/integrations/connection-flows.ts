@@ -600,14 +600,17 @@ export async function revokeConnection(
       if (organizationId) await requireConnectionOrganization(tx, context.actor, organizationId);
       // Only its provider knows a shared account is signed out: the row still says connected.
       if (organizationId && input.ifSignedOut && row.status !== "error") {
-        const provider = row.status === "connected" ? prepared?.provider : undefined;
-        if (!provider) return {};
-        const signal = AbortSignal.timeout(MIN_REVOKE_CALL_MS);
-        const isSignedOut = await loadOrganizationReconnectCheck(
-          provider,
-          connectionContext(owner, "connections.revoke", signal),
-        );
-        if (!isSignedOut(row)) return {};
+        // Someone is signing in to it.
+        if (row.status !== "connected") return {};
+        // With no provider set up to ask, the removal goes on and fails below, saying so.
+        if (prepared?.provider) {
+          const signal = AbortSignal.timeout(MIN_REVOKE_CALL_MS);
+          const isSignedOut = await loadOrganizationReconnectCheck(
+            prepared.provider,
+            connectionContext(owner, "connections.revoke", signal),
+          );
+          if (!isSignedOut(row)) return {};
+        }
       }
 
       // Advisory lock covers inserts as well as existing rows. SELECT FOR UPDATE
