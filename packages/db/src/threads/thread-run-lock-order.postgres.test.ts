@@ -1,4 +1,5 @@
-import { TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
+import { randomUUID } from "node:crypto";
+import { BACKGROUND_HELPER_TRIGGER, TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -7,6 +8,7 @@ import { createDb, Prisma } from "../database/client.js";
 import { asSystem, runAsSystem, runAsTenant } from "../database/row-security.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
 import { clearThread } from "./events.js";
+import { createThreadMessage } from "./messages.js";
 import { answerTakeoverRequest } from "./thread-takeover.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -262,6 +264,58 @@ describePostgres("thread row before run rows for clear and control release (Post
       await settle(holder, work, probe);
     }
   }, 20_000);
+
+  it.each(["side chat", "helper"])(
+    "clear blocks on another member's %s without holding the run of its helper",
+    async (held) => {
+      const { userId: memberUserId } = await runAsSystem("test fixture", () =>
+        provisionMessagingIdentity(prisma, { provider: "test", address: randomUUID() }),
+      );
+      const theirs = { spaceId, userId: memberUserId, memberUserId };
+      const say = (id: string) =>
+        createThreadMessage(system, { threadId: id, role: "bot", blocks: [] });
+      const startRun = async (id: string, data: { trigger: string; sourceMessageId?: string }) => {
+        const scope = { spaceId, botId, threadId: id, userId: memberUserId, status: "running" };
+        const task = await system.task.create({ data: { ...scope, prompt: "" } });
+        return system.run.create({ data: { ...scope, ...data, taskId: task.id } });
+      };
+      const anchor = await say(threadId);
+      const sideChat = await system.thread.create({
+        data: { ...theirs, sideChatOfMessageId: anchor.id },
+      });
+      const parent = await startRun(sideChat.id, { trigger: "user" });
+      const helper = await system.thread.create({ data: { ...theirs, helperBotId: botId } });
+      const { id: sourceMessageId } = await say(sideChat.id);
+      const run = await startRun(helper.id, {
+        trigger: BACKGROUND_HELPER_TRIGGER,
+        sourceMessageId,
+      });
+
+      // As its worker does: the chat it writes in first, then the run that writes.
+      const holder = holdRow("threads", held === "helper" ? helper.id : sideChat.id);
+      let probe: Probe | undefined;
+      let work: Promise<unknown> = Promise.resolve();
+      try {
+        const xactId = await holder.lockTaken;
+        probe = await connectProbe();
+        work = runAsTenant({ spaceId, userId }, () =>
+          clearThread(prisma, { spaceId, threadId, botId }),
+        );
+        work.catch(() => undefined);
+
+        await untilBlocked(probe, xactId);
+        expect(await probe.rowLocked("runs", run.id)).toBe(false);
+        expect(await isPending(work)).toBe(true);
+        holder.open();
+        await holder.done;
+        const { cancelledRunIds } = (await work) as { cancelledRunIds: string[] };
+        expect(cancelledRunIds.sort()).toEqual([parent.id, run.id].sort());
+      } finally {
+        await settle(holder, work, probe);
+      }
+    },
+    20_000,
+  );
 
   it("clear commits without waiting on a held computer row", async () => {
     const runId = await createWaitingTakeoverRun();

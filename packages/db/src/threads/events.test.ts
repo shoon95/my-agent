@@ -642,13 +642,17 @@ describe("thread lock transaction budget", () => {
     };
     const $transaction = vi.fn(async (work: (client: typeof tx) => unknown) => work(tx));
 
+    // The database stopped it once for crossing another transaction's locks.
+    $transaction.mockRejectedValueOnce(Object.assign(new Error("deadlock"), { code: "P2034" }));
+
     const result = await clearThread({ $transaction } as unknown as PrismaClient, {
       spaceId: "workspace-1",
       threadId: "thread-1",
       botId: "bot-1",
     });
 
-    expect($transaction).toHaveBeenCalledWith(expect.any(Function), budget);
+    expect($transaction).toHaveBeenCalledTimes(2);
+    expect($transaction).toHaveBeenLastCalledWith(expect.any(Function), budget);
     // The cleared replies' kept screenshots go with them; the caller removes their files.
     expect(tx.artifact.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -6176,6 +6180,8 @@ describe("clearThread", () => {
         }),
       }),
     );
+    // The bot's helpers without a run are not the group's.
+    expect(JSON.stringify(tx.thread.findMany.mock.calls)).not.toContain("helperBotId");
     expect(tx.computerExecutionLease.updateMany).toHaveBeenCalledWith({
       where: { runId: { in: ["group-run-1", "group-run-2"] } },
       data: { expiresAt: new Date(0) },

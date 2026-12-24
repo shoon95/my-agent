@@ -229,4 +229,13 @@ describe("deleteAccountContent private rows", () => {
     expect(prisma.collection.deleteMany).toHaveBeenCalledExactlyOnceWith({ where: privateRows });
     expect(prisma.taughtSkill.deleteMany).toHaveBeenCalledExactlyOnceWith({ where: privateRows });
   });
+
+  it("starts over when a chat its private rows are in is being cleared", async () => {
+    prisma.thread.deleteMany.mockRejectedValueOnce(
+      Object.assign(new Error("deadlock"), { code: "P2034" }),
+    );
+    await deleteAccountContent(deps, "user-1");
+    expect(prisma.thread.deleteMany).toHaveBeenCalledTimes(2);
+    expect(prisma.taughtSkill.deleteMany).toHaveBeenCalledOnce();
+  });
 });

@@ -336,6 +336,27 @@ describePostgres("temporary chats (PostgreSQL)", () => {
     expect(told).toEqual(["other sideChats"]);
   });
 
+  it("reopens an empty chat while the main chat is being cleared", async () => {
+    const { chat, other, answerId, open, clear } = await mainChat();
+    const { id } = await open(other);
+    const transactions = vi.spyOn(prisma, "$transaction");
+    onTestFinished(() => transactions.mockRestore());
+    let clearing: Promise<unknown> = Promise.resolve();
+    // 다시 여는 중이다: 메시지를 붙잡았고, 비우기가 그것을 기다리는 동안 빈 대화를 잠근다.
+    await system.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM messages WHERE id = ${answerId} FOR KEY SHARE`;
+      clearing = clear();
+      await vi.waitFor(async () => expect(await waitingForLock()).toBe(1), { timeout: 4_000 });
+      const temporaryUntil = new Date(Date.now() + 60_000);
+      await tx.thread.update({ where: { id }, data: { temporaryUntil } });
+    });
+    await clearing;
+    // 여는 쪽과 비우는 쪽 하나씩이다. 잠금이 엇갈렸다면 비우기를 처음부터 다시 했다.
+    expect(transactions).toHaveBeenCalledTimes(2);
+    expect(await exists(id)).toBe(false);
+    expect(await system.message.count({ where: { threadId: chat.threadId } })).toBe(0);
+  });
+
   it("starts over when the database stops it for crossing another lock", async () => {
     const transaction = vi
       .spyOn(system, "$transaction")

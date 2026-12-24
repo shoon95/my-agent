@@ -60,16 +60,32 @@ export function conversationRunsWhere(threadId: string): Prisma.RunWhereInput {
   };
 }
 
-/** Clearing messages also deletes the side chats anchored to them and cancels their helpers. */
+/**
+ * Clearing messages also deletes the side chats anchored to them and cancels their helpers. The
+ * caller holds the chat and runs this as the system: another member's are hidden from whoever
+ * clears. Locks them in the order their writers do: a chat, its helpers' threads, then the runs.
+ */
 export async function runsForChatClear(
   tx: Prisma.TransactionClient,
   input: { threadId: string; spaceId: string },
 ) {
+  // One without runs has nothing to stop. Opening a temporary chat locks its message before such
+  // a chat, so taking it here, before the messages, would cross with that.
   const sideChats = await tx.thread.findMany({
-    where: { sideChatOfMessage: { threadId: input.threadId } },
+    where: { sideChatOfMessage: { threadId: input.threadId }, runs: { some: {} } },
     select: { id: true },
   });
+  await lockThreads(tx, sideChats);
   const threadIds = [input.threadId, ...sideChats.map(({ id }) => id)];
+  const helperRuns = {
+    trigger: BACKGROUND_HELPER_TRIGGER,
+    sourceMessage: { threadId: { in: threadIds } },
+  };
+  const helperThreads = await tx.thread.findMany({
+    where: { spaceId: input.spaceId, runs: { some: helperRuns } },
+    select: { id: true },
+  });
+  await lockThreads(tx, helperThreads);
   const activeRuns = await tx.run.findMany({
     where: {
       spaceId: input.spaceId,
@@ -78,7 +94,12 @@ export async function runsForChatClear(
     },
     select: { id: true, taskId: true, userId: true, spaceId: true },
   });
-  return { threadIds, activeRuns };
+  return { threadIds, helperThreads, activeRuns };
+}
+
+async function lockThreads(tx: Prisma.TransactionClient, threads: Array<{ id: string }>) {
+  const ids = threads.map(({ id }) => id);
+  await tx.$queryRaw`SELECT id FROM threads WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
 }
 
 /**

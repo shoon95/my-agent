@@ -138,6 +138,56 @@ describePostgres("what a cleared chat's runs kept of it (PostgreSQL)", () => {
     ).toEqual([{ historyCompactionGeneration: 1 }, { historyCompactionGeneration: 1 }]);
   });
 
+  it("goes with other members' side chats and the helpers those started", async () => {
+    const { spaceId, botId } = chat;
+    const id = randomUUID();
+    await prisma.user.create({ data: { id, name: "Another", email: `${id}@example.test` } });
+    // Row security hides all of it from whoever clears the chat.
+    const theirs = { spaceId, userId: id, memberUserId: id };
+    const sideChat = async (threadId: string) => {
+      const anchor = await createThreadMessage(prisma, { threadId, role: "bot", blocks: [] });
+      return prisma.thread.create({ data: { ...theirs, sideChatOfMessageId: anchor.id } });
+    };
+    const startHelper = async (threadId: string, status: string) => {
+      const card = await say(threadId, "bot");
+      const own = await prisma.thread.create({ data: { ...theirs, helperBotId: botId } });
+      await say(own.id, "bot");
+      const from = { threadId: own.id, userId: id, sourceMessageId: card.id };
+      const run = await startRun({ ...from, status, trigger: BACKGROUND_HELPER_TRIGGER });
+      return { run, effect: await recordEffect(run.id), threadId: own.id };
+    };
+    const side = await sideChat(chat.threadId);
+    const answering = await startRun({ threadId: side.id, userId: id, status: "running" });
+    const done = await startHelper(side.id, "completed");
+    const working = await startHelper(side.id, "running");
+    // The same person's helper from another chat stays, and so does one without a run to tell.
+    const other = await prisma.thread.create({ data: { ...theirs, memberBotId: botId } });
+    const elsewhere = await startHelper((await sideChat(other.id)).id, "running");
+    const unknown = await prisma.thread.create({ data: { ...theirs, helperBotId: botId } });
+    const own = { spaceId, userId: chat.userId, memberUserId: chat.userId };
+    const ownUnknown = await prisma.thread.create({ data: { ...own, helperBotId: botId } });
+    for (const { id } of [unknown, ownUnknown]) await say(id, "bot");
+    const count = (threadId: string) => prisma.message.count({ where: { threadId } });
+
+    const cleared = await clear();
+
+    expect(cleared.cancelledRunIds.sort()).toEqual([answering.id, working.run.id].sort());
+    expect(await prisma.thread.findUnique({ where: { id: side.id } })).toBeNull();
+    for (const { run, effect: before, threadId } of [done, working]) {
+      expect(await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).toMatchObject({
+        status: run.id === done.run.id ? "completed" : "cancelled",
+      });
+      expect(await effect(before.id)).toMatchObject({ request: {}, result: null });
+      expect([await count(threadId), await promptOf(run)]).toEqual([0, ""]);
+      expect(await prisma.thread.findUnique({ where: { id: threadId } })).toMatchObject({
+        historyCompactionGeneration: 1,
+      });
+    }
+    expect(await effect(elsewhere.effect.id)).toEqual(elsewhere.effect);
+    expect([await count(elsewhere.threadId), await promptOf(elsewhere.run)]).toEqual([1, said]);
+    expect([await count(unknown.id), await count(ownUnknown.id)]).toEqual([1, 0]);
+  });
+
   it("leaves another chat of the same bot alone", async () => {
     const { spaceId, userId, botId } = chat;
     const other = await prisma.thread.create({
