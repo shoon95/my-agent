@@ -61,6 +61,14 @@ LINKS = "(INTERNALDATE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCE
 LINKS += " FROM TO CC BCC AUTO-SUBMITTED)])"
 # 받는 사람이 이보다 많은 메일은 답을 기다리는 것으로 보지 않는다. 한 번에 주는 메일은 열 통이다.
 PEOPLE, MAX_SENT = 3, 10
+# 약속을 찾으려고 하루에 새로 읽는 보낸 메일과, 메일 하나에서 읽는 글자.
+MAX_READ, WRITTEN = 20, 1500
+# 답장에 딸려 온 상대의 글이 시작되는 줄. 앱마다 달라, 내 글을 조금 잃더라도 넉넉하게 자른다.
+QUOTED = re.compile(
+    r"^[ \t]*(?:[-_]{2}.*(?:original|forwarded|원본|전달)|(?:from|보낸 ?사람|발신) ?:"
+    r"|-- ?$|(?:.*\s)?(?:wrote|작성|쓴 글) ?:[ \t]*$)",
+    re.IGNORECASE | re.MULTILINE,
+)
 NO_REPLY = re.compile(r"(?:^|[-_.+])(?:no|do[-_.]?not)[-_.]?reply")
 TOKEN = re.compile(
     rb'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|\{(\d+)\}\r\n|([^\s()"{}]+))', re.DOTALL
@@ -92,18 +100,32 @@ def checked(result):
     return result[1]
 
 
-def preview(raw):
+def opened(raw):
+    """메일의 보낸 주소, 제목, 본문. HTML만 있는 메일은 본문이 비어 있다."""
     msg = BytesParser(policy=email.policy.default).parsebytes(raw)
     sender = parseaddr(str(msg.get("From", "")))[1]
     title = str(msg.get("Subject", "")).strip()
     body = msg.get_body(preferencelist=("plain",))
-    excerpt = ""
+    text = ""
     if body is not None and not body.is_attachment():
-        try:
-            excerpt = " ".join(body.get_content().split())[:430]
-        except (LookupError, UnicodeError, ValueError):
-            pass
-    return {"sender": sender[:95], "title": title[:150], "excerpt": excerpt}
+        with contextlib.suppress(LookupError, UnicodeError, ValueError):
+            text = body.get_content()
+    return sender[:95], title[:150], text
+
+
+def preview(raw):
+    sender, title, text = opened(raw)
+    return {"sender": sender, "title": title, "excerpt": " ".join(text.split())[:430]}
+
+
+def written(raw):
+    """제목과, 딸려 온 상대의 글을 뺀 내 글."""
+    _, title, text = opened(raw)
+    text = "\n".join(text.splitlines())
+    if quoted := QUOTED.search(text):
+        text = text[: quoted.start()]
+    lines = [line for line in text.split("\n") if not line.lstrip().startswith(">")]
+    return {"title": title, "text": "\n".join(lines).strip()[:WRITTEN]}
 
 
 def parse(data):
@@ -313,10 +335,16 @@ def letters(box, since):
     return found
 
 
-def add_sent(box, mails, mine, since, until, done):
+def digest(number):
+    return hashlib.sha256(number.encode()).hexdigest()
+
+
+def add_sent(box, mails, mine, since, until, done, after, read):
     """내가 보냈고 받은 편지함에서 답을 보지 못한 메일을 오래된 것부터 붙인다.
 
     같은 대화에 내가 다시 썼으면 나중 것만 본다. done은 다시 주지 않을 메일의 id다.
+    그 뒤에는 after부터 보낸 메일을, 답이 왔는지와 상관없이 내 글과 함께 붙인다.
+    read는 after와 같은 때에 보낸 것 가운데 이미 준 메일이다.
     """
     folder = sent_folder(box)
     if folder is None:
@@ -331,29 +359,48 @@ def add_sent(box, mails, mine, since, until, done):
     for mail in sent + others:
         for ref in mail["refs"]:
             latest[ref] = max(latest.get(ref, 0), mail["at"])
-    left, seen = MAX_SENT, set(done)
+    seen, once = set(), []
     for mail in sent:
-        to = [address for address in mail["to"] if address not in me]
-        everyone = {*to, *mail["bcc"]} - me
-        key = hashlib.sha256(mail["id"].encode()).hexdigest()
+        mail["to"] = [address for address in mail["to"] if address not in me]
+        mail["all"] = {*mail["to"], *mail["bcc"]} - me
+        if (
+            mail["id"]
+            # 같은 메일이 보낸 편지함에 두 번 들어 있을 수 있다.
+            and mail["id"] not in seen
+            and mail["to"]
+            and not mail["auto"]
+            and not any(NO_REPLY.search(address) for address in mail["all"])
+        ):
+            seen.add(mail["id"])
+            once.append(mail)
+    left = MAX_SENT
+    for mail in once:
+        key = digest(mail["id"])
         if (
             left
-            and mail["id"]
-            and key not in seen
+            and key not in done
             and since <= mail["at"] < until
-            and to
-            and len(everyone) <= PEOPLE
-            and not mail["auto"]
-            and not any(NO_REPLY.search(address) for address in everyone)
+            and len(mail["all"]) <= PEOPLE
             and mail["id"] not in latest
             and all(latest[ref] <= mail["at"] for ref in mail["refs"])
-            and (found := peek(box, mail["uid"]))
+            and (found := peek(box, mail["uid"], preview))
         ):
             text = {"title": found["title"], "excerpt": found["excerpt"]}
-            mails.append({"id": key, "to": to[0][:95], "at": mail["at"], **text})
+            to = mail["to"][0][:95]
+            mails.append({"id": key, "to": to, "at": mail["at"], **text})
             left -= 1
-            # 같은 메일이 보낸 편지함에 두 번 들어 있을 수 있다.
-            seen.add(key)
+    fresh = [
+        mail
+        for mail in once
+        if mail["at"] >= after and digest(mail["id"]) not in read
+    ]
+    for mail in fresh[:MAX_READ]:
+        if found := peek(box, mail["uid"], written):
+            first, *others = mail["to"]
+            to = first[:95] + (f" 외 {len(others)}명" if others else "")
+            thread = (mail["refs"] or [mail["id"]])[0]
+            links = {"mail": digest(mail["id"]), "thread": digest(thread)}
+            mails.append({"to": to, "at": mail["at"], **links, **found})
 
 
 def unbroken(work, *given):
@@ -475,11 +522,11 @@ def fetch(config, client=imaplib.IMAP4_SSL):
         within(box, GOODBYE, box.logout)
 
 
-def peek(box, uid):
-    """메일 앞부분의 미리보기. 그사이 지워졌으면 없다."""
+def peek(box, uid, read):
+    """메일 앞부분을 받아 read로 읽는다. 그사이 지워졌으면 없다."""
     for row in checked(box.uid("FETCH", uid, "(BODY.PEEK[]<0.16384>)")):
         if isinstance(row, tuple) and isinstance(row[1], bytes):
-            return preview(row[1][:16384])
+            return read(row[1][:16384])
 
 
 def read(box, config, started):
@@ -503,7 +550,7 @@ def read(box, config, started):
     for uid in reversed(matches[0].split()[-8:]):
         if not uid.isdigit():
             continue
-        if mail := peek(box, uid):
+        if mail := peek(box, uid, preview):
             results.append((uid, mail))
 
     def left(until):

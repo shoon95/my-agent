@@ -1,8 +1,10 @@
 import type { PageVisibility } from "@rakazo/contracts";
 import { PAGE_LIST_MAX_LIMIT, PAGE_TITLE_MAX_LENGTH } from "@rakazo/contracts";
+import { wordCard } from "@rakazo/core";
 import sharp from "sharp";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../../runtime/pi/pi-runtime-limits.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -22,7 +24,7 @@ const source = (heading: string) =>
 
 function context(
   tx: Record<string, unknown>,
-  existing?: { currentVersion: number; visibility?: PageVisibility },
+  existing?: { currentVersion: number; visibility?: PageVisibility; title?: string },
   secrets: string[] = [],
   skipApprovals = false,
 ) {
@@ -32,7 +34,7 @@ function context(
         existing
           ? {
               id: "page-1",
-              title: "Plan",
+              title: existing.title ?? "Plan",
               visibility: existing.visibility ?? "private",
               currentVersion: existing.currentVersion,
               versions: [{ source: source("Plan") }],
@@ -74,8 +76,20 @@ const request = (args: Record<string, unknown>, nextApprovedTool?: string) =>
     effectRequest?: unknown;
     nextApprovedTool: string | undefined;
     heldForApproval: boolean;
-    fleetSummary: { title: string; lines: string[] } | undefined;
+    fleetSummary: FleetCardSummary | undefined;
   };
+
+/** The card of a held save as an app words it: the question, then each line. */
+function drawn(card: ReturnType<typeof buildApprovalAskBlock>): string[] {
+  if (card.kind !== "ask") throw new Error("expected a card");
+  const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join(" ")}>`;
+  return [
+    wordCard(card.text, card.words?.text, word),
+    ...wordCard(card.detail ?? "", card.words?.detail, word).split("\n"),
+  ];
+}
+const cardOf = ({ args, fleetSummary: summary }: ReturnType<typeof request>) =>
+  drawn(buildApprovalAskBlock("effect-1", "save_page", args, [], { summary }));
 
 describe("save_page", () => {
   beforeEach(() => publishMessage.mockReset());
@@ -371,16 +385,19 @@ describe("listing pages", () => {
 describe("saving a shared page", () => {
   const edit = { find: "Hi", replace: "Hello" };
 
-  it.each(["link", "people"] as const)(
-    "holds a %s share for approval, showing what changes",
-    async (visibility) => {
+  it.each([
+    ["link", "<anyoneWithLink>"],
+    ["people", "<somePeople>"],
+  ] as const)(
+    "holds a %s share for approval, showing who can open it and what changes",
+    async (visibility, who) => {
       const held = request({ pageId: "page-1", edits: [edit], approvedVersion: 9 });
       await holdSharedPageSave(context({}, { currentVersion: 1, visibility }), held as never);
       expect(held.heldForApproval).toBe(true);
-      expect(held.fleetSummary).toEqual({
-        title: "Update shared page “Plan”?",
-        lines: ["-     <Text>Hi</Text>", "+     <Text>Hello</Text>"],
-      });
+      expect(cardOf(held)).toEqual([
+        ...["<updatePage Plan>", "-     <Text>Hi</Text>", "+     <Text>Hello</Text>"],
+        `<whoOpens>: ${who}`,
+      ]);
       // The approval pins the version the card was shown against, never one the model sent.
       expect(held.args).toMatchObject({ approvedVersion: 1, approvedVisibility: visibility });
       expect(held.effectRequest).toBe(held.args);
@@ -391,10 +408,7 @@ describe("saving a shared page", () => {
         context({}, { currentVersion: 1, visibility: "link" }),
         whole as never,
       );
-      expect(whole.fleetSummary?.lines).toEqual([
-        "-     <Text>Hi</Text>",
-        "+     <Text>Bye</Text>",
-      ]);
+      expect(cardOf(whole)[2]).toBe("+     <Text>Bye</Text>");
     },
   );
 
@@ -425,7 +439,7 @@ describe("saving a shared page", () => {
     });
     const held = request({ pageId: "page-1", edits: [{ find: '"r150"', replace: '"changed"' }] });
     expect(await holdSharedPageSave(ctx, held as never)).toBeUndefined();
-    const [removed, added] = held.fleetSummary!.lines;
+    const [, removed, added] = cardOf(held);
     expect(removed).toMatch(/^- ….*"r150".*…$/);
     expect(added).toMatch(/^\+ ….*"changed".*…$/);
     expect(removed!.length).toBeLessThan(120);
@@ -433,9 +447,17 @@ describe("saving a shared page", () => {
 
   it("shows the title as it will be saved, and skips a save the secret check would refuse", async () => {
     const shared = { currentVersion: 1, visibility: "link" as const };
-    const titled = request({ pageId: "page-1", title: "  New\nplan ", edits: [edit] });
-    await holdSharedPageSave(context({}, shared), titled as never);
-    expect(titled.fleetSummary?.lines[0]).toBe("Title: New plan");
+    const titled = request({ pageId: "page-1", title: "  New\nplan ", pin: true });
+    const named = { ...shared, title: "Plan* \u202eabc" };
+    await holdSharedPageSave(context({}, named), titled as never);
+    // A name that turns text around would turn the question around it too.
+    expect(cardOf(titled)).toEqual([
+      ...["<updatePage Plan\\* \\u{202e}abc>", "<title>: New plan", "<pinPage>"],
+      "<whoOpens>: <anyoneWithLink>",
+    ]);
+    const unpinned = request({ pageId: "page-1", pin: false, edits: [edit] });
+    await holdSharedPageSave(context({}, shared), unpinned as never);
+    expect(cardOf(unpinned).at(-2)).toBe("<unpinPage>");
 
     const secret = "FAKE_PAGE_SECRET_5521";
     const leaking = request({ pageId: "page-1", edits: [{ find: "Hi", replace: secret }] });
@@ -452,6 +474,21 @@ describe("saving a shared page", () => {
     );
     expect(refused?.error).toMatch(/smaller edits/);
     expect(held.heldForApproval).toBe(false);
+  });
+
+  it("measures only the change, and shows all of one that just fits", async () => {
+    const shared = { currentVersion: 1, visibility: "link" as const };
+    const adding = (lines: number) => {
+      const replace = `/*\n${"q\n".repeat(lines)}*/\nconst App`;
+      return request({ pageId: "page-1", edits: [{ find: "const App", replace }] });
+    };
+    // Four characters a line, and nine for the signs of a comment around them.
+    const fits = adding(997);
+    expect(await holdSharedPageSave(context({}, shared), fits as never)).toBeUndefined();
+    expect(cardOf(fits).filter((line) => line === "+ q")).toHaveLength(997);
+    expect(cardOf(fits).at(-1)).toBe("<whoOpens>: <anyoneWithLink>");
+    const refused = await holdSharedPageSave(context({}, shared), adding(998) as never);
+    expect(refused?.error).toMatch(/smaller edits/);
   });
 
   it("refuses an approved change once the page moved past the version it was shown against", async () => {
@@ -584,8 +621,9 @@ describe("saving a shared page", () => {
   ])("names only a new number and shows %s masked", async (_, text, args, asks, lines) => {
     const saved = await savedOver(text, args);
     expect(saved.asks).toBe(asks);
-    const { detail, sensitive } = saved.card as { detail: string; sensitive?: unknown[] };
-    expect(detail.split("\n").map((line) => line.replace(/^([-+]) +/, "$1 "))).toEqual(lines);
+    const { sensitive } = saved.card as { sensitive?: unknown[] };
+    const changes = drawn(saved.card!).slice(1, -1);
+    expect(changes.map((line) => line.replace(/^([-+]) +/, "$1 "))).toEqual(lines);
     // Only what the save adds is named as going out.
     expect(sensitive?.length ?? 0).toBe(asks ? 1 : 0);
     expect(JSON.stringify(saved)).not.toMatch(/3000008|hunter2x|M12345678/);
@@ -970,13 +1008,11 @@ describe("saving a page's pictures", () => {
       findMany: vi.fn(async () => [{ id: "artifact-1", name: "lobby.png\n+ Title: Fine" }]),
     };
     await holdSharedPageSave(ctx, held as never);
-    expect(held.fleetSummary?.lines).toEqual(
-      expect.arrayContaining([
-        "+ Image hotel: https://img.example.com/lobby.jpg",
-        "+ Image lobby: chat file lobby.png + Title: Fine",
-      ]),
-    );
-    expect(held.fleetSummary?.lines.join("\n")).not.toContain("unused");
+    expect(cardOf(held).slice(-3, -1)).toEqual([
+      "+ <image> hotel: https://img.example.com/lobby.jpg",
+      "+ <image> lobby: <attachment> lobby.png + Title: Fine",
+    ]);
+    expect(cardOf(held).join("\n")).not.toContain("unused");
   });
 });
 

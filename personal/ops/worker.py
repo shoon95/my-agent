@@ -282,6 +282,7 @@ def analyze(job, token, status):
             "importantMail": {"type": "integer"},
             "replyMails": {"type": "array", "items": {"type": "integer"}},
             "waitingMails": {"type": "array", "items": {"type": "integer"}},
+            "promises": {"type": "array", "items": {"type": "integer"}},
             "later": {"type": "string"},
             "minutes": {"type": "integer"},
             **{

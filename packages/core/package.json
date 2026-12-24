@@ -385,6 +385,11 @@
       "development": "./src/account/browser-signup-attribution.ts",
       "default": "./src/account/browser-signup-attribution.ts"
     },
+    "./records": {
+      "types": "./src/primitives/records.ts",
+      "development": "./src/primitives/records.ts",
+      "default": "./src/primitives/records.ts"
+    },
     "./query": {
       "types": "./src/primitives/query.ts",
       "development": "./src/primitives/query.ts",

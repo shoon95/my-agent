@@ -1,4 +1,5 @@
 import {
+  coreInput,
   privateInput,
   chiefContext,
   inbox,
@@ -11,7 +12,7 @@ import {
 } from "./continuity";
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
-import type { Calendar } from "./activity";
+import { activity, type Calendar } from "./activity";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
 import { holidaysAhead } from "./holidays";
@@ -41,7 +42,8 @@ import {
   withoutPayments,
 } from "./payments";
 import { setting, storeSetting, wake } from "./settings";
-import { sentAsk, type Unanswered } from "./unanswered";
+import type { SentRow } from "./promises";
+import { sentAsk } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
 
 const NEVER_KEPT = new Set(["password", "api_key", "resident_number"]);
@@ -306,14 +308,14 @@ export async function reviewWithMail(
     Number(setting(db, "review")) <= now && !morningWaits(db, now);
   const morning = calendar && morningDue(db, now);
   const { version } = mailbox;
-  let waiting: Unanswered[] = [];
+  let mails: SentRow[] = [];
   if (morning || (scheduled && setting(db, "proactive") !== "off")) {
     const status = mailbox.status();
     if (status.busy) return recovering;
     if (status.connected) {
       // Mailbox records its own errors. A failed refresh must not block other reminders.
       const sent = morning ? sentAsk(db, now) : undefined;
-      waiting = await mailbox.check({}, sent).catch(() => []);
+      mails = await mailbox.check({}, sent).catch(() => []);
     }
   }
   if (morning) {
@@ -323,9 +325,9 @@ export async function reviewWithMail(
     );
     // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑이나 메일 연결을 껐을 수 있다.
     now = Date.now();
-    if (version !== mailbox.version) waiting = [];
+    if (version !== mailbox.version) mails = [];
     if (morningDue(db, now))
-      startMorning(db, morning.date, entries, now, waiting);
+      startMorning(db, morning.date, entries, now, mails);
   }
   const briefed = !!morning || finishMorning(db, now);
   // 브리핑에 실을 할 일을 먼저 말하지 않도록 정기 확인은 브리핑이 나간 뒤에 한다. 정해 둔 알림은 제때 보낸다.
@@ -427,6 +429,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       "SELECT max(at) newest, sum(at>?) unread FROM inputs WHERE kind!='memory'",
       Number(setting(db, "read")),
     );
+    const core = coreInput(activity(db));
     const combined = privateInput(db, unread ?? 0);
     const previous = db
       .all(
@@ -438,8 +441,8 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
     db.write("DELETE FROM briefings WHERE at<?", now - 90 * day);
     if (
       !review.length &&
-      !combined.work.length &&
-      !combined.conversations.length &&
+      !core.work.length &&
+      !core.conversations.length &&
       !combined.updates.length &&
       !combined.saved.length &&
       !tasks.length &&

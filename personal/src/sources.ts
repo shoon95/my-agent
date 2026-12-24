@@ -10,12 +10,13 @@ import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { setTimeout as pause } from "node:timers/promises";
 import type { Store } from "./store";
-import { clean, Problem } from "./domain";
+import { clean, Problem, restricted } from "./domain";
 import { remember, invalidateContext } from "./continuity";
 import { forgetPayments, paidAsk, takePaid } from "./payments";
 import { endOutage, outageRule, outageTold, reportOutage } from "./notices";
 import { setting, wake } from "./settings";
-import { settleSent, type SentAsk, type Unanswered } from "./unanswered";
+import type { SentRow } from "./promises";
+import { settleSent, type SentAsk } from "./unanswered";
 
 type Credentials = { mail: string; password: string };
 // 앱 비밀번호를 누가 갖고 있는지. 폰 보관이면 서버에는 주소만 있다.
@@ -35,15 +36,13 @@ type Listed = { uid: string; validity: string; at: number; files: MailFile[] };
 type Preview = { sender: string; title: string; excerpt: string };
 // 받은 메일 뒤에, 물었을 때만 보낸 메일이 붙는다.
 type Received = Preview & Partial<Listed>;
-type Row = Received | Unanswered;
-const isSent = (row: Row): row is Unanswered => "to" in row;
+type Row = Received | SentRow;
+const isSent = (row: Row): row is SentRow => "to" in row;
 type Opened =
   | { problem: string }
   | { text: string; cut: boolean }
   | { image: string }
   | { data: string };
-export const restricted =
-  /(?:인증|일회용|비밀.?번호|결제|승인번호|송금|은행|이체|잔액|출금|입금|체크카드|신용|카드사|금융|증권|대출|보험|비밀번호|보안.?코드|otp|passcode|password|verif(?:y|ication)|one.time|security code|bank|payment|credit card|debit card|transaction|\d{4,8}\s*(?:입니다|번\b)|(?:\d[- ]?){8,})/i;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export function deviceInput(db: Store, b: Record<string, unknown>) {
   if (!["notification", "contact", "calendar", "sms"].includes(String(b.kind)))
@@ -105,7 +104,7 @@ async function queryMailbox(
   query: string,
   sent?: SentAsk,
 ): Promise<Row[]> {
-  const rows = await runInbox(file, { ...c, query, sent }, 150000);
+  const rows = await runInbox(file, { ...c, query, sent }, 300000);
   if (!Array.isArray(rows)) throw new Problem("메일 목록을 읽지 못했어요.");
   return rows;
 }
@@ -322,6 +321,7 @@ export class Mailbox {
     rmSync(this.keyFile, { force: true });
     this.db.write("delete from mail_notices");
     this.db.write("delete from inputs where kind='mail'");
+    this.db.write("delete from promises where room is null");
     this.db.write(
       "delete from settings where k in ('mailChecked','mailError','mailPhone','mailMissed') or k like 'mailOmit/%'",
     );
@@ -347,11 +347,11 @@ export class Mailbox {
       }
     }
   }
-  // sent를 주면 같은 연결에서 보낸 편지함도 살펴, 답을 보지 못한 메일을 돌려준다.
+  // sent를 주면 같은 연결에서 보낸 편지함도 살펴, 답을 보지 못한 메일과 약속을 찾을 메일을 돌려준다.
   async check(
     b: Record<string, unknown> = {},
     sent?: SentAsk,
-  ): Promise<Unanswered[]> {
+  ): Promise<SentRow[]> {
     if (!this.account.trim())
       throw new Problem("소유자 연결이 끝난 뒤 메일을 연결해 주세요.");
     if (this.busy) throw new Problem("메일을 확인 중이에요.");
@@ -387,7 +387,7 @@ export class Mailbox {
       takePaid(this.db, found, Date.now());
       const isReceived = (row: Row): row is Received => !isSent(row);
       const rows = found.filter(isReceived).slice(0, 8);
-      const unanswered = found.filter(isSent);
+      const mine = found.filter(isSent);
       if (attach && b.keep === "phone")
         this.db.write("insert into settings values('mailPhone',?)", c.mail);
       else if (attach) this.save(c);
@@ -432,11 +432,14 @@ export class Mailbox {
         );
         endOutage(this.db, "mail");
         if (change) wake(this.db);
-        const hidden = unanswered.filter((mail) =>
-          restricted.test([mail.to, mail.title, mail.excerpt].join(" ")),
-        );
+        // 약속은 문장마다 거른다. 모델에 보내는 것이 메일이 아니라 문장이다.
+        const hidden = mine
+          .filter((mail) => "excerpt" in mail)
+          .filter((mail) =>
+            restricted.test([mail.to, mail.title, mail.excerpt].join(" ")),
+          );
         settleSent(this.db, hidden, now);
-        return unanswered.filter((mail) => !hidden.includes(mail));
+        return mine.filter((mail) => !hidden.some((x) => x === mail));
       });
     } catch (e) {
       const error =

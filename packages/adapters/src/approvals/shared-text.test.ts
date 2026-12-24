@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   containsOutsideText,
   expandSkillReferencesInPrompt,
@@ -90,16 +89,17 @@ describe("text shared from another app", () => {
     expect(note.match(/<\/shared_text>/gi)).toHaveLength(1);
     expect(containsOutsideText(note)).toBe(true);
     expect(containsOutsideText(SHARED)).toBe(false);
-    // The personal assistant is its own package and finds the note by its first sentence and fence.
-    const url = new URL("../../../../personal/src/activity.ts", import.meta.url);
-    const personal = readFileSync(url, "utf8");
-    const first = note.slice(0, note.indexOf(".") + 1);
-    expect(personal).toContain(`split_part(k.prompt,'${first}',1) else k.prompt end`);
-    expect(personal).toContain("when strpos(k.prompt,E'\\\\n<shared_text>\\\\n')>0 then");
-    expect(personal).toContain("when block->>'shared'='true' then '공유한 글: '");
-    expect(personal).toContain(
-      "nullif(btrim(${own},E' \\\\n'),''),'공유한 글: '||nullif(${shared},'')",
-    );
+  });
+
+  // The personal assistant is its own package and finds the note by its first sentence and fence.
+  it("is named as shared by the personal assistant, which keeps the person's own words", async () => {
+    const url = new URL("../../../../personal/src/core-text.ts", import.meta.url);
+    const { openCells } = await import(url.href);
+    const show = await openCells("", "", "", [], 0);
+    const title = (value: string) => show({ table: "tasks", value });
+    expect(title(sharedTextNote(SHARED))).toBe(`공유한 글: ${SHARED}`);
+    expect(title(`Summarize this\n\n${sharedTextNote(SHARED)}`)).toBe("Summarize this");
+    expect(title(SHARED)).toBe(SHARED);
   });
 
   it("is never a Stop, even under a line that says stop", () => {

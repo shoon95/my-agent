@@ -1,10 +1,13 @@
-import { cardRows, wordCard } from "@rakazo/core";
+import { cardRows, findSensitiveArgs, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "./approval-ask.js";
 
 /** The card with each phrase in angle brackets, as an app would word it. */
 function drawn(tool: string, args: Record<string, unknown>, secrets: string[] = [], why = "") {
-  const block = buildApprovalAskBlock("effect", tool, args, secrets, { reviewReason: why });
+  const sensitive = findSensitiveArgs(args);
+  const block = buildApprovalAskBlock("effect", tool, args, secrets, {
+    ...{ reviewReason: why, sensitive },
+  });
   if (block.kind !== "ask") throw new Error("expected a card");
   const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join(" ")}>`;
   return [
@@ -110,6 +113,68 @@ describe("the card of a built-in tool", () => {
     ["skill_delete", {}, ["<allow Skill delete>", "<forGood>", "<kind>: <skill>"]],
   ])("words what %s asks and names its values", (tool, args, card) => {
     expect(drawn(tool, args)).toEqual(card);
+  });
+
+  it("names each step on the person's screen in order, with what it does and where", () => {
+    const actions = [
+      { kind: "click", element: 0 },
+      { kind: "click", x: 120, y: 0 },
+      { kind: "type", text: 'Say "late" [3]\n', element: 5 },
+      { kind: "type", text: "key hush-1 \u202eabc" },
+      { kind: "set", element: 7, value: "" },
+      { kind: "key", key: "l", modifiers: ["cmd", "shift"] },
+      { kind: "key", key: "return", element: 5 },
+      // Only a click or a scroll goes to a point, and a menu or a wait goes nowhere.
+      { kind: "key", key: "tab", x: 120, y: 50 },
+      { kind: "menu", path: ["Edit"], element: 9 },
+      { kind: "scroll", direction: "down", element: 2 },
+      { kind: "scroll", direction: "left", x: 3, y: 4 },
+      { kind: "menu", path: ["File", "New Tab"] },
+      { kind: "wait", ms: 500 },
+    ];
+    expect(drawn("user_computer_act", { app: "Safari", actions }, ["hush-1"])).toEqual([
+      ...["<useApp Safari>", "<click>: [0]", "<click>: 120,0"],
+      // Quoted, since a line break at the end can send what is typed.
+      ...['<typeText> [5]: "Say \\"late\\" [3]\\n"', '<typeText>: "key [redacted] \\u{202e}abc"'],
+      ...['<change> [7]: ""', "<pressKey>: cmd+shift+l", "<pressKey> [5]: return"],
+      ...["<pressKey>: tab", "<menuBar>: Edit"],
+      ...["<scroll> [2]: ↓", "<scroll> 3,4: ←", "<menuBar>: File > New Tab"],
+      "<wait>: <seconds 0.5>",
+    ]);
+  });
+
+  it("drops what a step does not take even where a hidden value names what it does", () => {
+    const actions = [
+      { kind: "type", text: "비밀번호: shift" },
+      { kind: "type", text: "비밀번호: menu" },
+      { kind: "key", key: "tab", modifiers: ["shift"], x: 1, y: 2 },
+      { kind: "menu", path: ["Edit"], element: 9 },
+    ];
+    const [title, , , key, menu] = drawn("user_computer_act", { app: "menu", actions });
+    expect(title).toMatch(/^<useApp (?!menu)/);
+    expect(key).toMatch(/^<pressKey>: (?!shift).+\+tab$/);
+    expect(menu).toBe("<menuBar>: Edit");
+  });
+
+  it("still shows the end of steps that filled a card before they had names", () => {
+    const wait = { kind: "wait", ms: 5 };
+    // A wait took 9 characters with its line break: 23 of them leave this much of 4,000.
+    const text = `${"x".repeat(4_000 - 23 * 9 - "type ''n".length - 1)}\n`;
+    const actions = [...Array(23).fill(wait), { kind: "type", text }];
+    expect(drawn("user_computer_act", { app: "Notes", actions }).at(-1)).toBe(
+      `<typeText>: ${JSON.stringify(text)}`,
+    );
+  });
+
+  it("still shows the step after a text too long for the card", () => {
+    const send = { kind: "key", key: "return", modifiers: ["cmd"] };
+    const actions = [{ kind: "type", text: "x".repeat(5_000) }, send];
+    const [, typed, ...rest] = drawn("user_computer_act", { app: "Mail", actions });
+    expect(typed).toMatch(/^<typeText>: "x+… \(\+\d+\)$/);
+    expect(rest).toEqual(["<pressKey>: cmd+return", "…"]);
+    // A watch, with no room for the steps, answers no card of code.
+    const block = buildApprovalAskBlock("id", "user_computer_act", { app: "Mail", actions }, []);
+    expect(block).toMatchObject({ detailFormat: "code" });
   });
 
   it("warns first that a deletion is for good, whatever a review says or a long name cuts", () => {

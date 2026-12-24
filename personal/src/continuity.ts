@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
 import { clean, Problem } from "./domain";
-import { activity } from "./activity";
+import { type Activity, activity } from "./activity";
 
 export const continuitySchema = [
   "CREATE TABLE IF NOT EXISTS media_notes(job TEXT REFERENCES jobs(id) ON DELETE CASCADE, part INTEGER, note TEXT NOT NULL, PRIMARY KEY(job, part))",
@@ -19,6 +19,14 @@ export function pruneTransient(db: Store, now: number) {
   db.write("DELETE FROM inputs WHERE kind!='memory' AND at<=?", now - 3 * day);
   db.write(
     "DELETE FROM settings WHERE (k LIKE 'mailOmit/%' OR k LIKE 'sentDone/%') AND CAST(v AS INTEGER)<?",
+    now - 30 * day,
+  );
+  db.write(
+    "UPDATE settings SET v=json_set(v,'$.ids',json('[]')) WHERE k='sentRead' AND json_extract(v,'$.at')<?",
+    now - 30 * day,
+  );
+  db.write(
+    "DELETE FROM promises WHERE max(at,coalesce(told,0),coalesce(unixepoch(nullif(due,''))*1000,0))<?",
     now - 30 * day,
   );
   db.write(
@@ -85,15 +93,51 @@ export function recoverFailed(db: Store, now: number) {
   }
   return false;
 }
-/** unread는 비서가 아직 읽지 않은 소식 수다. 그만큼은 빠뜨리지 않고 준다. */
-export function privateInput(db: Store, unread = 0) {
-  const core = activity(db);
+/** 본체의 글. 본체가 암호화해 둔 것일 수 있어 작업에 저장하지 않고, 넘길 때 넣는다. */
+export function coreInput(core: Partial<Activity> | null) {
+  const { messages = [], runs = [], memory = [] } = core ?? {};
   return {
-    conversations: core.messages,
-    botMemory: core.memory,
-    work: core.runs
+    conversations: messages,
+    botMemory: memory,
+    work: runs
       .filter((r) => r.status !== "completed" || r.kind !== "user")
       .slice(0, 12),
+  };
+}
+type Claimed = NonNullable<ReturnType<Store["claim"]>>;
+/**
+ * 가져간 작업에 본체의 글을 넣는다. 본체에서 방금 지운 글을 넘기지 않게 그때 다시 읽고, 읽지 못하면 글 없이 넘긴다.
+ * 읽는 사이에 취소됐으면 null이고, 읽는 사이에 지운 메일이나 기억도 넘기지 않는다.
+ */
+export async function withCore(
+  db: Store,
+  job: Claimed,
+  read: () => Promise<Partial<Activity> | null>,
+): Promise<Claimed | null> {
+  const { id, kind, lease, room } = job;
+  const chat = kind === "chat" && room === "home";
+  const input =
+    kind === "brief" || kind === "prepare" ? JSON.parse(job.request) : null;
+  // 메일만 보는 확인과 아침 브리핑은 본체의 글을 쓰지 않는다.
+  if (!chat && (!input || ["mail", "morning"].includes(input.reason)))
+    return job;
+  const core = coreInput(await read().catch(() => null));
+  if (!db.one("SELECT 1 FROM jobs WHERE id=? AND lease=?", id, lease))
+    return null;
+  if (chat) {
+    const context = db.chatContext(room);
+    Object.assign(context.assistant, core);
+    // 그사이 다른 답이 붙었으면 마지막 말이 이 질문이 아니라서, 앞선 대화는 가져갈 때의 것을 쓴다.
+    context.recent = job.context.recent;
+    return { ...job, context };
+  }
+  if (kind === "prepare") input.context = { ...input.context, ...core };
+  else Object.assign(input, core);
+  return { ...job, request: JSON.stringify(input) };
+}
+/** unread는 비서가 아직 읽지 않은 소식 수다. 그만큼은 빠뜨리지 않고 준다. */
+export function privateInput(db: Store, unread = 0) {
+  return {
     saved: db.all(
       "SELECT kind,label,body FROM inputs WHERE kind='memory' ORDER BY at DESC LIMIT 16",
     ),
@@ -117,6 +161,7 @@ export function privateInput(db: Store, unread = 0) {
     ),
   };
 }
+/** 본체의 글을 뺀 자료. 본체의 글은 쓰는 쪽이 방금 읽은 것으로 넣는다. */
 export function chiefContext(db: Store) {
   const open = db.all(
     "SELECT title,progress FROM plans WHERE progress<100 ORDER BY created DESC LIMIT 10",

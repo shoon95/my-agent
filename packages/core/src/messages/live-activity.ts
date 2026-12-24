@@ -1,4 +1,24 @@
 import type { MessageBlock } from "@rakazo/contracts";
+import { ToolActivityStep } from "@rakazo/contracts";
+
+/** The block of a live status line. A step it cannot use leaves the line as it was written. */
+export function activityBlock(text: string, payload: Record<string, unknown>): MessageBlock {
+  const { quotaRetryAt } = payload;
+  const step = ToolActivityStep.safeParse(payload.step).data;
+  return {
+    kind: "progress",
+    text,
+    activity: true,
+    ...(step ? { step } : {}),
+    ...(payload.modelRetry === true ? { modelRetry: true as const } : {}),
+    ...(typeof quotaRetryAt === "number" &&
+    Number.isSafeInteger(quotaRetryAt) &&
+    quotaRetryAt > 0 &&
+    quotaRetryAt <= 8_640_000_000_000_000
+      ? { quotaRetryAt }
+      : {}),
+  };
+}
 
 /** Remove the quota wait overlay without changing the unfinished reply. */
 export function clearQuotaWaitActivity(blocks: MessageBlock[]): MessageBlock[] {

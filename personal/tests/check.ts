@@ -1,8 +1,10 @@
 import "./core-helpers.test";
+import "./core-text.test";
 import "./frequency.test";
 import { signals } from "./morning.test";
 import "./mail-browser.test";
 import "./naver-connect.test";
+import "./promises.test";
 import "./signed-out.test";
 import "./payments.test";
 import test, { type TestContext } from "node:test";
@@ -14,7 +16,7 @@ import {
 } from "../src/meeting-offers";
 import { Store } from "../src/store";
 import { checkCaptions, captionWindow } from "../src/live-meeting";
-import { Attendee } from "../src/attendee";
+import { Attendee, requestInChat } from "../src/attendee";
 test("only fresh captions, private suggestion, one approval, no public route", async () => {
   const now = Date.now(),
     db = new Store(":memory:");
@@ -66,7 +68,6 @@ import {
   review,
   nextReview,
 } from "../src/domain";
-import { requestInChat } from "../src/attendee";
 const link = "https://meet.google.com/abc-defg-hij";
 test("a recording in progress still allows chat drafts, without claiming another recording", () => {
   const db = new Store(":memory:");
@@ -1168,7 +1169,7 @@ test("private signals are bounded, deduplicated and distinct from permanent pref
   );
   planAction(a, { action: "forget", id: dashboard(a).inputs[0].id });
   assert.deepEqual(chiefContext(a).saved, []);
-  assert.equal(await readCore(".", "invalid"), null);
+  assert.equal(await readCore(".", ".", "invalid"), null);
 });
 
 test("a core run is looked up by its cuid, and nothing else reaches the query", async (t) => {
@@ -1187,16 +1188,11 @@ test("a core run is looked up by its cuid, and nothing else reaches the query", 
   );
   process.env.PATH = dir + ":" + PATH;
   const account = "00000000-0000-4000-8000-000000000001";
-  const read = (run: string) => readCore(dir + "/personal", account, run);
+  const read = (run: string) => readCore(dir + "/personal", ".", account, run);
   assert.ok(await read("cmxygldzk000f58amda8vconr"));
   assert.match(
     readFileSync(dir + "/query", "utf8"),
     /r\.id='cmxygldzk000f58amda8vconr'/,
-  );
-  // Both a message and a run's title say when text was shared from another app.
-  assert.equal(
-    readFileSync(dir + "/query", "utf8").split("'공유한 글: '").length,
-    3,
   );
   for (const run of ["", "short", "cmxygldzk000f58amda8v' or '1'='1"])
     assert.equal(await read(run), null);

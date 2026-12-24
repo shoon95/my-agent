@@ -1,7 +1,8 @@
 import type { BuiltinToolName } from "@rakazo/contracts";
 import { isBuiltinToolName } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import { CARD_PHRASES, say } from "@rakazo/core";
+import { CARD_PHRASES, joinWords, say } from "@rakazo/core";
+import { hostScreenAction } from "../computers/screens/host-screen.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
 
@@ -79,4 +80,52 @@ export function deletion(
     warning: say("forGood"),
     row: { ...valueRow(say("kind"), CARD_PHRASES[kind]), phrase: say(kind) },
   };
+}
+
+type Step = Record<string, unknown>;
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+/** Spaces and line breaks at the ends of what is typed show only in quotes. */
+const quoted = (text: unknown) => JSON.stringify(String(text ?? ""));
+const ARROWS: Record<string, string> = { up: "↑", down: "↓", left: "←", right: "→" };
+
+/** What each kind of step on the person's screen does, and what it types, presses or picks. */
+const SCREEN_STEPS = new Map<unknown, (step: Step) => [CardPhrase, (string | WordedText)?]>([
+  ["click", () => ["click"]],
+  ["type", ({ text }) => ["typeText", quoted(text)]],
+  ["set", ({ value }) => ["change", quoted(value)]],
+  ["key", ({ modifiers, key }) => ["pressKey", [...list(modifiers), key].join("+")]],
+  ["scroll", ({ direction }) => ["scroll", ARROWS[String(direction)] ?? ""]],
+  ["menu", ({ path }) => ["menuBar", list(path).join(" > ")]],
+  ["wait", ({ ms }) => ["wait", say("seconds", String(Number(ms ?? 0) / 1_000))]],
+]);
+
+/** The call as it runs, with its texts hidden. What a step does is never hidden. */
+export function hiddenArgs(
+  toolName: string,
+  args: Record<string, unknown>,
+  hide: <T>(node: T) => T,
+): Record<string, unknown> {
+  const { actions } = args;
+  if (toolName !== "user_computer_act" || !Array.isArray(actions)) return hide(args);
+  const steps = actions.map((value) => {
+    const { data } = hostScreenAction.safeParse(value);
+    return data ? { ...hide(data), kind: data.kind } : hide(value);
+  });
+  return { ...hide(args), actions: steps };
+}
+
+/** A step under the name of what it does and where: `Type text [5]`. A click has only a place. */
+export function screenStep(value: unknown, redact: (text: string) => string): ValueRow {
+  // What runs drops values its kind does not take, so the card leaves them out too.
+  const { data = value } = hostScreenAction.safeParse(value);
+  const step = (data && typeof data === "object" ? data : {}) as Step;
+  const { kind, element, x, y } = step;
+  const at = element !== undefined ? `[${element}]` : x !== undefined ? `${x},${y}` : "";
+  const [phrase, does] = SCREEN_STEPS.get(kind)?.(step) ?? [];
+  const name = phrase ? say(phrase) : String(kind);
+  if (does === undefined) return valueRow(name, redact(at));
+  const named = at ? joinWords([name, ` ${redact(at)}`]) : name;
+  return typeof does === "string"
+    ? valueRow(named, redact(does))
+    : { ...valueRow(named, does.text), phrase: does };
 }

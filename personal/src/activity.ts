@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import type { QuietHours } from "@rakazo/contracts";
 import type { Store } from "./store";
+import { type Cell, openCells, runInCore } from "./core-text";
 import { wake } from "./settings";
 
 const execute = promisify(execFile);
@@ -24,7 +25,8 @@ export type Activity = {
     bot: string;
     status: string;
     at: number;
-    title: string;
+    /** 본체가 글을 풀지 못했으면 null이다. */
+    title: string | null;
     thread: string;
     botId: string;
     groupId: string | null;
@@ -49,9 +51,11 @@ export function activity(db: Store, now = Date.now()) {
 }
 export function acceptActivity(
   db: Store,
-  snapshot: Activity,
+  core: Partial<Activity> | null,
   now = Date.now(),
 ) {
+  const { messages = [], runs = [], memory = [] } = core ?? {};
+  const snapshot = { messages, runs, memory };
   const before = cache.get(db)?.snapshot;
   cache.set(db, { snapshot, at: now });
   const changed = JSON.stringify(before) !== JSON.stringify(snapshot);
@@ -64,14 +68,25 @@ export function acceptActivity(
  */
 export async function readCore(
   root: string,
+  code: string,
   account: string,
   run: string,
 ): Promise<Core | null>;
 export async function readCore(
   root: string,
+  code: string,
   account: string,
+  run?: undefined,
+  timeout?: number,
 ): Promise<(Partial<Core> & Quiet) | null>;
-export async function readCore(root: string, account: string, run?: string) {
+export async function readCore(
+  root: string,
+  code: string,
+  account: string,
+  run?: string,
+  // 본체는 실행의 자료를 4.5초까지 기다린다(personal-context.ts). 늦으면 새 글만 빼고 답한다.
+  timeout = run === undefined ? 20000 : 2500,
+) {
   if (!uuid.test(account) || (run !== undefined && !runId.test(run)))
     return null;
   const cwd = join(root, "..", "rakazo-core");
@@ -91,10 +106,15 @@ export async function readCore(root: string, account: string, run?: string) {
  and (m.role='owner' or c.access='space' or c."userId"=u.id or exists(select 1 from bot_members v where v."botId"=c.id and v."userId"=u.id)))), case when b.name='Chief' then b.id end)
  and t."groupId" is null and t."externalConversationId" is null and t."memberBotId" is null and t."sideChatOfMessageId" is null
  and t."userId"=u.id and (t."memberUserId" is null or t."memberUserId"=u.id) and r."delegatedFromRunId" is null)`;
-  // Text shared from another app is someone else's: say so to the person and the planner. A run's
-  // prompt holds it under the core's note (packages/contracts/src/threads/shared-text.prompt.ts).
-  const own = `case when strpos(k.prompt,E'\\n<shared_text>\\n')>0 then split_part(k.prompt,'The user shared the text below from another app.',1) else k.prompt end`;
-  const shared = `split_part(split_part(k.prompt,E'<shared_text>\\n',2),E'\\n</shared_text>',1)`;
+  // Text is stored encrypted or, in an older row, plain. A cut ciphertext does not open.
+  const cell = (
+    table: Cell["table"],
+    row: string,
+    owner: string,
+    value: string,
+  ) =>
+    `json_build_object('table','${table}','rowId',${row}.id,'owner',${row}."${owner}",'space',${row}."spaceId",'value',left(${value},500000)) cell`;
+  const block = `coalesce(block->>'$sealed',json_build_object('text',left(block->>'text',800),'shared',coalesce(block->>'shared'='true',false))::text)`;
   const quiet = `'quiet',(select row_to_json(quiet) from quiet),'timezone',(select to_jsonb(u)->>'timezone' from "user" u where u.id='${account}')`;
   const otherwise =
     run === undefined ? `json_build_object(${quiet})` : "'null'::json";
@@ -114,24 +134,25 @@ export async function readCore(root: string, account: string, run?: string) {
  where h."threadId"=t.id and h.trigger='helper' and o."helperBotId" is null and o."sideChatOfMessageId" is null and o."externalConversationId" is null))
  and b."archivedAt" is null and g."archivedAt" is null and t."sideChatOfMessageId" is null
  ), recent as (
- select left(coalesce(b.name,a.name,''),60) as bot,left(coalesce(a.grp,''),60) room, m.role,
- left(case when block->>'shared'='true' then '공유한 글: ' else '' end||(block->>'text'),800) as text, floor(extract(epoch from m."createdAt")*1000) as at,
+ -- 암호문은 길어서 고른 글만 옮긴다.
+ select bot,room,role,at,routine,${cell("messages", "m", "threadId", block)} from (
+ select left(coalesce(b.name,a.name,''),60) as bot,left(coalesce(a.grp,''),60) room, m.role, m.id,m."threadId",a."spaceId",block, floor(extract(epoch from m."createdAt")*1000) as at,
  coalesce(r.trigger='routine',false) routine
  from allowed a join messages m on m."threadId"=a.id left join bots b on b.id=m."botId" left join runs r on r.id=m."runId"
  cross join lateral jsonb_array_elements(m.blocks::jsonb) block
  where m."createdAt">now()-interval '7 days' and block->>'kind'='text' and m.role in ('user','bot')
  and (r.status is null or r.status!='cancelled')
  and (m."authorUserId" is null or m."authorUserId"=a.uid)
- order by m."createdAt" desc,m.seq desc limit 32
+ order by m."createdAt" desc,m.seq desc limit 32) m
  ), work as (
  select r.id,r."botId",a."groupId",r."spaceId",r."threadId" thread,left(coalesce(b.name,a.name,''),60) bot,r.status, r.trigger kind,
- floor(extract(epoch from r."updatedAt")*1000) as at, left(coalesce(nullif(btrim(${own},E' \\n'),''),'공유한 글: '||nullif(${shared},''),''),300) title
+ floor(extract(epoch from r."updatedAt")*1000) as at, ${cell("tasks", "k", "threadId", "k.prompt")}
  from runs r join allowed a on r."threadId"=a.id join bots b on b.id=r."botId" left join tasks k on k.id=r."taskId"
  where r."userId"=a.uid and r.status not in ('cancelled','queued','leased','running')
  and (r."updatedAt">now()-interval '7 days' or r.status in ('waiting_input','waiting_takeover'))
  order by (r.status in ('waiting_input','waiting_takeover')) desc,r."updatedAt" desc limit 18
  ), memories as (
- select left(content,900) content from memory_documents d join private p on p.id=d."spaceId"
+ select ${cell("memory_documents", "d", "userId", "d.content")} from memory_documents d join private p on p.id=d."spaceId"
  where d."userId"=p.uid and d.scope in ('user','bot') order by d."updatedAt" desc limit 6
  ), broken as (
  select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
@@ -163,9 +184,23 @@ export async function readCore(root: string, account: string, run?: string) {
       "-c",
       sql,
     ],
-    { cwd, timeout: 6000, maxBuffer: 600000 },
+    { cwd, timeout: 6000, maxBuffer: 30000000 },
   );
-  return JSON.parse(stdout.trim());
+  const core = JSON.parse(stdout.trim());
+  if (!core) return null;
+  type Row = { cell: Cell };
+  const { messages = [], runs = [], memory = [] }: Record<string, Row[]> = core;
+  const cells = [...messages, ...runs, ...memory].map((row) => row.cell);
+  const text = await openCells(cwd, code, account, cells, timeout);
+  if (!core.messages) return core;
+  const show = (rows: Row[], field: string): Record<string, unknown>[] =>
+    rows.map(({ cell, ...row }) => ({ ...row, [field]: text(cell) }));
+  return {
+    ...core,
+    messages: show(messages, "text").filter((m) => m.text !== null),
+    runs: show(runs, "title"),
+    memory: show(memory, "content").filter((m) => m.content !== null),
+  };
 }
 
 /** 본체 달력의 일정이나 회의. at은 시작한 때, end는 정해 뒀으면 끝나는 때다. */
@@ -197,15 +232,11 @@ export function readCalendar(
     if (!uuid.test(account) || !existsSync(join(cwd, "compose.yaml")))
       return [];
     try {
-      const { stdout } = await execute(
-        "docker",
-        [
-          ...["compose", "exec", "-T", "api", "node", "--no-warnings"],
-          ...["--experimental-transform-types", "--input-type=module", "-e"],
-          readFileSync(join(code, "ops/today-calendar.mjs"), "utf8"),
-          ...[account, String(from), String(to)],
-        ],
-        { cwd, timeout: 30000, maxBuffer: 200000 },
+      const { stdout } = await runInCore(
+        cwd,
+        join(code, "ops/today-calendar.mjs"),
+        [account, String(from), String(to)],
+        { timeout: 30000, maxBuffer: 200000 },
       );
       const entries: CalendarEntry[] = JSON.parse(stdout);
       if (!entries.every(isEntry)) throw new Error("unexpected calendar");

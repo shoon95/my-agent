@@ -31,6 +31,7 @@ import { moveFrequency } from "./frequency";
 import { acceptActivity, readCalendar, readCore } from "./activity";
 import {
   chiefContext,
+  withCore,
   deferWork,
   closeWork,
   inbox,
@@ -1012,18 +1013,10 @@ function workspace(data: string, account: string, primary: boolean) {
       return;
     refreshing = true;
     try {
-      const core = await readCore(root, account);
+      const core = await readCore(root, code, account);
       settleQuiet(db, core);
       const settled = settleApps(db, core?.broken);
-      if (
-        acceptActivity(db, {
-          messages: core?.messages ?? [],
-          runs: core?.runs ?? [],
-          memory: core?.memory ?? [],
-        }) ||
-        settled
-      )
-        emit();
+      if (acceptActivity(db, core) || settled) emit();
     } catch {
       console.warn("private activity sync unavailable");
     } finally {
@@ -1233,7 +1226,10 @@ async function dispatch(req: IncomingMessage, res: ServerResponse) {
       );
       if (claimed) {
         cursor = (cursor + i + 1) % spaces.length;
-        return space.internal(req, res, b, claimed);
+        const { db, account } = space;
+        const read = () => readCore(root, code, account, undefined, 2500);
+        const job = await withCore(db, claimed, read);
+        return job ? space.internal(req, res, b, job) : respond(res, {});
       }
     }
     return respond(res, {});
@@ -1305,7 +1301,7 @@ if (accountId.test(owner)) {
         return respond(res, {}, 403);
       const space = spaces.find((s) => s.account === request.account);
       if (!space || !inbox(space.db).linkChief) return respond(res, {}, 403);
-      const allowed = await readCore(root, space.account, request.run);
+      const allowed = await readCore(root, code, space.account, request.run);
       if (!allowed || !inbox(space.db).linkChief) return respond(res, {}, 403);
       if (req.url === "/file") return await handMailFile(res, space, request);
       if (req.url === "/frequency") {

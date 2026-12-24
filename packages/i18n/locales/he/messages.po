@@ -2521,6 +2521,7 @@ msgstr "כל מי שרואה את מסך הבית שלכם יכול לראות �
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "כל מי שיש לו את הקישור"
 
@@ -3415,6 +3416,10 @@ msgstr "גלישה דרך המחשב הזה"
 msgid "Browser routing"
 msgstr "ניתוב דפדפן"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "גולש באינטרנט"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "גלישה דרך הענן"
@@ -3871,6 +3876,7 @@ msgid "Cc:"
 msgstr "עותק:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "שינוי"
 
@@ -4373,6 +4379,10 @@ msgstr "ניקוי החיפוש"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "מנקה…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "לחיצה"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11415,6 +11425,7 @@ msgid "Mentions: {mentions}"
 msgstr "מזכיר: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "שורת התפריטים"
 
@@ -13822,6 +13833,7 @@ msgstr "הצמדת הודעה"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "הצמדה לסרגל הצד"
 
@@ -13965,6 +13977,10 @@ msgstr "סוקר PR"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "העדפות"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "הקשה על מקש"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15571,6 +15587,10 @@ msgstr "פועל"
 msgid "Running {routine}…"
 msgstr "מריץ את {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "מריץ פקודה"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "מריץ…"
@@ -15942,6 +15962,10 @@ msgstr "המסך אינו מחובר"
 msgid "Screen Recording"
 msgstr "הקלטת מסך"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "גלילה"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -16056,6 +16080,10 @@ msgstr "חיפוש בכספת"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "חיפוש: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "מחפש באינטרנט"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx
@@ -17314,6 +17342,7 @@ msgstr "סגנון דיבור"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "אנשים מסוימים"
@@ -19166,6 +19195,10 @@ msgstr "יש להקליד {name} לאישור"
 msgid "Type a request"
 msgstr "הקלדת בקשה"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "הקלדת טקסט"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19257,6 +19290,7 @@ msgstr "ביטול הצמדה"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "ביטול הצמדה לסרגל הצד"
 
@@ -19409,6 +19443,11 @@ msgstr "נדרש עדכון"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "עדכון השרת"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "לעדכן את הדף המשותף ”{0}“?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19926,6 +19965,10 @@ msgstr "תם הזמן לבקשת הקול."
 msgid "Voice settings changed. Try again."
 msgstr "הגדרות הקול השתנו. יש לנסות שוב."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "המתנה"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20213,6 +20256,7 @@ msgid "Which LLMs your bots use."
 msgstr "באילו מודלי LLM הבוטים שלך משתמשים."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "מי יכול לפתוח את הדף הזה"
 
