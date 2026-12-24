@@ -1,16 +1,20 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { Directions } from "@rakazo/contracts";
-import { flatProductText } from "@rakazo/core";
+import { findSensitiveText, flatProductText } from "@rakazo/core";
 import { z } from "zod";
 
 export const SHOW_DIRECTIONS = "show_directions";
 
-/** 단추에 보이는 이름이 곧 지도에 넘기는 이름이다. 주소처럼 생긴 값은 받지 않는다. */
+/**
+ * 단추에 보이는 이름이 곧 지도에 넘기는 이름이다. 주소처럼 생긴 값은 받지 않는다. 카드 번호나 비밀번호는
+ * 장소일 수 없어 묻지 않고 거절한다. 다듬은 뒤에 봐야 탭이나 안 보이는 글자로 나눈 것도 찾는다.
+ */
 const place = z
   .string()
   .max(100)
   .transform((value) => flatProductText(value) ?? "")
-  .refine((name) => /[\p{L}\p{N}]/u.test(name) && !/:\/\/|^www\./i.test(name));
+  .refine((name) => /[\p{L}\p{N}]/u.test(name) && !/:\/\/|^www\./i.test(name))
+  .refine((name) => !findSensitiveText(name.replace(/\p{Cf}/gu, "")).length);
 
 export const directionsArgs = Directions.extend({
   destination: place.describe(

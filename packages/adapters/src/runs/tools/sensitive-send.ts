@@ -10,7 +10,6 @@ import {
 import { stableJsonValue } from "@rakazo/core/node/approval-effect-key";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { hidePrivate } from "../../approvals/approval-ask.js";
-import { SHOW_DIRECTIONS } from "../../directions/directions.tool-definition.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { cardName } from "../../tools/fleet/fleet-fields.js";
 import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
@@ -45,7 +44,6 @@ const REQUESTS = new Set([
   BUS_ARRIVALS,
   SUBWAY_ARRIVALS,
   WEATHER_FORECAST,
-  SHOW_DIRECTIONS,
 ]);
 const CREDENTIALS = new Set<SensitiveKind>(["password", "api_key"]);
 const COMMANDS = new Set(["shell", "sandbox", "user_computer_shell"]);
