@@ -438,9 +438,9 @@ export function approvalActionName(
 }
 
 export const CHECK_VIDEO = "Check video";
-/** Without a prompt the tool makes nothing: it looks up a video already asked for. */
+/** With only a job, the tool makes nothing: it looks up a video already asked for. */
 const checksVideo = (toolName: string, args: Record<string, unknown>) =>
-  toolName === "generate_video" && args.prompt === undefined;
+  toolName === "generate_video" && args.prompt === undefined && args.jobId !== undefined;
 
 function cardTitle(title: string | WordedText, secrets: string[]): WordedText {
   return cleanWords(joinWords([title]), (text) =>

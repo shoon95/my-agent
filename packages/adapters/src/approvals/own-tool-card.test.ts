@@ -33,11 +33,7 @@ describe("the card of a built-in tool", () => {
       ["<generateVideo>", "<seconds 6>", "<description>: Waves"],
     ],
     ["generate_video", { jobId: "job-1" }, ["<checkVideo>", "Job ID: job-1"]],
-    [
-      "generate_video",
-      { jobId: "job-1", prompt: "Waves" },
-      ["<generateVideo>", "Job ID: job-1", "<description>: Waves"],
-    ],
+    ["generate_video", { durationSeconds: 6 }, ["<generateVideo>", "<seconds 6>"]],
     [
       "create_note",
       { title: "Shopping", text: "Milk\nEggs" },

@@ -73,6 +73,7 @@ export async function approvalAlert(
   );
   if (!user?.locale?.startsWith("ko")) return { title: `${botName} needs approval`, body: action };
   const known = isBuiltinToolName(toolName) ? KOREAN_NAMES[toolName] : undefined;
-  const name = action === CHECK_VIDEO ? "동영상 진행 확인" : known;
+  const checks = toolName === "generate_video" && action === CHECK_VIDEO;
+  const name = checks ? "동영상 진행 확인" : known;
   return { title: `${botName} 승인 요청`, body: name ?? action };
 }
