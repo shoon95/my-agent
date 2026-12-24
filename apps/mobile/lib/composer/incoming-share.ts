@@ -192,10 +192,12 @@ export function takeIncomingShare(threadKey: string): IncomingShare | null {
   return null;
 }
 
-/** Call when a saved message or draft holds the whole share, so Android never opens with it again. */
+/**
+ * Call when a saved message or draft holds the share, so Android never opens with it again. Files
+ * that could not be read are still retried here until then.
+ */
 export function finishIncomingShare(share: IncomingShare) {
-  if (Platform.OS === "android" && share.generation === generation && !pending)
-    clearSharedPayloads();
+  if (Platform.OS === "android" && share.generation === generation) clearSharedPayloads();
 }
 
 export function isIncomingShareCurrent(share: IncomingShare) {

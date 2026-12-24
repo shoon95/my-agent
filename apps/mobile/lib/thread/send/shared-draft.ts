@@ -21,8 +21,9 @@ export function useSharedDraft(chat: ComposerDraftScope | undefined) {
   if (draft.scope !== scope) setDraft({ scope, text: readComposerDraft(scope).text });
 
   function setSharedText(text: string) {
-    if (scope) writeComposerDraft(scope, text, []);
+    const saved = scope !== undefined && writeComposerDraft(scope, text, []);
     setDraft({ scope, text });
+    return saved;
   }
   // What could not be saved is tried again when the app or this chat is left.
   useEffect(() => {
@@ -39,7 +40,10 @@ export function useSharedDraft(chat: ComposerDraftScope | undefined) {
   return {
     sharedText: draft.text,
     setSharedText,
-    /** Reads what is saved, so a second share that lands before a render keeps the first. */
+    /**
+     * Reads what is saved, so a second share that lands before a render keeps the first. False when
+     * it could not be saved.
+     */
     addSharedText: (text: string) =>
       setSharedText([readComposerDraft(scope).text, text].filter(Boolean).join("\n\n")),
   };
