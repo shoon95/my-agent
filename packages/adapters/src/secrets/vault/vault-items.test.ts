@@ -396,6 +396,7 @@ describe("approving a saved card", () => {
 describe("approving a saved login", () => {
   it.each([
     ["a key\u202e b", "a [redacted] b"],
+    ["a\\_b", "a\\\\_b"],
     ["\u202e".repeat(80), `${"\\u{202e}".repeat(15)}…`],
   ])("lets no title, such as %j, hide or turn around the site it is used on", (title, shown) => {
     const use = { site: "https://shop.example.test:8443", title, savedAt: "" };

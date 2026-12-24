@@ -1,6 +1,6 @@
 import { CalendarOperation, CalendarResults } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import { joinWords, previewLine, say } from "@rakazo/core";
+import { cardTitleText, joinWords, previewLine, say } from "@rakazo/core";
 import * as z from "zod";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
@@ -92,7 +92,12 @@ export function calendarCard(
       ...textField("location", location),
       ...textField("notes", notes),
     ];
-    return { title: say("addEvent", oneLine(title)), top, rows, rest: { ...rest, ...more } };
+    return {
+      title: say("addEvent", cardTitleText(oneLine(title))),
+      top,
+      rows,
+      rest: { ...rest, ...more },
+    };
   }
   if (operation?.action === "create_reminder" || operation?.action === "complete_reminder") {
     const { list } = operation.input;
@@ -104,7 +109,7 @@ export function calendarCard(
     const { list: _, title, due, notes, ...rest } = operation.input;
     const top = due ? [say("moment", due.at, due.timeZone)] : [];
     const rows = [listed, ...textField("notes", notes)];
-    return { title: say("addReminder", oneLine(title)), top, rows, rest };
+    return { title: say("addReminder", cardTitleText(oneLine(title))), top, rows, rest };
   }
   return undefined;
 }

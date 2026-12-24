@@ -130,6 +130,7 @@ export * from "./integrations/third-party-connector-emulator.js";
 export * from "./locks/advisory-lock.js";
 export * from "./mcp/events/event-client.js";
 export * from "./mcp/mcp-connector.js";
+export { mcpCatalogGroups } from "./mcp/mcp-connector.tool-definition.js";
 export * from "./mcp/mcp-emulator.js";
 export * from "./mcp/mcp-server-health.js";
 export * from "./mcp/mcp-server-removal.js";

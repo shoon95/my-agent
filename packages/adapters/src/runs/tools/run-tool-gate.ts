@@ -490,9 +490,15 @@ export async function gateToolCall(
       });
   const plan = sensitive.asks && planned !== "deny" ? "ask" : planned;
   if (plan === "deny") {
-    await auditToolCall(ctx, name, "denied", {
-      reason: approvalResolved.decision === "deny" ? "rule" : "never_asks",
-    });
+    const reason = approvalResolved.decision === "deny" ? "rule" : "never_asks";
+    // Blocked after its card was allowed. An approval left standing would hold back every later
+    // call of the run until this one runs. Its result tells it from an answer of Deny.
+    if (approvedEffectKey)
+      await deps.prisma.externalEffect.updateMany({
+        where: { runId, idempotencyKey: approvedEffectKey, status: "approved" },
+        data: { status: "denied", result: { refused: reason } },
+      });
+    await auditToolCall(ctx, name, "denied", { reason });
     return {
       result: refusal(
         "approval_denied",
