@@ -43,7 +43,7 @@ import {
   withoutPayments,
 } from "./payments";
 import { setting, storeSetting, wake } from "./settings";
-import type { SentRow } from "./promises";
+import { movePromise, promiseList, type SentRow } from "./promises";
 import { sentAsk } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
 
@@ -100,6 +100,7 @@ export function dashboard(db: Store, now = Date.now()) {
     frequency: frequency(db),
     morning: morningHour(db),
     payments: payments(db, now),
+    promises: promiseList(db, now),
     goals: db.all("SELECT * FROM plans ORDER BY progress=100, created DESC"),
     holidays: holidaysAhead(today, 15),
     followups: pending(db),
@@ -262,6 +263,9 @@ export function planAction(
         break;
       case "hidePayment":
         hidePayment(db, b.id, b.hidden, now);
+        break;
+      case "promise":
+        movePromise(db, b.id, b.to, now);
         break;
       case "frequency":
         setFrequency(db, b.value, now);

@@ -5,7 +5,7 @@ import { pruneTransient } from "../src/continuity";
 import { dueDate } from "../src/due-date";
 import { dashboard, planAction } from "../src/planner";
 import type { Said, Written } from "../src/promises";
-import { setting } from "../src/settings";
+import { setting, storeSetting } from "../src/settings";
 import { sentRead } from "../src/unanswered";
 import { Mailbox } from "../src/sources";
 import { korea, mornings } from "./morning.test";
@@ -315,6 +315,152 @@ test("what is already on the to-do list is not told twice, and three are named a
   assert.equal(db.tasks().length, 4);
 });
 
+test("today lists what is left, late ones first, and what was taken off is not told", async (t) => {
+  const { state, at, cards, reopen } = mornings(t);
+  const list = () => dashboard(state.db).promises;
+  const move = (n: number, to: string, from: "left" | "removed" = "left") =>
+    planAction(state.db, { action: "promise", id: list()[from][n].id, to });
+  const names = (from: "left" | "removed" = "left") =>
+    list()[from].map(({ text }) => /다시|\S+(?= 보내)/.exec(text)![0]);
+  const none = { summary: "남은 일이 없어요", left: [], removed: [] };
+  assert.deepEqual(list(), none);
+  state.answer = picks;
+  state.written = [
+    wrote("a", "21T10:00", "다시 연락드리겠습니다.", {
+      to: "lee@example.com 외 2명",
+      title: "",
+    }),
+    wrote("b", "21T11:00", "28일까지 도면 보내 드릴게요."),
+    wrote("c", "21T12:00", "내일까지 견적서 보내 드릴게요."),
+    wrote("d", "21T13:00", "24일까지 시안 보내 드릴게요."),
+  ];
+  await at("23T08:00");
+  assert.equal(list().summary, "4개, 기한 지남 1개");
+  await at("24T08:00");
+  // 브리핑에서 알린 것도 남는다. 표가 생기기 전의 저장소도 그대로 열린다.
+  assert.equal(cards().length, 2);
+  state.db.write("DROP TABLE promise_removed");
+  reopen();
+  planAction(state.db, { action: "morning", value: "off" });
+  assert.equal(list().summary, "4개, 기한 지남 1개, 오늘까지 1개");
+  assert.deepEqual(
+    list().left.map(({ text, detail }) => [text, detail]),
+    [
+      [
+        "“내일까지 견적서 보내 드릴게요.”",
+        "기한 12월 22일 (지났어요)\n견적 문의 · kim@example.com · 12월 21일에 보냄",
+      ],
+      [
+        "“24일까지 시안 보내 드릴게요.”",
+        "기한 오늘\n견적 문의 · kim@example.com · 12월 21일에 보냄",
+      ],
+      [
+        "“28일까지 도면 보내 드릴게요.”",
+        "기한 12월 28일\n견적 문의 · kim@example.com · 12월 21일에 보냄",
+      ],
+      [
+        "“다시 연락드리겠습니다.”",
+        "제목 없음 · lee@example.com 외 2명 · 12월 21일에 보냄",
+      ],
+    ],
+  );
+  move(2, "remove");
+  t.mock.timers.tick(1);
+  move(0, "remove");
+  assert.deepEqual(names(), ["시안", "다시"]);
+  assert.deepEqual(names("removed"), ["견적서", "도면"]);
+  assert.equal(list().summary, "2개, 오늘까지 1개");
+  planAction(state.db, { action: "morning", value: "8" });
+  assert.equal(await at("28T08:00"), 2);
+  move(1, "restore", "removed");
+  assert.deepEqual(names(), ["시안", "도면", "다시"]);
+  assert.equal(await at("29T08:00"), 3);
+  assert.match(lines(cards()[2].text).join(), /도면.* · 기한 12월 28일$/);
+  for (const wrong of [
+    { id: "x", to: "remove" },
+    { id: list().left[0].id, to: "x" },
+  ])
+    assert.throws(
+      () => planAction(state.db, { action: "promise", ...wrong }),
+      /찾지 못했어요/,
+    );
+  // 되살릴 수 있는 것은 마지막에 뺀 다섯 개다.
+  state.written = ["하나", "둘째", "셋째", "넷째", "다섯", "여섯"].map(
+    (name, n) => wrote(name, `29T1${n}:00`, `30일까지 ${name} 보내 드릴게요.`),
+  );
+  await at("30T08:00");
+  while (list().left.length) {
+    t.mock.timers.tick(1);
+    move(0, "remove");
+  }
+  assert.deepEqual(names("removed"), ["다시", "여섯", "다섯", "넷째", "셋째"]);
+});
+
+test("one moved to the to-do list leaves today's list and comes back only by hand", async (t) => {
+  const { state, at } = mornings(t);
+  const { db } = state;
+  const list = () => dashboard(db).promises;
+  state.answer = picks;
+  const long = "길".repeat(200) + " 연락드릴게요.";
+  await at("22T08:00");
+  db.write(
+    "INSERT INTO rooms(id,title,kind,created,status) VALUES('m','회의','meet',?,'ready')",
+    Date.now(),
+  );
+  const notes = [
+    "- 김하나 · 회식 · 기한 미정 〔1〕",
+    "- 담당 미정 · 회의 장소 잡기 · 기한 미정 〔2〕",
+  ];
+  db.add("m", "notes", ["## 할 일", ...notes].join("\n"), "notes/m");
+  db.saveTask("장소 잡기", "");
+  state.written = [
+    wrote("a", "22T10:00", "24일까지 보내 드릴게요."),
+    wrote("b", "22T11:00", long),
+    wrote("c", "22T12:00", "24일까지 도면 보내 드릴게요."),
+  ];
+  await at("23T08:00");
+  storeSetting(db, "wake", "");
+  assert.equal(list().left.length, 4);
+  for (const { id } of list().left) {
+    const action = { action: "promise", id, to: "task" };
+    planAction(db, action);
+    // 답을 못 받아 다시 눌러도 할 일은 하나다.
+    assert.throws(() => planAction(db, action), /찾지 못했어요/);
+  }
+  assert.deepEqual(
+    [list().left, list().removed, list().summary],
+    [[], [], "남은 일이 없어요"],
+  );
+  assert.deepEqual(
+    db
+      .tasks()
+      .map(({ title, due }) => [title, due])
+      .sort(),
+    [
+      ["24일까지 도면 보내 드릴게요. · kim@example.com", "2026-12-24"],
+      ["24일까지 보내 드릴게요. · kim@example.com", "2026-12-24"],
+      ["…" + `${long} · kim@example.com`.slice(-179), ""],
+      ["장소 잡기", ""],
+      ["회식", ""],
+    ],
+  );
+  // 할 일에 넣었다고 모델을 부르지 않는다.
+  assert.equal(setting(db, "wake"), "");
+  db.write("DELETE FROM tasks");
+  // 손으로 쓴 할 일에 가려 있던 것은 다시 보이고, 옮긴 것은 뺀 채로 둔다.
+  assert.deepEqual(
+    list().left.map(({ text }) => text),
+    ["“회의 장소 잡기”"],
+  );
+  const meal = list().removed.find(({ text }) => text === "“회식”")!;
+  assert.match(meal.detail, /^회의 · .*회의에서 나온 할 일 · 담당 김하나$/);
+  planAction(db, { action: "promise", id: meal.id, to: "restore" });
+  assert.deepEqual(
+    list().left.find(({ id }) => id === meal.id),
+    meal,
+  );
+});
+
 test("one that was only counted still comes up after the server was off for long", async (t) => {
   const { state, at, cards } = mornings(t);
   state.answer = picks;
@@ -342,6 +488,10 @@ test("disconnecting mail erases its promises, and time erases the rest", async (
   state.written = [wrote("a", "22T10:00", "24일까지 보내 드릴게요.")];
   await at("23T08:00");
   assert.equal(count(), 2);
+  const removed = () => db.one("SELECT count(*) n FROM promise_removed").n;
+  for (const { id } of dashboard(db).promises.left)
+    planAction(db, { action: "promise", id, to: "remove" });
+  assert.equal(removed(), 2);
   const dir = fs.mkdtempSync("/tmp/promises-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   // 문장마다 거르므로, 제목이나 다른 문장이 걸려도 메일은 돌려준다.
@@ -360,7 +510,7 @@ test("disconnecting mail erases its promises, and time erases the rest", async (
   const ask = { since: 0, until: 0, done: [], after: 0, read: [] };
   assert.deepEqual(await mailbox.check({}, ask), [row]);
   mailbox.disconnect();
-  assert.equal(count(), 1);
+  assert.deepEqual([count(), removed()], [1, 1]);
   // 다시 연결해도 이미 읽은 메일은 다시 읽지 않는다.
   await at("24T08:00");
   assert.deepEqual([cards().length, count()], [0, 1]);
@@ -375,7 +525,7 @@ test("disconnecting mail erases its promises, and time erases the rest", async (
   pruneTransient(db, due + 30 * day);
   assert.equal(count(), 1);
   pruneTransient(db, due + 31 * day);
-  assert.equal(count(), 0);
+  assert.deepEqual([count(), removed()], [0, 0]);
 });
 
 test("nothing is read or told while the briefing is off", async (t) => {

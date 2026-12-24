@@ -30,6 +30,8 @@ import { useScreenQuery } from "../lib/query/screen-query";
 import { ConnectionVault } from "../components/personal/ConnectionVault";
 import { PeopleConnections, phone } from "../components/personal/PeopleConnections";
 import { TodayMatches } from "../components/personal/PersonMatches";
+import type { Promises } from "../components/personal/PromiseList";
+import { PromiseList } from "../components/personal/PromiseList";
 import type { Payments } from "../components/personal/RecurringPayments";
 import { RecurringPayments } from "../components/personal/RecurringPayments";
 import { refreshPeople } from "../components/personal/people-connections";
@@ -50,6 +52,7 @@ type Day = WorkspaceData & {
   followups: (Row & { at: number; automatic: number })[];
   feed: { id: string; text: string; at: number; kind: string }[];
   /** 옛 서버에는 없다. */
+  promises?: Promises;
   payments?: Payments;
 };
 const noteLabels: Record<string, string> = {
@@ -356,6 +359,13 @@ function Planner({ goals }: { goals: boolean }) {
             ))}
           </View>
           <TodayMatches phone={phone} />
+          {data.promises ? (
+            <PromiseList
+              promises={data.promises}
+              busy={busy}
+              save={(action) => void save(action)}
+            />
+          ) : null}
           {data.payments ? (
             <RecurringPayments
               payments={data.payments}

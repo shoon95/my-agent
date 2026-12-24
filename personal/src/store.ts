@@ -146,15 +146,18 @@ export class Store {
           .changes
       )
         throw new Problem("이미 확인한 할 일이에요.");
-      this.write(
-        "INSERT INTO tasks VALUES (?,?,?,0,?)",
-        uuid(),
-        clean(text, 180),
-        date,
-        Date.now(),
-      );
+      this.addTask(text, date);
       wake(this);
     });
+  }
+  addTask(text: string, date: string) {
+    this.write(
+      "INSERT INTO tasks VALUES (?,?,?,0,?)",
+      uuid(),
+      clean(text, 180),
+      date,
+      Date.now(),
+    );
   }
   tasks() {
     return this.all(
