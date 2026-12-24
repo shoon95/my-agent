@@ -12,6 +12,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import type { Store } from "./store";
 import { clean, Problem, restricted } from "./domain";
 import { remember, invalidateContext } from "./continuity";
+import { forgetPayments, paidAsk, takePaid } from "./payments";
 import { endOutage, outageRule, outageTold, reportOutage } from "./notices";
 import { setting, wake } from "./settings";
 import type { SentRow } from "./promises";
@@ -325,6 +326,7 @@ export class Mailbox {
       "delete from settings where k in ('mailChecked','mailError','mailPhone','mailMissed') or k like 'mailOmit/%'",
     );
     endOutage(this.db, "mail");
+    forgetPayments(this.db);
     invalidateContext(this.db);
   }
   private async fetch(
@@ -378,8 +380,11 @@ export class Mailbox {
       // 이미 알린 끊김이면 다시 확인할 것이 없다. 틀린 비밀번호를 덜 보낸다.
       const once = attach || outageTold(this.db, "mail");
       const tries = once ? 1 : outageRule.refusals;
-      const found = await this.fetch(c, search, tries, sent);
+      // 결제 메일은 정기 확인에서만, 하루에 한 번 읽는다.
+      const paid = b.action === undefined && paidAsk(this.db, Date.now());
+      const found = await this.fetch({ ...c, ...paid }, search, tries, sent);
       if (version !== this.version) return [];
+      takePaid(this.db, found, Date.now());
       const isReceived = (row: Row): row is Received => !isSent(row);
       const rows = found.filter(isReceived).slice(0, 8);
       const mine = found.filter(isSent);
