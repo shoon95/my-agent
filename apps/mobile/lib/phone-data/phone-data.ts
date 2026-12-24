@@ -8,7 +8,7 @@ import type {
 import { CONTACTS_SEARCH_LIMIT } from "@rakazo/contracts";
 import { requireOptionalNativeModule } from "expo-modules-core";
 
-type Place = { latitude: number; longitude: number; accuracyMeters?: number; at: number };
+type Place = { latitude: number; longitude: number; accuracyMeters?: number; ageMs: number };
 type RakazoPhoneDataNative = {
   /** Whether the owner lets the app read it, after Android's own prompt when `ask` is set. */
   allowed(data: "location" | "contacts", ask: boolean): Promise<boolean>;
@@ -44,7 +44,7 @@ async function locate(phone: RakazoPhoneDataNative): Promise<CalendarResponse> {
   const place = await phone.location();
   if (place.status !== "found")
     return failed("unavailable", place.status === "off" ? "location_off" : "no_location");
-  const { latitude, longitude, accuracyMeters, at } = place;
+  const { latitude, longitude, accuracyMeters, ageMs } = place;
   return {
     status: "ok",
     data: {
@@ -52,7 +52,8 @@ async function locate(phone: RakazoPhoneDataNative): Promise<CalendarResponse> {
       latitude: Number(latitude.toFixed(3)),
       longitude: Number(longitude.toFixed(3)),
       accuracyMeters,
-      capturedAt: new Date(at).toISOString(),
+      capturedAt: new Date(Date.now() - ageMs).toISOString(),
+      ageSeconds: Math.round(ageMs / 1000),
     },
   };
 }

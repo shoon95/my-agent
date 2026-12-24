@@ -40,7 +40,7 @@ class RakazoPhoneDataModule : Module() {
       val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
       if (!isOn(manager)) promise.resolve(mapOf("status" to "off"))
       else LocationSearch(manager, precise = granted(ACCESS_FINE_LOCATION)) { place ->
-        promise.resolve(place?.toMap() ?: mapOf("status" to "unknown"))
+        promise.resolve(place ?: mapOf("status" to "unknown"))
       }.start()
     }.runOnQueue(Queues.MAIN)
 

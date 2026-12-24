@@ -1,5 +1,7 @@
 import type { NativeDeviceOperation } from "@rakazo/contracts";
 import { NativeDeviceResults } from "@rakazo/contracts";
+import { serveNativeRequests } from "@rakazo/core";
+import { deferred } from "@rakazo/core/test-async";
 import { beforeEach, expect, it, vi } from "vitest";
 import { describeDevice } from "../personal-calendar/device-requests";
 
@@ -26,6 +28,7 @@ async function startApp() {
 }
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   vi.resetAllMocks();
   native.phone = phone;
   phone.allowed.mockResolvedValue(true);
@@ -33,11 +36,11 @@ beforeEach(() => {
 
 it("shares a rounded place and when the phone was there", async () => {
   const answer = await startApp();
-  const at = Date.UTC(2026, 11, 24, 3);
+  vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 24, 3));
   const place = { latitude: 37.123456, longitude: 127.98765, accuracyMeters: 18.5 };
-  phone.location.mockResolvedValue({ status: "found", ...place, at });
-  const data = { latitude: 37.123, longitude: 127.988, accuracyMeters: 18.5 };
-  const shared = { ...data, capturedAt: "2026-12-24T03:00:00.000Z" };
+  phone.location.mockResolvedValue({ status: "found", ...place, ageMs: 90_400 });
+  const data = { latitude: 37.123, longitude: 127.988, accuracyMeters: 18.5, ageSeconds: 90 };
+  const shared = { ...data, capturedAt: "2026-12-24T02:58:29.600Z" };
   expect(await answer(here)).toEqual({ status: "ok", data: shared });
   expect(NativeDeviceResults.get_current_location.parse(shared)).toEqual(shared);
   expect(phone.allowed).toHaveBeenCalledWith("location", true);
@@ -74,6 +77,53 @@ it("asks nothing and reads nothing while the chat is off the screen", async () =
   const answer = await startApp();
   expect(await answer(here, false)).toBeUndefined();
   expect(phone.allowed).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["before", true],
+  ["after", true],
+  ["before", false],
+  ["after", false],
+])("answers once when the app is back %s its prompt's answer: %s", async (back, allowed) => {
+  vi.resetModules();
+  const { prepareDeviceRequest } = await import("../personal-calendar/device-requests");
+  // Android's prompt puts the app in the background until the owner answers it.
+  let active = true;
+  const prompt = deferred();
+  phone.allowed.mockImplementation(async (_data, ask) => {
+    if (ask) {
+      active = false;
+      await prompt.promise;
+    }
+    return allowed;
+  });
+  phone.location.mockImplementation(async () => ({ status: active ? "unknown" : "off" }));
+  const waiting = [
+    { id: "request", runId: "run", threadId: "thread", operation: here, remainingMs: 90_000 },
+  ];
+  const report = vi.fn();
+  // The chat looks for requests when it opens and whenever the app is back.
+  const serve = () =>
+    serveNativeRequests({
+      deviceKey: "phone",
+      current: () => active,
+      pending: async () => [...waiting],
+      prepare: ({ operation }, live) => prepareDeviceRequest(operation, live),
+      claim: async () => waiting.pop() ?? null,
+      report: async ({ response }) => report(response),
+      failed: report,
+    });
+  const asking = serve();
+  await vi.waitFor(() => expect(active).toBe(false));
+  if (back === "before") active = true;
+  prompt.resolve();
+  await asking;
+  active = true;
+  await serve();
+  const response = allowed
+    ? { status: "unavailable", detail: "no_location" }
+    : { status: "denied", detail: "location_refused" };
+  expect(report.mock.calls).toEqual([[response]]);
 });
 
 it("sends at most 25 matches and says when there are more", async () => {

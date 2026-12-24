@@ -10,6 +10,12 @@ import android.provider.ContactsContract.Data
 private const val MAX_TEXT = 512
 private const val MAX_VALUES = 20
 
+/** Digits in the shortest whole number, zero and area code included. Fewer may be the end of another. */
+private const val WHOLE_NUMBER = 9
+
+/** What two spellings of a number may differ by at the start: its zero or a country code. */
+private val PREFIX = Regex("0?|[17]|[2-689][0-9]{1,2}")
+
 /** One line of a contact: a phone number, an email address, an organization or its name again. */
 internal data class ContactRow(val contact: Long, val name: String, val kind: Kind, val value: String)
 
@@ -61,15 +67,28 @@ internal fun findContacts(rows: List<ContactRow>, query: String, limit: Int): Li
   return contacts.values.filter(matcher(query.trim())).take(limit)
 }
 
-/** The same rule as on a Mac: part of an address, part of a number, or else words of a name. */
+/** Part of an address, a number or some of its digits, or else words of a name. */
 private fun matcher(query: String): (Contact) -> Boolean {
   if ('@' in query) return { it.has(Kind.EMAIL) { email -> email.contains(query, ignoreCase = true) } }
-  // A saved number may start with a country code in place of the zero.
-  val number = digits(query).trimStart('0')
-  if (number.length >= 3 && query.none { it.isLetter() })
-    return { it.has(Kind.PHONE) { phone -> digits(phone).contains(number) } }
+  val number = digits(query)
+  // Three digits like 010 start almost every number.
+  val enough = if (number.startsWith('0')) 4 else 3
+  if (number.length >= enough && query.none { it.isLetter() })
+    return { it.has(Kind.PHONE) { phone -> isNumber(digits(phone), number) } }
   val words = query.split(' ').filter { it.isNotEmpty() }
-  return { contact -> words.all { contact.name.contains(it, ignoreCase = true) } }
+  return { contact ->
+    val name = contact.name.filterNot { it.isWhitespace() }
+    words.all { name.contains(it, ignoreCase = true) }
+  }
+}
+
+private fun isNumber(saved: String, asked: String): Boolean {
+  if (asked.length < WHOLE_NUMBER) return saved.contains(asked)
+  // An extension may follow a saved number.
+  if (saved.startsWith(asked)) return true
+  val (short, long) = listOf(saved, asked).sortedBy { it.trimStart('0').length }
+  val prefix = long.removePrefix("00").removeSuffix(short.trimStart('0'))
+  return short.length >= WHOLE_NUMBER && PREFIX.matches(prefix)
 }
 
 private fun Contact.has(kind: Kind, matches: (String) -> Boolean) = values.getValue(kind).any(matches)

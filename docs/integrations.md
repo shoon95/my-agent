@@ -45,7 +45,8 @@ Permissions.
 
 The bot gets your location to about 100 metres, or the last place the phone knew and how long ago
 that was. Locations aren't saved. From your contacts it gets only those that match what it looked
-for, 25 at most, and they stay in that chat's history. This isn't available on iPhone.
+for, 25 at most, and they stay in that chat's history. It doesn't search the contacts of an Android
+work profile. This isn't available on iPhone.
 
 ## Use your Mac's calendar
 

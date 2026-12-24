@@ -1,6 +1,8 @@
 package com.rakazo.phonedata
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContactsTest {
@@ -27,13 +29,51 @@ class ContactsTest {
   }
 
   @Test
+  fun `finds a name whether or not it is written with spaces`() {
+    val spaced = listOf(ContactRow(1, "김 서연", Kind.PHONE, "1"), ContactRow(2, "김서연", Kind.PHONE, "2"))
+    for (query in listOf("김서연", "김 서연")) assertEquals(2, findContacts(spaced, query, 9).size)
+  }
+
+  @Test
   fun `finds a number however it was written, and an address by a part of it`() {
     for (query in listOf("010-0000-1234", "01000001234", "+82 10 0000 1234"))
       assertEquals(listOf(listOf("+82 10-0000-1234")), phones(query))
     assertEquals(2, phones("1234").size)
     assertEquals(1, phones("minji@").size)
+    // With a letter in it, it is a name.
+    assertEquals(emptyList<Any>(), phones("1234 동창회"))
     // Too short to be a number, and nobody has it in their name.
     for (query in listOf("010", "000", "12")) assertEquals(emptyList<Any>(), phones(query))
+  }
+
+  @Test
+  fun `takes a whole number for the same one with or without its country code, and for no other`() {
+    fun found(saved: String, query: String) =
+      findContacts(listOf(ContactRow(1, "", Kind.PHONE, saved)), query, 1).isNotEmpty()
+    val same = listOf(
+      "010-0000-1234" to "+82 10-0000-1234",
+      "010-0000-1234" to "+82 (0)10-0000-1234",
+      "010-0000-1234" to "0082 10 0000 1234",
+      "02-000-1234" to "+82 2-000-1234",
+      "(202) 555-0100" to "+1 202-555-0100",
+    )
+    for ((a, b) in same) assertTrue("$a $b", found(a, b) && found(b, a))
+    assertTrue(found("02-000-1234,12", "02-000-1234"))
+    // The last digits are the same, but not the number.
+    val others = listOf(
+      "010-2000-1234" to "02-000-1234",
+      "+82 10-2000-1234" to "02-000-1234",
+      "1500-1234" to "010-1500-1234",
+      "1500-1234" to "+82 31-500-1234",
+      "+1 202-000-1234" to "02-000-1234",
+    )
+    for ((a, b) in others) assertFalse("$a $b", found(a, b))
+  }
+
+  @Test
+  fun `finds the last digits of a number as they were typed, even zeros`() {
+    val ends = listOf(ContactRow(1, "", Kind.PHONE, "010-2111-0012"), ContactRow(2, "", Kind.PHONE, "010-2111-1200"))
+    assertEquals(listOf("010-2111-0012"), findContacts(ends, "0012", 9).single().toMap()["phones"])
   }
 
   @Test

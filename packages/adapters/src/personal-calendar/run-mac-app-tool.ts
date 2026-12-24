@@ -7,7 +7,7 @@ import type { RunContext } from "../runs/assembly/run-context.js";
 import { addRunSecrets } from "../runs/assembly/run-context.js";
 import { ownAnswer } from "../runs/tools/own-work-results.js";
 import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
-import { LAST_KNOWN_LOCATION, macAppFailure } from "./mac-app.prompt.js";
+import { EARLIER_LOCATION, macAppFailure } from "./mac-app.prompt.js";
 import { requestNativeCalendar } from "./native-calendar.js";
 
 export const macAppTool: ToolHandler = async (ctx, call) => {
@@ -28,10 +28,7 @@ export const macAppTool: ToolHandler = async (ctx, call) => {
       );
   if (result.status !== "ok" || operation.action !== "get_current_location")
     return call.finish(macAppOutcome(ctx, operation, result));
-  const answer = locationAnswer(
-    LocationResults.get_current_location.parse(result.data),
-    Date.now(),
-  );
+  const answer = locationAnswer(LocationResults.get_current_location.parse(result.data));
   // The model sees the position for this run; what the run stores and shows has it redacted.
   const coordinates = locationSecrets(answer.latitude, answer.longitude);
   ctx.state.locationSecrets ??= [];
@@ -41,16 +38,15 @@ export const macAppTool: ToolHandler = async (ctx, call) => {
   return stored ? answer : uncertainEffectResult(call.name, call.args);
 };
 
-export function locationAnswer(fix: LocationFix, now: number) {
-  const minutesAgo = Math.floor((now - Date.parse(fix.capturedAt)) / 60_000);
+export function locationAnswer({ ageSeconds, ...fix }: LocationFix) {
+  const minutesAgo = Math.floor((ageSeconds ?? 0) / 60);
   return {
     status: "ok",
     latitude: fix.latitude.toFixed(3),
     longitude: fix.longitude.toFixed(3),
     ...(fix.accuracyMeters === undefined ? {} : { accuracyMeters: Math.round(fix.accuracyMeters) }),
-    capturedAt: fix.capturedAt,
-    // A device that finds itself answers in seconds.
-    ...(minutesAgo > 1 ? { minutesAgo, note: LAST_KNOWN_LOCATION } : {}),
+    ...(ageSeconds === undefined ? { capturedAt: fix.capturedAt } : {}),
+    ...(minutesAgo > 1 ? { minutesAgo, note: EARLIER_LOCATION } : {}),
   };
 }
 

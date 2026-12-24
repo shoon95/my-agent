@@ -3,9 +3,9 @@ import { nativeDeviceApp, PhoneFailure } from "@rakazo/contracts";
 
 const phoneErrors: Record<PhoneFailure, string> = {
   location_refused:
-    "The owner has not allowed this app to use the phone's location, and the app does not ask twice. Tell them once that they can turn it on in the phone's Settings, under Apps, this app, Permissions, Location. Do not try again unless they say they did; ask which area to use instead.",
+    "The owner has not allowed this app to use the phone's location, and the app does not ask twice. Tell them once that they can turn it on in the phone's Settings, under Apps, this app, Permissions, Location. Do not call this again in this reply; ask which area to use instead. When they ask again later, call it again.",
   contacts_refused:
-    "The owner has not allowed this app to read the phone's contacts, and the app does not ask twice. Tell them once that they can turn it on in the phone's Settings, under Apps, this app, Permissions, Contacts. Do not try again unless they say they did.",
+    "The owner has not allowed this app to read the phone's contacts, and the app does not ask twice. Tell them once that they can turn it on in the phone's Settings, under Apps, this app, Permissions, Contacts. Do not call this again in this reply. When they ask again later, call it again.",
   location_off:
     "Location is turned off for the whole phone. Ask the owner to turn it on in the phone's Settings, under Location, or ask which area to use.",
   no_location:
@@ -78,8 +78,8 @@ export function macAppFailure(
   return app && app !== "clock" ? errors[app][status] : "Unavailable";
 }
 
-export const LAST_KNOWN_LOCATION =
-  "The phone could not find where it is now. This is the last place it knew, minutesAgo minutes ago. Tell the owner that when you use it.";
+export const EARLIER_LOCATION =
+  "The owner's phone was here minutesAgo minutes ago. Tell the owner that when you use it.";
 
 export const LOCATION_INPUT_UNAVAILABLE =
   "Do not send or save one-time location coordinates. Use a place name or ask the owner which area to use.";
