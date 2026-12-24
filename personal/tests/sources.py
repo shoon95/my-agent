@@ -52,6 +52,9 @@ class Preview(unittest.TestCase):
             def logout(self):
                 raise imaplib.IMAP4.abort("already closed")
 
+            def shutdown(self):
+                pass
+
             def login(self, name, password):
                 test.assertEqual(name, "test")
                 return "OK", []
@@ -410,14 +413,21 @@ class Unanswered(unittest.TestCase):
             (17, "번호가 없음", b"To: kim@example.com\r\n"),
             (17, "이미 살핌", written(kim, "k")),
             (22, "아직 이름", written(kim, "l")),
+            (17, "숨은참조 셋", written(kim, "m", more="Bcc: " + many[:-12])),
+            (17, "숨은참조로만", written("example@naver.com", "n", more="Bcc: " + kim)),
+            (17, "숨은 자동 주소", written(kim, "o", more="Bcc: no-reply@x.test")),
+            (16, "보낸 편지함에 두 번", written(kim, "a")),
+            (18, "숨은참조 하나", written(kim, "p", more="Bcc: lee@x.test")),
         ]
         server = self.serve(rows)
         done = [hashlib.sha256(b"<k@x>").hexdigest()]
         inbox_titles, sent = self.fetch(server, sent={**self.ASK, "done": done})
         self.assertEqual(inbox_titles, [])
         self.assertEqual(
-            [row["title"] for row in sent], ["견적 문의", "셋에게", "사람이 보냄"]
+            [row["title"] for row in sent],
+            ["견적 문의", "셋에게", "사람이 보냄", "숨은참조 하나"],
         )
+        self.assertNotIn("lee@x.test", json.dumps(sent[-1]))
         self.assertEqual(
             sent[0],
             {
@@ -431,8 +441,8 @@ class Unanswered(unittest.TestCase):
         # 읽음 표시를 바꾸는 명령은 쓰지 않고, 고른 메일의 본문만 받는다.
         commands = b"\n".join(server.commands)
         self.assertNotRegex(commands, rb"BODY\[|SELECT|STORE")
-        self.assertEqual(re.findall(rb"FETCH (\S+) \(BODY", commands)[-1:], [b"9"])
-        self.assertEqual(commands.count(b"<0.16384>"), 3)
+        self.assertEqual(re.findall(rb"FETCH (\S+) \(BODY", commands)[-2:], [b"9", b"19"])
+        self.assertEqual(commands.count(b"<0.16384>"), 4)
         # 묻지 않은 확인은 보낸 편지함을 열지 않는다.
         server.commands.clear()
         self.assertEqual(self.titles(server, sent=None), [])
@@ -517,6 +527,13 @@ class Unanswered(unittest.TestCase):
                     # 답이 왔는지 끝까지 본 뒤에 끊기면 그때까지 읽은 것은 남는다.
                     found = ["하나"] if start.startswith(b"UID FETCH 2") else []
                     self.assertEqual([row["title"] for row in sent], found)
+        # 끝인사에 답하지 않아도 이미 읽은 것은 모두 준다.
+        server.broken = {b"LOGOUT": b"STALL"}
+        started = time.monotonic()
+        with patch.object(inbox, "GOODBYE", 1):
+            received, sent = self.fetch(server)
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertEqual((received, len(sent)), (["받은 메일"], 2))
 
 
 class ChatWithFile(unittest.TestCase):

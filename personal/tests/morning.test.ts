@@ -51,6 +51,7 @@ function mornings(t: TestContext) {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const mailbox = {
+    version: 0,
     status: () => ({ connected: true, busy: false }) as any,
     check: async (_?: object, ask?: SentAsk) => {
       state.checks++;
@@ -409,6 +410,7 @@ test("a check that starts while the calendar is read waits for it", async (t) =>
   const slow = new Promise<CalendarEntry[]>((resolve) => (arrive = resolve));
   t.mock.timers.setTime(korea("23T08:00"));
   const mailbox = {
+    version: 0,
     status: () => ({ connected: false }) as any,
     check: async () => [],
   };
@@ -511,14 +513,14 @@ test("only the mails named in the card are done, the rest come the next day", as
   await at("26T08:00");
   assert.deepEqual(asked(), ["a"]);
   assert.match(cards()[3].text, /- a · /);
-  // 모델이 고르는 사이에 브리핑을 끄면 알리지 못했으므로 다음에 다시 묻는다.
+  // 모델이 고르기 전에 브리핑을 끄면 넘기지 않고, 알리지 못했으므로 다음에 다시 묻는다.
   state.sent = [letter("e", "22T15:00")];
   state.answer = null;
   await at("27T08:00");
   planAction(state.db, { action: "morning", value: "off" });
   state.answer = () => ({ waitingMails: [1] });
   await at("27T08:05");
-  assert.deepEqual([asked(), cards().length], [["e"], 4]);
+  assert.deepEqual([asked(), cards().length], [["a"], 4]);
   planAction(state.db, { action: "morning", value: "8" });
   assert.equal(await at("28T08:00"), 5);
   assert.match(cards()[4].text, /- e · /);
@@ -615,6 +617,7 @@ test("turning suggestions off while the calendar is read stops the briefing", as
   const { state } = mornings(t);
   t.mock.timers.setTime(korea("23T08:00"));
   const mailbox = {
+    version: 0,
     status: () => ({ connected: true, busy: false }) as any,
     check: async () => {
       remember(state.db, "견적서", "mail", "k@e.com", "x");
@@ -630,6 +633,55 @@ test("turning suggestions off while the calendar is read stops the briefing", as
   assert.deepEqual(dashboard(state.db).feed, []);
 });
 
+test("disconnecting the mail while the calendar is read drops the sent mail just read", async (t) => {
+  const { state, cards } = mornings(t);
+  t.mock.timers.setTime(korea("23T08:00"));
+  const dir = fs.mkdtempSync("/tmp/sent-mail-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mailbox = new Mailbox(
+    ...([state.db, dir, "member", "fake"] as const),
+    async (_, _c, _q, ask) =>
+      ask ? [letter("a", "18T15:00", "견적 문의")] : [],
+  );
+  const mail = "example@naver.com";
+  const attach = () =>
+    mailbox.check({ action: "attachMail", mail, password: "notARealSecret" });
+  await attach();
+  t.mock.timers.setTime(korea("23T08:01"));
+  await reviewWithMail(state.db, mailbox, Date.now(), async () => {
+    mailbox.disconnect();
+    // 그사이 다시 연결해도 앞서 읽은 것은 쓰지 않는다.
+    t.mock.timers.setTime(korea("23T08:02"));
+    await attach();
+    return [event("팀 회의", "23T10:00")];
+  });
+  assert.deepEqual(state.db.all("SELECT * FROM jobs"), []);
+  assert.match(cards()[0].text, /브리핑\n\n오늘 일정\n- 오전 10:00 팀 회의$/);
+});
+
+test("a request no worker takes is gone once it cannot be sent, and is never handed over", async (t) => {
+  const { state, at, reopen } = mornings(t);
+  const jobs = () => state.db.all("SELECT request FROM jobs");
+  const choose = (value: string) =>
+    planAction(state.db, { action: "morning", value });
+  state.sent = [letter("a", "17T15:00", "견적 문의")];
+  state.answer = null;
+  for (const [day, stop] of [
+    // 브리핑을 끄면 바로 지운다. 아직 보낼 수 있는 시각으로 옮기면 그대로 둔다.
+    ["22", () => (choose("7"), assert.equal(jobs().length, 1), choose("off"))],
+    // 서버가 꺼져 있던 사이에 때가 지났으면, 다시 켠 뒤 먼저 온 작업자에게도 주지 않는다.
+    ["23", () => (reopen(), t.mock.timers.setTime(korea("23T13:00")))],
+    ["24", () => t.mock.timers.setTime(korea("24T08:10"))],
+  ] as const) {
+    choose("8");
+    await at(`${day}T08:00`);
+    assert.match(JSON.stringify(jobs()), /견적 문의/);
+    stop();
+    if (day !== "22") assert.equal(state.db.claim("server"), null);
+    assert.deepEqual(jobs(), []);
+  }
+});
+
 test("the time spent reading counts: what ended meanwhile is left out, and noon stops it", async (t) => {
   const { state, cards } = mornings(t);
   const entries = [
@@ -643,6 +695,7 @@ test("the time spent reading counts: what ended meanwhile is left out, and noon 
     const wait = (minutes: number) =>
       t.mock.timers.setTime(Date.now() + minutes * minute);
     const mailbox = {
+      version: 0,
       status: () => ({ connected: true, busy: false }) as any,
       check: async () => (wait(1), []),
     };

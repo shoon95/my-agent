@@ -142,7 +142,8 @@ function appPassword(value: unknown) {
   return password;
 }
 export class Mailbox {
-  private version = 0;
+  /** 연결을 해제할 때마다 바뀐다. 그 전에 읽은 메일은 쓰지 않는다. */
+  version = 0;
   private busy = false;
   private loan: Loan | null = null;
   private lastTry = 0;

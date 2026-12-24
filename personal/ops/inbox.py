@@ -49,8 +49,10 @@ LIST_UNTIL = 20
 LISTED = "(INTERNALDATE BODYSTRUCTURE)"
 # 보낸 메일은 이때까지만 살핀다. 답이 왔는지 끝까지 보지 못했으면 아무것도 주지 않는다.
 SENT_UNTIL = 30
+# 끝인사의 답은 이만큼만 기다린다.
+GOODBYE = 3
 LINKS = "(INTERNALDATE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES"
-LINKS += " FROM TO CC AUTO-SUBMITTED)])"
+LINKS += " FROM TO CC BCC AUTO-SUBMITTED)])"
 # 받는 사람이 이보다 많은 메일은 답을 기다리는 것으로 보지 않는다. 한 번에 주는 메일은 열 통이다.
 PEOPLE, MAX_SENT = 3, 10
 NO_REPLY = re.compile(r"(?:^|[-_.+])(?:no|do[-_.]?not)[-_.]?reply")
@@ -284,6 +286,7 @@ def letter(found):
         "refs": number.findall(values("References", "In-Reply-To")),
         "by": people("From"),
         "to": people("To", "Cc"),
+        "bcc": people("Bcc"),
         "auto": values("Auto-Submitted").strip().lower() not in ("", "no"),
     }
 
@@ -318,18 +321,20 @@ def add_sent(box, mails, mine, since, until, done):
     for mail in sent + others:
         for ref in mail["refs"]:
             latest[ref] = max(latest.get(ref, 0), mail["at"])
-    left = MAX_SENT
+    left, seen = MAX_SENT, set(done)
     for mail in sent:
         to = [address for address in mail["to"] if address not in me]
+        everyone = {*to, *mail["bcc"]} - me
         key = hashlib.sha256(mail["id"].encode()).hexdigest()
         if (
             left
             and mail["id"]
-            and key not in done
+            and key not in seen
             and since <= mail["at"] < until
-            and 0 < len(to) <= PEOPLE
+            and to
+            and len(everyone) <= PEOPLE
             and not mail["auto"]
-            and not any(NO_REPLY.search(address) for address in to)
+            and not any(NO_REPLY.search(address) for address in everyone)
             and mail["id"] not in latest
             and all(latest[ref] <= mail["at"] for ref in mail["refs"])
             and (found := peek(box, mail["uid"]))
@@ -337,6 +342,8 @@ def add_sent(box, mails, mine, since, until, done):
             text = {"title": found["title"], "excerpt": found["excerpt"]}
             mails.append({"id": key, "to": to[0][:95], "at": mail["at"], **text})
             left -= 1
+            # 같은 메일이 보낸 편지함에 두 번 들어 있을 수 있다.
+            seen.add(key)
 
 
 def dimensions(data):
@@ -412,9 +419,8 @@ def fetch(config, client=imaplib.IMAP4_SSL):
     try:
         return read(box, config, started)
     finally:
-        # 거절하거나 답을 준 뒤 먼저 끊는 서버도 있다. 끝인사가 실패해도 결과는 그대로다.
-        with contextlib.suppress(imaplib.IMAP4.error, OSError):
-            box.logout()
+        # 답을 준 뒤 먼저 끊거나 끝인사에 답하지 않는 서버도 있다. 그래도 결과는 그대로다.
+        within(box, GOODBYE, box.logout)
 
 
 def peek(box, uid):

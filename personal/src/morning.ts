@@ -41,6 +41,7 @@ export function setMorningHour(db: Store, value: unknown) {
   if (typeof value !== "string" || !hours.includes(value))
     throw new Problem("아침 브리핑 시각을 다시 선택해 주세요.");
   storeSetting(db, "morningHour", value);
+  morningJob(db, Date.now());
 }
 
 /**
@@ -118,19 +119,20 @@ export function morningWaits(db: Store, now: number) {
   const { date, id } = latest(db);
   return !!date && id === undefined && open(db, now)?.date === date;
 }
+/** 답을 기다리는 작업. 너무 오래됐거나 브리핑을 껐으면, 메일 앞부분이 든 요청을 남기지 않고 지운다. */
+export function morningJob(db: Store, now: number) {
+  const job = db.one(
+    "SELECT id FROM jobs WHERE kind='brief' AND json_extract(request,'$.reason')='morning'",
+  );
+  if (!job || (morningWaits(db, now) && now < latest(db).at! + patience))
+    return job;
+  cancelWork(db, job.id);
+}
 /** 답이 늦거나 메일 연결을 해제해 작업이 사라졌으면 메일 없이 보낸다. */
 export function finishMorning(db: Store, now: number) {
-  const { date, at } = latest(db);
-  if (!morningWaits(db, now)) return false;
-  const job = db.one(
-    "SELECT id FROM jobs WHERE kind='brief' AND json_extract(request,'$.today')=? AND json_extract(request,'$.reason')='morning'",
-    date,
+  return db.atomic(
+    () => !morningJob(db, now) && morningWaits(db, now) && send(db, null, now),
   );
-  if (job && now < at! + patience) return false;
-  return db.atomic(() => {
-    if (job) cancelWork(db, job.id);
-    return send(db, null, now);
-  });
 }
 
 const short = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 80);
