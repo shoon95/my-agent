@@ -1,4 +1,5 @@
 import { cardRows, plainCardTitle, wordCard } from "@rakazo/core";
+import { currentDbContext } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -14,6 +15,7 @@ const connector = new Map(
     GMAIL_SEND_EMAIL: { ...app, connectionId: "work" },
     "mcp__integration-136e3e21__create_event": server("Google Calendar (개인)"),
     mcp__trick__create_event: server("Notes”? \\*b* \u202ehush"),
+    mcp__trick__cal__send: server("Notes", "cal__send"),
     [`mcp__long__${long}`]: server("Reports", long),
   }).map(([name, route]) => [name, { name, route }]),
 );
@@ -22,14 +24,18 @@ const allowed = "always_allow";
 /** The card of a suggestion, with each phrase in angle brackets, as an app would word it. */
 async function drawn(
   args: Record<string, unknown>,
-  { effect = "", inSpace = false, secrets = [] as string[], slugs = ["trick", "long"] } = {},
+  { effect = "", inSpace = false, secrets = [] as string[], slugs = ["trick"], away = "" } = {},
 ) {
   const matchKind = args.site ? "site" : "tool";
   const saved = { id: "rule-1", effect, matchKind, matchValue: args.site ?? args.tool };
   const rules = { findMany: async () => (effect ? [saved] : []) };
   const none = { findUnique: async () => null };
   const prisma = {
-    mcpServer: { findMany: async () => slugs.map((slug) => ({ slug })) },
+    // Row security shows a run only its own Space, so the others are read as the system.
+    mcpServer: {
+      findMany: async () =>
+        [...slugs, currentDbContext()?.kind === "system" ? away : ""].map((slug) => ({ slug })),
+    },
     spaceSettingOverride: { findUnique: async () => (inSpace ? {} : null) },
     space: { findUniqueOrThrow: async () => ({ organization: { allowPermanentApprovals: true } }) },
     ...{ userActionApprovalRule: rules, actionApprovalRule: rules },
@@ -132,6 +138,15 @@ describe("the card of a suggested approval rule", () => {
   it("offers no rule that would also cover another server of the same slug", async () => {
     const args = { change: "allow", tool: "mcp__trick__create_event" };
     await expect(drawn(args, { slugs: ["trick", "Trick"] })).rejects.toThrow("another server");
+    // Its tool "send" is saved under the same name as the tool "cal__send" of the first one.
+    const send = drawn(
+      { ...args, tool: "mcp__trick__cal__send" },
+      { slugs: ["trick", "trick__cal"] },
+    );
+    await expect(send).rejects.toThrow("another server");
     expect((await drawn(args, { slugs: ["trick", "trick_"] }))[0]).toContain("<setRule | Create");
+    // Account rules reach the other Spaces, and a Space's own rules do not.
+    await expect(drawn(args, { away: "trick" })).rejects.toThrow("another server");
+    expect((await drawn(args, { away: "trick", inSpace: true }))[0]).toContain("<setRule | Create");
   });
 });

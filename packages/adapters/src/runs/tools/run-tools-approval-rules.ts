@@ -34,6 +34,7 @@ import {
   organizationPolicyForSpace,
   readEffectiveApprovalRules,
   removeApprovalRule,
+  runAsSystem,
   saveApprovalRule,
 } from "@rakazo/db";
 import { z } from "zod";
@@ -266,15 +267,23 @@ export async function prepareApprovalRuleSuggestion(
       code: "approval_rule_shared_name",
       error: `The user's rule for ${label} also covers other apps' actions with that name. Tell them to change it in Settings → Approvals.`,
     };
-  // The member's own server and the organization's can share a slug, and a rule is for both.
+  // A rule holds a server's slug and not its id, so another server can fall under it.
   if (server) {
-    const servers = await deps.prisma.mcpServer.findMany({
-      where: mcpServerIn(scope),
-      select: { slug: true },
-    });
-    const covers = ({ slug }: { slug: string }) =>
-      mcpToolName(slug, server.tool).toLowerCase() === matchValue.toLowerCase();
-    if (servers.filter(covers).length > 1)
+    const everywhere = target.scope === "account";
+    const { userId } = run;
+    const read = () =>
+      deps.prisma.mcpServer.findMany({
+        where: everywhere
+          ? { OR: [{ userId }, { organization: { members: { some: { userId } } } }] }
+          : mcpServerIn(scope),
+        select: { slug: true },
+      });
+    const servers = await (everywhere
+      ? runAsSystem("find the servers that an account's approval rule covers", read)
+      : read());
+    const covered = ({ slug }: { slug: string }) =>
+      matchValue.toLowerCase().startsWith(mcpToolName(slug, "").toLowerCase());
+    if (servers.filter(covered).length > 1)
       return {
         code: "approval_rule_shared_name",
         error: `A rule for ${label} would also cover another server with the same id. Tell the user to change it in Settings → Approvals.`,
