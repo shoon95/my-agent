@@ -102,7 +102,7 @@ describe("card words", () => {
             "\n",
           );
           expect(cardRows(card.text, card.marks, other)).toEqual([
-            { text: "<spaceApart>" },
+            { text: "<spaceApart>", sentence: true },
             { name: "<name>", text: value },
             { name: "X", text: "1" },
             { name: "Y", text: "<useApp|Kim>" },
@@ -126,7 +126,8 @@ describe("card words", () => {
     expect(cardRows(text, marks, other)).toEqual(rows);
     expect(cardRows(text, [...marks, ...marks], other)).toEqual(rows);
     const tampered = text.replace("  To", "To");
-    expect(cardRows(tampered, marks, other)).toEqual([{ text: "<name>: Kim\nTo: Lee\nTo: Kim" }]);
+    const whole = { text: "<name>: Kim\nTo: Lee\nTo: Kim", sentence: true };
+    expect(cardRows(tampered, marks, other)).toEqual([whole]);
     expect(cardRows(text, undefined, other)).toEqual([{ text }]);
   });
 

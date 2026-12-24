@@ -12,6 +12,8 @@ export const ActionApprovalRuleSchema = z.object({
   matchKind: z.enum(["tool", "connector", "category", "site", "connection_tool"]),
   matchValue: z.string(),
   createdAt: z.string(),
+  /** Whose tool a rule is for, by the name the member gave the server. Its slug can be an id. */
+  server: z.object({ name: z.string(), tool: z.string() }).optional(),
 });
 export type ActionApprovalRule = z.infer<typeof ActionApprovalRuleSchema>;
 

@@ -4,10 +4,17 @@ import { CARD_TITLE_ESCAPED_CHARACTERS, isApprovalAskBlock } from "../action-app
 export const CARD_NOT_WAITING_ERROR = "This prompt is no longer awaiting an answer";
 
 const CARD_TITLE_ESCAPE_RE = new RegExp(`\\\\(${CARD_TITLE_ESCAPED_CHARACTERS})`, "g");
+/** Backslashes that read as escapes. */
+const CARD_TITLE_BACKSLASH_RE = new RegExp(`\\\\(?=${CARD_TITLE_ESCAPED_CHARACTERS})`, "g");
 
 /** A card title as plain text, without the Markdown escapes of the names in it. */
 export function plainCardTitle(text: string): string {
   return text.replace(CARD_TITLE_ESCAPE_RE, "$1");
+}
+
+/** Text for a card title that `plainCardTitle` gives back as it is, with its own backslashes. */
+export function cardTitleText(text: string): string {
+  return text.replace(CARD_TITLE_BACKSLASH_RE, "\\\\");
 }
 
 /** Plain-text title for a settled approval row: decodes Markdown escapes and drops prompt framing. */

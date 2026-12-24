@@ -6,6 +6,7 @@ import {
   CARD_PHRASES,
   cardRows,
   findSensitiveArgs,
+  plainCardTitle,
   say,
   wordCard,
 } from "@rakazo/core";
@@ -774,6 +775,55 @@ describe("approval card arguments", () => {
       "Allow Google Calendar (회사) create event → 점심?",
     );
     expect(title("team_cal")).toBe("Allow team\\_cal create event → 점심?");
+  });
+
+  it.each([
+    ["Slack", "slack_send_message", "Slack send message"],
+    ["GitHub", "github_create_issue", "GitHub create issue"],
+    ["GitHub", "GitHubCreateIssue", "GitHub create issue"],
+    [
+      "Google Calendar (개인)",
+      "google_calendar_create_event",
+      "Google Calendar (개인) create event",
+    ],
+    ["회사 Slack (slack-2)", "slack-send-message", "회사 Slack (slack-2) send message"],
+    // Another app's word, part of a word, and a tool with no other name stay.
+    ["Google Drive", "google_search", "Google Drive google search"],
+    ["Backlog", "log_work", "Backlog log work"],
+    ["Search", "search", "Search search"],
+  ])("names the app of %s once for %s", (catalogGroup, toolName, action) => {
+    const route = { connectorId: "mcp", toolName, catalogGroup };
+    expect(buildApprovalAskBlock("id", `mcp__x__${toolName}`, {}, [], { route })).toMatchObject({
+      text: `Allow ${action}?`,
+    });
+  });
+
+  it("shows the backslashes of a name in every question as they are", () => {
+    const name = "\\\\nas\\_draft";
+    const route = { connectorId: "mcp", toolName: "write", catalogGroup: "my_notes" };
+    const list = { accountId: "phone", listId: "7" };
+    const timing = { allDay: true, start: "2026-12-24", end: "2026-12-25", timeZone: "UTC" };
+    const event = { title: name, timing };
+    const calendar = { source: "device", accountId: "phone", calendarId: "7" };
+    const shown = (tool: string, args: Record<string, unknown>, options = {}) => {
+      const block = buildApprovalAskBlock("id", tool, args, [], options);
+      return block.kind === "ask" ? plainCardTitle(block.text) : "";
+    };
+    expect([
+      shown("files_share", { to: name }),
+      shown("mcp__x__write", { title: name }, { route }),
+      shown("create_space", { name }),
+      shown("archive_bot", { confirm_name: name }),
+      shown("create_reminder", { list, title: name }),
+      shown("create_calendar_event", { calendar, event }),
+    ]).toEqual([
+      `Allow Files share → ${name}?`,
+      `Allow my_notes write → ${name}?`,
+      `Create space “${name}”?`,
+      `Allow Archive bot (${name})?`,
+      `Add reminder “${name}”?`,
+      `Add calendar event “${name}”?`,
+    ]);
   });
 
   it("names a repeated batch action once, in words, with how often it runs", () => {

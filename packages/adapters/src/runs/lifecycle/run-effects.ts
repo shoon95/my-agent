@@ -368,7 +368,22 @@ export function claimEffect(
   return underRunLease(deps, runId, (tx) => claim(tx, effectId));
 }
 
-/** Writes that let a tool's side effect go ahead check the attempt's lease in the same transaction. */
+/** Settle an allowed effect that is blocked by now. Its result tells it from an answer of Deny. */
+export function refuseApprovedEffect(
+  deps: ExecutorDeps,
+  runId: string,
+  idempotencyKey: string,
+  refused: "rule" | "never_asks",
+) {
+  return underRunLease(deps, runId, (tx) =>
+    tx.externalEffect.updateMany({
+      where: { runId, idempotencyKey, status: "approved" },
+      data: { status: "denied", result: { refused } },
+    }),
+  );
+}
+
+/** Writes that decide a tool's side effect check the attempt's lease in the same transaction. */
 function underRunLease<T>(
   deps: ExecutorDeps,
   runId: string,

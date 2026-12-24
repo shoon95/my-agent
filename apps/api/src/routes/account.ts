@@ -17,13 +17,7 @@ import {
   settleCallRequest,
   validateCreditOfferingChoice,
 } from "@rakazo/adapters";
-import type {
-  ActionApprovalRule,
-  Actor,
-  Me,
-  SettingsScope,
-  SpaceChangeKind,
-} from "@rakazo/contracts";
+import type { Actor, Me, SettingsScope, SpaceChangeKind } from "@rakazo/contracts";
 import { toggleStoredLab } from "@rakazo/contracts";
 import {
   abortableDelay,
@@ -98,6 +92,7 @@ import {
   updateVoiceRealtimeModel,
   updateVoiceSpeechModel,
 } from "../calls/voice-models.js";
+import { listedApprovalRules } from "../integrations/approval-rule-servers.js";
 import { recordCreditsChoice, startModelConnect } from "../models/model-connect-analytics.js";
 import type { RouterDeps } from "../router.js";
 import { updaterRoutes } from "../updater/updater-routes.js";
@@ -459,13 +454,13 @@ export function accountRoutes(ctx: RouterContext) {
         );
         return {
           target,
-          rules: rules.map(approvalRuleDto),
+          rules: await listedApprovalRules(deps.prisma, context.actor, rules),
           mode: approvalModeFromPreference(preference ?? defaultAutoReviewPreference),
         };
       }),
       list: authed.approvalRules.list.handler(async ({ context, input }) => {
         const rows = await listApprovalRules(deps.prisma, context.actor, input?.scope);
-        return rows.map(approvalRuleDto);
+        return listedApprovalRules(deps.prisma, context.actor, rows);
       }),
       set: authed.approvalRules.set.handler(async ({ context, input }) => {
         const { scope, expectedTarget, ...rule } = input;
@@ -473,7 +468,8 @@ export function accountRoutes(ctx: RouterContext) {
           saveApprovalRule(tx, context.actor, rule, scope, expectedTarget),
         );
         await preferencesChanged(context.actor.userId);
-        return approvalRuleDto(saved);
+        const [listed] = await listedApprovalRules(deps.prisma, context.actor, [saved]);
+        return listed!;
       }),
       remove: authed.approvalRules.remove.handler(async ({ context, input }) => {
         await deps.prisma.$transaction((tx) =>
@@ -873,22 +869,6 @@ export function accountRoutes(ctx: RouterContext) {
         prepareVoice(deps, context.actor, { ...input, signal: context.signal }),
       ),
     },
-  };
-}
-
-function approvalRuleDto(row: {
-  id: string;
-  effect: string;
-  matchKind: string;
-  matchValue: string;
-  createdAt: Date;
-}): ActionApprovalRule {
-  return {
-    id: row.id,
-    effect: row.effect as ActionApprovalRule["effect"],
-    matchKind: row.matchKind as ActionApprovalRule["matchKind"],
-    matchValue: row.matchValue,
-    createdAt: row.createdAt.toISOString(),
   };
 }
 
