@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { addNote, mailNotice } from "./planner";
-import type { BrokenApp } from "./activity";
+import { quietHoursEnd } from "../../packages/core/src/primitives/quiet-hours";
+import { addNote, mailNotice, setting } from "./planner";
+import type { BrokenApp, QuietSetting } from "./activity";
 import type { Store } from "./store";
 
 // 연결이 끊겼다고 보는 기준은 모두 여기서 정한다.
@@ -92,14 +93,32 @@ function connectionNotice(db: Store): string | null {
   );
 }
 
+/** 본체에서 읽은 방해 금지 시간을 적어 둔다. 본체가 답하지 않는 동안에는 마지막 값을 쓴다. */
+export function settleQuiet(
+  db: Store,
+  core: { quiet: QuietSetting | null } | null,
+) {
+  if (core)
+    db.write(
+      "INSERT OR REPLACE INTO settings VALUES('quietHours',?)",
+      JSON.stringify(core.quiet ?? null),
+    );
+}
+
 /**
  * 폰에 보낼 신호. 종류와 번호만 있고 이름, 주소, 내용은 없다. 문구와 여는 화면은 앱이 정한다.
  * 중요 메일은 옛 앱도 읽도록 종류를 붙이지 않는다. 새 종류는 앱의 NoticeKind에도 넣는다.
  * 메일을 확인하는 동안(settled=false)에는 곧 바뀔 연결 상태를 보내지 않는다. 오래 꺼졌던 폰이
  * 돌아오면 바로 다시 확인하므로, 지난 끊김으로 울렸다가 사라지는 일을 막는다.
+ * 방해 금지 시간에는 거두는 신호만 보내고, 새 알림은 끝난 뒤에 보낸다.
  */
-export function phoneSignals(db: Store, settled: boolean) {
+export function phoneSignals(db: Store, settled: boolean, now = new Date()) {
   const signals: [prefix: string, id: string | null][] = [["", mailNotice(db)]];
   if (settled) signals.push(["connection:", connectionNotice(db)]);
-  return signals;
+  const hours: QuietSetting | null = JSON.parse(
+    setting(db, "quietHours") || "null",
+  );
+  return quietHoursEnd(hours, hours?.timezone, now)
+    ? signals.filter(([, id]) => !id)
+    : signals;
 }

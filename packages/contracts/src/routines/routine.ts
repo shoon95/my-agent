@@ -36,8 +36,12 @@ export function routineModelIssues(
 
 export const ROUTINE_MENTION_BATCH_MAX = 100;
 
+/** Apps check this before they send, so a save that gets it was written for an older routine. */
 export const ROUTINE_TRIGGER_REQUIRED =
   "Add a schedule, webhook, GitHub, message, email, or change trigger";
+
+/** Something else changed the routine while it was being saved. */
+export const ROUTINE_CHANGED_ERROR = "Routine changed; retry.";
 
 /** Whose authenticated mail starts an email routine: the bot owner, or anyone at the owner's domain. */
 export const RoutineEmailSendersSchema = z.enum(["owner", "domain"]);

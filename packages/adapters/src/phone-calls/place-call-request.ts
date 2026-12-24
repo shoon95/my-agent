@@ -2,6 +2,7 @@ import { PhoneCallFact as PhoneCallFactSchema } from "@rakazo/contracts";
 import type { CallingCode } from "@rakazo/core";
 import {
   callableNumber,
+  cardTitleText,
   displayPhoneNumber,
   findSensitiveArgs,
   isKoreanNationwideNumber,
@@ -64,7 +65,11 @@ export function placeCallCardSummary(
     ),
   ];
   return {
-    title: say("call", nameInTitle(shown(input.name), secrets), displayPhoneNumber(input.to)),
+    title: say(
+      "call",
+      cardTitleText(nameInTitle(shown(input.name), secrets)),
+      displayPhoneNumber(input.to),
+    ),
     lines: [
       ...(isKoreanNumber(input.to) ? [say("callsKorea")] : []),
       ...(isKoreanNationwideNumber(input.to) ? [say("nationwide")] : []),

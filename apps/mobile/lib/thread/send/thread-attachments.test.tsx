@@ -20,6 +20,13 @@ const fileDrop = vi.hoisted(() => ({
     | undefined
     | ((drop: { files: unknown[]; skipped: Array<{ name: string; reason: string }> }) => void),
 }));
+const phone = vi.hoisted(() => ({ scanner: true }));
+vi.mock("../../composer/document-scan", () => ({
+  get documentScanSupported() {
+    return phone.scanner;
+  },
+  scannerName: () => "Document scanner",
+}));
 vi.mock("../../api/session", () => ({
   registerSessionDiskCache: (clear: () => void) => sessionCaches.push(clear),
 }));
@@ -37,9 +44,23 @@ vi.mock("../../composer/use-file-drop", () => ({
   },
 }));
 const drafts = vi.hoisted(() => new Map<string, string>());
+const disk = vi.hoisted(() => ({ full: false, unsaved: new Map<string, string>() }));
 vi.mock("../../composer/composer-draft", () => ({
-  readComposerDraft: (scope?: object) => ({ text: drafts.get(JSON.stringify(scope)) ?? "" }),
-  writeComposerDraft: (scope: object, text: string) => drafts.set(JSON.stringify(scope), text),
+  readComposerDraft: (scope?: object) => {
+    const chat = JSON.stringify(scope);
+    return { text: disk.unsaved.get(chat) ?? drafts.get(chat) ?? "" };
+  },
+  writeComposerDraft: (scope: object, text: string) => {
+    const chat = JSON.stringify(scope);
+    disk.unsaved.delete(chat);
+    (disk.full ? disk.unsaved : drafts).set(chat, text);
+    return !disk.full;
+  },
+  saveUnsavedDraft: (scope: object) => {
+    const chat = JSON.stringify(scope);
+    drafts.set(chat, disk.unsaved.get(chat) ?? drafts.get(chat) ?? "");
+    disk.unsaved.delete(chat);
+  },
 }));
 vi.mock("../../composer/incoming-share", () => ({
   isIncomingShareCurrent: vi.fn(() => true),
@@ -49,6 +70,15 @@ vi.mock("../../composer/incoming-share", () => ({
 }));
 vi.mock("../../api/user-error", () => ({ errorText: (_: unknown, fallback: string) => fallback }));
 vi.mock("../../platform/monitoring", () => ({ reportMobileError: vi.fn() }));
+const app = vi.hoisted(() => new Set<(state: string) => void>());
+vi.mock("../../platform/app-foreground", () => ({
+  isAppVisible: () => true,
+  subscribeAppVisible: () => () => undefined,
+  subscribeAppState: (listener: (state: string) => void) => {
+    app.add(listener);
+    return () => app.delete(listener);
+  },
+}));
 
 let root: Root;
 let attachments: ReturnType<typeof useThreadAttachments>;
@@ -74,7 +104,8 @@ function Probe({
   draftScope?: { apiBase: string; userId: string; threadKey: string };
   uploadConfig?: { maxUploadSizeBytes?: number; maxAttachmentsPerMessage?: number };
 }) {
-  attachments = useThreadAttachments({ botId, readOnly: false, uploadConfig, draftScope });
+  const chat = { botId, readOnly: false, focused: true };
+  attachments = useThreadAttachments({ ...chat, uploadConfig, draftScope });
   return null;
 }
 
@@ -95,6 +126,7 @@ function ImportProbe({
   attachments = useThreadAttachments({
     botId,
     readOnly: false,
+    focused,
     uploadConfig,
     draftScope: { apiBase: "https://example.test", userId: "user-1", threadKey: botId },
   });
@@ -118,6 +150,7 @@ function attachment(id: string, threadKey: string): PickedAttachment & { threadK
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  phone.scanner = true;
   root = createRoot(document.createElement("div"));
 });
 
@@ -160,6 +193,16 @@ it("counts a read that settles before the next render against the attachment lim
   ]);
   // Before the fix there was no notice at all.
   expect(attachments.attachmentNotice).toBe("Skipped d2.txt (max 4 attachments)");
+});
+
+it("offers the document scanner only on a phone that has it", () => {
+  const offered = () => attachments.attachActions.map((action) => action.id);
+  mount(<Probe botId="bot-a" />);
+  expect(offered()).toEqual(["library", "camera", "scan", "file"]);
+  unmount();
+  phone.scanner = false;
+  mount(<Probe botId="bot-a" />);
+  expect(offered()).toEqual(["library", "camera", "file"]);
 });
 
 it("never lands a file picked in a bot's shared chat in its private chat", async () => {
@@ -394,6 +437,57 @@ it("keeps shared text apart from the typed draft, for its chat, until it is remo
   unmount();
   await act(async () => mount(<ImportProbe botId="bot-words" />));
   expect(attachments.sharedText).toBe("");
+});
+
+it("saves shared text that could not be saved when the app or the chat is left", async () => {
+  const saved = (botId: string) =>
+    drafts.get(
+      JSON.stringify({
+        apiBase: "https://example.test",
+        userId: "user-1:shared",
+        threadKey: botId,
+      }),
+    );
+  const share = async (text: string) => {
+    disk.full = true;
+    act(() => attachments.setSharedText(text));
+    disk.full = false;
+  };
+  await act(async () => mount(<ImportProbe botId="bot-full" />));
+  await share("One");
+  expect(saved("bot-full")).toBeUndefined();
+  for (const listener of app) listener("background");
+  expect(saved("bot-full")).toBe("One");
+
+  await share("Two");
+  await act(async () => root.render(<ImportProbe botId="bot-full-2" />));
+  expect(saved("bot-full")).toBe("Two");
+  await share("Three");
+  unmount();
+  expect(saved("bot-full-2")).toBe("Three");
+});
+
+it("does not bring back shared text another screen of the chat sent or changed", async () => {
+  const saved = JSON.stringify({
+    apiBase: "https://example.test",
+    userId: "user-1:shared",
+    threadKey: "bot-twice",
+  });
+  for (const later of ["", "Newer"]) {
+    await act(async () => mount(<ImportProbe botId="bot-twice" />));
+    const first = root;
+    disk.full = true;
+    act(() => attachments.setSharedText("Older"));
+    disk.full = false;
+    await act(async () => mount(<ImportProbe botId="bot-twice" />));
+    expect(attachments.sharedText).toBe("Older");
+    act(() => attachments.setSharedText(later));
+    for (const listener of app) listener("background");
+    expect(drafts.get(saved)).toBe(later);
+    unmount();
+    act(() => first.unmount());
+    expect(drafts.get(saved)).toBe(later);
+  }
 });
 
 it("holds a share import to the attachment limit when a picker opened before it settles first", async () => {

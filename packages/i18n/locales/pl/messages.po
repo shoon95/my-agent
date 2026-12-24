@@ -2460,6 +2460,7 @@ msgid "Any model, with your own key"
 msgstr "Dowolny model z własnym kluczem"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "Każdy z @{domain}"
 
@@ -4860,6 +4861,10 @@ msgstr "Połącz własne"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "Połącz przez OAuth"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Połączyć tego bota z usługą, która przechowuje twoje klucze API?"
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -7948,6 +7953,7 @@ msgstr "Aktualizacja aplikacji komputerowej"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "Szczegóły"
 
@@ -8195,6 +8201,10 @@ msgstr "Dokumentacja"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "Dokument się zmienił. Otwórz go ponownie, aby edytować najnowszą wersję."
+
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "Skaner dokumentów"
 
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
@@ -8462,6 +8472,7 @@ msgstr "E-mail"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "E-mail"
@@ -8581,6 +8592,7 @@ msgstr "Identyfikator użytkownika końcowego"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "Kończy się"
 
@@ -9385,6 +9397,7 @@ msgstr "Prezent"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Zdarzenie Git"
 
@@ -10092,6 +10105,7 @@ msgstr "Historia instrukcji"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "Instrukcje"
 
@@ -12064,6 +12078,7 @@ msgid "Next products"
 msgstr "Następne produkty"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "Następne uruchomienie"
@@ -12833,6 +12848,7 @@ msgstr "Wpisz tylko kod wysłany do Ciebie przez {host}."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "Tylko ja"
 
@@ -12872,6 +12888,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "Skopiowany zostanie tylko tekst tej odpowiedzi. Pliki i inne wiadomości pozostaną na czacie."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "Tylko gdy zawiera"
 
@@ -15757,6 +15774,10 @@ msgstr "Powiedz tak lub nie albo odpowiedz zdaniem."
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Bot mówi, że jest asystentem AI dzwoniącym w twoim imieniu. Rozmowa jest transkrybowana."
 
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "Skan {when}"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "Zeskanuj kod QR lub otwórz {app}, aby w ciągu 10 minut wysłać <0>{code}</0> na adres <1>{address}</1>."
@@ -15773,9 +15794,16 @@ msgstr "Zeskanuj kod telefonem, aby połączyć się przez HTTPS. Kod jest jedno
 msgid "Scarf"
 msgstr "Szalik"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "Harmonogram"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "Zaplanować rutynę „{0}” dla bota „{1}”?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18493,6 +18521,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Ten link do resetowania jest nieprawidłowy lub wygasł"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Ta rutyna się zmieniła. Zamknij to i sprawdź ją."
 
@@ -18560,6 +18589,10 @@ msgstr "Ta przestrzeń ma własny sejf, więc jej boty nie mogą używać elemen
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Ta przestrzeń ma własny sejf. Jej boty zapisują i używają elementów tam, a nie tutaj: otwórz ustawienia przestrzeni, a następnie Sejf."
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Ta przestrzeń jest wstrzymana."
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -18871,6 +18904,10 @@ msgstr "Okres próbny kończy się {day}"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "Okres próbny ma mniej godzin, aby zapobiegać nadużyciom."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "Wyzwalacze"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -19849,6 +19886,7 @@ msgstr "Aplikacje webowa, komputerowa i mobilna"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20056,6 +20094,7 @@ msgstr "Kto może otworzyć tę stronę"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "Kto może uruchomić"
 

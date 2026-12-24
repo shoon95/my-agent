@@ -114,7 +114,10 @@ export function connectorToolApprovalIdentity(
 }
 
 /** A site reads as itself; a tool, app or older category by its name. */
-export function approvalRuleLabel(rule: ActionApprovalRule): string {
+export function approvalRuleLabel(
+  rule: ActionApprovalRule & Pick<StoredActionApprovalRule, "server">,
+): string {
+  if (rule.server) return `${connectionToolActionLabel(rule.server.tool)} · ${rule.server.name}`;
   if (rule.matchKind === "connection_tool") {
     const target = parseConnectionToolRuleValue(rule.matchValue);
     if (target) return `${connectionToolActionLabel(target.path)} · ${target.connectionName}`;

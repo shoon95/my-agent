@@ -80,6 +80,7 @@ import {
   claimEffect,
   completeEffect,
   recordEffect,
+  refuseApprovedEffect,
   uncertainEffectError,
 } from "../lifecycle/run-effects.js";
 import { enqueueSteeringContinuation, renewRunLease } from "../lifecycle/run-lifecycle.js";
@@ -490,9 +491,11 @@ export async function gateToolCall(
       });
   const plan = sensitive.asks && planned !== "deny" ? "ask" : planned;
   if (plan === "deny") {
-    await auditToolCall(ctx, name, "denied", {
-      reason: approvalResolved.decision === "deny" ? "rule" : "never_asks",
-    });
+    const reason = approvalResolved.decision === "deny" ? "rule" : "never_asks";
+    // Blocked after its card was allowed. An approval left standing would hold back every later
+    // call of the run until this one runs.
+    if (approvedEffectKey) await refuseApprovedEffect(deps, runId, approvedEffectKey, reason);
+    await auditToolCall(ctx, name, "denied", { reason });
     return {
       result: refusal(
         "approval_denied",

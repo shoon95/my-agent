@@ -304,8 +304,12 @@ describe("CredentialProvidersSection", () => {
   });
 
   it("says when the provider didn't answer", async () => {
+    current.connections[0] = connection({ syncedAt: new Date().toISOString() });
     credentialProviders.sync.mockRejectedValueOnce(
-      new Error("The provider didn't answer. Check that it is running and paired."),
+      Object.assign(new Error("The provider didn't answer. Check that it is running and paired."), {
+        code: "PROVIDER_UNREACHABLE",
+        status: 503,
+      }),
     );
     await render();
     await click(find("credential-provider-refresh", card("conn-a")));

@@ -67,12 +67,31 @@ function minorUnits(number: string, currency: SpendingCurrency): number | null {
   return Number.isSafeInteger(amount) && amount <= MAX_AMOUNT ? amount : null;
 }
 
+const TYPED_MARKS: Record<SpendingCurrency, string> = {
+  usd: "\\$|usd",
+  eur: "€|eur",
+  gbp: "£|gbp",
+  ils: '₪|ils|nis|ש["״]ח',
+  krw: "₩|krw|원",
+};
+/** Full-width digits and signs as the usual ones, and nothing else: `¹` is not a digit. */
+const halfWidth = (text: string) =>
+  text
+    .replace(/[\uff01-\uff5e]/g, (sign) => String.fromCharCode(sign.charCodeAt(0) - 0xfee0))
+    .replace(/￦/g, "₩")
+    .replace(/￡/g, "£");
+
 /**
- * A limit amount the user typed, such as "200", "1,000", "12,50" or ".99", in the currency's minor
- * units. Null for anything else, zero, or more than the largest limit.
+ * A limit amount the user typed or pasted, such as "200", "1,000", "12,50", ".99" or "₩45,000", in
+ * the currency's minor units. Null for anything else, another currency's mark, zero, or more than
+ * the largest limit.
  */
 export function parseLimitInput(text: string, currency: SpendingCurrency): number | null {
-  const trimmed = text.trim();
+  const mark = TYPED_MARKS[currency];
+  const trimmed = halfWidth(text)
+    .trim()
+    .replace(new RegExp(`^(?:${mark})\\s*`, "i"), "")
+    .replace(new RegExp(`\\s*(?:${mark})$`, "i"), "");
   const leadingDecimal = /^[.,]\d{1,2}$/.test(trimmed);
   if (!leadingDecimal && !/^\d(?:[\d.,\s\u00a0\u202f]*\d)?[.,]?$/.test(trimmed)) return null;
   const amount = minorUnits(trimmed, currency);

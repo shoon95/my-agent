@@ -80,6 +80,12 @@ describe("a call to the US or Canada", () => {
       onceOnly: true,
     });
   });
+
+  it("asks about the name as it is, backslashes included", () => {
+    const input = { ...canonical({ to: "(415) 555-0100" }, ["1"]), name: "a\\_b" };
+    const { title } = placeCallCardSummary(input, [], 60, false);
+    expect(title).toEqual(say("call", "a\\\\_b", "(415) 555-0100"));
+  });
 });
 
 describe("place_call", () => {

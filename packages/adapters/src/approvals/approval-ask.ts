@@ -13,6 +13,7 @@ import {
   batchActions,
   CARD_PHRASES,
   CARD_TITLE_ESCAPED_CHARACTERS,
+  cardTitleText,
   cleanWords,
   connectionToolActionLabel,
   findSensitiveArgs,
@@ -34,6 +35,7 @@ import {
   USER_COMPUTER_SCREEN_TOOLS,
   userComputerAppName,
 } from "../computers/host/user-computer-tools.js";
+import { CONNECT_CREDENTIAL_PROXY } from "../credential-proxy/credential-proxy.tool-definition.js";
 import { unscopedConnectorToolName } from "../integrations/connector-tool-name.js";
 import { EMAIL_TO_KEYS } from "../integrations/mcp-outgoing-draft.js";
 import type { CalendarNames } from "./calendar-card.js";
@@ -67,13 +69,14 @@ export type FleetCardSummary = {
  * The child instruction card shows the whole new text, so its detail holds the longest
  * instructions plus the two length lines above them. A child settings card has room beside the
  * request for the settings' names, and for eight characters that stand for a hidden one, as do
- * those of a bot's model and of groups. A phone call's holds how the call goes under its values.
+ * those of a bot's model or routine and of groups. A phone call's holds how the call goes under its values.
  */
 export function approvalDetailLength(toolName: string): number {
   if (toolName === "set_child_instructions")
     return BOT_INSTRUCTIONS_MAX_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "update_bot") return 8 * MAX_CHILD_SETTINGS_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
-  if (["set_child_bot_model", "create_group", "update_group"].includes(toolName))
+  const signed = ["set_child_bot_model", "create_child_routine", "create_group", "update_group"];
+  if (signed.includes(toolName))
     return 8 * MAX_APPROVAL_DETAIL_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "place_call")
     return MAX_APPROVAL_DETAIL_LENGTH + 2 * MAX_APPROVAL_SUMMARY_LENGTH;
@@ -438,14 +441,14 @@ function approvalQuestion(
 ): WordedText {
   // A character that turns text around would turn the rest of a worded question too. Redacted
   // first, since a sign put in a secret would hide it from the search.
-  const ask = (phrase: CardPhrase, name: string) =>
-    say(phrase, previewLine(redactSecrets(name, secrets)));
+  const clean = (text: string) => previewLine(redactSecrets(text, secrets));
+  const ask = (phrase: CardPhrase, name: string) => say(phrase, cardTitleText(clean(name)));
   const batchName = batchActionNames(args, batchShape, secrets);
   if (batchName) return ask("allow", batchName);
   if (toolName === "archive_bot") {
     const name = args.confirm_name ?? args.confirmName;
     return name
-      ? say("archiveBot", nameInTitle(String(name), secrets))
+      ? say("archiveBot", cardTitleText(nameInTitle(String(name), secrets)))
       : ask("allow", "Archive bot");
   }
   if (toolName === "create_space") {
@@ -454,6 +457,7 @@ function approvalQuestion(
   if (toolName === "attach_file" && args.screenshot === true) {
     return say("shareScreen");
   }
+  if (toolName === CONNECT_CREDENTIAL_PROXY) return say("connectKeys");
   const fetchSite = webFetchSite(toolName, args);
   if (fetchSite) {
     return toolName === "web_fetch"
@@ -466,8 +470,23 @@ function approvalQuestion(
   if (toolName === "shell" && !target) return say("runShell");
   const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
   const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
-  const action = account ? `${escapeCardTitle(account)} ${tool.toLowerCase()}` : tool;
-  return ask("allow", target ? `${action} → ${target}` : action);
+  const action = account ? accountToolName(account, tool) : tool;
+  const asked = cardTitleText(clean(target ? `${action} → ${target}` : action));
+  return say("allow", account ? `${escapeCardTitle(clean(account))} ${asked}` : asked);
+}
+
+/** The tool after its account, without the app that both name: `Slack` and `Slack send message`. */
+function accountToolName(account: string, tool: string): string {
+  // What tells accounts of one app apart stands in parentheses after it.
+  const names = account
+    .replace(/ \(.*/, "")
+    .toLowerCase()
+    .split(/[\s_.-]+/);
+  const endings = names.map((_, at) => names.slice(at).join(""));
+  const words = tool.toLowerCase().split(" ");
+  // `GitHub` can start a tool's name as one word or two.
+  const own = words.findIndex((_, at) => endings.includes(words.slice(0, at).join("")));
+  return words.slice(Math.max(own, 0)).join(" ");
 }
 
 function approvalDetail(

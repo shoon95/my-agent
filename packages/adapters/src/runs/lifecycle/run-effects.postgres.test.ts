@@ -3,7 +3,7 @@ import { createDb, createThreadEvents, RunHistoryWriteError, runAsSystem } from 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { withRunLease } from "../assembly/run-messages.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
-import { claimEffect, recordEffect } from "./run-effects.js";
+import { claimEffect, recordEffect, refuseApprovedEffect } from "./run-effects.js";
 
 const postgres =
   process.env.VERIFY_DATABASE === "1" && process.env.DATABASE_URL ? describe : describe.skip;
@@ -126,5 +126,24 @@ postgres("tool effects under the run lease (PostgreSQL)", () => {
 
     await sendTool(attempt("worker-2", 2), `${id}-takeover`);
     expect(send).toHaveBeenCalledWith(`${id}-takeover`);
+  });
+
+  it("leaves an allowed effect to the attempt that took over", async () => {
+    await takeOver("worker-1", 3);
+    const key = `${id}-allowed`;
+    const stale = attempt("worker-1", 3);
+    const { effect } = await sendTool(stale, key);
+    const allowed = { where: { id: effect.id } };
+    await fixture(() => prisma.externalEffect.update({ ...allowed, data: { status: "approved" } }));
+    await takeOver("worker-2", 4);
+    const refuse = (deps: ExecutorDeps) =>
+      runAsSystem("agent run tool call", () => refuseApprovedEffect(deps, run.id, key, "rule"));
+    const stored = () => fixture(() => prisma.externalEffect.findUniqueOrThrow(allowed));
+
+    await expect(refuse(stale)).rejects.toBeInstanceOf(RunHistoryWriteError);
+    expect((await stored()).status).toBe("approved");
+
+    await refuse(attempt("worker-2", 4));
+    expect(await stored()).toMatchObject({ status: "denied", result: { refused: "rule" } });
   });
 });

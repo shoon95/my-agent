@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunRequest, AgentRuntime, ConnectorTool } from "@rakazo/adapter-kit";
 import type { createApp } from "@rakazo/api/app";
-import type { McpServer, RpcOutput, ThreadSnapshot } from "@rakazo/contracts";
+import type { ActionApprovalRule, McpServer, RpcOutput, ThreadSnapshot } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
-import { remoteMcpServerEdit, remoteMcpServerUpdate } from "@rakazo/core";
+import { approvalRuleLabel, remoteMcpServerEdit, remoteMcpServerUpdate } from "@rakazo/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
 import { sessionCookieHeader } from "../index.js";
@@ -336,9 +336,23 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     expect((await ask("call create_event", "always")).cards).toHaveLength(2);
     expect((await ask("call create_event")).cards).toEqual([]);
 
+    // "항상 허용" 목록은 도구 이름 속의 id가 아니라, 카드에 나온 계정 이름을 보여 준다.
+    const rules = () => rpc<ActionApprovalRule[]>("approvalRules/list");
+    const named = async () => (await rules()).map(approvalRuleLabel).sort();
+    const home = "Create event · Google Calendar (개인)";
+    expect(await named()).toEqual([home, "Create event · Google Calendar (회사)"]);
+    const [rule] = await rules();
+    const { matchKind, matchValue } = rule!;
+    const saved = { effect: "always_allow", matchKind, matchValue };
+    expect(await rpc("approvalRules/set", saved)).toEqual(rule);
+    const { rules: effective } =
+      await rpc<RpcOutput<"approvalRules/effective">>("approvalRules/effective");
+    expect(effective).toEqual(await rules());
+
     // "항상 허용"은 해제한 계정의 것이다. 같은 이름으로 다른 구글 계정을 더하면 다시 묻는다.
     await rpc("mcp/servers/remove", { id: work.added.id });
     await addAccount(first.server, "회사", "club-calendar");
+    expect(await named()).toEqual([home, expect.not.stringContaining("회사")]);
     expect(await ask("call create_event")).toEqual({
       cards: ["Allow Google Calendar (회사) create event → 점심?"],
       calls: ["club-calendar:create_event", "home-calendar:create_event"],

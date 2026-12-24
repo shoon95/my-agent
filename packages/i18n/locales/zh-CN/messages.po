@@ -2460,6 +2460,7 @@ msgid "Any model, with your own key"
 msgstr "任意模型，使用你自己的密钥"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "@{domain} 的任何人"
 
@@ -4860,6 +4861,10 @@ msgstr "连接自己的 AI"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "连接 OAuth"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "将此 Bot 连接到保管你的 API 密钥的服务？"
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -7948,6 +7953,7 @@ msgstr "桌面更新"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "详情"
 
@@ -8195,6 +8201,10 @@ msgstr "文档"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "文档已更改。请重新打开以编辑最新版本。"
+
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "文档扫描"
 
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
@@ -8462,6 +8472,7 @@ msgstr "邮箱"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "邮件"
@@ -8581,6 +8592,7 @@ msgstr "终端用户 ID"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "结束于"
 
@@ -9385,6 +9397,7 @@ msgstr "礼物"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Git 事件"
 
@@ -10092,6 +10105,7 @@ msgstr "指令历史"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "指令"
 
@@ -12064,6 +12078,7 @@ msgid "Next products"
 msgstr "下一组商品"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "下次运行"
@@ -12833,6 +12848,7 @@ msgstr "仅输入 {host} 发给你的验证码。"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "仅我"
 
@@ -12872,6 +12888,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "仅会复制此回复的文字。文件和其他消息会保留在聊天中。"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "仅当包含以下内容时"
 
@@ -15757,6 +15774,10 @@ msgstr "回答是或否，或一句话说明。"
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Bot 会说明自己是代你致电的 AI 助手。通话会转写为文字。"
 
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "扫描件 {when}"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "扫描二维码或打开 {app}，在 10 分钟内将 <0>{code}</0> 发送到 <1>{address}</1>。"
@@ -15773,9 +15794,16 @@ msgstr "用手机扫描以通过 HTTPS 连接。此码仅可使用一次，5 分
 msgid "Scarf"
 msgstr "围巾"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "计划"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "为 Bot“{1}”安排例行任务“{0}”？"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18493,6 +18521,7 @@ msgid "This reset link is invalid or expired"
 msgstr "此重置链接无效或已过期"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "此例行任务已更改。请关闭后查看。"
 
@@ -18560,6 +18589,10 @@ msgstr "此空间使用自己的保管库，因此其 Bot 无法使用账户项�
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "此空间使用独立的保管库。其中的 Bot 会在该保管库中保存和使用条目，而非此处：请打开该空间的设置，然后进入“保管库”。"
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "此空间已暂停。"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -18871,6 +18904,10 @@ msgstr "试用将于 {day} 结束"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "为防止滥用，试用期的时长较少。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "触发器"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -19849,6 +19886,7 @@ msgstr "Web、桌面和移动应用"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20056,6 +20094,7 @@ msgstr "谁可以打开此页面"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "谁可以启动"
 

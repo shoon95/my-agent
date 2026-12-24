@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import {
   ATTACHMENT_IMAGE_MAX_EDGE,
   ATTACHMENT_IMAGE_QUALITY,
@@ -8,6 +9,7 @@ import {
   attachmentExtensionForMimeType,
   inferAttachmentMimeType,
   isStaticPng,
+  localDateKey,
   PNG_ANIMATION_HEADER_BYTES,
 } from "@rakazo/core";
 import * as DocumentPicker from "expo-document-picker";
@@ -15,6 +17,8 @@ import { File, FileMode } from "expo-file-system";
 import type * as ImageManipulatorModule from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { requireOptionalNativeModule } from "expo-modules-core";
+import type { FirstScan } from "./document-scan";
+import { scannerName, scanToPdf } from "./document-scan";
 import type { DroppedFile } from "./file-drop";
 import { releaseDroppedFile } from "./file-drop";
 import type { PickedAttachment, PickSkip } from "./pick-attachments-filter.js";
@@ -236,6 +240,42 @@ export async function takePhoto(
   } catch {
     // The camera delivered a photo this build cannot read; report it instead of throwing.
     return { attachments: [], skipped: [{ name: prepared.name, reason: "could not read" }] };
+  }
+}
+
+/** Deletes a scan that no draft or message needs any more. */
+export function deleteScan(uri: string) {
+  try {
+    new File(uri).delete();
+  } catch {
+    // Already gone; the next app start empties the folder.
+  }
+}
+
+/** Scans paper pages into one PDF attachment. Its file is ours to delete, with deleteScan. */
+export async function scanDocument(
+  existingCount: number,
+  maxBytes: number,
+  maxCount: number,
+  first: FirstScan,
+): Promise<{ attachments: PickedAttachment[]; skipped: PickSkip[] }> {
+  if (existingCount >= maxCount) {
+    // Said before the scanner opens, so nobody scans pages that have no room.
+    const reason = attachmentCountSkipReason(maxCount);
+    return { attachments: [], skipped: [{ name: scannerName(), reason }] };
+  }
+  const uri = await scanToPdf(first);
+  if (uri === null) return { attachments: [], skipped: [] };
+  const now = new Date();
+  const when = `${localDateKey(now)} ${now.toTimeString().slice(0, 8).replaceAll(":", ".")}`;
+  const name = `${t`Scan ${when}`}.pdf`;
+  try {
+    const candidate = { name, mimeType: "application/pdf", size: fileSize(uri), uri };
+    const result = filterPickedAttachments(existingCount, [candidate], maxBytes, maxCount);
+    if (!result.attachments.length) deleteScan(uri);
+    return result;
+  } catch {
+    return { attachments: [], skipped: [{ name, reason: "could not read" }] };
   }
 }
 

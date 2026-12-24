@@ -2454,6 +2454,7 @@ msgid "Any model, with your own key"
 msgstr "Model apa saja, dengan kunci Anda sendiri"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "Siapa saja di @{domain}"
 
@@ -4854,6 +4855,10 @@ msgstr "Hubungkan milik saya"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "Hubungkan OAuth"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Hubungkan bot ini ke layanan yang menyimpan kunci API Anda?"
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -7942,6 +7947,7 @@ msgstr "Pembaruan desktop"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "Detail"
 
@@ -8189,6 +8195,10 @@ msgstr "Dokumentasi"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "Dokumen berubah. Buka kembali untuk mengedit versi terbaru."
+
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "Pemindai dokumen"
 
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
@@ -8456,6 +8466,7 @@ msgstr "Email"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "Email"
@@ -8575,6 +8586,7 @@ msgstr "ID pengguna akhir"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "Berakhir"
 
@@ -9379,6 +9391,7 @@ msgstr "Hadiah"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Event Git"
 
@@ -10086,6 +10099,7 @@ msgstr "Riwayat instruksi"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "Instruksi"
 
@@ -12058,6 +12072,7 @@ msgid "Next products"
 msgstr "Produk berikutnya"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "Eksekusi berikutnya"
@@ -12827,6 +12842,7 @@ msgstr "Hanya masukkan kode yang dikirimkan {host} kepada Anda."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "Hanya saya"
 
@@ -12866,6 +12882,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "Hanya teks dari balasan ini yang akan disalin. File dan pesan lainnya tetap berada di obrolan."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "Hanya jika berisi"
 
@@ -15751,6 +15768,10 @@ msgstr "Jawab ya atau tidak, atau jawab dalam satu kalimat."
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Bot memberi tahu bahwa ia asisten AI yang menelepon atas nama Anda. Panggilan ditranskripsikan."
 
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "Pindaian {when}"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "Pindai kode QR atau buka {app} untuk mengirim <0>{code}</0> ke <1>{address}</1> dalam waktu 10 menit."
@@ -15767,9 +15788,16 @@ msgstr "Pindai dengan ponsel untuk terhubung melalui HTTPS. Kode ini hanya bisa 
 msgid "Scarf"
 msgstr "Syal"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "Jadwal"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "Jadwalkan rutinitas “{0}” untuk bot “{1}”?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18487,6 +18515,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Tautan pengaturan ulang ini tidak valid atau sudah kedaluwarsa"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Rutinitas ini berubah. Tutup ini dan periksa."
 
@@ -18554,6 +18583,10 @@ msgstr "Ruang ini menyimpan brankasnya sendiri, jadi botnya tidak dapat mengguna
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Ruang ini menyimpan brankasnya sendiri. Botnya menyimpan dan menggunakan item di sana, bukan di sini: buka pengaturan Ruang, lalu Brankas."
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Ruang ini sedang dijeda."
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -18865,6 +18898,10 @@ msgstr "Uji coba berakhir {day}"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "Uji coba mendapatkan lebih sedikit jam untuk mencegah penyalahgunaan."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "Pemicu"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -19843,6 +19880,7 @@ msgstr "Aplikasi web, desktop, dan seluler"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20050,6 +20088,7 @@ msgstr "Siapa yang dapat membuka halaman ini"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "Siapa yang dapat memulainya"
 

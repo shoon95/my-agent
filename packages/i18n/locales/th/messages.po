@@ -2454,6 +2454,7 @@ msgid "Any model, with your own key"
 msgstr "ใช้โมเดลใดก็ได้ ด้วย key ของคุณเอง"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "ทุกคนใน @{domain}"
 
@@ -4854,6 +4855,10 @@ msgstr "เชื่อมต่อของฉันเอง"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "เชื่อมต่อ OAuth"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "เชื่อมต่อบอทนี้กับบริการที่เก็บ API key ของคุณไหม?"
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -7942,6 +7947,7 @@ msgstr "อัปเดตเดสก์ท็อป"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "รายละเอียด"
 
@@ -8189,6 +8195,10 @@ msgstr "เอกสาร"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "เอกสารมีการเปลี่ยนแปลง เปิดใหม่เพื่อแก้ไขเวอร์ชันล่าสุด"
+
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "เครื่องสแกนเอกสาร"
 
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
@@ -8456,6 +8466,7 @@ msgstr "อีเมล"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "อีเมล"
@@ -8575,6 +8586,7 @@ msgstr "ID ผู้ใช้ปลายทาง"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "วันสิ้นสุด"
 
@@ -9379,6 +9391,7 @@ msgstr "ของขวัญ"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "อีเวนต์ Git"
 
@@ -10086,6 +10099,7 @@ msgstr "ประวัติคำสั่ง"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "คำสั่ง"
 
@@ -12058,6 +12072,7 @@ msgid "Next products"
 msgstr "สินค้าถัดไป"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "การรันถัดไป"
@@ -12827,6 +12842,7 @@ msgstr "กรอกเฉพาะรหัสที่ {host} ส่งให�
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "เฉพาะฉัน"
 
@@ -12866,6 +12882,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "จะคัดลอกเฉพาะข้อความของคำตอบนี้ ไฟล์และข้อความอื่นจะยังอยู่ในแชท"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "เฉพาะเมื่อมีคำว่า"
 
@@ -15751,6 +15768,10 @@ msgstr "ตอบใช่หรือไม่ หรือตอบเป็�
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "บอทจะบอกว่าเป็นผู้ช่วย AI ที่โทรแทนคุณ และการโทรจะถูกถอดเสียงเป็นข้อความ"
 
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "สแกน {when}"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "สแกนโค้ดหรือเปิด {app} เพื่อส่ง <0>{code}</0> ไปยัง <1>{address}</1> ภายใน 10 นาที"
@@ -15767,9 +15788,16 @@ msgstr "สแกนด้วยโทรศัพท์เพื่อเชื
 msgid "Scarf"
 msgstr "ผ้าพันคอ"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "ตารางเวลา"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "ตั้งเวลารูทีน “{0}” ให้บอท “{1}” ไหม?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18487,6 +18515,7 @@ msgid "This reset link is invalid or expired"
 msgstr "ลิงก์รีเซ็ตนี้ไม่ถูกต้องหรือหมดอายุแล้ว"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "รูทีนนี้มีการเปลี่ยนแปลง ปิดหน้าต่างนี้แล้วตรวจสอบ"
 
@@ -18554,6 +18583,10 @@ msgstr "สเปซนี้มีห้องนิรภัยของตั
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "สเปซนี้มีห้องนิรภัยเฉพาะของตัวเอง บอทจะบันทึกและใช้รายการที่นั่น ไม่ใช่ที่นี่: ให้เปิดการตั้งค่าของสเปซ แล้วเลือกห้องนิรภัย"
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "สเปซนี้หยุดชั่วคราวอยู่"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -18865,6 +18898,10 @@ msgstr "ทดลองใช้สิ้นสุด {day}"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "ช่วงทดลองใช้จะได้รับชั่วโมงน้อยกว่าเพื่อป้องกันการใช้ในทางที่ผิด"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "ทริกเกอร์"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -19843,6 +19880,7 @@ msgstr "แอปเว็บ เดสก์ท็อป และมือถ�
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20050,6 +20088,7 @@ msgstr "ใครเปิดหน้านี้ได้บ้าง"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "ใครเริ่มได้บ้าง"
 

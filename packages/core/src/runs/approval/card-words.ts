@@ -47,6 +47,7 @@ export const CARD_PHRASES = {
   runOnComputer: "Run on your computer?",
   useApp: "Use {0} on your computer?",
   runShell: "Allow Shell?",
+  connectKeys: "Connect this bot to the service that keeps your API keys?",
   call: "Call {0} at {1}?",
   goal: "Goal",
   language: "Language",
@@ -117,6 +118,25 @@ export const CARD_PHRASES = {
   group: "Group",
   addsBots: "Add to group",
   removesBots: "Remove from group",
+  scheduleFor: "Schedule “{0}” for {1}?",
+  schedule: "Schedule",
+  oneTime: "One-time",
+  // The schedule in words, its cron and its zone. Apps word the cron themselves.
+  cron: "{0} ({1}, {2})",
+  nextRun: "Next run",
+  ends: "Ends",
+  triggers: "Triggers",
+  webhook: "Webhook",
+  gitEvent: "Git event",
+  chatMessage: "{0} message",
+  emailTrigger: "Email",
+  whoStarts: "Who can start it",
+  onlyMe: "Only me",
+  anyoneAt: "Anyone at @{0}",
+  onlyContains: "Only when it contains",
+  // The stored name of a field of an event, or `user` or `sender` for who it is from.
+  eventField: "{0}",
+  instructions: "Instructions",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 
@@ -223,8 +243,11 @@ export function wordCard(
   return shown + text.slice(from);
 }
 
-/** One name with its value, or text that stands alone, such as the name of an action. */
-export type CardRow = { name?: string; text: string; action?: true };
+/**
+ * One name with its value, or text that stands alone, such as the name of an action or a
+ * `sentence` of the card's own.
+ */
+export type CardRow = { name?: string; text: string; action?: true; sentence?: true };
 
 /** The card's text in the rows its marks name, each as `wordCard` shows it. */
 export function cardRows(
@@ -242,7 +265,8 @@ export function cardRows(
   const alone = (end: number) => {
     // Without the line breaks that part it from the rows around it.
     const between = part([from, end]).replace(/^\n|\n$/g, "");
-    if (between) rows.push({ text: between });
+    const worded = marks.some(({ at, say }) => at[0] >= from && at[1] <= end && say !== ROW);
+    if (between) rows.push({ text: between, ...(worded ? { sentence: true } : {}) });
   };
   for (const { at, say, values: [name, value] = [] } of marks) {
     if (at[0] < from) continue;

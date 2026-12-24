@@ -1,5 +1,5 @@
 import { BotSecretName, OneTimeCodeTarget } from "@rakazo/contracts";
-import { say } from "@rakazo/core";
+import { cardTitleText, say } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { nameInTitle } from "../../approvals/approval-ask.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
@@ -100,7 +100,7 @@ export function loginUseSummary(use: VaultLoginUse, secrets: string[]): FleetCar
   const host = new URL(use.site).host;
   return {
     onceOnly: true,
-    title: say("signIn", host, nameInTitle(use.title, secrets)),
+    title: say("signIn", host, cardTitleText(nameInTitle(use.title, secrets))),
     lines: use.fields.includes(LOGIN_CODE_FIELD) ? [say("typesCode")] : [],
   };
 }
@@ -146,7 +146,7 @@ export function cardUseSummary(
   const paying = purchase ? purchaseCardSummary(purchase) : undefined;
   return {
     onceOnly: true,
-    title: say("payWith", nameInTitle(use.title, secrets), host),
+    title: say("payWith", cardTitleText(nameInTitle(use.title, secrets)), host),
     lines: paying?.lines ?? [],
     ...(paying?.receipt ? { receipt: paying.receipt } : {}),
   };

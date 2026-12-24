@@ -15,7 +15,9 @@ const dated = [
   ...["day", "days", "moment", "span", "oneDay", "someDays", "weekHours"],
   ...["phoneDay", "weekdays"],
 ];
-const unlisted = [...dated, "thinkingLevel"];
+/** Words of the routine screens, whose catalog names their values. */
+const routines = ["cron", "chatMessage", "anyoneAt", "eventField"];
+const unlisted = [...dated, ...routines, "thinkingLevel"];
 const worded = phrases.filter(([phrase]) => !unlisted.includes(phrase));
 
 /** How the catalogs name a phrase that counts. */
@@ -33,6 +35,7 @@ const localesDir = fileURLToPath(new URL("../../locales/", import.meta.url));
 const meanings: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   to: "recipient",
   text: "email",
+  emailTrigger: "routine trigger",
 };
 
 /** Questions that name a bot or a group. */
@@ -43,6 +46,7 @@ const named = [
   "createGroup",
   "updateGroup",
   "askForTime",
+  "scheduleFor",
 ];
 
 /** Where a phrase holds the address of a site. */
@@ -173,6 +177,10 @@ describe("approval card phrases", () => {
       expect(all(["Outside content.", top, to])).toBe("모두 보기 (2): 시간, 받는 사람");
     const before = joinWords(["Outside content.", at, "Calendar: Home"], "\n");
     expect(all([before])).toBe("모두 보기");
+    // Sentences under the values are one more, and an action named again is not.
+    const warnings = [say("saysAi"), say("hangsUp", "10")];
+    expect(all([to, ...warnings])).toBe("모두 보기 (2): 받는 사람, 세부 정보");
+    expect(all([actionName("Send"), to, "Send", cc])).toBe("모두 보기 (3): 도구, 받는 사람, 참조");
     // Only the card's own last line counts what it leaves out.
     expect(all([to, actionName("+99 …")])).toBe("모두 보기 (2): 받는 사람, 도구");
     expect(all(["x\n+500 …\ny"], { detailFormat: "code" })).toBe("모두 보기: 실행 명령");
@@ -360,7 +368,7 @@ describe("approval card phrases", () => {
     // What the other person gets to know is what a card never folds away.
     expect(rows.map(({ notice }) => notice)).toEqual([true, undefined, undefined, undefined]);
     const [calendar] = askRows({ ...space, detail: `${detail.text}\nMore` });
-    expect(calendar).toEqual({ text: expect.any(String), label: "" });
+    expect(calendar).toEqual({ text: expect.any(String), sentence: true, label: "" });
   });
 
   it("sets, starts and shows the alarms and timers of the phone", () => {
@@ -391,7 +399,62 @@ describe("approval card phrases", () => {
     expect(settledAskTitle(alarm, "ko-KR-u-hc-h23")).toBe("휴대전화에 19:30 알람을 맞출까요?");
   });
 
+  it("says when another bot works and what starts it, in the words of the routine screens", () => {
+    vi.stubEnv("TZ", seoul);
+    korean();
+    expect(shown("scheduleFor", ["아침 요약", "비서"])).toBe(
+      "\u200e“아침 요약” 자동 실행을 “비서” 봇에게 맡길까요?",
+    );
+    const from = (...parts: Parameters<typeof joinWords>[0]) => joinWords(parts, " · ");
+    const [mail, git] = [say("emailTrigger"), say("gitEvent")];
+    const { text, marks } = joinWords(
+      [
+        row(say("schedule"), say("cron", "Weekdays at 9:00 AM", "0 9 * * 1-5", newYork)),
+        row(say("nextRun"), say("moment", "2026-10-19T09:00:00-04:00", newYork)),
+        row(say("ends"), say("oneDay", "2026-10-24", newYork)),
+        row(say("schedule"), joinWords([say("oneTime"), " (Asia/Seoul)"])),
+        row(say("triggers"), joinWords([say("webhook"), git, say("chatMessage", "Slack")], ", ")),
+        row(from(mail, say("whoStarts")), say("onlyMe")),
+        row(from(mail, say("whoStarts")), say("anyoneAt", "example.test")),
+        row(from(git, say("eventField", "user")), '"octocat"'),
+        // What the bot wrote stays, even where it reads like a phrase.
+        row(say("webhook"), 'Webhook: "Only me"'),
+        row(say("instructions"), "One-time\nWebhook"),
+      ],
+      "\n",
+    );
+    const rows = askRows({ kind: "ask", text: "", detail: text, words: { detail: marks } });
+    expect(rows.map(({ name, text }) => `${name}: ${text}`)).toEqual([
+      "일정: 주중 오전 9:00에 (America/New_York)",
+      "다음 실행: 2026년 10월 19일 월요일 오후 10:00 (America/New_York: 2026년 10월 19일 월요일 오전 9:00)",
+      "종료일: 2026년 10월 24일 토요일 (America/New_York)",
+      "일정: 한 번 (Asia/Seoul)",
+      "트리거: 웹훅, Git 이벤트, Slack 메시지",
+      "이메일 · 시작할 수 있는 사람: 나만",
+      "이메일 · 시작할 수 있는 사람: @example.test의 모든 사용자",
+      'Git 이벤트 · 사용자: "octocat"',
+      '웹훅: Webhook: "Only me"',
+      "지침: One-time\nWebhook",
+    ]);
+  });
+
   it.each<[Parameters<typeof shown>[0], string[], string, string?]>([
+    // The clock of the zone it names, as the device writes times.
+    [
+      "cron",
+      ["-", "30 18 * * 2,4", seoul],
+      "매주 화요일 및 목요일 18:30에 (Asia/Seoul)",
+      "ko-KR-u-hc-h23",
+    ],
+    ["cron", ["-", "0 9,17 * * *", seoul], "매일 09:00 및 17:00에 (Asia/Seoul)", "ko-KR-u-hc-h23"],
+    ["cron", ["-", "0 */5 * * *", seoul], "매 5 시간 (Asia/Seoul)"],
+    ["cron", ["-", "5 8 31 * *", seoul], "매월 31일 08:05 (Asia/Seoul)", "ko-KR-u-hc-h23"],
+    ["cron", ["-", "5 8 1 * *", seoul], "매월 1일 08:05 (Asia/Seoul)", "ko-KR-u-hc-h23"],
+    // A schedule that this app has no words for stays as stored.
+    ["cron", ["Yearly", "0 9 1 1 *", seoul], "Yearly (0 9 1 1 *, Asia/Seoul)"],
+    ["eventField", ["pull_request"], "풀 리퀘스트"],
+    ["eventField", ["sender"], "보낸 사람"],
+    ["eventField", ["priority"], "priority"],
     ["oneDay", ["Mon 2026-12-28", seoul], "2026년 12월 28일 월요일 (Asia/Seoul)"],
     // Another name of the device's own zone.
     ["oneDay", ["Mon 2026-12-28", "US/Hawaii"], "2026년 12월 28일 월요일"],

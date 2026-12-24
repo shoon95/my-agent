@@ -1,4 +1,9 @@
-import { CONNECTOR_AUTH_UNAVAILABLE, MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
+import {
+  CONNECTOR_AUTH_UNAVAILABLE,
+  MCP_OAUTH_CLIENT_REQUIRED,
+  ROUTINE_CHANGED_ERROR,
+  ROUTINE_TRIGGER_REQUIRED,
+} from "@rakazo/contracts";
 import { MODEL_IMAGE_INPUT_ERROR } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { authErrorText, errorText } from "./user-error.js";
@@ -48,6 +53,23 @@ it("recognizes image compatibility errors from old clients and new servers", () 
   expect(errorText(new Error(MODEL_IMAGE_INPUT_ERROR))).toBe(MODEL_IMAGE_INPUT_ERROR);
   expect(errorText(`  ${MODEL_IMAGE_INPUT_ERROR}  `)).toBe(MODEL_IMAGE_INPUT_ERROR);
 });
+
+it("says that a paused space is paused", () => {
+  const error = Object.assign(new Error("rpc threads/subscribe failed (403)"), {
+    status: 403,
+    code: "SPACE_PAUSED",
+  });
+  expect(errorText(error, "Could not send")).toBe("This space is paused.");
+});
+
+it.each([ROUTINE_CHANGED_ERROR, ROUTINE_TRIGGER_REQUIRED])(
+  "says that a routine changed when the server answers %j",
+  (message) => {
+    expect(errorText(new Error(message), "Could not save routine")).toBe(
+      "This routine changed. Close this and check it.",
+    );
+  },
+);
 
 it("shows copy for an app whose auth is not set up, never the provider response", () => {
   const error = Object.assign(new Error('400 {"error":{"slug":"ToolRouterV2_NoManagedAuth"}}'), {

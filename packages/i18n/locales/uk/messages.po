@@ -2455,6 +2455,7 @@ msgid "Any model, with your own key"
 msgstr "Будь-яка модель із вашим ключем"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "Будь-хто з @{domain}"
 
@@ -4855,6 +4856,10 @@ msgstr "Під'єднати власний"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "Під'єднати OAuth"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Під'єднати цього бота до сервісу, який зберігає ваші ключі API?"
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -7943,6 +7948,7 @@ msgstr "Оновлення застосунку"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "Подробиці"
 
@@ -8190,6 +8196,10 @@ msgstr "Документація"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "Документ змінено. Відкрийте знову, щоб редагувати останню версію."
+
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "Сканер документів"
 
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
@@ -8457,6 +8467,7 @@ msgstr "Пошта"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "Пошта"
@@ -8576,6 +8587,7 @@ msgstr "Ідентифікатор кінцевого користувача"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "Завершується"
 
@@ -9380,6 +9392,7 @@ msgstr "Подарунок"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Подія Git"
 
@@ -10087,6 +10100,7 @@ msgstr "Історія інструкцій"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "Інструкції"
 
@@ -12059,6 +12073,7 @@ msgid "Next products"
 msgstr "Наступні продукти"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "Наступний запуск"
@@ -12828,6 +12843,7 @@ msgstr "Вводьте лише код, який надіслав {host}."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "Лише я"
 
@@ -12867,6 +12883,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "Буде скопійовано лише текст цієї відповіді. Файли та інші повідомлення залишаться в чаті."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "Лише коли містить"
 
@@ -15752,6 +15769,10 @@ msgstr "Скажіть «так» або «ні» чи дайте відпові
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Бот каже, що він AI-асистент і телефонує від вашого імені. Розмова транскрибується."
 
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "Скан {when}"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "Відскануйте код або відкрийте {app}, щоб надіслати <0>{code}</0> на <1>{address}</1> протягом 10 хвилин."
@@ -15768,9 +15789,16 @@ msgstr "Відскануйте код телефоном, щоб підключ�
 msgid "Scarf"
 msgstr "Шарф"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "Розклад"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "Запланувати рутину «{0}» для бота «{1}»?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18488,6 +18516,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Це посилання для скидання неправильне або прострочене"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Ця рутина змінилася. Закрийте вікно й перевірте її."
 
@@ -18555,6 +18584,10 @@ msgstr "Цей простір має власне сховище, тому йо�
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Цей простір має власне сховище. Його боти зберігають і використовують елементи там, а не тут: відкрийте налаштування простору, потім «Сховище»."
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Цей простір призупинено."
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -18866,6 +18899,10 @@ msgstr "Пробний період закінчується {day}"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "Пробні періоди мають менше годин, щоб запобігти зловживанням."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "Тригери"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -19844,6 +19881,7 @@ msgstr "Вебзастосунок, застосунок для комп'юте�
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Вебхук"
 
@@ -20051,6 +20089,7 @@ msgstr "Хто може відкрити цю сторінку"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "Хто може її запустити"
 
