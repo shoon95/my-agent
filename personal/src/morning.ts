@@ -119,14 +119,18 @@ export function morningWaits(db: Store, now: number) {
   const { date, id } = latest(db);
   return !!date && id === undefined && open(db, now)?.date === date;
 }
-/** 답을 기다리는 작업. 너무 오래됐거나 브리핑을 껐으면, 메일 앞부분이 든 요청을 남기지 않고 지운다. */
+/**
+ * 답을 기다리는 작업. 만든 지 오래됐거나 브리핑을 껐으면, 메일 앞부분이 든 요청을 남기지 않고 지운다.
+ * 서버가 꺼져 있었으면 전날 것이 오늘 것과 함께 남아 있을 수 있어, 저마다 만든 때로 본다.
+ */
 export function morningJob(db: Store, now: number) {
-  const job = db.one(
-    "SELECT id FROM jobs WHERE kind='brief' AND json_extract(request,'$.reason')='morning'",
+  const waits = morningWaits(db, now);
+  const jobs = db.all(
+    "SELECT id,created FROM jobs WHERE kind='brief' AND json_extract(request,'$.reason')='morning'",
   );
-  if (!job || (morningWaits(db, now) && now < latest(db).at! + patience))
-    return job;
-  cancelWork(db, job.id);
+  const live = jobs.filter((j) => waits && now < j.created + patience);
+  for (const job of jobs) if (!live.includes(job)) cancelWork(db, job.id);
+  return live[0];
 }
 /** 답이 늦거나 메일 연결을 해제해 작업이 사라졌으면 메일 없이 보낸다. */
 export function finishMorning(db: Store, now: number) {

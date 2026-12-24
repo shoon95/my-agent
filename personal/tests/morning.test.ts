@@ -660,7 +660,7 @@ test("disconnecting the mail while the calendar is read drops the sent mail just
 });
 
 test("a request no worker takes is gone once it cannot be sent, and is never handed over", async (t) => {
-  const { state, at, reopen } = mornings(t);
+  const { state, at, reopen, review } = mornings(t);
   const jobs = () => state.db.all("SELECT request FROM jobs");
   const choose = (value: string) =>
     planAction(state.db, { action: "morning", value });
@@ -680,6 +680,16 @@ test("a request no worker takes is gone once it cannot be sent, and is never han
     if (day !== "22") assert.equal(state.db.claim("server"), null);
     assert.deepEqual(jobs(), []);
   }
+  // 다음 날 브리핑이 시작돼도 전날 작업은 되살아나지 않는다.
+  await at("25T08:00");
+  reopen();
+  state.entries = [event("팀 회의", "28T10:00")];
+  state.sent = [letter("b", "23T15:00", "새 문의")];
+  t.mock.timers.setTime(korea("28T08:00"));
+  await review();
+  assert.equal(jobs().length, 2);
+  assert.match(state.db.claim("server")!.request, /새 문의/);
+  assert.equal(jobs().length, 1);
 });
 
 test("the time spent reading counts: what ended meanwhile is left out, and noon stops it", async (t) => {
