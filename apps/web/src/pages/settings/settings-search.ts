@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
 import type { LabFeature } from "@rakazo/contracts";
+import { quietHoursTitle } from "@rakazo/i18n/quiet-hours";
 import { useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/platform/desktop";
 import type { SettingsSection } from "../shell/shell-overlay-url";
@@ -40,6 +41,7 @@ export function useSettingsSearch(
         add(t`Show tool activity and thinking`);
         add(t`Load web images automatically`);
         if (desktop) add(t`Notifications`, t`Sound for alerts that need attention`);
+        add(quietHoursTitle());
         add(t`Security`, t`Password`, t`Passkeys`);
         add(t`Data`, t`Import`, t`Export`);
         break;

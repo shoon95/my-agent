@@ -16,6 +16,8 @@ export const ChatAlertSchema = z.object({
   groupId: Id.optional(),
   /** Set when the thread is a team-chat conversation's, which opens on its own page. */
   externalConversationId: Id.optional(),
+  /** The one that ends quiet hours, for every chat held back since; its chat is one of them. */
+  afterQuietHours: z.literal(true).optional(),
 });
 export type ChatAlert = z.infer<typeof ChatAlertSchema>;
 

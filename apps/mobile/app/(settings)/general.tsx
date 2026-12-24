@@ -16,6 +16,7 @@ import { AvatarPackPicker } from "../../components/bots/avatar-pack-picker";
 import { supportsComposerHardwareEnter } from "../../components/composer/composer-keyboard";
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
 import { AppLockSettings } from "../../components/settings/app-lock-settings";
+import { QuietHoursSettings } from "../../components/settings/quiet-hours-settings";
 import {
   SettingsGroup,
   SettingsLabel,
@@ -460,6 +461,11 @@ export default function General() {
           {soundSwitch}
         </SettingsGroup>
       ) : null}
+      <QuietHoursSettings
+        me={me}
+        disabled={chatSaveDisabled}
+        onChange={(quietHours) => chatSave.run({ quietHours })}
+      />
 
       {organizations &&
       organizations.length > 1 &&

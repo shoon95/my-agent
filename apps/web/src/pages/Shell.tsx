@@ -240,7 +240,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
       rpc: landingRpc,
       activeBotId,
       activeGroupId,
-      notificationSounds: me?.chatPreferences?.notificationSounds,
+      me,
       openChat: (chat) => {
         setMobileSidebarOpen(false);
         if (chat.spaceId && chat.spaceId !== shellSpaceId)

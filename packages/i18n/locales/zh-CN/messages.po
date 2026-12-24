@@ -1100,6 +1100,10 @@ msgstr "{summary} 备用模型也失败了。"
 msgid "{text}; {part}"
 msgstr "{text}；{part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "次日 {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title}（{variant}）"
@@ -3523,6 +3527,10 @@ msgstr "通话需要语音转文字"
 msgid "Calls South Korea. International rates may apply."
 msgstr "这是拨往韩国的电话，可能会产生国际通话费。"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "来电仍会响铃。聊天提醒会先保留，免打扰时段结束后合并为一条通知。"
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "通话、听写和朗读回复。"
@@ -4169,6 +4177,10 @@ msgstr "选择备份"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "选择 Bot 导出文件"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "请为开始和结束选择不同的时间。"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8602,6 +8614,10 @@ msgstr "{date} 结束"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "将于 {day} 结束"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "结束时间"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14158,6 +14174,10 @@ msgstr "排队中"
 msgid "Queued"
 msgstr "排队中"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "免打扰时段"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "退出并停止 Bot"
@@ -17360,6 +17380,7 @@ msgid "Starting…"
 msgstr "正在开始…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "开始时间"
 
@@ -18659,6 +18680,7 @@ msgstr "时区"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "时区"
 

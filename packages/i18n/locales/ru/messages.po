@@ -1100,6 +1100,10 @@ msgstr "{summary} Резервные модели тоже завершилис�
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "{time} следующего дня"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3523,6 +3527,10 @@ msgstr "Для звонков нужна транскрипция"
 msgid "Calls South Korea. International rates may apply."
 msgstr "Это звонок в Южную Корею. Могут действовать международные тарифы."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "Звонки по-прежнему слышны. Уведомления чатов ждут и приходят одним, когда тихие часы заканчиваются."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Звонки, диктовка и озвучивание ответов."
@@ -4169,6 +4177,10 @@ msgstr "Выбрать резервную копию"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "Выберите экспорты ботов"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "Выберите разное время начала и конца."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8602,6 +8614,10 @@ msgstr "Заканчивается {date}"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "Закончится {day}"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "Конец"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14158,6 +14174,10 @@ msgstr "В очереди"
 msgid "Queued"
 msgstr "В очереди"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "Тихие часы"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "Выйти и остановить ботов"
@@ -17360,6 +17380,7 @@ msgid "Starting…"
 msgstr "Запуск…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "Начало"
 
@@ -18659,6 +18680,7 @@ msgstr "Часовой пояс"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "Часовой пояс"
 

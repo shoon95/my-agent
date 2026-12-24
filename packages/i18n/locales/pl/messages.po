@@ -1100,6 +1100,10 @@ msgstr "{summary} Modele zapasowe również zawiodły."
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "{time} następnego dnia"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3523,6 +3527,10 @@ msgstr "Rozmowy wymagają transkrypcji"
 msgid "Calls South Korea. International rates may apply."
 msgstr "To połączenie z Koreą Południową. Mogą obowiązywać stawki międzynarodowe."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "Połączenia nadal dzwonią. Alerty z czatów czekają i przychodzą jako jeden, gdy godziny ciszy się skończą."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Rozmowy, dyktowanie i odpowiedzi czytane na głos."
@@ -4169,6 +4177,10 @@ msgstr "Wybierz model zapasowy"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "Wybierz eksporty botów"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "Wybierz różne godziny początku i końca."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8602,6 +8614,10 @@ msgstr "Kończy się {date}"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "Koniec {day}"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "Koniec"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14158,6 +14174,10 @@ msgstr "W kolejce"
 msgid "Queued"
 msgstr "W kolejce"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "Godziny ciszy"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "Zakończ i zatrzymaj boty"
@@ -17360,6 +17380,7 @@ msgid "Starting…"
 msgstr "Uruchamianie…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "Początek"
 
@@ -18659,6 +18680,7 @@ msgstr "Strefa czasowa"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "Strefa czasowa"
 

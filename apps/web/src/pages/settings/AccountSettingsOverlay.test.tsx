@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 
-import type { AccountSecurity } from "@rakazo/contracts";
+import { i18n } from "@lingui/core";
+import type { AccountSecurity, QuietHours } from "@rakazo/contracts";
 import { localTimezone } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
+import { deferred, flush } from "@rakazo/core/test-async";
 import type * as UiWeb from "@rakazo/ui-web";
 import type { ReactNode } from "react";
 import { act, useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryRoot as createRoot } from "../../lib/query/query-root.test-support";
 
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("@rakazo/ui-web", async (importOriginal) => ({
   BotAvatar: () => null,
   Button: ({ children, ...props }: React.ComponentProps<"button">) => (
@@ -23,7 +25,7 @@ vi.mock("@rakazo/ui-web", async (importOriginal) => ({
   FieldError: (await importOriginal<typeof UiWeb>()).FieldError,
   FormActions: (await importOriginal<typeof UiWeb>()).FormActions,
   SectionHeading: ({ children }: { children?: ReactNode }) => <h3>{children}</h3>,
-  toast: { error: vi.fn(), success: vi.fn() },
+  toast,
   FieldLabel: ({ children, htmlFor }: { children?: ReactNode; htmlFor?: string }) => (
     <label htmlFor={htmlFor}>{children}</label>
   ),
@@ -132,6 +134,7 @@ vi.mock("../../lib/auth/auth", () => ({
   authClient: { changePassword: vi.fn(), updateUser: vi.fn() },
 }));
 vi.mock("../../lib/locale/i18n", () => ({
+  i18n: {},
   getActiveUiLocale: () => "en",
   setUiLocale: (locale: string) => Promise.resolve(locale),
 }));
@@ -143,6 +146,7 @@ import {
   composerEnterToSendPreference,
 } from "../../lib/composer/composer-enter-to-send-pref";
 import { remoteImagesPreference } from "../../lib/preferences/remote-images-preference";
+import { QueryUserProvider } from "../../lib/query/query";
 import { GeneralSettingsPanels } from "./AccountSettingsOverlay";
 
 afterEach(() => {
@@ -645,3 +649,100 @@ it.each([undefined, ["social-one"], []])(
     }
   },
 );
+
+describe("quiet hours", () => {
+  const night = { start: 23 * 60, end: 7 * 60 };
+  const container = document.body.appendChild(document.createElement("div"));
+  let root: ReturnType<typeof createRoot>;
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  /** Opens the settings of an account whose server answers while it is `online`. */
+  async function open(quietHours: QuietHours | null | undefined, timezone: string | null) {
+    let me = { timezone, chatPreferences: { quietHours } };
+    const server = { online: true, saves: [] as unknown[] };
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("fetch", async (request: Request) => {
+      if (!server.online) throw new TypeError("Failed to fetch");
+      if (request.url.endsWith("/rpc/preferences/update")) {
+        const { json } = await request.json();
+        server.saves.push(json);
+        me = { ...me, ...json };
+      }
+      return Response.json({ json: me });
+    });
+    i18n.loadAndActivate({ locale: "en", messages: {} });
+    root = createRoot(container);
+    const onTimezoneChange = async (next: string) => void Object.assign(me, { timezone: next });
+    const settings = <GeneralSettingsPanels name="T" {...{ timezone, onTimezoneChange }} />;
+    await act(async () =>
+      root.render(<QueryUserProvider value="user-1">{settings}</QueryUserProvider>),
+    );
+    await settled();
+    return server;
+  }
+  const settled = () =>
+    vi.waitFor(async () => {
+      await act(flush);
+      expect(control("Stream replies")!.disabled).toBe(false);
+    });
+  const control = (label: string) => {
+    const named = [...container.querySelectorAll("label")].find((el) => el.textContent === label);
+    return document.getElementById(named?.htmlFor ?? "") as HTMLButtonElement | null;
+  };
+  const press = async (element: HTMLElement | null | undefined) => {
+    await act(async () => element!.click());
+    await settled();
+  };
+  const pick = async (label: string, option: RegExp) => {
+    await act(async () => control(label)!.click());
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    await press(options.find((entry) => option.test(entry.textContent!)));
+  };
+
+  it("turn on at 11 PM to 7 AM, and never save the same start and end", async () => {
+    const { saves } = await open(null, "America/New_York");
+    expect(control("Quiet hours")!.getAttribute("aria-checked")).toBe("false");
+    expect(control("Starts")).toBeNull();
+
+    await press(control("Quiet hours"));
+    expect(saves).toEqual([{ chatPreferences: { quietHours: night } }]);
+    expect(control("Quiet hours")!.getAttribute("aria-checked")).toBe("true");
+    expect(control("Starts")!.textContent).toMatch(/^11:00\sPM$/);
+    expect(control("Ends at")!.textContent).toMatch(/^7:00\sAM the next day$/);
+    expect(container.textContent).toContain("next dayTimezoneAmerica/New York");
+    await press(container.querySelector<HTMLElement>('[data-testid="timezone-use-device"]'));
+    const device = localTimezone().replaceAll("_", " ");
+    expect(container.textContent).toContain(`next dayTimezone${device}`);
+
+    await pick("Ends at", /^11:00\sPM$/);
+    expect(saves).toHaveLength(1);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("different"));
+    expect(control("Ends at")!.textContent).toMatch(/^7:00/);
+
+    await pick("Starts", /^1:30\sAM$/);
+    expect(saves[1]).toEqual({ chatPreferences: { quietHours: { start: 90, end: 420 } } });
+    expect(control("Ends at")!.textContent).toMatch(/^7:00\sAM$/);
+
+    await press(control("Quiet hours"));
+    expect(saves[2]).toEqual({ chatPreferences: { quietHours: null } });
+    expect(control("Starts")).toBeNull();
+  });
+
+  it("keep the saved times when a change does not reach the server", async () => {
+    const server = await open(night, null);
+    // The server reads the hours in UTC until the account has a timezone.
+    expect(container.textContent).toMatch(/Timezone\s*UTC/);
+    server.online = false;
+    await pick("Starts", /^10:00\sPM$/);
+    expect(toast.error).toHaveBeenLastCalledWith("Could not reach the server");
+    expect(control("Starts")!.textContent).toMatch(/^11:00\sPM$/);
+  });
+
+  it("are not offered by a server that has none", async () => {
+    await open(undefined, null);
+    expect(container.textContent).not.toMatch(/Quiet hours|Notifications/);
+  });
+});
