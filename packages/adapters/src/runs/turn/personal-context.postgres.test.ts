@@ -590,7 +590,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     ] as const;
     const events = [
       { ...times[0], title: "독서 모임", names: "f1,title,name,memo,f1" },
-      { ...times[1], title: "치과", names: "title,title,name,title,notes" },
+      { ...times[1], title: "치과", names: "title,title,name,title,notes,location" },
     ];
     await expect(read()).resolves.toEqual(events);
     await system.$executeRaw`UPDATE collection_records SET "values" = '{"$sealed":"rkz1:gone:aaaa"}' WHERE id = ${club.id}`;

@@ -10990,6 +10990,8 @@ msgstr "로컬 컴퓨터에 액세스하려면 최신 데스크톱 앱이 필요
 msgid "Local network (HTTP)"
 msgstr "로컬 네트워크 (HTTP)"
 
+#: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: apps/web/src/pages/space/Calendar.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Location"
 msgstr "장소"
@@ -11728,6 +11730,7 @@ msgstr "월간 요금제"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/app/artifact.tsx
+#: apps/mobile/app/calendar/index.tsx
 #: apps/mobile/app/mail/index.tsx
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -13138,6 +13141,7 @@ msgstr "새 창에서 열기"
 msgid "Open in Rakazo"
 msgstr "Rakazo에서 열기"
 
+#: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Open link"
 msgstr "링크 열기"
@@ -13146,6 +13150,10 @@ msgstr "링크 열기"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Open links without asking"
 msgstr "확인 없이 링크 열기"
+
+#: apps/mobile/app/calendar/index.tsx
+msgid "Open map"
+msgstr "지도 열기"
 
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"

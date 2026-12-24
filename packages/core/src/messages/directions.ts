@@ -13,6 +13,27 @@ export function webDirectionsUrl({ destination, from, by }: Directions): string 
   return `https://www.google.com/maps/dir/?api=1${origin}&destination=${encoded(destination)}&travelmode=${by}`;
 }
 
+/** 웹 지도에서 이름이나 주소를 찾는다. */
+export function webMapUrl(place: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encoded(place)}`;
+}
+
+/**
+ * 일정의 장소를 누르면 열 것. 앞에 이름이 있으면 지도에서 그 이름을 찾고, 주소로 시작하면 그 주소를 연다. 주소
+ * 뒤에는 회의 암호를 적기도 해 어디에도 넘기지 않는다. 주소를 읽을 수 없으면 열 것이 없다.
+ */
+export function placeTarget(place: string): { map: string } | { link: string } | null {
+  const [name = "", link = ""] = place.split(/(https?:\S*)/i);
+  if (name.trim()) return { map: name.trim() };
+  if (!/^https?:\/\//i.test(link)) return null;
+  try {
+    new URL(link);
+    return { link };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 폰의 지도 앱에서 목적지를 찾는 주소. 앞에서부터 열어 본다. 두 앱의 길찾기 주소는 좌표를 요구해
  * 이름만 받는 검색 주소를 쓴다. 검색은 출발지를 받지 못하므로, 출발지가 있으면 웹 지도로 간다.

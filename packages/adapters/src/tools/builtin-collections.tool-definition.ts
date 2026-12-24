@@ -159,6 +159,12 @@ export const collectionToolDefinitions: ConnectorTool[] = [
         ends_at: { type: "string", description: "Optional ISO-8601 end timestamp." },
         all_day: { type: "boolean" },
         notes: { type: "string" },
+        location: {
+          type: "string",
+          maxLength: 300,
+          description:
+            "Where the event takes place: an address, place name or video meeting link. Put a known place here instead of in notes. Empty text removes it.",
+        },
         status: { type: "string", enum: ["planned", "done", "cancelled"] },
       },
     },
