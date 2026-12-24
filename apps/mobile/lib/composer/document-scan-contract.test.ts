@@ -25,7 +25,8 @@ it("empties both cache folders when the app starts, and Google's after every sca
   expect(kotlin).toContain("outcome.await().keepIn(scans)");
 });
 
-it("tells a scan that was lost from a phone that cannot scan", () => {
+it("tells a scan that was lost or closed from a phone that cannot scan", () => {
+  expect(kotlin).toContain("ScanOutcome(finished = resultCode == Activity.RESULT_OK,");
   expect(kotlin).toMatch(/catch \(lost: IOException\) \{\s+throw CodedException\("ERR_SCAN_LOST"/);
 });
 
@@ -36,10 +37,6 @@ it("ends a scan whose activity is gone and deletes the PDF that comes later", ()
   expect(kotlin).toContain(
     "OnActivityEntersForeground { if (waiting == null) delivered.deleteRecursively() }",
   );
-});
-
-it("counts only a finished scanner as scanned", () => {
-  expect(kotlin).toContain("ScanOutcome(finished = resultCode == Activity.RESULT_OK,");
 });
 
 it("tells a phone without Google services from one that has to download", () => {

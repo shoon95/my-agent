@@ -82,13 +82,8 @@ function Probe({
   draftScope?: { apiBase: string; userId: string; threadKey: string };
   uploadConfig?: { maxUploadSizeBytes?: number; maxAttachmentsPerMessage?: number };
 }) {
-  attachments = useThreadAttachments({
-    botId,
-    readOnly: false,
-    focused: true,
-    uploadConfig,
-    draftScope,
-  });
+  const chat = { botId, readOnly: false, focused: true };
+  attachments = useThreadAttachments({ ...chat, uploadConfig, draftScope });
   return null;
 }
 

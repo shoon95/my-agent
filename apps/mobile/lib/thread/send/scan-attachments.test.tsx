@@ -229,14 +229,19 @@ describe.each([
   });
 });
 
-it("keeps a failed download out of the chat opened meanwhile", async () => {
-  const downloaded = deferred<void>();
+it("keeps a failed download out of the chat opened meanwhile and of a newer request", async () => {
+  const [older, newer] = [deferred<void>(), deferred<void>()];
   phone.scanner.isReady.mockResolvedValue(false);
-  phone.scanner.install.mockReturnValueOnce(downloaded.promise);
+  const { install } = phone.scanner;
+  install.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
   const screen = open("a");
   await tapScan();
+  phone.toggleApp();
+  await tapScan();
+  await act(async () => older.reject(new Error("offline")));
+  expect(chat.attachments.attachmentNotice).toBe("Document scanner (Downloading…)");
   act(() => screen.render(<Screen id="b" />));
-  await act(async () => downloaded.reject(new Error("offline")));
+  await act(async () => newer.reject(new Error("offline")));
   expect(chat.attachments.attachmentNotice).toBeNull();
 });
 

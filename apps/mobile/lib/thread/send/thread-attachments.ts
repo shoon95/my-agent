@@ -198,7 +198,8 @@ export function useThreadAttachments({
     if (!asked || asked.scanning) return;
     asked.scanning = true;
     const first = { onDownload: setAttachmentNotice, stillWanted: () => stay.current === asked };
-    await addAttachments((...limits) => scanDocument(...limits, first), deleteScan);
+    const askedAgain = () => stay.current !== asked && stay.current?.scanning === true;
+    await addAttachments((...limits) => scanDocument(...limits, first), deleteScan, askedAgain);
     asked.scanning = false;
   }
 
@@ -213,9 +214,12 @@ export function useThreadAttachments({
     }>,
     /** Deletes a picked file that is ours, once its attachment is gone. */
     release?: (uri: string) => void,
+    /** Whether a newer request took over, whose notice an older one leaves alone. */
+    askedAgain = () => false,
   ) {
     const targetKey = attachmentKey;
     if (!targetKey) return;
+    const stale = () => attachmentKeyRef.current !== targetKey || askedAgain();
     let result: Awaited<ReturnType<typeof picker>>;
     try {
       result = await picker(
@@ -225,11 +229,11 @@ export function useThreadAttachments({
       );
     } catch (error) {
       // A picker that fails to open reports it instead of rejecting unhandled.
-      if (attachmentKeyRef.current !== targetKey) return;
+      if (stale()) return;
       setAttachmentNotice(errorText(error, t`Could not attach files`));
       return;
     }
-    if (attachmentKeyRef.current !== targetKey) {
+    if (stale()) {
       if (release) for (const { uri } of result.attachments) release(uri);
       return;
     }
