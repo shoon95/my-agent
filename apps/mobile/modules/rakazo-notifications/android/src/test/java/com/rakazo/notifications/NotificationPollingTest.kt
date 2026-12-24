@@ -1,11 +1,13 @@
 package com.rakazo.notifications
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.URLEncoder
 
 class NotificationPollingTest {
   @Test
@@ -333,6 +335,98 @@ class NotificationPollingTest {
     assertEquals(8_000L, cadence.delayMs(90_000, true, 0))
   }
 
+  @Test
+  fun `곁가지가 처음 나타나면 지난 답은 알리지 않고, 본 대화의 새 답과 그 뒤 곁가지의 답은 알린다`() {
+    // 곁가지를 모르던 앱이 남긴 기록.
+    val seen = mutableSetOf("main")
+    val completions = PollCompletions(seen)
+    val old = run("last-week").copy(sideThreadId = "side")
+    val whileUpdating = run("while-updating")
+    val first = RunPage(listOf(whileUpdating, run("main"), old), sideChats = true)
+    assertTrue(completions.meetSideChats(first))
+    assertEquals(listOf(whileUpdating), completions.page(first.runs))
+
+    // 앱을 다시 켜면 저장한 것만 남는다. 아직 알리지 못한 답을 잃지 않는다.
+    val restarted = PollCompletions(seen).apply { knowsSideChats = completions.knowsSideChats }
+    val new = run("new").copy(sideThreadId = "other")
+    val next = RunPage(listOf(new) + first.runs, sideChats = true)
+    assertFalse(restarted.meetSideChats(next))
+    assertEquals(listOf(whileUpdating, new), restarted.page(next.runs))
+  }
+
+  @Test
+  fun `곁가지가 가리던 본 대화의 지난 답은 알리지 않고, 그 뒤에 온 답과 다른 대화의 답은 알린다`() {
+    // 옛 목록은 비공개 봇의 곁가지를 본 대화와 한 줄로 묶었다.
+    val side = run("last-week").copy(sideThreadId = "side")
+    val hidden = run("last-month")
+    val group = run("group").copy(groupId = "group")
+    val otherBot = run("other").copy(botId = "other")
+    fun heard(vararg runs: RunRecord): List<RunRecord> {
+      val completions = PollCompletions(mutableSetOf(side.runId))
+      completions.meetSideChats(RunPage(runs.toList(), sideChats = true))
+      return completions.page(runs.toList())
+    }
+    assertEquals(listOf(group, otherBot), heard(side, otherBot, group, hidden))
+    // 처음 보는 곁가지는 본 대화를 가린 적이 없다.
+    assertEquals(listOf(hidden), heard(side.copy(runId = "unseen"), hidden, side))
+  }
+
+  @Test
+  fun `앱을 먼저 바꾸면, 곁가지를 아는 서버가 처음 답할 때까지 기다렸다가 지난 답을 거른다`() {
+    val completions = PollCompletions(mutableSetOf("main"))
+    val main = listOf(run("main"))
+    assertFalse(completions.meetSideChats(RunPage(main, sideChats = false)))
+    assertEquals(emptyList<RunRecord>(), completions.page(main))
+    val newer = RunPage(listOf(run("last-week").copy(sideThreadId = "side")) + main, sideChats = true)
+    assertTrue(completions.meetSideChats(newer))
+    assertEquals(emptyList<RunRecord>(), completions.page(newer.runs))
+  }
+
+  @Test
+  fun `옛 서버의 목록은 곁가지를 모르는 것으로 읽는다`() {
+    assertFalse(runPage(JSONObject("""{"runs":[]}"""), "space").sideChats)
+    assertTrue(runPage(JSONObject("""{"runs":[],"sideChats":true}"""), "space").sideChats)
+  }
+
+  @Test
+  fun `곁가지에서 돈 작업은 본 대화가 아니라 그 곁가지의 답을 읽고 연다`() {
+    val side = listed("threadId" to "side", "sideThreadId" to "side")
+    assertEquals(mapOf("botId" to "bot", "sideThreadId" to "side"), chatTarget(side))
+    assertEquals(
+      "rakazo://thread?botId=bot&sideThreadId=side&name=A%26B&spaceId=space&threadId=side",
+      link(side),
+    )
+  }
+
+  @Test
+  fun `본 대화와 그룹의 작업은 옛 서버의 답으로도 그 대화의 답을 읽고 연다`() {
+    val direct = listed("groupId" to null)
+    assertEquals(mapOf("botId" to "bot"), chatTarget(direct))
+    assertEquals("rakazo://thread?botId=bot&name=A%26B&spaceId=space&threadId=thread", link(direct))
+    val group = listed("groupId" to "group", "groupName" to "Team")
+    assertEquals(mapOf("groupId" to "group"), chatTarget(group))
+    assertEquals(
+      "rakazo://group-thread?groupId=group&name=Team&spaceId=space&threadId=thread",
+      link(group),
+    )
+  }
+
+  private fun link(run: RunRecord) = chatLink(run) { URLEncoder.encode(it, "UTF-8") }
+
+  /** 서버의 작업 목록 한 줄을 읽은 것. */
+  private fun listed(vararg fields: Pair<String, String?>): RunRecord {
+    val row = mapOf(
+      "runId" to "run",
+      "botId" to "bot",
+      "botName" to "A&B",
+      "threadId" to "thread",
+      "status" to "completed",
+      "trigger" to "user",
+    )
+    val root = JSONObject(mapOf("runs" to listOf(row + fields)))
+    return runPage(root, "space").runs.single()
+  }
+
   private fun run(id: String) = RunRecord(
     runId = id,
     spaceId = "space",
@@ -341,6 +435,7 @@ class NotificationPollingTest {
     groupId = null,
     groupName = null,
     threadId = "thread-$id",
+    sideThreadId = null,
     status = "completed",
     prompt = "Prompt",
     trigger = "message",

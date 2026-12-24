@@ -6294,6 +6294,7 @@ msgstr "Tidak dapat menolak bot ini"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Tidak dapat menghapus"
@@ -7650,6 +7651,7 @@ msgstr "Cakupan default"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7853,10 +7855,10 @@ msgid "deleted"
 msgstr "dihapus"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "Dihapus"
 
@@ -7875,7 +7877,7 @@ msgstr "Bot dihapus"
 msgid "Deleted routine \"{name}\""
 msgstr "Rutinitas \"{name}\" dihapus"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "Penghapusan obrolan ini tidak dapat dibatalkan. Yang dikirim ke model bot dan layanan web mungkin tetap tersimpan di sana sesuai aturan mereka sendiri. Cadangan server menyimpan obrolan sampai cadangan itu dihapus. Penggunaan dan nama alat yang dipakai disimpan tanpa isi obrolan."
 
@@ -8188,6 +8190,10 @@ msgstr "Dokumentasi"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "Dokumen berubah. Buka kembali untuk mengedit versi terbaru."
+
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "Pemindai dokumen"
 
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
@@ -9035,6 +9041,10 @@ msgstr "Kolom untuk dibandingkan (opsional)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "File"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "File tidak dapat ditambahkan ke obrolan sementara."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -15227,6 +15237,7 @@ msgstr "Lanjutkan pada tanggal tertentu"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "Coba lagi"
 
@@ -15750,6 +15761,10 @@ msgstr "Jawab ya atau tidak, atau jawab dalam satu kalimat."
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Bot memberi tahu bahwa ia asisten AI yang menelepon atas nama Anda. Panggilan ditranskripsikan."
+
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "Pindaian {when}"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
@@ -17746,8 +17761,8 @@ msgid "Template"
 msgstr "Templat"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Obrolan sementara"
 
@@ -18219,11 +18234,11 @@ msgstr "Tindakan ini tidak dapat dibatalkan."
 msgid "This cannot be undone."
 msgstr "Tindakan ini tidak dapat dibatalkan."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "Obrolan ini tidak ditambahkan ke memori. Obrolan dihapus 24 jam setelah dibuka."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Obrolan ini sudah dihapus atau tidak tersedia lagi."
 
@@ -19157,8 +19172,8 @@ msgid "Unsupported file type: {0}"
 msgstr "Jenis file tidak didukung: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "hingga {end}"
 

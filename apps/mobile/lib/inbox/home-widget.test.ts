@@ -98,7 +98,7 @@ describe("위젯에 보낼 것", () => {
 
   it("다른 대화의 승인, 그룹의 질문, 도우미와 따로 한 질문을 빼놓지 않고 센다", () => {
     const bots = [bot("coder", { status: "waiting_input" })];
-    const waitingOf = (cards: Waiting["cards"], runs: ReturnType<typeof run>[]) =>
+    const waitingOf = (cards: Waiting["cards"], runs: Parameters<typeof widgetWork>[1]) =>
       widgetWork({ cards, more: 0 }, runs, bots, 0).waiting;
     const side = card("run-1", "coder", { kind: "bot", sideThreadId: "side" });
     const group = card("run-2", "coder", { kind: "group", groupId: "group", name: "Team" });
@@ -106,6 +106,7 @@ describe("위젯에 보낼 것", () => {
     expect(waitingOf([side, group], [])).toEqual(["run-1", "run-2", "bot:coder"]);
     expect(waitingOf([], [run("run-1", "coder", "group")])).toEqual(["run-1", "bot:coder"]);
     expect(waitingOf([], [asked, run("run-2", "coder", "group")])).toEqual(["run-1", "run-2"]);
+    expect(waitingOf([], [{ ...asked, sideThreadId: "side" }])).toEqual(["run-1", "bot:coder"]);
     expect(waitingOf([card("helper", "coder")], [asked])).toEqual(["helper", "run-1"]);
   });
 

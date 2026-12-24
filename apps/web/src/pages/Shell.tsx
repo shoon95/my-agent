@@ -749,6 +749,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
         toggleSidebarSection={toggleSidebarSection}
         setPanel={setPanel}
         navigate={navigate}
+        openRun={sideChats.openRun}
         openNewSection={() => dialogs.setNewSectionTarget({ kind: "empty" })}
         setNewSpaceOpen={dialogs.setNewSpaceOpen}
         setCreateBotOpen={dialogs.setCreateBotOpen}

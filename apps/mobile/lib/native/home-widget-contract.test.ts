@@ -30,7 +30,7 @@ it("알림 통로는 알림 설정과 상관없이 기다리는 작업을 더하
     "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications/RakazoNotificationService.kt",
   );
   expect(service).toMatch(
-    /addWaiting\(this, storage\.spaceId, waiting\.associate \{ it\.runId to if \(it\.groupId == null\) it\.botId else null \}\)\s+if \(settings\.needsAttention\)/,
+    /addWaiting\(this, storage\.spaceId, waiting\.associate \{ it\.runId to if \(it\.groupId == null && it\.sideThreadId == null\) it\.botId else null \}\)\s+if \(settings\.needsAttention\)/,
   );
   expect(service).toContain("getOrElse { if (it is ApiException && it.status == 401) throw it");
   expect(service).toMatch(

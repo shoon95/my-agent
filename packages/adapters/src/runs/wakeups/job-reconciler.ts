@@ -138,6 +138,8 @@ export function createJobReconciler(
     reconcilePersonMatchRetention?: () => Promise<void>;
     reconcileTemporaryChats?: () => Promise<void>;
     reconcileHomeCache?: () => Promise<void>;
+    /** Runs on every replica, like the home cache: each keeps its own CLI sessions. */
+    reconcileCliSessions?: () => Promise<void>;
     reconcileHomeStorage?: () => Promise<void>;
     reconcileIdleComputers?: () => Promise<void>;
     reconcilePhoneCallWakes?: () => Promise<void>;
@@ -196,6 +198,9 @@ export function createJobReconciler(
     deps.reconcileDeadJobs,
     deps.reconcileChatDelivery,
   ].filter((reconcile) => reconcile !== undefined);
+  const localHousekeeping = [deps.reconcileHomeCache, deps.reconcileCliSessions].filter(
+    (reconcile) => reconcile !== undefined,
+  );
   const housekeepingRunning = new Map<() => Promise<void>, Promise<void>>();
   const startHousekeeping = (reconcile: () => Promise<void>) => {
     if (housekeepingRunning.has(reconcile)) return;
@@ -210,8 +215,8 @@ export function createJobReconciler(
     if (stopping) return;
     const failuresBefore = outageFailures;
     reconciling = (async () => {
-      // Only this replica can reach its local downloads and staging directories.
-      if (deps.reconcileHomeCache) startHousekeeping(deps.reconcileHomeCache);
+      // Only this replica can reach its local downloads, staging directories and CLI sessions.
+      for (const reconcile of localHousekeeping) startHousekeeping(reconcile);
       if (deps.leadership && !(await deps.leadership.tryAcquire())) return;
 
       for (const reconcile of housekeeping) startHousekeeping(reconcile);
@@ -586,7 +591,7 @@ export function createJobReconciler(
       // drain its jobs even when a cache move is stuck. Shared work still owns leadership.
       await Promise.all(
         Array.from(housekeepingRunning, ([task, pass]) =>
-          task === deps.reconcileHomeCache ? settleWithTimeout(pass, 5000) : pass,
+          localHousekeeping.includes(task) ? settleWithTimeout(pass, 5000) : pass,
         ),
       );
       await deps.leadership?.release();

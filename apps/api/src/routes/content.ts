@@ -319,14 +319,9 @@ export function contentRoutes(ctx: RouterContext) {
     },
     runs: {
       list: authed.runs.list.handler(async ({ context, input }) => ({
-        runs: await listSpaceRuns(
-          deps.prisma,
-          context.actor,
-          input.filter,
-          input.status,
-          input.chats,
-        ),
+        runs: await listSpaceRuns(deps.prisma, context.actor, input),
         quietHours: context.quietHours ?? null,
+        sideChats: input.sideChats,
       })),
       approvals: authed.runs.approvals.handler(({ context }) =>
         listPendingApprovals(deps, context.actor),

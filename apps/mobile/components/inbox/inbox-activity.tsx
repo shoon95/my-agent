@@ -96,7 +96,9 @@ export function ActivitySection({
       });
       return;
     }
-    openChat({ pathname: "/thread", params: { ...target, botId: run.botId, name: run.botName } });
+    const side = run.sideThreadId ? { sideThreadId: run.sideThreadId } : {};
+    const params = { ...target, botId: run.botId, name: run.botName, ...side };
+    openChat({ pathname: "/thread", params });
   };
   const runRows = (runs: RunActivityRow[], detailed = false) =>
     runs.map((run) => {

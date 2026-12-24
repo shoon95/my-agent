@@ -23,6 +23,7 @@ import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cliModelRuntime } from "../../../cli-models/runtime.js";
 import { scopedRuntimeModels } from "../../../runtime/pi/pi-runtime-scope.js";
+import { inChatTurn } from "./chat-turn.test-support.js";
 import { CLAUDE_CODE_PROVIDER_ID, registerClaudeCodeProvider } from "./provider.js";
 
 const FAKE_CLI = fileURLToPath(new URL("./fake-cli.test-support.mjs", import.meta.url));
@@ -189,13 +190,17 @@ it("setup token이 없는 서버에서는 대화를 보내지 않는다", async 
 });
 
 it("보통 대화의 세션을 가져가지 않고, 보통 대화는 전처럼 이어 쓴다", async () => {
+  const askInChat = (context: Context, persistSession?: boolean) => {
+    const models = provider(persistSession);
+    return inChatTurn(models, () => ask(models, context));
+  };
   fakeClaude("tool");
-  const next = afterTool(question, await ask(provider(), question));
+  const next = afterTool(question, await askInChat(question));
   const unsaved = fakeClaude("reply");
-  await ask(provider(false), next);
+  await askInChat(next, false);
   expect(unsaved.read().args).not.toContain("--resume");
   const saved = fakeClaude("reply");
-  await ask(provider(), next);
+  await askInChat(next);
   expect(saved.read().args).toContain("--resume");
   expect(saved.read().args).not.toContain(FLAG);
   expect(saved.read().env).not.toHaveProperty("DISABLE_TELEMETRY");

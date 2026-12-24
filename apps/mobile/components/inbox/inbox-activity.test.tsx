@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
+const presses = vi.hoisted(() => new Map<string, () => void>());
 vi.mock("react-native", () => ({
   Pressable: ({
     children,
@@ -33,21 +34,26 @@ vi.mock("./inbox-rows", () => ({
     unread,
     actions,
     accessibilityLabel,
+    onPress,
   }: {
     title: string;
     unread: boolean;
     actions?: string[];
     accessibilityLabel: string;
-  }) => (
-    <button
-      type="button"
-      data-unread={unread || undefined}
-      data-actions={actions?.join(" ")}
-      aria-label={accessibilityLabel}
-    >
-      {title}
-    </button>
-  ),
+    onPress: () => void;
+  }) => {
+    presses.set(title, onPress);
+    return (
+      <button
+        type="button"
+        data-unread={unread || undefined}
+        data-actions={actions?.join(" ")}
+        aria-label={accessibilityLabel}
+      >
+        {title}
+      </button>
+    );
+  },
   ChatSwipe: ({ rowKey, children }: { rowKey: string; children: ReactNode }) => (
     <section data-swipe={rowKey}>{children}</section>
   ),
@@ -157,6 +163,49 @@ it("offers the inbox swipe actions on activity rows and leaves out archived chat
     '<section data-swipe="activity:bot:marketing"><button type="button" data-actions="unread archive pin" aria-label="Marketing, Done">Marketing</button></section>',
   );
   expect(markup).not.toContain("Archived");
+});
+
+it("opens the side chat a run is in, and otherwise the bot's own chat", () => {
+  const openChat = vi.fn();
+  renderToStaticMarkup(
+    createElement(ActivitySection, {
+      activity: {
+        active: [
+          {
+            runId: "ask",
+            botId: "marketing",
+            botName: "Marketing",
+            sideThreadId: "side",
+            waitingMessageId: "card",
+            status: "waiting_input",
+          },
+        ] as never,
+        recent: [
+          { runId: "done", botId: "writer", botName: "Writer", status: "completed" },
+        ] as never,
+      },
+      status: "loaded",
+      bots: [
+        { id: "marketing", name: "Marketing" },
+        { id: "writer", name: "Writer" },
+      ] as never,
+      groups: [],
+      toggledSections: new Set<string>(),
+      onToggleSection: () => undefined,
+      openChat,
+    }),
+  );
+  presses.get("Marketing")?.();
+  presses.get("Writer")?.();
+  expect(openChat.mock.calls).toEqual([
+    [
+      {
+        pathname: "/thread",
+        params: { messageId: "card", botId: "marketing", name: "Marketing", sideThreadId: "side" },
+      },
+    ],
+    [{ pathname: "/thread", params: { botId: "writer", name: "Writer" } }],
+  ]);
 });
 
 it.each([

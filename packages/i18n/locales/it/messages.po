@@ -6294,6 +6294,7 @@ msgstr "Impossibile rifiutare questo bot"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Impossibile rimuovere"
@@ -7650,6 +7651,7 @@ msgstr "Ambito predefinito"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7853,10 +7855,10 @@ msgid "deleted"
 msgstr "eliminato"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "Eliminato"
 
@@ -7875,7 +7877,7 @@ msgstr "Bot eliminato"
 msgid "Deleted routine \"{name}\""
 msgstr "Routine \"{name}\" eliminata"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "L'eliminazione di questa chat non può essere annullata. Ciò che è stato inviato al modello del bot e ai servizi web può restare lì secondo le loro regole. Un backup del server conserva la chat finché quel backup non viene eliminato. L'utilizzo e i nomi degli strumenti usati vengono conservati senza il contenuto della chat."
 
@@ -8188,6 +8190,10 @@ msgstr "Documentazione"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "Documento modificato. Riaprilo per modificare l'ultima versione."
+
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "Scanner documenti"
 
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
@@ -9035,6 +9041,10 @@ msgstr "Campi da confrontare (opzionale)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "File"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "Non è possibile aggiungere file a una chat temporanea."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -15227,6 +15237,7 @@ msgstr "Riprendi in una data"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "Riprova"
 
@@ -15750,6 +15761,10 @@ msgstr "Rispondi sì o no, oppure con una frase."
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Il bot dice di essere un assistente IA che chiama per conto tuo. La chiamata viene trascritta."
+
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "Scansione {when}"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
@@ -17746,8 +17761,8 @@ msgid "Template"
 msgstr "Modello"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Chat temporanea"
 
@@ -18219,11 +18234,11 @@ msgstr "Questa azione non può essere annullata."
 msgid "This cannot be undone."
 msgstr "Questa azione non può essere annullata."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "Questa chat non viene aggiunta alla memoria. Viene eliminata 24 ore dopo l'apertura."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Questa chat è stata eliminata o non è più disponibile."
 
@@ -19157,8 +19172,8 @@ msgid "Unsupported file type: {0}"
 msgstr "Tipo di file non supportato: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "fino a {end}"
 

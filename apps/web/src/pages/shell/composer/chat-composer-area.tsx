@@ -9,9 +9,10 @@ import type {
 import type { SlashActionId } from "@rakazo/core";
 import { chatThreadKey, messageAuthorName, shownBotThreadId, sideChatQuestion } from "@rakazo/core";
 import { toast } from "@rakazo/ui-web";
-import type { ComponentProps } from "react";
-import { useEffect } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { forwardComposerOffers, keepDraftInTab } from "../../../lib/composer/composer-draft";
+import { isFilePaste } from "../../../lib/composer/pending-attachments";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
@@ -50,6 +51,7 @@ export function ChatComposerArea({
   openSettings,
   openChatSettings,
   startSideChat,
+  notice,
   setPanel,
   setModelFocusRequest,
 }: {
@@ -85,6 +87,8 @@ export function ChatComposerArea({
   ) => void;
   openChatSettings: (kind: "bot" | "group", id: string) => void;
   startSideChat?: (question: string, clientNonce?: string) => Promise<boolean>;
+  /** 입력칸 위에 늘 보이는 한 줄. */
+  notice?: ReactNode;
   setPanel: (panel: Panel) => void;
   setModelFocusRequest: (request: number) => void;
 }) {
@@ -98,6 +102,7 @@ export function ChatComposerArea({
   // 임시 대화의 글은 브라우저에 적지 않고, 자료실에 남는 첨부도 받지 않는다.
   const temporary = Boolean(activeSnapshot?.temporaryUntil);
   if (temporary) keepDraftInTab(draftKey);
+  const [refusedFile, setRefusedFile] = useState(false);
   const acceptsOffers = !point && !composer.sideThreadId;
   useEffect(
     () => (acceptsOffers ? forwardComposerOffers(chatKey, draftKey) : undefined),
@@ -127,7 +132,11 @@ export function ChatComposerArea({
   const pointProps = point?.composerProps?.(point.state, point.active, active, inGroup);
   return (
     // Let messages continue behind the composer's rounded top corners.
-    <div className={point ? "relative" : "pointer-events-none relative z-30 -mt-7"}>
+    <div
+      className={point ? "relative" : "pointer-events-none relative z-30 -mt-7"}
+      onPaste={(event) => setRefusedFile(temporary && isFilePaste(event.clipboardData))}
+    >
+      {notice ? <div className="pointer-events-auto bg-background px-6 pb-2">{notice}</div> : null}
       {recordingSkill ? (
         <div className="pointer-events-auto bg-background px-6 pb-2 text-center text-body-sm text-destructive">
           <Trans>Teaching in progress. Stop teaching before sending a new message.</Trans>
@@ -156,10 +165,15 @@ export function ChatComposerArea({
         running={running}
         disabled={recordingSkill || pointProps?.disabled}
         pendingAttachments={composer.activePendingAttachments}
-        attachmentNotice={composer.attachmentNotice}
+        attachmentNotice={
+          refusedFile ? t`Files can't be added to a temporary chat.` : composer.attachmentNotice
+        }
         sendError={composer.sendError}
         imageConfirmation={composer.imageConfirmation}
-        onDraftEdited={composer.clearImageConfirmation}
+        onDraftEdited={() => {
+          setRefusedFile(false);
+          composer.clearImageConfirmation();
+        }}
         onOpenModels={() => {
           // A group's failed run belongs to one member; change that bot's model.
           const failedBotId =

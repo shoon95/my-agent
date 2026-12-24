@@ -135,7 +135,7 @@ export const threadsRpc = {
     ),
     /**
      * 이미 끝난 대화는 남의 대화처럼 NOT_FOUND다: 지운 대화는 흔적이 없어 서버가 가를 수 없다.
-     * 화면은 NOT_FOUND를 끝난 것으로 본다.
+     * 폰은 NOT_FOUND를 끝난 것으로 보고, 웹은 `temporaryChats`에 없는 것까지 보고 정한다.
      */
     closeTemporaryChat: oc
       .input(z.object({ sideThreadId: Id }))

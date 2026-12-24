@@ -6300,6 +6300,7 @@ msgstr "לא ניתן לדחות את הבוט הזה"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "לא ניתן להסיר"
@@ -7656,6 +7657,7 @@ msgstr "היקף ברירת מחדל"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7859,10 +7861,10 @@ msgid "deleted"
 msgstr "נמחק"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "נמחק"
 
@@ -7881,7 +7883,7 @@ msgstr "בוט שנמחק"
 msgid "Deleted routine \"{name}\""
 msgstr "הרוטינה \"{name}\" נמחקה"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "אי אפשר לבטל את מחיקת הצ׳אט הזה. מה שנשלח למודל של הבוט ולשירותי אינטרנט עשוי להישמר שם לפי הכללים שלהם. גיבוי של השרת שומר את הצ׳אט עד שהגיבוי נמחק. נתוני השימוש ושמות הכלים שהופעלו נשמרים בלי תוכן הצ׳אט."
 
@@ -8194,6 +8196,10 @@ msgstr "תיעוד"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "המסמך השתנה. יש לפתוח אותו מחדש כדי לערוך את הגרסה העדכנית."
+
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "סורק מסמכים"
 
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
@@ -9041,6 +9047,10 @@ msgstr "שדות להשוואה (אופציונלי)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "קובץ"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "אי אפשר להוסיף קבצים לצ׳אט זמני."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -15233,6 +15243,7 @@ msgstr "חידוש בתאריך"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "לנסות שוב"
 
@@ -15756,6 +15767,10 @@ msgstr "אפשר לענות כן או לא, או במשפט."
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "הבוט אומר שהוא עוזר AI שמתקשר בשמך. השיחה מתומללת."
+
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "סריקה {when}"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
@@ -17752,8 +17767,8 @@ msgid "Template"
 msgstr "תבנית"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "צ׳אט זמני"
 
@@ -18225,11 +18240,11 @@ msgstr "לא ניתן לבטל פעולה זו."
 msgid "This cannot be undone."
 msgstr "לא ניתן לבטל פעולה זו."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "הצ׳אט הזה לא נוסף לזיכרון. הוא נמחק 24 שעות אחרי שנפתח."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "הצ׳אט הזה נמחק או כבר לא זמין."
 
@@ -19163,8 +19178,8 @@ msgid "Unsupported file type: {0}"
 msgstr "סוג קובץ לא נתמך: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "עד {end}"
 

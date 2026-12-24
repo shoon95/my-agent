@@ -46,6 +46,7 @@ export {
 export { LiveVoiceBridge } from "./calls/live-voice-bridge.js";
 export type { OpenedLiveVoice } from "./calls/live-voice-model.js";
 export * from "./cli-models/personal-cli-connections.js";
+export { cliSessionSweeper } from "./cli-models/runtime.js";
 export * from "./cloud-agents/cloud-agent-emulator.js";
 export * from "./cloud-agents/cloud-agent-factory.js";
 export * from "./cloud-agents/cloud-agent-poll.js";

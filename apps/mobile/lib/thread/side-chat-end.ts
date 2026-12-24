@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { createKeyedListeners } from "@rakazo/core";
+import { endedChatText as endedText } from "@rakazo/i18n/temporary-chat";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useEffect, useSyncExternalStore } from "react";
 import { sideChatKind } from "./side-chat-kind";
@@ -67,8 +68,7 @@ export function noteMissingSideChat(id: string | undefined, error: unknown) {
   if (isMissingSideChat(id, error)) endSideChat(id);
 }
 
-export const endedChatText = (end?: SideChatEnd) =>
-  end === "here" ? t`Deleted` : t`This chat was deleted or is no longer available.`;
+export const endedChatText = (end?: SideChatEnd) => endedText(end === "here");
 
 export const cancelOr = <Action>(action: Action) => [
   { text: t`Cancel`, style: "cancel" as const },
