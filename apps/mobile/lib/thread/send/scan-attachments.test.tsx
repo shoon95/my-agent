@@ -10,10 +10,11 @@ import { useThreadAttachments } from "./thread-attachments";
 import * as sends from "./thread-feedback";
 
 const phone = vi.hoisted(() => ({
-  scanner: { isReady: vi.fn(), install: vi.fn(), scan: vi.fn() },
+  scanner: { isReady: vi.fn(), install: vi.fn(), prepare: vi.fn(), open: vi.fn() },
   /** The app's own files and their sizes. */
   files: new Map<string, number>(),
-  visible: true,
+  /** Leaves the app, or comes back to it. */
+  toggleApp: () => {},
   online: false,
   /** What the queue cannot write, like on a full phone. */
   refuses: "" as "" | "copy" | "index",
@@ -37,7 +38,9 @@ vi.mock("expo-file-system", () => ({
 }));
 vi.mock("expo-document-picker", () => ({}));
 vi.mock("expo-image-picker", () => ({}));
-vi.mock("../../platform/app-foreground", () => ({ isAppVisible: () => phone.visible }));
+vi.mock("../../platform/app-foreground", () => ({
+  subscribeAppVisible: (toggleApp: () => void) => Object.assign(phone, { toggleApp }) && (() => {}),
+}));
 vi.mock("../../platform/monitoring", () => ({}));
 vi.mock("../../api/session", () => ({
   registerSessionDiskCache: (clear: () => void) => Object.assign(phone, { signOut: clear }),
@@ -80,11 +83,12 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers({ now: new Date(2026, 11, 3, 9, 5, 7), toFake: ["Date"] });
   vi.resetAllMocks();
-  Object.assign(phone, { visible: true, online: false, refuses: "" });
+  Object.assign(phone, { online: false, refuses: "" });
   phone.files.clear();
   phone.scanner.isReady.mockResolvedValue(true);
   phone.scanner.install.mockResolvedValue(undefined);
-  phone.scanner.scan.mockImplementation(async () => {
+  phone.scanner.prepare.mockResolvedValue(undefined);
+  phone.scanner.open.mockImplementation(async () => {
     phone.files.set("scan.pdf", MB);
     return "scan.pdf";
   });
@@ -128,7 +132,7 @@ afterEach(() => {
 it("attaches every scanned page as one PDF named after the time", async () => {
   open("a");
   await tapScan();
-  expect(phone.scanner.scan).toHaveBeenCalledWith(20);
+  expect(phone.scanner.prepare).toHaveBeenCalledWith(20);
   expect(chat.attachments.activePendingAttachments).toEqual([
     expect.objectContaining({
       name: "Scan 2026-12-03 09.05.07.pdf",
@@ -141,14 +145,14 @@ it("attaches every scanned page as one PDF named after the time", async () => {
   // Said before the scanner opens, so nobody scans pages that have no room.
   await tapScan();
   expect(chat.attachments.attachmentNotice).toBe("Skipped Document scanner (max 1 attachments)");
-  expect(phone.scanner.scan).toHaveBeenCalledOnce();
+  expect(phone.scanner.open).toHaveBeenCalledOnce();
 });
 
 it.each([
   ["is over the upload limit", MB + 1, "over 1 MiB"],
   ["cannot be read", 0, "could not read"],
 ])("reports and deletes a scan that %s", async (_, size, reason) => {
-  phone.scanner.scan.mockImplementation(async () => {
+  phone.scanner.open.mockImplementation(async () => {
     if (size) phone.files.set("scan.pdf", size);
     return "scan.pdf";
   });
@@ -162,8 +166,9 @@ it.each([
 it.each([
   ["isReady", "ERR_UNEXPECTED", "Document scanner (Not available here)"],
   ["install", "ERR_UNEXPECTED", "Could not download Document scanner. Try again."],
-  ["scan", "ERR_UNEXPECTED", "Document scanner (Not available here)"],
-  ["scan", "ERR_SCAN_LOST", "Could not attach files"],
+  ["prepare", "ERR_UNEXPECTED", "Document scanner (Not available here)"],
+  ["open", "ERR_UNEXPECTED", "Document scanner (Not available here)"],
+  ["open", "ERR_SCAN_LOST", "Could not attach files"],
 ] as const)("says what failed when %s rejects with %s", async (step, code, notice) => {
   if (step === "install") phone.scanner.isReady.mockResolvedValue(false);
   const native = new Error("Call to function 'RakazoDocumentScan' has been rejected.");
@@ -177,6 +182,7 @@ describe.each([
   ["isReady", true],
   ["isReady", false],
   ["install", true],
+  ["prepare", true],
 ] as const)("while %s is awaited, then answers %s", (wait, answer) => {
   async function waiting() {
     const answered = deferred<boolean>();
@@ -193,10 +199,10 @@ describe.each([
     const downloading = wait === "install" ? "Document scanner (Downloading…)" : null;
     expect(chat.attachments.attachmentNotice).toBe(downloading);
     const closed = deferred<null>();
-    phone.scanner.scan.mockReturnValueOnce(closed.promise);
+    phone.scanner.open.mockReturnValueOnce(closed.promise);
     await finish();
     await tapScan();
-    expect(phone.scanner.scan).toHaveBeenCalledOnce();
+    expect(phone.scanner.open).toHaveBeenCalledOnce();
     await act(async () => closed.resolve(null));
     expect([attached(), chat.attachments.attachmentNotice]).toEqual([[], null]);
     await tapScan();
@@ -212,12 +218,13 @@ describe.each([
     ["the list and back", (screen) => screen.unmount(), () => void open("a")],
     ["a screen on top", show("a", false)],
     ["a screen on top and back", show("a", false), show("a")],
-    ["another app", () => void Object.assign(phone, { visible: false })],
+    ["another app", () => phone.toggleApp()],
+    ["another app and back", () => phone.toggleApp(), () => phone.toggleApp()],
   ])("does not open it after leaving for %s", async (_, ...steps) => {
     const { screen, finish } = await waiting();
     for (const step of steps) act(() => step(screen));
     await finish();
-    expect(phone.scanner.scan).not.toHaveBeenCalled();
+    expect(phone.scanner.open).not.toHaveBeenCalled();
     expect(phone.scanner.install).toHaveBeenCalledTimes(wait === "install" ? 1 : 0);
   });
 });
@@ -240,7 +247,7 @@ it.each<[string, (screen: Root) => void]>([
   ["whose room was taken", () => chat.attachments.setPendingAttachments([dropped])],
 ])("deletes a scan %s while the scanner was open", async (_, change) => {
   const scanned = deferred<string>();
-  phone.scanner.scan.mockReturnValueOnce(scanned.promise);
+  phone.scanner.open.mockReturnValueOnce(scanned.promise);
   const screen = open("a");
   await tapScan();
   act(() => change(screen));
@@ -264,7 +271,7 @@ it("keeps a scan when another chat's draft changes in the same moment", async ()
   open("b");
   const other = chat;
   const scanned = deferred<string>();
-  phone.scanner.scan.mockReturnValueOnce(scanned.promise);
+  phone.scanner.open.mockReturnValueOnce(scanned.promise);
   open("a");
   await tapScan();
   phone.files.set("scan.pdf", 1);

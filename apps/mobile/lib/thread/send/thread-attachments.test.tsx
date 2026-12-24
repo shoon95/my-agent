@@ -27,7 +27,7 @@ vi.mock("../../composer/document-scan", () => ({
   },
   scannerName: () => "Document scanner",
 }));
-vi.mock("../../platform/app-foreground", () => ({ isAppVisible: () => true }));
+vi.mock("../../platform/app-foreground", () => ({ subscribeAppVisible: () => () => {} }));
 vi.mock("../../api/session", () => ({
   registerSessionDiskCache: (clear: () => void) => sessionCaches.push(clear),
 }));

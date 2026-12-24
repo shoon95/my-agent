@@ -26,7 +26,7 @@ import {
 } from "../../composer/pick-attachments";
 import { attachmentCountSkipReason } from "../../composer/pick-attachments-filter";
 import { useFileDrop } from "../../composer/use-file-drop";
-import { isAppVisible } from "../../platform/app-foreground";
+import { subscribeAppVisible } from "../../platform/app-foreground";
 import { reportMobileError } from "../../platform/monitoring";
 import { useSharedDraft } from "./shared-draft";
 import { sendsPickedFile, subscribeUnsentSends } from "./thread-feedback";
@@ -121,11 +121,16 @@ export function useThreadAttachments({
       attachmentKeyRef.current = undefined;
     };
   }, [attachmentKey]);
-  // One stay in front on one chat. Leaving ends it, and coming back starts another.
-  const stay = useRef<{ scanning: boolean } | null>(null);
+  // One stay in front on one chat. Leaving the chat or the app ends it, coming back starts another.
+  const stay = useRef<{ scanning?: boolean } | null>(null);
   useLayoutEffect(() => {
-    stay.current = focused ? { scanning: false } : null;
+    if (!focused) return;
+    stay.current = {};
+    const unsubscribe = subscribeAppVisible(() => {
+      stay.current = {};
+    });
     return () => {
+      unsubscribe();
       stay.current = null;
     };
   }, [attachmentKey, focused]);
@@ -192,10 +197,7 @@ export function useThreadAttachments({
     const asked = stay.current;
     if (!asked || asked.scanning) return;
     asked.scanning = true;
-    const first = {
-      onDownload: setAttachmentNotice,
-      stillWanted: () => stay.current === asked && isAppVisible(),
-    };
+    const first = { onDownload: setAttachmentNotice, stillWanted: () => stay.current === asked };
     await addAttachments((...limits) => scanDocument(...limits, first), deleteScan);
     asked.scanning = false;
   }

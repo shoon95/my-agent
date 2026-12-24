@@ -258,10 +258,7 @@ export async function scanDocument(
   maxBytes: number,
   maxCount: number,
   first: FirstScan,
-): Promise<{
-  attachments: PickedAttachment[];
-  skipped: PickSkip[];
-}> {
+): Promise<{ attachments: PickedAttachment[]; skipped: PickSkip[] }> {
   if (existingCount >= maxCount) {
     // Said before the scanner opens, so nobody scans pages that have no room.
     const reason = attachmentCountSkipReason(maxCount);
@@ -270,10 +267,7 @@ export async function scanDocument(
   const uri = await scanToPdf(first);
   if (uri === null) return { attachments: [], skipped: [] };
   const now = new Date();
-  const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
-    .map((part) => String(part).padStart(2, "0"))
-    .join(".");
-  const when = `${localDateKey(now)} ${time}`;
+  const when = `${localDateKey(now)} ${now.toTimeString().slice(0, 8).replaceAll(":", ".")}`;
   const name = `${t`Scan ${when}`}.pdf`;
   try {
     const candidate = { name, mimeType: "application/pdf", size: fileSize(uri), uri };

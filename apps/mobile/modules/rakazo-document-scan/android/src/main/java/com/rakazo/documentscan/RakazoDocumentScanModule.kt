@@ -46,6 +46,9 @@ private val NO_SERVICES = setOf(
 class RakazoDocumentScanModule : Module() {
   private lateinit var launcher: AppContextActivityResultLauncher<ScanRequest, ScanOutcome>
 
+  /** Opens the scanner that was prepared last. */
+  private var sender: IntentSender? = null
+
   /** The scan in progress, until its PDF is kept. */
   private var waiting: CompletableDeferred<ScanOutcome>? = null
 
@@ -87,8 +90,12 @@ class RakazoDocumentScanModule : Module() {
 
     AsyncFunction("install") Coroutine { -> install() }
 
-    AsyncFunction("scan").Coroutine { maxPages: Int ->
-      val sender = scanner(maxPages).getStartScanIntent(appContext.throwingActivity).await()
+    // Apart from opening, so that JavaScript can ask after this wait whether it is still wanted.
+    AsyncFunction("prepare").Coroutine { maxPages: Int ->
+      sender = scanner(maxPages).getStartScanIntent(appContext.throwingActivity).await()
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("open").Coroutine { ->
       val outcome = CompletableDeferred<ScanOutcome>()
       waiting = outcome
       try {
