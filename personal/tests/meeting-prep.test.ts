@@ -44,6 +44,7 @@ function meetings(t: TestContext) {
       state.last = Date.now();
       for (const letter of state.arrived.splice(0)) mail(...letter);
       state.whileReading();
+      return [];
     },
   };
   const mail = (sender: string, title: string, text: string) =>
