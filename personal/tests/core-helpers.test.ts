@@ -26,7 +26,7 @@ test("a helper started in a side chat, a messenger chat or an unknown chat is ne
   );
   process.env.PATH = dir + ":" + PATH;
   const me = "00000000-0000-4000-8000-000000000001";
-  assert.ok(await readCore(dir + "/personal", me));
+  assert.ok(await readCore(dir + "/personal", ".", me));
   // 읽을 대화를 고르는 앞부분은 SQLite에서도 그대로 돌아간다. 메시지와 실행은 모두 이 목록에서만 나온다.
   const query = readFileSync(dir + "/query", "utf8");
   const chats = query.slice(

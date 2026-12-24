@@ -808,7 +808,6 @@
   "packages/db/src/database/database-access.ts:RowSecurityStatus",
   "packages/db/src/database/database-outage.ts:DATABASE_FAILOVER_WAIT_MS",
   "packages/db/src/database/leases.ts:LeaseOptions",
-  "packages/db/src/database/row-security.ts:DbContext",
   "packages/db/src/database/scope.ts:MembershipSession",
   "packages/db/src/encryption/content-crypto.ts:SEALED_FIELD",
   "packages/db/src/encryption/content-encryption.ts:ContentEncryption",

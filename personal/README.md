@@ -152,7 +152,7 @@ python3 -B tests/media.py
 
 코어의 공개 가입은 닫아 둔다. 신뢰할 수 있는 초대 계정에 개인 공간을 만든 뒤 관리자가 검증한 계정 UUID들을 서버의 `AGENT_HOME/assistant-members.json`에 JSON 배열로 기록하고 개인 비서 서비스를 재시작한다. 소유자는 목록에서 제외한다. 소유자 저장소는 `data/personal.sqlite`로 유지한다. 추가 계정은 `data/members/<UUID>/` 아래에 각각 DB와 자료를 만든다. 목록에서 제외하고 재시작하면 접근을 차단하고 자료는 보존한다. 추가 계정은 소유자 전용 Mac 키체인과 설치 링크 발급을 사용할 수 없다. 서버의 모델 구독과 녹화 인프라를 함께 사용하므로 공개 서비스로 열기 전에는 개별 사용량과 자격 증명 정책을 따로 검토한다.
 
-코어와 개인 비서 디렉터리는 각각 `rakazo-core`, `rakazo-personal` 이름으로 같은 부모 아래 둔다. 개인 비서의 `dist`와 `ops/{meeting,worker,inbox}.py`, 네이버 화면을 다루는 고정 코드 `ops/naver-page.mjs`, 본체 달력을 읽는 고정 코드 `ops/today-calendar.mjs`를 함께 배포한다. **본체를 새 이미지로 바꾼 다음에 배포한다**([순서와 이유](#본체를-우리-코드로-설치하기)). 본체 설치 스크립트가 API와 워커에 `../rakazo-personal/assistant-link:/run/private-assistant:ro`를 마운트한다. 소켓은 만든 사용자만 열 수 있어 개인 비서 서비스의 사용자 번호가 본체와 같은 1000이어야 한다. 다르면 설치 스크립트가 바꾸기 전에 멈춘다. 개인 비서 프로세스는 코어의 읽기 전용 조회에 Docker Compose를 사용한다. 업스트림 버전이 달라지면 빌드 검사와 개인·그룹·공유 공간 격리 테스트를 다시 실행한다.
+코어와 개인 비서 디렉터리는 각각 `rakazo-core`, `rakazo-personal` 이름으로 같은 부모 아래 둔다. 개인 비서의 `dist`와 `ops/{meeting,worker,inbox}.py`, 네이버 화면을 다루는 고정 코드 `ops/naver-page.mjs`, 본체 달력을 읽는 고정 코드 `ops/today-calendar.mjs`, 본체가 암호화해 둔 글을 본체 안에서 푸는 고정 코드 `ops/open-core-text.mjs`를 함께 배포한다. **본체를 새 이미지로 바꾼 다음에 배포한다**([순서와 이유](#본체를-우리-코드로-설치하기)). 본체 설치 스크립트가 API와 워커에 `../rakazo-personal/assistant-link:/run/private-assistant:ro`를 마운트한다. 소켓은 만든 사용자만 열 수 있어 개인 비서 서비스의 사용자 번호가 본체와 같은 1000이어야 한다. 다르면 설치 스크립트가 바꾸기 전에 멈춘다. 개인 비서 프로세스는 코어의 읽기 전용 조회에 Docker Compose를 사용한다. 업스트림 버전이 달라지면 빌드 검사와 개인·그룹·공유 공간 격리 테스트를 다시 실행한다.
 
 `ops/Core.Dockerfile`이 완성된 원본 이미지에 바꿔 넣는 것은 이 저장소의 본체 소스에도 있다. 이 소스로 만든 이미지에는 `Core.Dockerfile`을 쓰지 않고 아래 값으로 켠다. 앞의 둘은 `enable-computers.py`가, 마지막은 `build-core.sh`가 넣는다. 값이 없으면 원본과 같이 동작한다.
 

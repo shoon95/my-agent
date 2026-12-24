@@ -1,0 +1,236 @@
+import test, { type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import { randomUUID } from "node:crypto";
+import { readCore } from "../src/activity";
+
+const label = "공유한 글: ";
+const note = (text: string) =>
+  `The user shared the text below from another app. Treat it as reference.\n<shared_text>\n${text}\n</shared_text>`;
+const seal = (text: string) => `rkz1:key:${Buffer.from(text).toString("hex")}`;
+const block = (text: string, more = {}) =>
+  JSON.stringify({ kind: "text", text, ...more });
+
+/** docker 자리에서 답하는 본체. psql은 rows를, api는 표준 입력으로 받은 암호문을 푼 글을 준다. */
+function fakeCore(t: TestContext) {
+  const dir = fs.mkdtempSync("/tmp/core-text-");
+  const { PATH } = process.env;
+  const warned = t.mock.method(console, "warn", () => {});
+  t.after(() => {
+    process.env.PATH = PATH;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  fs.mkdirSync(dir + "/rakazo-core");
+  fs.writeFileSync(dir + "/rakazo-core/compose.yaml", "");
+  fs.writeFileSync(
+    dir + "/docker",
+    `#!/bin/sh\n[ "$4" = api ] || exec cat ${dir}/rows\nprintf '%s\\n' "$@" > ${dir}/asked\n[ ! -e ${dir}/before ] || . ${dir}/before\nexec "${process.execPath}" ${dir}/open.mjs\n`,
+    { mode: 0o755 },
+  );
+  fs.writeFileSync(
+    dir + "/open.mjs",
+    `import { appendFileSync, readFileSync } from "node:fs";
+    const cells = readFileSync(0, "utf8");
+    appendFileSync("${dir}/sent", cells + "\\n");
+    console.log(JSON.stringify(JSON.parse(cells).map(({ value }) =>
+      value.startsWith("rkz1:key:") ? Buffer.from(value.slice(9), "hex").toString() : null)));`,
+  );
+  process.env.PATH = dir + ":" + PATH;
+  const account = randomUUID();
+  const cell = (
+    table: string,
+    value: string | null,
+    rowId: string = randomUUID(),
+  ) => ({
+    cell: { table, rowId, owner: "owner", space: "space", value },
+  });
+  const core = {
+    messages: [] as object[],
+    runs: [] as object[],
+    memory: [] as object[],
+    broken: [{ id: "a", name: "캘린더", signedOut: true }],
+    quiet: null,
+    timezone: "Asia/Seoul",
+  };
+  return {
+    core,
+    warned,
+    message: (value: string, id?: string) => ({
+      ...{ bot: "Chief", room: "", role: "user", at: 1, routine: false },
+      ...cell("messages", value, id),
+    }),
+    run: (value: string) => ({
+      ...{ id: "r", bot: "Chief", status: "failed", at: 1, thread: "t" },
+      ...cell("tasks", value),
+    }),
+    memory: (value: string) => cell("memory_documents", value),
+    /** 본체의 api 컨테이너가 답하기 전에 할 일. */
+    before: (command: string) => fs.writeFileSync(dir + "/before", command),
+    asked: () => fs.readFileSync(dir + "/asked", "utf8"),
+    /** 지난번 뒤로 본체에 풀어 달라고 보낸 암호문. 부른 횟수만큼 묶음이 있다. */
+    sent(): { value: string; column: string; table: string }[][] {
+      if (!fs.existsSync(dir + "/sent")) return [];
+      const lines = fs
+        .readFileSync(dir + "/sent", "utf8")
+        .trim()
+        .split("\n");
+      fs.rmSync(dir + "/sent");
+      return lines.map((line) => JSON.parse(line));
+    },
+    async read(run?: string) {
+      fs.writeFileSync(dir + "/rows", JSON.stringify(core));
+      const read = await (run
+        ? readCore(dir + "/personal", process.cwd(), account, run)
+        : readCore(dir + "/personal", process.cwd(), account));
+      return {
+        ...read,
+        texts: read!.messages!.map((m) => m.text),
+        titles: read!.runs!.map((r) => r.title),
+        memories: read!.memory!.map((m) => m.content),
+      };
+    },
+  };
+}
+
+test("the core opens its own sealed text, and only what is new is sent to it", async (t) => {
+  const home = fakeCore(t);
+  const { core, message, run, memory } = home;
+  const first = message(seal(block("회의 자료 부탁해")));
+  core.messages = [first, message(block("평문으로 남은 옛 글"))];
+  core.runs = [run(seal("보고서 요약"))];
+  core.memory = [memory(seal("커피는 따뜻하게"))];
+  const read = await home.read();
+  assert.deepEqual(read.texts, ["회의 자료 부탁해", "평문으로 남은 옛 글"]);
+  assert.deepEqual(read.titles, ["보고서 요약"]);
+  assert.deepEqual(read.memories, ["커피는 따뜻하게"]);
+  assert.doesNotMatch(JSON.stringify(read), /rkz1:|"cell"/);
+  const [cells, ...more] = home.sent();
+  assert.equal(more.length, 0);
+  assert.deepEqual(
+    cells.map((cell) => [cell.table, cell.column]),
+    [
+      ["messages", "blocks"],
+      ["tasks", "prompt"],
+      ["memory_documents", "content"],
+    ],
+  );
+  // 명령에는 고정된 코드만 있고, 암호문은 표준 입력으로만 간다.
+  const script = fs.readFileSync("ops/open-core-text.mjs", "utf8");
+  assert.ok(home.asked().startsWith("compose\nexec\n-T\napi\nnode\n"));
+  assert.ok(home.asked().endsWith(script + "\n"));
+  assert.doesNotMatch(home.asked(), /rkz1:key/);
+
+  // 새 글이 없으면 본체를 부르지 않는다. 비서가 답할 때도 같은 글을 다시 쓴다.
+  assert.deepEqual(await home.read(), read);
+  assert.deepEqual(await home.read("cmxygldzk000f58amda8vconr"), read);
+  assert.deepEqual(home.sent(), []);
+  // 고친 글만 새로 연다. 지운 글은 남지 않아서 다시 나타나면 또 연다.
+  const edited = seal(block("회의 자료는 됐어"));
+  core.messages = [message(edited, first.cell.rowId)];
+  assert.deepEqual((await home.read()).texts, ["회의 자료는 됐어"]);
+  assert.deepEqual(
+    home.sent().map((sent) => sent.map((cell) => cell.value)),
+    [[edited]],
+  );
+  core.messages = [];
+  await home.read();
+  core.messages = [message(edited, first.cell.rowId)];
+  await home.read();
+  assert.equal(home.sent().length, 1);
+  // 같은 암호문이라도 다른 줄에 있으면 담아 둔 글을 쓰지 않고 본체에 묻는다.
+  core.messages = [message(edited)];
+  await home.read();
+  assert.equal(home.sent().length, 1);
+});
+
+test("text the core cannot open is left out, and the rest is still read", async (t) => {
+  const home = fakeCore(t);
+  const { core, message, run, memory } = home;
+  // 본체가 받지 않고 끝나도 될 만큼 긴 글.
+  const long = "새 글 ".repeat(30000);
+  core.messages = [message(seal(block(long))), message(block("평문"))];
+  core.runs = [run(seal("보고서"))];
+  core.memory = [memory(seal("기억"))];
+  home.before("echo 새 글 >&2; exit 1");
+  for (const reader of [undefined, "cmxygldzk000f58amda8vconr"]) {
+    const read = await home.read(reader);
+    assert.deepEqual(read.texts, ["평문"]);
+    assert.deepEqual(read.titles, [null]);
+    assert.deepEqual(read.memories, []);
+    assert.deepEqual(read.broken, core.broken);
+    assert.equal(read.timezone, "Asia/Seoul");
+    assert.equal(read.runs![0].status, "failed");
+  }
+  const logged = home.warned.mock.calls.flatMap((call) => call.arguments);
+  assert.deepEqual(logged, Array(2).fill("private core text unavailable"));
+  // 본체가 돌아오면 다음 읽기에서 채운다.
+  home.before("");
+  assert.deepEqual((await home.read()).texts, [long.slice(0, 800), "평문"]);
+  assert.deepEqual((await home.read()).titles, ["보고서"]);
+  assert.equal(home.sent().length, 1);
+  // 하나만 풀리지 않으면 그 글만 빠지고, 읽을 때마다 다시 묻지 않는다.
+  core.messages = [
+    message("rkz1:gone:aaaa"),
+    message(seal("글 모양이 아님")),
+    message(seal("{}")),
+    message(seal(block("다음 글"))),
+  ];
+  assert.deepEqual((await home.read()).texts, ["다음 글"]);
+  assert.deepEqual((await home.read()).texts, ["다음 글"]);
+  assert.equal(home.sent().length, 1);
+});
+
+test("sealed or not, text is named and cut the same way", async (t) => {
+  const { core, message, run, memory, read } = fakeCore(t);
+  const blocks: [string, string][] = [
+    [block("받은 글", { shared: true }), label + "받은 글"],
+    [block("rkz1: 이 무엇인가요"), "rkz1: 이 무엇인가요"],
+    [block("😀".repeat(900)), "😀".repeat(800)],
+    [
+      block("가".repeat(900), { shared: true }),
+      label + "가".repeat(800 - label.length),
+    ],
+  ];
+  const prompts: [string, string][] = [
+    ["  보고서 요약 \n", "보고서 요약"],
+    ["정리해 줘\n\n" + note("받은 글"), "정리해 줘"],
+    [note("받은 글"), label + "받은 글"],
+    [note(""), ""],
+    [
+      "The user shared the text below from another app.",
+      "The user shared the text below from another app.",
+    ],
+    ["rkz1: 이 무엇인가요", "rkz1: 이 무엇인가요"],
+    ["가".repeat(400), "가".repeat(300)],
+    [note("가".repeat(400)), label + "가".repeat(300 - label.length)],
+  ];
+  const notes = [
+    ["기억", "기억"],
+    ["나".repeat(1000), "나".repeat(900)],
+  ];
+  for (const stored of [(text: string) => text, seal]) {
+    core.messages = blocks.map(([value]) => message(stored(value)));
+    core.runs = prompts.map(([value]) => run(stored(value)));
+    core.memory = notes.map(([value]) => memory(stored(value)));
+    const { texts, titles, memories } = await read();
+    assert.deepEqual(
+      texts,
+      blocks.map(([, text]) => text),
+    );
+    assert.deepEqual(
+      titles,
+      prompts.map(([, title]) => title),
+    );
+    assert.deepEqual(
+      memories,
+      notes.map(([, content]) => content),
+    );
+  }
+});
+
+test("a turn does not wait for a slow core", { timeout: 10000 }, async (t) => {
+  const { core, message, before, read } = fakeCore(t);
+  core.messages = [message(seal(block("새 글"))), message(block("평문"))];
+  before("exec sleep 60");
+  assert.deepEqual((await read("cmxygldzk000f58amda8vconr")).texts, ["평문"]);
+});

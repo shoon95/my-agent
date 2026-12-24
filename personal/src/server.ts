@@ -1012,7 +1012,7 @@ function workspace(data: string, account: string, primary: boolean) {
       return;
     refreshing = true;
     try {
-      const core = await readCore(root, account);
+      const core = await readCore(root, code, account);
       settleQuiet(db, core);
       const settled = settleApps(db, core?.broken);
       if (
@@ -1305,7 +1305,7 @@ if (accountId.test(owner)) {
         return respond(res, {}, 403);
       const space = spaces.find((s) => s.account === request.account);
       if (!space || !inbox(space.db).linkChief) return respond(res, {}, 403);
-      const allowed = await readCore(root, space.account, request.run);
+      const allowed = await readCore(root, code, space.account, request.run);
       if (!allowed || !inbox(space.db).linkChief) return respond(res, {}, 403);
       if (req.url === "/file") return await handMailFile(res, space, request);
       if (req.url === "/frequency") {
