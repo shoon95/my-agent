@@ -1108,8 +1108,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}، {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}، {status}"
 
@@ -1312,7 +1312,7 @@ msgstr "قليل من كل شيء"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "إعداد للبوت ليرد في بضع رسائل قصيرة، كما في الرسائل النصية، مع إبقاء خطوات عمله خارج المحادثة"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "بوت لا يمكنك الوصول إليه"
 
@@ -12912,6 +12912,7 @@ msgstr "أنت فقط"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "فتح"
@@ -13229,8 +13230,8 @@ msgid "Original"
 msgstr "أصلي"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "الرسالة الأصلية غير متاحة"
 
@@ -17772,7 +17773,6 @@ msgid "Template"
 msgstr "قالب"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "دردشة مؤقتة"
@@ -20276,7 +20276,7 @@ msgstr "يمكنك البقاء مسجّل الدخول في ما يصل إلى 
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "يمكنك تجربة Rakazo برصيدك. عندما ينفد، اربط الذكاء الاصطناعي الخاص بك أو اشترِ المزيد من الرصيد."
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "لا يمكنك فتح المزيد من الدردشات المؤقتة. احذف دردشة مفتوحة ثم حاول مرة أخرى."
 

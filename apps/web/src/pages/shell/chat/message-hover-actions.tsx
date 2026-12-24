@@ -7,11 +7,13 @@ import {
   canPinMessage,
   copyableMessageText,
   formatTimeSeparator,
+  isDurableMessage,
   replyPageBlocks,
   skippableMessageImages,
 } from "@rakazo/core";
 import { imageSkipActionLabel, imageSkipFailedLabel } from "@rakazo/i18n/image-skip";
 import { replyPageDescription } from "@rakazo/i18n/page-review";
+import { temporaryChatTitle } from "@rakazo/i18n/temporary-chat";
 import {
   CopyTextFallback,
   DropdownMenu,
@@ -36,6 +38,7 @@ import {
   Reply,
   Smile,
   Square,
+  Timer,
   Volume2,
 } from "lucide-react";
 import { useContext, useState } from "react";
@@ -46,6 +49,7 @@ import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { useOpenPage } from "../../../lib/pages/pages";
 import { useSave } from "../../../lib/query/query";
 import { TemporaryChatContext } from "../side-chat/temporary-chat";
+import { useTemporaryChatMenu } from "../side-chat/use-temporary-chat-start";
 import { useMessagePins } from "./message-pins";
 
 type MessageHoverActionsProps = {
@@ -98,6 +102,18 @@ function PinMessageMenuItem({ message }: { message: ThreadMessage }) {
     >
       {pinned ? <PinOff size={14} /> : <Pin size={14} />}
       {pinned ? <Trans>Unpin message</Trans> : <Trans>Pin message</Trans>}
+    </DropdownMenuItem>
+  );
+}
+
+/** 봇의 답에 이어서 임시 대화를 연다. */
+function TemporaryChatMenuItem({ message }: { message: ThreadMessage }) {
+  const temporary = useTemporaryChatMenu();
+  if (!temporary || message.role !== "bot" || !isDurableMessage(message)) return null;
+  return (
+    <DropdownMenuItem aria-label={temporary.label} onClick={() => temporary.start(message.id)}>
+      <Timer size={14} strokeWidth={1.7} />
+      {temporaryChatTitle()}
     </DropdownMenuItem>
   );
 }
@@ -277,6 +293,7 @@ function MessageActions({
                   </DropdownMenuItem>
                 ) : null}
                 <PinMessageMenuItem message={message} />
+                <TemporaryChatMenuItem message={message} />
                 {skipImage
                   ? skipImage.images.map((image) => (
                       <DropdownMenuItem
