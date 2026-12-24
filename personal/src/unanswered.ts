@@ -2,9 +2,10 @@ import { noticed, today } from "./frequency";
 import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
 
-/** 내가 보냈고 받은 편지함에서 답을 보지 못한 메일. id는 글이 아니라 메일의 고유 번호로 만든다. */
+/** 내가 보냈고 받은 편지함에서 답을 보지 못한 메일. id와 thread는 이 메일과 대화 첫 메일의 고유 번호로 만든다. */
 export type Unanswered = {
   id: string;
+  thread?: string;
   to: string;
   title: string;
   excerpt: string;
@@ -13,6 +14,7 @@ export type Unanswered = {
 /**
  * since부터 until 전까지 보낸 메일 가운데 답을 보지 못한 것과, after부터 보낸 모든 메일을 묻는다.
  * done은 답이 없어도 다시 묻지 않을 메일의 id고, read는 after와 같은 때에 보낸 것 가운데 이미 읽은 메일의 id다.
+ * told는 목록에 남은 메일이다. since보다 먼저 보낸 것도 답이 왔는지 본다.
  */
 export type SentAsk = {
   since: number;
@@ -20,6 +22,7 @@ export type SentAsk = {
   done: string[];
   after: number;
   read: string[];
+  told: { id: string; thread: string; at: number }[];
 };
 /** 약속을 찾으려고 여기까지 읽었다. ids는 마지막 때에 보낸 메일이다. 같은 때에 보낸 나머지는 다음에 읽는다. */
 export type SentRead = { at: number; ids: string[] };
@@ -64,6 +67,7 @@ export function sentAsk(db: Store, now: number): SentAsk | undefined {
     ...waited(db, now),
     after,
     read,
+    told: db.all("SELECT id,thread,at FROM nudges"),
     done: db
       .all("SELECT substr(k,10) id FROM settings WHERE k LIKE 'sentDone/%'")
       .map((row) => row.id),

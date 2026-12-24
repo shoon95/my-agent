@@ -438,6 +438,7 @@ class Unanswered(unittest.TestCase):
                 "to": "kim@example.com",
                 "title": "견적 문의",
                 "excerpt": "확인 부탁드립니다.",
+                "thread": hashlib.sha256(b"<a@x>").hexdigest(),
                 "at": 1_797_296_400_000,
             },
         )
@@ -520,6 +521,27 @@ class Unanswered(unittest.TestCase):
         self.assertEqual(seen(done=[inbox.digest("<b@x>")]), [])
         reads = lambda given: [c for c in given if b"SEARCH" in c or b"FIELDS" in c]
         self.assertEqual(len(reads(commands)), len(reads(server.commands)))
+
+    def test_a_listed_mail_older_than_the_search_is_answered_by_its_thread(self):
+        kim = "kim@example.com"
+        day = lambda at: 1_797_296_400_000 + (at - 15) * 86_400_000
+        old, first = inbox.digest("<old@x>"), inbox.digest("<first@x>")
+        row = lambda at: {"id": old, "thread": first, "at": at}
+        # 12월 5일에 보낸 메일은 살피는 날보다 앞서 여기서 읽지 않는다.
+        cases = [
+            ("대화의 첫 메일에 온 답", [], [(16, "Re", answered("r", "first"))], 5, True),
+            ("대화에 다시 씀", [(16, "Re", written(kim, "n", "first"))], [], 5, True),
+            ("보내기 전에 온 메일", [], [(16, "Re", answered("r", "first"))], 17, False),
+            ("다른 대화의 답", [], [(16, "Re", answered("r", "other"))], 5, False),
+        ]
+        for label, sent, came, at, found in cases:
+            with self.subTest(label):
+                ask = {**self.ASK, "done": [old], "told": [row(day(at))]}
+                rows = Attachments.fetch(self, self.serve(sent, came), sent=ask)
+                seen = [x["answered"] for x in rows if "answered" in x]
+                self.assertEqual(seen, [[old]] * found)
+        reply = [(16, "다시 문의", written(kim, "s", "first", "between"))]
+        self.assertEqual(self.fetch(self.serve(reply))[1][0]["thread"], first)
 
     def test_mail_to_two_people_says_so(self):
         kim, copied = "kim@example.com", "Cc: lee@x.test, park@x.test"

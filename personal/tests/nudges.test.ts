@@ -86,7 +86,7 @@ test("a mail named in the briefing can be asked about again, from its title and 
     {
       ...{ id: "a", who: "kim@example.com", title: "견적\n문의" },
       ...{ at: korea("18T00:30"), told: korea("23T08:00") },
-      ...{ removed: null, job: null, reply: null, drafted: null },
+      ...{ thread: "a", removed: null, job: null, reply: null, drafted: null },
     },
   );
   const { tables } = db.one(
@@ -197,7 +197,7 @@ test("one is taken off, put back with its draft, and gone two weeks after it was
   // 뺀 것은 마지막 다섯 개만 되살릴 수 있다.
   for (let n = 1; n < 7; n++)
     db.write(
-      "INSERT INTO nudges(id,who,title,at,told,removed) VALUES(?,'','',0,?,?)",
+      "INSERT INTO nudges(id,thread,who,title,at,told,removed) VALUES(?,'','','',0,?,?)",
       ...["r" + n, Date.now(), n],
     );
   assert.equal(
@@ -224,14 +224,16 @@ test("one is taken off, put back with its draft, and gone two weeks after it was
 test("an answer seen in the morning erases it, and so does disconnecting the mail", async (t) => {
   const { db, list, count } = await told(
     t,
-    letter("a", "견적 문의"),
+    { ...letter("a", "견적 문의"), thread: "first" },
     letter("b", "일정 조율"),
   );
   const dir = fs.mkdtempSync("/tmp/nudges-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let answered = ["a", "다른 메일"];
+  const asked: unknown[] = [];
   const mailbox = new Mailbox(db, dir, "member", "fake", async (...given) => {
     const received = { sender: "lee@example.com", title: "소식", excerpt: "" };
+    if (given[3]) asked.push(given[3].told);
     return [...(given[3] ? [{ answered }] : []), received] as any;
   });
   const mail = { mail: "example@naver.com", password: "notARealSecret" };
@@ -239,6 +241,17 @@ test("an answer seen in the morning erases it, and so does disconnecting the mai
   assert.equal(count("nudges"), 2);
   t.mock.timers.setTime(korea("24T08:00"));
   await reviewWithMail(db, mailbox, Date.now(), async () => []);
+  // 오래전에 보낸 메일의 답도 알아보게, 목록에 남은 메일과 그 대화를 함께 묻는다.
+  const at = korea("18T00:30");
+  assert.deepEqual(
+    asked.map((rows) => JSON.parse(JSON.stringify(rows))),
+    [
+      [
+        { id: "a", thread: "first", at },
+        { id: "b", thread: "b", at },
+      ],
+    ],
+  );
   assert.deepEqual(
     list().left.map((row) => row.id),
     ["b"],

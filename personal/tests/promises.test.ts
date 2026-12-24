@@ -723,7 +723,7 @@ test("disconnecting mail erases its promises, and time erases the rest", async (
     password: "notARealSecret",
   });
   t.mock.timers.setTime(korea("23T08:01"));
-  const ask = { since: 0, until: 0, done: [], after: 0, read: [] };
+  const ask = { since: 0, until: 0, done: [], after: 0, read: [], told: [] };
   assert.deepEqual(await mailbox.check({}, ask), [row]);
   mailbox.disconnect();
   assert.deepEqual([count(), removed()], [1, 1]);

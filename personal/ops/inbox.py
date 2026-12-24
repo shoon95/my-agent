@@ -345,11 +345,12 @@ def first(people):
     return people[0][:95] + (f" 외 {rest}명" if rest else "")
 
 
-def add_sent(box, mails, mine, since, until, done, after, read):
+def add_sent(box, mails, mine, since, until, done, after, read, told=()):
     """내가 보냈고 받은 편지함에서 답을 보지 못한 메일을 오래된 것부터 붙인다.
 
     같은 대화에 내가 다시 썼으면 나중 것만 본다. done은 다시 주지 않을 메일의 id다.
-    그 가운데 답이 왔거나 내가 다시 쓴 메일의 id는 answered로 준다.
+    그 가운데 답이 왔거나 내가 다시 쓴 메일의 id는 answered로 준다. told는 목록에 남은 메일이다.
+    since보다 먼저 보내 여기서 읽지 않는 것도, 대화의 첫 메일에 이어 쓴 것이 오면 알아본다.
     그 뒤에는 after부터 보낸 메일을, 답이 왔는지와 상관없이 내 글과 함께 붙인다.
     read는 after와 같은 때에 보낸 것 가운데 이미 준 메일이다.
     """
@@ -384,6 +385,8 @@ def add_sent(box, mails, mine, since, until, done, after, read):
     for mail in once:
         if any(latest[ref] > mail["at"] for ref in mail["refs"]):
             moved.add(digest(mail["id"]))
+    threads = {digest(ref): at for ref, at in latest.items()}
+    moved |= {x["id"] for x in told if threads.get(x["thread"], 0) > x["at"]}
     if answered := sorted(moved.intersection(done)):
         mails.append({"answered": answered})
     left = MAX_SENT
@@ -398,6 +401,7 @@ def add_sent(box, mails, mine, since, until, done, after, read):
             and (found := peek(box, mail["uid"], preview))
         ):
             text = {"title": found["title"], "excerpt": found["excerpt"]}
+            text["thread"] = digest((mail["refs"] or [mail["id"]])[0])
             mails.append({"id": key, "to": first(mail["to"]), "at": mail["at"], **text})
             left -= 1
     fresh = [
