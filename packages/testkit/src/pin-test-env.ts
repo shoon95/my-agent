@@ -54,6 +54,7 @@ if (!process.env.VERIFY_PROVIDERS) {
   delete process.env.PAID_SERVICES_API_KEY;
   delete process.env.SEOUL_BUS_API_KEY;
   delete process.env.SEOUL_SUBWAY_API_KEY;
+  process.env.WEATHER_PROVIDER = "disabled";
   process.env.CREDENTIAL_PROXY_PROVIDER = "disabled";
   delete process.env.CURSOR_API_KEY;
   process.env.WAKEUP_DRIVER = "memory";

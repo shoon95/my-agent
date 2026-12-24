@@ -8,6 +8,7 @@ import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { DEV_SANDBOX_TOOL } from "../computers/dev-sandboxes/dev-sandbox.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
+import { WEATHER_FORECAST } from "../weather/weather.tool-definition.js";
 import { bridgeToolDefinitions } from "./builtin.tool-definition.js";
 import { connectRemoteApp } from "./builtin-computer.tool-definition.js";
 import type { CatalogEntry } from "./lazy-tool-catalog.js";
@@ -101,6 +102,7 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["purchases", (name) => name.includes("purchase") || name === "paid_request"],
   ["email", (name) => name.includes("email")],
   ["transit", (name) => name.endsWith("_arrivals")],
+  ["weather", (name) => name === WEATHER_FORECAST],
   ["phone calls", (name) => name === "place_call" || name === "read_phone_call"],
 ];
 

@@ -125,7 +125,7 @@ it.each<[string, Answer, keyof typeof TRANSIT_FAILURES]>([
   service.answer = () => given;
   const { results, logs } = await ask([["subway_arrivals", { station: "보랏빛고래" }]]);
   expect(results).toEqual([{ error: TRANSIT_FAILURES[why] }]);
-  expect(logs).toContain("transit.lookup_failed");
+  expect(logs).toContain("lookup.failed");
   expect(logs).not.toContain("보랏빛고래");
   expect(logs).not.toContain(encodeURIComponent("보랏빛고래"));
 });

@@ -62,6 +62,7 @@ import { recordVaultItemUse } from "../../secrets/vault/vault-activity.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
 import type { Transit } from "../../transit/transit-factory.js";
+import type { createWeather } from "../../weather/weather-factory.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import type { createRunWorkspaceCheckpoint } from "../lifecycle/run-lifecycle.js";
 import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
@@ -283,6 +284,8 @@ export interface RunState {
    */
   pageUrlUncertain?: boolean;
   locationSecrets?: string[];
+  /** 이 실행에 폰이나 Mac이 알려 준 위치. 모델은 도구에 적을 수 없어, 날씨는 코드가 여기서 읽는다. */
+  position?: { latitude: number; longitude: number };
   vaultUses: Set<string>;
   /** The run shared its answer to a team chat channel, so it may end without another reply. */
   teamChatBroadcastSent?: boolean;
@@ -392,6 +395,7 @@ export interface RunProviders {
   credentialProxy: CredentialProxyProvider | undefined;
   browser: BrowserProvider;
   transit: Transit;
+  weather: ReturnType<typeof createWeather>;
   cloudAgent: ExecutorDeps["cloudAgent"];
 }
 

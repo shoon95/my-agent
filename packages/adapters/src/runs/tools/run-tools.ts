@@ -45,6 +45,7 @@ import { macAppTools } from "../../tools/builtin.tool-definition.js";
 import { EMAIL_ADDRESS_SETUP } from "../../tools/builtin-memory.tool-definition.js";
 import { OPEN_MAIL_ATTACHMENT } from "../../tools/open-mail-attachment.tool-definition.js";
 import { transitToolHandlers } from "../../transit/transit-tools.js";
+import { weatherToolHandlers } from "../../weather/weather-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
 import { noteComputerTaskStep } from "../lifecycle/run-progress.js";
@@ -130,6 +131,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(secretTools),
   ...Object.entries(credentialProxyTools),
   ...Object.entries(transitToolHandlers),
+  ...Object.entries(weatherToolHandlers),
   ...Object.entries(fleetTools),
   ["user_computer_list", userComputerList],
   [USER_COMPUTER_SHELL_TOOL, userComputerShell],
