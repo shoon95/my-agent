@@ -279,8 +279,10 @@ test("a job goes without the core's text when it cannot be read, and not at all 
   db.chat("home", "메일 온 거 있어?");
   const chat = await withCore(db, db.claim("server")!, async () => {
     db.write("DELETE FROM inputs");
+    db.add("home", "assistant", "먼저 말 걸기");
     return { memory: [{ content: "남은 글" }] };
   });
+  assert.doesNotMatch(JSON.stringify(chat!.context.recent), /메일 온|먼저/);
   const given = chat!.context.assistant;
   assert.deepEqual(
     [given.updates, given.botMemory[0].content],

@@ -119,6 +119,8 @@ export async function withCore(
   if (chat) {
     const context = db.chatContext(room);
     Object.assign(context.assistant, core);
+    // 그사이 다른 답이 붙었으면 마지막 말이 이 질문이 아니라서, 앞선 대화는 가져갈 때의 것을 쓴다.
+    context.recent = job.context.recent;
     return { ...job, context };
   }
   if (kind === "prepare") input.context = { ...input.context, ...core };
