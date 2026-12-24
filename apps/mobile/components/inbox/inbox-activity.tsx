@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { Text, View } from "react-native";
 import type { MobileBot, MobileGroup } from "../../lib/api/mobile-types";
 import { formatActivityRelativeTime } from "../../lib/inbox/activity";
+import { chatPreview } from "../../lib/inbox/inbox";
 import type { InboxRowAction } from "../../lib/inbox/inbox-swipe";
 import { inboxRowActionList } from "../../lib/inbox/inbox-swipe";
 import type { SpaceActivityStatus } from "../../lib/inbox/use-space-activity";
@@ -153,7 +154,7 @@ export function ActivitySection({
               <ConversationRow
                 key={group.id}
                 title={group.name}
-                preview={group.preview}
+                preview={chatPreview(group)}
                 time={formatActivityRelativeTime(group.updatedAt)}
                 unread={group.unread}
                 accessibilityLabel={[group.name, group.unread ? t`unread` : null]
@@ -175,7 +176,7 @@ export function ActivitySection({
               <ConversationRow
                 key={bot.id}
                 title={bot.name}
-                preview={bot.preview}
+                preview={chatPreview(bot)}
                 time={formatActivityRelativeTime(bot.updatedAt)}
                 unread={bot.unread}
                 accessibilityLabel={[bot.name, bot.unread ? t`unread` : null]

@@ -1,5 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { formatShortHistoryDate, snoozeWakeDay } from "@rakazo/core";
+import type { ChatPreview } from "@rakazo/i18n/approval-card";
+import { chatPreview as previewOn } from "@rakazo/i18n/approval-card";
 import { dateLocaleForUi } from "../i18n/i18n";
 
 const DAY_MS = 86_400_000;
@@ -9,13 +11,18 @@ function searchKey(text: string): string {
   return text.toLowerCase().normalize("NFC");
 }
 
-export function filterBots<T extends { name: string; preview: string }>(
+/** A chat's last message for a list, in the app's language and on the phone's clock. */
+export function chatPreview(chat: ChatPreview): string {
+  return previewOn(chat, dateLocaleForUi());
+}
+
+export function filterBots<T extends ChatPreview & { name: string }>(
   bots: T[],
   query: string,
 ): T[] {
   const needle = searchKey(query.trim());
   if (!needle) return bots;
-  return bots.filter((bot) => searchKey(`${bot.name} ${bot.preview}`).includes(needle));
+  return bots.filter((bot) => searchKey(`${bot.name} ${chatPreview(bot)}`).includes(needle));
 }
 
 export function formatThreadTime(iso: string, now = new Date(), locale = dateLocaleForUi()) {

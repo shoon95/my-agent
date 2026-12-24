@@ -1,3 +1,4 @@
+import { say } from "@rakazo/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetI18nForTests, setDeviceDateFormatForTests } from "../i18n/i18n";
 import { filterBots, formatThreadTime } from "./inbox.js";
@@ -45,6 +46,8 @@ describe("formatThreadTime", () => {
 });
 
 describe("filterBots", () => {
+  afterEach(() => resetI18nForTests());
+
   const bots = [
     bot("seo", "SEO Bot", "tracking-pixel page"),
     bot("inbox", "Inbox Triage", "draft replies"),
@@ -58,6 +61,16 @@ describe("filterBots", () => {
     expect(filterBots(bots, "seo").map((item) => item.id)).toEqual(["seo"]);
     expect(filterBots(bots, "triage").map((item) => item.id)).toEqual(["inbox"]);
     expect(filterBots(bots, "PIXEL").map((item) => item.id)).toEqual(["seo"]);
+  });
+
+  it("matches a card as the row shows it, on the phone's clock", () => {
+    const { text, marks } = say("setAlarm", "19:30");
+    const alarm = { ...bot("alarm", "Clock", text), previewCard: { text, words: marks } };
+    const found = (query: string) => filterBots([alarm], query).length;
+    setDeviceDateFormatForTests({ region: "GB", hourCycle: "h12" });
+    expect([found("7:30"), found("19:30")]).toEqual([1, 0]);
+    setDeviceDateFormatForTests({ region: "GB", hourCycle: "h23" });
+    expect([found("7:30 pm"), found("19:30")]).toEqual([0, 1]);
   });
 });
 

@@ -3,6 +3,7 @@ import type { Bot, Group, RunActivityRow } from "@rakazo/contracts";
 import { activitySections } from "@rakazo/core";
 import { ACTIVITY_STATUSES } from "@rakazo/core/activity-filters";
 import { activityBrowserRouteLabel, activityPreview, runStatusLabel } from "@rakazo/i18n/activity";
+import { chatPreview } from "@rakazo/i18n/approval-card";
 import {
   BotAvatar,
   Button,
@@ -183,7 +184,7 @@ export function ActivityList({
               key={group.id}
               avatar={<GroupAvatar members={group.members} size={28} />}
               name={group.name}
-              preview={group.preview}
+              preview={chatPreview(group)}
               updatedAt={group.updatedAt}
               onOpen={() => onOpenGroup(group)}
             />
@@ -200,7 +201,7 @@ export function ActivityList({
                 />
               }
               name={bot.name}
-              preview={bot.preview}
+              preview={chatPreview(bot)}
               updatedAt={bot.updatedAt}
               onOpen={() => onOpenBot(bot)}
             />

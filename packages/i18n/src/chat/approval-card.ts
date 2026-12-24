@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { ph, plural, t } from "@lingui/core/macro";
-import type { MessageBlock } from "@rakazo/contracts";
+import type { Bot, MessageBlock } from "@rakazo/contracts";
 import { ThinkingLevelSchema } from "@rakazo/contracts";
 import type { CardPhrase, CardRow } from "@rakazo/core";
 import {
@@ -8,6 +8,7 @@ import {
   formatCron,
   localTimezone,
   plainCardTitle,
+  plainTextFromMarkdown,
   sameTimeZone,
   settledApprovalTitle,
   wordCard,
@@ -138,6 +139,7 @@ const OWN_ACTIONS = new Map<string, () => string>([
   ["Message bot", () => t`Message`],
   ["Cloud agent launch", () => `${t`Cloud agent`}: ${t`Start`}`],
   ["Cloud agent reply", () => `${t`Cloud agent`}: ${t`Reply`}`],
+  ["Skill create", () => t`New skill`],
   ["Cloud agent cancel", () => `${t`Cloud agent`}: ${t`Stop`}`],
 ]);
 
@@ -395,6 +397,15 @@ export function wordAsk(ask: Ask, dates = i18n.locale): Ask {
     text: wordCard(ask.text, ask.words.text, words(dates)),
     detail: ask.detail && wordCard(ask.detail, ask.words.detail, words(dates)),
   };
+}
+
+export type ChatPreview = Pick<Bot, "preview" | "previewCard">;
+
+/** A chat's last message for a list: the question of a card in the app's language, on one line. */
+export function chatPreview(chat: ChatPreview, dates = i18n.locale): string {
+  const card = chat.previewCard;
+  if (!card) return chat.preview;
+  return plainTextFromMarkdown(wordCard(card.text, card.words, words(dates)));
 }
 
 /** A row, and what to call it where a card does not show it. A `notice` always shows. */

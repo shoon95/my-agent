@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { BotAvatarSetSchema } from "../bots/bot-avatar.js";
 import { Id } from "../ids.js";
+import { PreviewCard } from "../threads/message-blocks.js";
 import { ThreadMessageSchema } from "../threads/thread-message.js";
 
 export const GroupMemberSchema = z.object({
@@ -33,6 +34,8 @@ export const GroupSchema = z.object({
   members: z.array(GroupMemberSchema),
   threadId: Id,
   preview: z.string(),
+  /** As on a bot. */
+  previewCard: PreviewCard.optional(),
   unread: z.boolean(),
   /** Hidden from the viewer's chat list until then; past, the chat has just woken. */
   snoozedUntil: z.string().nullable().optional(),

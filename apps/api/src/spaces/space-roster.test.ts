@@ -1,5 +1,6 @@
 import { RPCHandler } from "@orpc/server/fetch";
 import type { Actor, Bot, SpaceNavigation } from "@rakazo/contracts";
+import { say } from "@rakazo/core";
 import { expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -100,7 +101,7 @@ function spaceWithPhotoAvatars(pausedAt: Date | null = null) {
     return (JSON.parse(body) as { json: T }).json;
   }
 
-  return { call, color, bots, findMany, instructionHistory };
+  return { call, color, bots, findMany, instructionHistory, prisma: deps.prisma };
 }
 
 it("keeps instruction history out of the roster and returns it on the single-bot read", async () => {
@@ -144,4 +145,53 @@ it("keeps photos inline for a paused Space when the roster client requests avata
   expect(roster.spaces[0]?.paused).toBe(true);
   expect(roster.current.bots[0]?.color).toBe(color);
   expect(roster.spaces[0]?.bots[0]?.color).toBe(color);
+});
+
+it("gives apps the words of an approval's question in every chat list", async () => {
+  const { call, bots, prisma } = spaceWithPhotoAvatars();
+  const [row] = bots;
+  const spaceIds = [actor.spaceId, "space-2"];
+  const { text, marks } = say("allow", "Send email → weekly\\_report");
+  const ask = { kind: "ask", text, detail: "To: kim", words: { text: marks, detail: [] } };
+  const inSpaces = (rows: { spaceId: string }[]) => ({
+    findMany: vi.fn(async ({ where }: { where: object }) =>
+      rows.filter(({ spaceId }) => JSON.stringify(where).includes(spaceId)),
+    ),
+  });
+  const chat = (spaceId: string) => ({
+    ...row,
+    id: `chat-${spaceId}`,
+    spaceId,
+    thread: { id: `thread-${spaceId}`, reads: [] },
+  });
+  const space = { name: "Home", isDefault: false, deletingAt: null, pausedAt: null };
+  const memberships = spaceIds.map((spaceId) => ({ spaceId, role: "owner", space }));
+  const members = inSpaces(memberships);
+  members.findMany.mockResolvedValueOnce(memberships);
+  Object.assign(prisma, {
+    spaceMember: { ...prisma.spaceMember, ...members },
+    bot: { ...prisma.bot, ...inSpaces(spaceIds.map(chat)) },
+    chatGroup: inSpaces(
+      spaceIds.map((spaceId) => ({
+        ...chat(spaceId),
+        members: ["bot-1", "bot-2"].map((id) => ({ bot: { ...row, id } })),
+      })),
+    ),
+    $queryRaw: async (query: { sql: string; values: unknown[] }) =>
+      query.sql.includes("FROM messages")
+        ? (query.values[0] as string[]).map((threadId) => ({
+            ...{ id: "message-1", threadId, seq: 1, role: "bot", runId: null },
+            ...{ createdAt: row!.createdAt, kinds: ["ask"], blocks: [ask] },
+          }))
+        : [],
+  });
+  const { current, spaces } = await call<SpaceNavigation>("spaces/list", {});
+  const chats = [current, ...spaces].flatMap((space) => [...space.bots, ...space.groups]);
+  expect(chats).toHaveLength(6);
+  for (const { preview, previewCard } of chats) {
+    // Apps from before the words keep their line.
+    expect(preview).toBe("Allow Send email → weekly_report?");
+    // Not the detail of the card, which no list shows.
+    expect(previewCard).toEqual({ text, words: marks });
+  }
 });

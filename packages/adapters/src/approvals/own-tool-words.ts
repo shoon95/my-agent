@@ -29,6 +29,7 @@ const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase | Wor
   delete_email: { ids: ID },
   forget_memory: { entity: "category" },
   save_memory: { content: "text" },
+  skill_create: { content: "text" },
   attach_file: { path: "file" },
   message_bot: { confirm_name: "name", files: "file" },
   ticket_create: { ownerBotId: "owner" },
@@ -59,6 +60,7 @@ const OWN_QUESTIONS: Partial<Record<BuiltinToolName, CardPhrase>> = {
 const NAMED_TOOLS: ReadonlySet<string> = new Set<BuiltinToolName>([
   ...(["attach_file", "save_memory", "schedule_create", "ticket_create", "message_bot"] as const),
   ...(["cloud_agent_launch", "cloud_agent_reply", "cloud_agent_cancel"] as const),
+  "skill_create",
 ]);
 /** What built-in tools delete for good, and the arguments that name it, the deciding one first. */
 const DELETIONS: Partial<Record<BuiltinToolName, { kind: CardPhrase; named: string[] }>> = {

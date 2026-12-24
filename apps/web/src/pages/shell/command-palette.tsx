@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { PageIcon } from "@rakazo/chat-ui/web";
 import type { Bot, PageSummary } from "@rakazo/contracts";
+import { chatPreview } from "@rakazo/i18n/approval-card";
 import {
   BotAvatar,
   Command,
@@ -35,11 +36,11 @@ export type CommandPaletteAction = {
 };
 
 function botSearchText(bot: Bot) {
-  return `${bot.name} ${bot.description} ${bot.preview}`.toLowerCase();
+  return `${bot.name} ${bot.description} ${chatPreview(bot)}`.toLowerCase();
 }
 
 function botSubtitle(bot: Bot) {
-  return bot.description.trim() || bot.preview.trim();
+  return bot.description.trim() || chatPreview(bot).trim();
 }
 
 export function CommandPalette({

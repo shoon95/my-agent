@@ -336,7 +336,10 @@ export function ShellSidebar({
           >
             {showSpaceSearch && !mini ? (
               <SpaceSearchResults
+                query={query}
                 hits={searchHits}
+                bots={bots}
+                groups={groups}
                 loading={searchLoading}
                 error={searchError}
                 onRetry={retrySearch}

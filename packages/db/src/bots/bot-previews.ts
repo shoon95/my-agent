@@ -122,7 +122,7 @@ export async function botThreadPreviews(prisma: PrismaClient, threadIds: string[
       messages[0] ? [[threadId, messages[0].createdAt] as const] : [],
     ),
   );
-  const previews = new Map<string, string>();
+  const previews = new Map<string, ReturnType<typeof previewFromBlocks>>();
   for (let page = 1; pages.size > 0; page++) {
     await classifyRunIds(
       [...pages.values()].flat().flatMap((message) => (message.runId ? [message.runId] : [])),
@@ -151,9 +151,9 @@ export async function botThreadPreviews(prisma: PrismaClient, threadIds: string[
             continue;
           }
           if (candidates.length > 0) continue;
-          const preview = previewFromBlocks(message.blocks);
-          if (preview) {
-            previews.set(threadId, preview);
+          const shown = previewFromBlocks(message.blocks);
+          if (shown.preview) {
+            previews.set(threadId, shown);
             break;
           }
         }

@@ -7,6 +7,7 @@ import {
   SpeakingStyleSchema,
   ThinkingLevelSchema,
 } from "../ids.js";
+import { PreviewCard } from "../threads/message-blocks.js";
 import { AGENT_SECRET_NAME_PATTERN } from "./agent-secret-name.js";
 import { BotAvatarSetSchema, BotAvatarValueSchema } from "./bot-avatar.js";
 import { MemoryScopeSchema } from "./bot-memory.js";
@@ -121,6 +122,8 @@ export const BotSchema = z.object({
   memoryScope: MemoryScopeSchema.nullable(),
   threadId: Id,
   preview: z.string(),
+  /** Absent from an older server, and where `preview` is not a card with words that apps know. */
+  previewCard: PreviewCard.optional(),
   status: z.string(),
   threadStatus: z.string().optional(),
   runErrorId: Id.nullable().default(null),

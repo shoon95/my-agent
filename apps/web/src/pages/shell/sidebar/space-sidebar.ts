@@ -1,9 +1,10 @@
 import { chatSnoozed, chatWoke, groupBotsForSidebar, unifiedInboxGroups } from "@rakazo/core";
+import type { ChatPreview } from "@rakazo/i18n/approval-card";
+import { chatPreview } from "@rakazo/i18n/approval-card";
 
-type SidebarChat = {
+type SidebarChat = ChatPreview & {
   id: string;
   name: string;
-  preview?: string | null;
   pinned: boolean;
   sectionId: string | null;
   snoozedUntil?: string | null;
@@ -42,7 +43,7 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
   // Search still finds a snoozed chat; the list itself leaves it out until it wakes.
   const listed = (chat: SidebarChat) =>
     needle
-      ? `${chat.name} ${chat.preview ?? ""}`.toLowerCase().includes(needle)
+      ? `${chat.name} ${chatPreview(chat)}`.toLowerCase().includes(needle)
       : !chatSnoozed(chat, now);
   const groups = spaces.flatMap((space) => {
     const visibleBots = space.bots.filter(listed);

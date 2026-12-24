@@ -1,37 +1,49 @@
+import { say } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { previewFromBlocks, primaryActiveRun, threadRunStatus } from "./thread-listing.js";
 
 describe("previewFromBlocks", () => {
   it("skips malformed stored elements", () => {
-    expect(previewFromBlocks([null, { kind: "text", text: "Hi" }])).toBe("Hi");
+    expect(previewFromBlocks([null, { kind: "text", text: "Hi" }]).preview).toBe("Hi");
   });
   it("shows nothing for a delivery, whose text is the bot's hidden prompt", () => {
     expect(
-      previewFromBlocks([{ kind: "delivery" }, { kind: "text", text: 'Run routine "CRM sync":' }]),
+      previewFromBlocks([{ kind: "delivery" }, { kind: "text", text: 'Run routine "CRM sync":' }])
+        .preview,
     ).toBe("");
   });
   it("preserves literal URL paths in autolinks", () => {
-    expect(previewFromBlocks([{ kind: "text", text: "Open <https://example.test/_draft_>" }])).toBe(
-      "Open https://example.test/_draft_",
-    );
+    expect(
+      previewFromBlocks([{ kind: "text", text: "Open <https://example.test/_draft_>" }]).preview,
+    ).toBe("Open https://example.test/_draft_");
   });
   it("preserves filenames while removing surrounding Markdown", () => {
-    expect(previewFromBlocks([{ kind: "text", text: "Saved **monthly_sales_report.csv**" }])).toBe(
-      "Saved monthly_sales_report.csv",
-    );
+    expect(
+      previewFromBlocks([{ kind: "text", text: "Saved **monthly_sales_report.csv**" }]).preview,
+    ).toBe("Saved monthly_sales_report.csv");
   });
   it("returns the first text block with Markdown stripped", () => {
     expect(
       previewFromBlocks([
         { kind: "steps", steps: [{ label: "Read file", count: 1 }] },
         { kind: "text", text: "Created **Projects-CoS** as a **Project**" },
-      ]),
+      ]).preview,
     ).toBe("Created Projects-CoS as a Project");
   });
 
   it("returns empty when there is no text block", () => {
-    expect(previewFromBlocks([{ kind: "steps", steps: [] }])).toBe("");
-    expect(previewFromBlocks(undefined)).toBe("");
+    expect(previewFromBlocks([{ kind: "steps", steps: [] }]).preview).toBe("");
+    expect(previewFromBlocks(undefined).preview).toBe("");
+  });
+
+  it("gives the words of a card's question, unless the row holds broken ones", () => {
+    const { text, marks } = say("allow", "Send email → weekly\\_report");
+    const preview = "Allow Send email → weekly_report?";
+    const card = (words?: unknown) => previewFromBlocks([{ kind: "ask", text, words }]);
+    expect(card({ text: marks })).toEqual({ preview, previewCard: { text, words: marks } });
+    const broken = [{ at: "0-5", say: "allow" }];
+    for (const words of [undefined, null, {}, { detail: marks }, { text: [] }, { text: broken }])
+      expect(card(words)).toEqual({ preview });
   });
 });
 

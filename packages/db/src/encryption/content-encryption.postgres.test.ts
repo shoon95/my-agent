@@ -71,7 +71,7 @@ describePostgres("content encryption (PostgreSQL)", () => {
       });
 
       const { previews } = await botThreadPreviews(prisma, [threadId]);
-      expect(previews.get(threadId)).toBe("The date is Friday.");
+      expect(previews.get(threadId)?.preview).toBe("The date is Friday.");
     }));
 
   it("decrypts confirmed image intent after filtering only the plain image kind", () =>

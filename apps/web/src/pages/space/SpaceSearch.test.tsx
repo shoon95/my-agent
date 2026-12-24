@@ -11,6 +11,8 @@ import type { ChatMenuTarget } from "../shell/chat/chat-context-menu";
 import { useSidebarSearch } from "../shell/sidebar/use-sidebar-search";
 import { SpaceSearchResults } from "./SpaceSearch";
 
+const roster = { query: "", bots: [], groups: [] };
+
 let root: Root;
 let container: HTMLDivElement;
 
@@ -47,6 +49,7 @@ it("renders every file sent in one message without duplicate-key errors", async 
   await act(async () =>
     root.render(
       <SpaceSearchResults
+        {...roster}
         hits={[file("artifact-1"), file("artifact-2")]}
         loading={false}
         error={null}
@@ -74,6 +77,7 @@ it("shows a message snippet as plain text, without markdown or data: URIs", asyn
   await act(async () =>
     root.render(
       <SpaceSearchResults
+        {...roster}
         hits={[hit]}
         loading={false}
         error={null}
@@ -106,6 +110,7 @@ it("opens the chat menu on bot and group results only, for chats in the roster",
     open = menu;
     return (
       <SpaceSearchResults
+        {...roster}
         hits={hits}
         loading={loading}
         error={null}
@@ -178,6 +183,7 @@ it("says the search failed instead of no results, ignoring superseded and cleare
     setQuery = search.setQuery;
     return (
       <SpaceSearchResults
+        {...roster}
         hits={search.searchHits}
         loading={search.searchLoading}
         error={search.searchError}
@@ -229,6 +235,7 @@ it("says the search failed instead of no results, ignoring superseded and cleare
 it("announces a running search and an empty result through one polite status region", async () => {
   const results = (loading: boolean) => (
     <SpaceSearchResults
+      {...roster}
       hits={[]}
       loading={loading}
       error={null}

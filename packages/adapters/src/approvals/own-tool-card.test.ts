@@ -166,6 +166,7 @@ describe("the card of a built-in tool", () => {
       ["<allowOwn Ticket create>", "<title>: a@example.test", "<priority>: constructor"],
     ],
     ["attach_file", { path: "out/a.pdf" }, ["<allowOwn Attach file>", "<file>: out/a.pdf"]],
+    ["skill_create", { content: "# Plan" }, ["<allowOwn Skill create>", "<text>: # Plan"]],
     ["schedule_create", { name: "News" }, ["<allowOwn Schedule create>", "<name>: News"]],
   ])("words what %s asks and names its values", (tool, args, card) => {
     expect(drawn(tool, args)).toEqual(card);

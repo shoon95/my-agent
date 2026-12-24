@@ -4,6 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@rakazo/contracts";
 import { formatShortHistoryDate, inboxFilterPicker } from "@rakazo/core";
 import type { RosterDropAction, RosterDropTarget } from "@rakazo/core/bot-sections";
+import { chatPreview } from "@rakazo/i18n/approval-card";
 import {
   BotAvatar,
   Button,
@@ -312,8 +313,9 @@ export function SidebarRoster({
                 const previewLine =
                   workStatusLabel ??
                   (item.kind === "bot"
-                    ? item.chat.preview || (item.chat.status !== "idle" ? item.chat.status : "")
-                    : item.chat.preview ||
+                    ? chatPreview(item.chat) ||
+                      (item.chat.status !== "idle" ? item.chat.status : "")
+                    : chatPreview(item.chat) ||
                       item.chat.members.map((member) => member.name).join(", "));
                 const rosterLine = compact ? compactStatusLabel : previewLine;
                 const rowDropTarget: RosterDropTarget | null =
