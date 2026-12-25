@@ -9,7 +9,13 @@ import { loadApiBase } from "../api/api-server";
 import { jsonResponse, rpcErrorResponse } from "../api/api-test-helpers";
 import { clearSessionToken, registerSessionDiskCache, restoreSessionToken } from "../api/session";
 import { loadAppLock, setAppLock } from "../lock/app-lock";
-import { clearQueries, queryClient, refreshRpcQueries, rpcQuery } from "../query/query";
+import {
+  clearQueries,
+  queryClient,
+  refreshRpcQueries,
+  refreshRpcQueriesAfterInFlight,
+  rpcQuery,
+} from "../query/query";
 import { startHomeWidget, widgetWork } from "./home-widget";
 
 /** 위젯 파일. 네이티브처럼 `show`가 만들고, 없으면 `setWork`는 아무 일도 하지 않는다. */
@@ -225,6 +231,25 @@ describe("위젯 고치기", () => {
     late.resolve();
     (await started)();
     await refreshed;
+    close();
+  });
+
+  it("위젯의 답이 늦어도 화면은 기다리지 않고 확인할 일을 다시 읽는다", async () => {
+    const screen = new QueryObserver(queryClient, rpcQuery("runs/approvals"));
+    const close = screen.subscribe(() => {});
+    await vi.waitFor(() => expect(screen.getCurrentResult().isSuccess).toBe(true));
+    const late = deferred<void>();
+    let asked = 0;
+    server.mockImplementation(async (procedure) => {
+      if (procedure === "runs/approvals" && ++asked === 1) await late.promise;
+      return answers[procedure];
+    });
+    const started = start();
+    await vi.waitFor(() => expect(asked).toBe(1));
+    void refreshRpcQueriesAfterInFlight("runs/approvals");
+    await vi.waitFor(() => expect(asked).toBe(2));
+    late.resolve();
+    (await started)();
     close();
   });
 

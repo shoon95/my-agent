@@ -91,10 +91,11 @@ async function refresh(widget: NonNullable<typeof homeWidget>) {
   const at = Date.now();
   const spaceId = selectedSpaceId();
   // 번번이 따로 묻는다. 화면과 나눠 쓰면 화면이 다시 읽으려고 끊을 때 답을 잃고, 앞서 물은 것과
-  // 나눠 쓰면 옛 답을 지금 것으로 적는다.
+  // 나눠 쓰면 옛 답을 지금 것으로 적는다. 화면의 키를 통째로 한 칸에 넣어, 이름으로 다시 읽는 쪽이
+  // 이 읽기를 화면의 것으로 세어 기다리지 않게 한다.
   const read = <T>({ queryKey, queryFn }: { queryKey: QueryKey; queryFn: QueryFunction<T> }) =>
     queryClient
-      .fetchQuery({ queryKey: [...queryKey, "widget", turn], queryFn, gcTime: 0 })
+      .fetchQuery({ queryKey: ["widget", turn, queryKey], queryFn, gcTime: 0 })
       .catch(async (error) => {
         // 이 읽기는 거절당해도 로그아웃시키지 않는다. 로그인이나 공간을 잃은 위젯은 여기서 지운다.
         if (isUnauthorizedError(error) && spaceId === selectedSpaceId()) await widget.clear();

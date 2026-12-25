@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { CONNECTION_LABEL_MAX_LENGTH } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
@@ -422,7 +422,12 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
 test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) => {
   const browserErrors: string[] = [];
   const failedRequests: string[] = [];
-  let resized = false;
+  // 폭을 바꾸면 화면이 다시 만들어져, 좁은 화면이 뜰 때까지 시작한 요청은 그때 끊긴다.
+  const startedWide = new Set<Request>();
+  let layout: "wide" | "changing" | "narrow" = "wide";
+  page.on("request", (request) => {
+    if (layout !== "narrow") startedWide.add(request);
+  });
   page.on("pageerror", (error) => browserErrors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") browserErrors.push(message.text());
@@ -431,10 +436,9 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
     // Leaving a page closes its live streams and can cancel a voice status read the shell starts again.
     // Refetching can replace in-flight account and skill reads.
     // 대화를 다시 읽을 때 봇의 예약과 스킬은 읽던 것을 버리고 새로 읽는다(use-thread-sync.ts).
-    // 폭을 바꾸면 화면이 다시 만들어져 그때 읽던 요청이 끊긴다. 나머지는 그 전에 끊기면 안 된다.
     const pathname = new URL(request.url()).pathname;
     if (
-      (resized ||
+      ((layout !== "wide" && startedWide.has(request)) ||
         pathname === "/rpc/notifications/subscribe" ||
         pathname === "/rpc/notifications/subscribeCalls" ||
         pathname === "/rpc/me" ||
@@ -501,15 +505,17 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "14-active-bot-work");
-  resized = true;
+  layout = "changing";
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("inert");
+  layout = "narrow";
   await expect(page.getByTestId("call-button")).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await expect(composer).toHaveAttribute("placeholder", "Message Chief");
   await captureScreenshot(page, testInfo, "14-active-bot-work-mobile");
+  expect(failedRequests).toEqual([]);
   await page.setViewportSize({ width: 1280, height: 720 });
   expect(browserErrors).toEqual([]);
-  expect(failedRequests).toEqual([]);
   let releaseStopRequest: () => void = () => undefined;
   let markStopRequestStarted: () => void = () => undefined;
   const stopRequestStarted = new Promise<void>((resolve) => {
