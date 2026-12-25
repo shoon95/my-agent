@@ -145,6 +145,14 @@ export function deriveMessageQuote(
 
 /** A compact server-owned preview; text takes priority over cards and attachments. */
 export function messageReplyExcerpt(blocks: MessageBlock[], role: string): string {
+  return replyExcerpt(blocks, role)?.text ?? "";
+}
+
+/** 답장에 보일 한 줄과, 그 줄이 나온 블록. */
+function replyExcerpt(
+  blocks: MessageBlock[],
+  role: string,
+): { text: string; block: MessageBlock } | undefined {
   for (const block of [
     ...blocks.filter((block) => block.kind === "text"),
     ...blocks.filter((block) => block.kind === "channel_message"),
@@ -160,10 +168,10 @@ export function messageReplyExcerpt(blocks: MessageBlock[], role: string): strin
     );
     const visible =
       block.kind === "text" && role !== "user" ? visibleTextFromMarkdown(source) : source;
-    const excerpt = compactReplyExcerpt(visible);
-    if (excerpt) return excerpt;
+    const text = compactReplyExcerpt(visible);
+    if (text) return { text, block };
   }
-  return "";
+  return undefined;
 }
 
 function replyBlockText(block: MessageBlock): string {
@@ -240,17 +248,20 @@ export function messageReplyPreview(
   // A delivery's prompt and files stay hidden, even from a reply to it.
   if (isDeliveryMessage(blocks)) return { role, botId, ...(author ? { author } : {}), text: "" };
   const attachment = replyAttachment(blocks);
-  const caption = messageReplyExcerpt(
+  const excerpt = replyExcerpt(
     blocks.filter((block) => block.kind !== "image" && block.kind !== "file"),
     role,
   );
-  const text = caption || (attachment?.kind === "file" ? attachment.name : "");
+  const text = excerpt?.text || (attachment?.kind === "file" ? attachment.name : "");
+  const ask = excerpt?.block.kind === "ask" ? excerpt.block : undefined;
+  const words = ask?.words?.text;
   const page = isPageCardMessage(blocks);
   return {
     role,
     botId,
     ...(author ? { author } : {}),
     text,
+    ...(ask && words?.length ? { card: { text: ask.text, words } } : {}),
     ...(attachment ? { attachment } : {}),
     ...(page ? { page } : {}),
   };

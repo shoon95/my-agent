@@ -165,7 +165,11 @@ export function leaveUnavailableSpace(
   return leavingSpace;
 }
 
-export type RpcClient = ContractRouterClient<AppContract, RpcClientContext>;
+/**
+ * `type`이면 이 클라이언트를 돌려주는 훅의 추론 타입에 서버 계약이 통째로 풀려 적혀 컴파일러 한계(TS7056)를
+ * 넘는다.
+ */
+export interface RpcClient extends ContractRouterClient<AppContract, RpcClientContext> {}
 
 const displayLink = {
   call: async (...args: Parameters<typeof link.call>) => {

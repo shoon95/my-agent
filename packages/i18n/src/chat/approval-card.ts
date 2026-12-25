@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { ph, plural, t } from "@lingui/core/macro";
-import type { Bot, MessageBlock } from "@rakazo/contracts";
+import type { Bot, MessageBlock, ReplyPreview } from "@rakazo/contracts";
 import { ThinkingLevelSchema } from "@rakazo/contracts";
 import type { CardPhrase, CardRow } from "@rakazo/core";
 import {
@@ -402,11 +402,30 @@ export function wordAsk(ask: Ask, dates = i18n.locale): Ask {
 
 export type ChatPreview = Pick<Bot, "preview" | "previewCard">;
 
+/** 카드의 물음을 앱 언어로, 마크다운 없이 한 줄로. */
+function askedLine(card: NonNullable<ReplyPreview["card"]>, dates: string): string {
+  return plainTextFromMarkdown(wordCard(card.text, card.words, words(dates)));
+}
+
 /** A chat's last message for a list: the question of a card in the app's language, on one line. */
 export function chatPreview(chat: ChatPreview, dates = i18n.locale): string {
-  const card = chat.previewCard;
-  if (!card) return chat.preview;
-  return plainTextFromMarkdown(wordCard(card.text, card.words, words(dates)));
+  return chat.previewCard ? askedLine(chat.previewCard, dates) : chat.preview;
+}
+
+type Reply = { replyQuote?: string | null; replyPreview?: ReplyPreview | null };
+
+/**
+ * 카드에 단 답장이 인용하는 물음을 앱 언어로 바꾼다. 손으로 단 답장에는 서버가 물음을 인용으로도 남기므로
+ * 함께 바꾼다. 다른 말에 단 답장은 그대로다.
+ */
+export function wordReply(reply: Reply, dates = i18n.locale): Reply {
+  const preview = reply.replyPreview;
+  if (!preview?.card) return reply;
+  const text = askedLine(preview.card, dates);
+  return {
+    replyQuote: reply.replyQuote === preview.text ? text : reply.replyQuote,
+    replyPreview: { ...preview, text },
+  };
 }
 
 /** A row, and what to call it where a card does not show it. A `notice` always shows. */

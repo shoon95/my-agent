@@ -6,7 +6,14 @@ import { ThinkingLevelSchema } from "@rakazo/contracts";
 import { actionName, CARD_PHRASES, joinWords, row, say } from "@rakazo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages as ko } from "../../locales/ko/messages.po";
-import { askRows, chatPreview, settledAskTitle, showAllLabel, wordAsk } from "./approval-card.js";
+import {
+  askRows,
+  chatPreview,
+  settledAskTitle,
+  showAllLabel,
+  wordAsk,
+  wordReply,
+} from "./approval-card.js";
 
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
 const phrases = Object.entries(CARD_PHRASES) as [keyof typeof CARD_PHRASES, string][];
@@ -156,6 +163,25 @@ describe("approval card phrases", () => {
     }
     i18n.activate("en");
     expect(chatPreview(card)).toBe(chat.preview);
+  });
+
+  it("words the card a reply answers, also where the server kept the question as its quote", () => {
+    korean();
+    const { text, marks } = say("allow", "Send email → weekly\\_report");
+    const replyPreview = { role: "bot" as const, text, card: { text, words: marks } };
+    const worded = "“Send email → weekly_report” 실행을 허용할까요?";
+    expect(wordReply({ replyPreview }).replyPreview?.text).toBe(worded);
+    expect(wordReply({ replyPreview }).replyQuote).toBeUndefined();
+    expect(wordReply({ replyQuote: text, replyPreview })).toMatchObject({
+      replyQuote: worded,
+      replyPreview: { text: worded },
+    });
+    // 사람이 고른 글과, 카드가 아니거나 지워진 말에 단 답장은 그대로다.
+    expect(wordReply({ replyQuote: "report", replyPreview }).replyQuote).toBe("report");
+    for (const preview of [null, undefined, { role: "bot" as const, text }]) {
+      const reply = { replyQuote: text, replyPreview: preview };
+      expect(wordReply(reply)).toBe(reply);
+    }
   });
 
   it("words a card in the app's language around the values as stored", () => {

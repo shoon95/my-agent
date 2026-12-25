@@ -1,11 +1,13 @@
 import { t } from "@lingui/core/macro";
 import type { ReplyPreview, ReplyQuote } from "@rakazo/contracts";
 import { isPageOriginReply, replyLineLabel } from "@rakazo/core";
+import { wordReply } from "@rakazo/i18n/approval-card";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import { dateLocaleForUi } from "../../lib/i18n/i18n";
 import { ReplyThumbnail } from "../composer/reply-thumbnail";
 import { NativeSymbol } from "../native/native-symbol";
 import type { MessageActionProps } from "./message-bubble";
@@ -28,9 +30,10 @@ export function ReplyLine({
   onJump?: (id: string) => void;
 }) {
   if (!targetId && quote == null) return null;
-  if (isPageOriginReply({ replyQuote: quote, replyPreview: preview })) return null;
+  const reply = { replyQuote: quote, replyPreview: preview };
+  if (isPageOriginReply(reply)) return null;
   const unavailable = preview === null || !targetId;
-  const text = replyLineLabel({ replyQuote: quote, replyPreview: preview }, fallbackText, {
+  const text = replyLineLabel(wordReply(reply, dateLocaleForUi()), fallbackText, {
     photo: t`Photo`,
     attachment: t`Attachment`,
   });
