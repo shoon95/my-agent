@@ -196,7 +196,7 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
           const task = await prisma.task.create({
             data: { ...scope, prompt: "Plan the offsite", status: "waiting_input" },
           });
-          const text = [{ kind: "text" as const, text: "Plan the **offsite**" }];
+          const text = [{ kind: "text" as const, text: "Plan the offsite" }];
           const asked = await prisma.message.create({
             data: { threadId, seq: seq++, role: "user", blocks: text },
           });

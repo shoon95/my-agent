@@ -226,6 +226,14 @@ export function promptInvokesSkill(prompt: string, name: string): boolean {
   return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(skill)}([^\\p{L}\\p{N}]|$)`, "u").test(text);
 }
 
+/** 배운 스킬을 돌리는 지시면 그 스킬의 이름. 나머지는 봇이 따를 절차라 사람에게 보이지 않는다. */
+export function skillRunName(prompt: string): string | undefined {
+  const [first = ""] = prompt.split("\n", 1);
+  return first.toLowerCase().startsWith(SKILL_RUN_PROMPT_PREFIX)
+    ? first.slice(SKILL_RUN_PROMPT_PREFIX.length).trim()
+    : undefined;
+}
+
 export function formatSkillRunPrompt(name: string, playbook: SkillPlaybook, test = false): string {
   const safety = test
     ? "This is a safe test run. Do not send, spend, delete, or publish anything."

@@ -63,11 +63,18 @@ export function botIntroPrompt(input: {
 export const HANG_UP_PROMPT =
   "The voice call just ended because the user hung up. First call end_call with a short title for the call (leave farewell empty). Then, if anything the user asked for during the call is still unfinished, complete it now as a normal chat reply with full formatting. If nothing is pending, reply with one short sentence.";
 
+const CONNECTED = "The user just connected ";
+
+/** 연결 카드를 마친 뒤 제품이 봇에게만 하는 말인지. */
+export function isConnectedPrompt(prompt: string): boolean {
+  return prompt.startsWith(CONNECTED);
+}
+
 export function mcpConnectedPrompt(name: string): string {
-  return `The user just connected the MCP server ${JSON.stringify(name)} from its approval card, so its tools are available now. Carry on with what they asked for. If nothing is left to do, confirm in one short sentence.`;
+  return `${CONNECTED}the MCP server ${JSON.stringify(name)} from its approval card, so its tools are available now. Carry on with what they asked for. If nothing is left to do, confirm in one short sentence.`;
 }
 
 export function appConnectedPrompt(name: string, toolPrefix?: string): string {
   const source = toolPrefix ? ` Use tools prefixed with ${JSON.stringify(toolPrefix)}.` : "";
-  return `The user just connected ${JSON.stringify(name)} from the chat card.${source} Continue any unfinished work that was waiting for this app. If none remains, briefly confirm the connection.`;
+  return `${CONNECTED}${JSON.stringify(name)} from the chat card.${source} Continue any unfinished work that was waiting for this app. If none remains, briefly confirm the connection.`;
 }

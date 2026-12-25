@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RunActivityRow, RunsListOutput } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
-import { createThreadMessage } from "@rakazo/db";
+import {
+  createPendingSteeringRun,
+  createThreadMessage,
+  STRATEGIC_INITIATIVE_NONCE_PREFIX,
+} from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
@@ -455,6 +459,52 @@ describeRunsList("runs.list activity tracker", () => {
           : { kind: "unknown" },
       );
     }
+  });
+
+  it("봇에게만 한 지시는 보이지 않고, 일하는 중에 보낸 말로 이어진 작업은 그 말을 보여 준다", async () => {
+    const cookie = await signup(app, `runs-words-${stamp}@rakazo.test`, "Runs User");
+    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", { name: "Worker" });
+    const own = "가격이 내리면 알려 줘";
+    const watched = await seedRun(
+      prisma,
+      bot.id,
+      "running",
+      `${own}\n\nThis run was started because something you watch changed (price).`,
+    );
+    await prisma.task.update({
+      where: { id: watched.taskId },
+      data: { routinePromptLength: own.length },
+    });
+    await prisma.run.update({ where: { id: watched.id }, data: { trigger: "routine" } });
+    const shown = async (runId: string | null) => {
+      const { runs } = await rpc<{ runs: RunActivityRow[] }>(app, cookie, "runs/list", {
+        filter: "active",
+      });
+      return runs.find((run) => run.runId === runId)?.promptSnippet;
+    };
+    expect(await shown(watched.id)).toBe(own);
+
+    // 자동 실행이 도는 동안 보낸 말은 그 일이 끝나기를 기다렸다가 새 작업이 된다.
+    await rpc(app, cookie, "threads/send", { botId: bot.id, text: "표를 하나 더 붙여 줘" });
+    await prisma.run.update({
+      where: { id: watched.id },
+      data: { status: "completed", completedAt: new Date() },
+    });
+    const { spaceId, threadId } = watched;
+    const next = await prisma.$transaction((tx) =>
+      createPendingSteeringRun(tx, { spaceId, threadId, botId: bot.id }),
+    );
+    expect(await shown(next)).toBe("표를 하나 더 붙여 줘");
+
+    const checkIn = await seedRun(prisma, bot.id, "running", "Daily check-in on unfinished work.");
+    await prisma.run.update({
+      where: { id: checkIn.id },
+      data: {
+        trigger: "routine",
+        clientNonce: `${STRATEGIC_INITIATIVE_NONCE_PREFIX}:${bot.id}:20000`,
+      },
+    });
+    expect(await shown(checkIn.id)).toBe("");
   });
 
   it("returns group runs with groupId for navigation", async () => {

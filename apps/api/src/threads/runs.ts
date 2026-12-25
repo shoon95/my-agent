@@ -1,3 +1,4 @@
+import { isStrategicInitiativeRun } from "@rakazo/adapters";
 import type { Actor, RpcInput, RunActivityRow, RunStatus, RunTrigger } from "@rakazo/contracts";
 import { MessageBlock } from "@rakazo/contracts";
 import {
@@ -7,23 +8,26 @@ import {
   botMessageContext,
   displayName,
   HELPER_RESULT_TRIGGER,
+  inboundRoutineWords,
+  isConversationalRun,
   isRunWaitingOnUser,
   plainTextFromMarkdown,
   promptForPeople,
   promptWithoutAnswers,
+  skillRunName,
   truncatePlainText,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   memberVisibleWhere,
   Prisma,
-  previewFromBlocks,
   safeIsSpaceOwner,
   unreadFor,
   visibleBotSql,
   visibleBotWhere,
   waitingCardMessages,
 } from "@rakazo/db";
+import { isConnectedPrompt } from "../bots/hidden-turns.prompt.js";
 
 const RECENT_LIMIT = 20;
 // Background ticket work belongs on the board, not in the activity list. A background helper and
@@ -37,6 +41,10 @@ const ACTIVITY_HIDDEN_TRIGGERS = [
 const SYSTEM_PROMPT_TRIGGERS: readonly string[] = [
   "created",
   "call_end",
+  "cloud_agent",
+  "purchase",
+  "media",
+  "phone_call",
 ] as const satisfies readonly RunTrigger[];
 const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 
@@ -46,23 +54,56 @@ function promptSnippet(prompt: string, max = 120): string {
   return `${truncatePlainText(oneLine, max - 1)}…`;
 }
 
+type ActivityInput = {
+  trigger: string;
+  prompt: string;
+  /** 자동 실행에 주인이 적은 글의 길이. 그 뒤에는 무엇이 바뀌었는지 봇에게 알리는 글이 붙는다. */
+  routinePromptLength?: number | null;
+  clientNonce?: string | null;
+  sourceBlocks?: unknown;
+  question?: string;
+};
+
+/** 보낸 메시지에 적힌 말. 글 없이 보냈으면 함께 보낸 것의 이름이다. */
+function sentWords(blocks: readonly MessageBlock[]): string {
+  for (const block of blocks)
+    if (block.kind === "text" || block.kind === "channel_message" || block.kind === "handoff")
+      return block.text;
+  for (const block of blocks) {
+    if (block.kind === "image" || block.kind === "file") return block.name;
+    if (block.kind === "point_source") return block.label;
+  }
+  return "";
+}
+
+/**
+ * 무엇을 하는 작업인지 사람이 쓴 말로. 지시(`prompt`)는 봇이 읽는 글이라 제품이 봇에게만 하는 말(이어서
+ * 답하라는 말, 첨부 설명, 바깥에서 받은 내용)이 섞여 있다. 그래서 대화에서 시작한 작업은 보낸 메시지를 본다.
+ */
+function requestWords(run: ActivityInput, sent: readonly MessageBlock[] | undefined): string {
+  if (SYSTEM_PROMPT_TRIGGERS.includes(run.trigger) || isStrategicInitiativeRun(run)) return "";
+  if (run.trigger === "webhook") return inboundRoutineWords(run.prompt);
+  if (sent && isConversationalRun(run.trigger)) return sentWords(sent);
+  if (isConnectedPrompt(run.prompt)) return "";
+  const own = promptWithoutAnswers(
+    run.trigger,
+    run.prompt.slice(0, run.routinePromptLength ?? undefined),
+  );
+  return skillRunName(own) ?? own;
+}
+
 export function activityPreview(
-  input: { trigger: string; prompt: string; sourceBlocks?: unknown; question?: string },
+  input: ActivityInput,
   max = 120,
 ): Pick<RunActivityRow, "promptSnippet" | "agentMessage"> {
   // 답을 기다리는 동안에는 서버 푸시처럼 무엇을 묻는지 보여 준다. 폰은 이 글로 알림도 띄운다.
   if (input.question)
     return { promptSnippet: promptSnippet(input.question, max), agentMessage: null };
-  if (SYSTEM_PROMPT_TRIGGERS.includes(input.trigger))
-    return { promptSnippet: "", agentMessage: null };
-  if (input.trigger !== "bot_message") {
-    const own =
-      promptWithoutAnswers(input.trigger, input.prompt) ||
-      previewFromBlocks(input.sourceBlocks).preview;
-    return { promptSnippet: promptSnippet(own, max), agentMessage: null };
-  }
   const parsed = MessageBlock.array().safeParse(input.sourceBlocks);
-  const message = parsed.success ? botMessageContext(parsed.data) : undefined;
+  const source = parsed.success ? parsed.data : undefined;
+  if (input.trigger !== "bot_message")
+    return { promptSnippet: promptSnippet(requestWords(input, source), max), agentMessage: null };
+  const message = source && botMessageContext(source);
   if (!message) {
     return {
       promptSnippet: "Message from another agent",
@@ -151,7 +192,7 @@ export async function listSpaceRuns(
     },
     include: {
       bot: { select: { name: true, archivedAt: true, restoredAt: true, notifyOnFinish: true } },
-      task: { select: { prompt: true } },
+      task: { select: { prompt: true, routinePromptLength: true } },
       sourceMessage: { select: { blocks: true } },
       thread: {
         select: {
@@ -225,7 +266,8 @@ export async function listSpaceRuns(
       activityNotificationsEnabled(row.thread.groupId, row.bot.notifyOnFinish),
     ...activityPreview({
       trigger: row.trigger,
-      prompt: row.task.prompt,
+      clientNonce: row.clientNonce,
+      ...row.task,
       sourceBlocks: row.sourceMessage?.blocks,
       question: cards.get(row.id)?.question,
     }),
