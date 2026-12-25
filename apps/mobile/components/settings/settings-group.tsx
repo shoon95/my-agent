@@ -89,7 +89,12 @@ export function SettingsInputRow(props: Omit<TextInputProps, "style">) {
     <TextInput
       placeholderTextColor={native.tertiaryLabel}
       {...props}
-      style={[styles.row, styles.title, stacked && styles.compactRow]}
+      style={[
+        styles.row,
+        styles.title,
+        props.multiline && styles.lines,
+        stacked && styles.compactRow,
+      ]}
     />
   );
 }
@@ -279,6 +284,8 @@ function createSettingsStyles() {
     titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
     title: { color: native.label, fontSize: 17 },
+    // Android measures a blank line lower than it draws it, and then cuts off the first line.
+    lines: { lineHeight: typeScale.body.lineHeight },
     prominent: { fontSize: 20, fontWeight: "600" },
     detail: { color: native.secondaryLabel, ...typeScale.caption },
     destructive: { color: tokens.destructive },
