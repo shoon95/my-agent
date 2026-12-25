@@ -389,7 +389,7 @@ describe("approval card phrases", () => {
       [row(say("teamChats"), say("everyMessage")), "팀 채팅에서 읽는 메시지: 모든 메시지"],
       [row(say("teamChats"), say("mentionsOnly")), "팀 채팅에서 읽는 메시지: 멘션만"],
       [row(say("memory"), say("sharedMemory")), "기억: 함께 사용"],
-      [row(say("memory"), say("ownMemory")), "기억: 이 Bot만 사용"],
+      [row(say("memory"), say("ownMemory")), "기억: 이 봇만 사용"],
       [row(say("disablesTools"), "web_search"), "도구 비활성화: web_search"],
       [row(say("computer"), say("ownComputer")), "컴퓨터: 전용 컴퓨터"],
       [row(say("computer"), say("teamComputer")), "컴퓨터: 팀 컴퓨터"],

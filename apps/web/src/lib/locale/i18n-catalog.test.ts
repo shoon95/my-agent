@@ -62,6 +62,14 @@ describe("lingui catalogs", () => {
     expect(lines.filter((line) => line.includes("루틴"))).toEqual([]);
   });
 
+  it("calls bots by one name in Korean", () => {
+    const file = new URL("../../../../../packages/i18n/locales/ko/messages.po", import.meta.url);
+    const blocks = readFileSync(fileURLToPath(file), "utf8").split("\n\n");
+    const translated = blocks.map((block) => block.split("\nmsgstr ")[1] ?? "");
+    // "Grok Bot"은 다른 서비스의 이름이라 그대로 둔다.
+    expect(translated.filter((text) => /(?<!Grok )\bBot/.test(text))).toEqual([]);
+  });
+
   it("translates dictation and voice errors into Spanish", () => {
     const catalog = readFileSync(
       fileURLToPath(
