@@ -20,12 +20,14 @@ export function WindowKeyboardAvoidingView({
 }) {
   // The library still types its ref as the View component, not the host instance it holds.
   const ref = useRef<ComponentRef<typeof KeyboardAvoidingView>>(null);
+  const top = useRef(0);
   const [offset, setOffset] = useState(0);
   const measure = useCallback(() => {
     const tag = findNodeHandle(ref.current);
     if (tag == null) return;
     KeyboardControllerNative.viewPositionInWindow(tag).then(
-      ({ y }) => setOffset(y),
+      // 라이브러리가 부모 안에서의 자리를 스스로 더하므로 그만큼 뺀다.
+      ({ y }) => setOffset(y - top.current),
       () => {},
     );
   }, []);
@@ -38,7 +40,10 @@ export function WindowKeyboardAvoidingView({
       ref={ref}
       behavior="padding"
       keyboardVerticalOffset={offset}
-      onLayout={measure}
+      onLayout={({ nativeEvent }) => {
+        top.current = nativeEvent.layout.y;
+        measure();
+      }}
       style={style}
     >
       {children}

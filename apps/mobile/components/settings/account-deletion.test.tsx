@@ -41,7 +41,7 @@ vi.mock("react-native", () => {
     }: Props & { contentContainerStyle?: unknown }) =>
       createElement(
         "div",
-        { style },
+        { style, "data-margin": style?.marginVertical },
         createElement(
           "div",
           {
@@ -90,6 +90,15 @@ vi.mock("react-native", () => {
       ),
   };
 });
+vi.mock("../ui/window-keyboard-avoiding-view", () => ({
+  WindowKeyboardAvoidingView: ({
+    children,
+    style,
+  }: {
+    children: ReactNode;
+    style: Record<string, unknown>;
+  }) => createElement("div", { "data-avoids-keyboard": "", style }, children),
+}));
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: ({
     label,
@@ -195,7 +204,10 @@ describe("passwordless account deletion", () => {
     // The actions stay clear of the home indicator.
     const content = container.querySelector<HTMLElement>("[data-testid='sheet-content']")!;
     expect(content.style.paddingBottom).toBe("52px");
-    expect((sheet.firstElementChild as HTMLElement).style.paddingBottom).toBe("");
+    const page = sheet.firstElementChild as HTMLElement;
+    expect(page.style.paddingBottom).toBe("");
+    // 아이폰에서는 스크롤 칸이 스스로 자판을 피한다.
+    expect(page.dataset.avoidsKeyboard).toBeUndefined();
     expect(button("Delete").dataset.nativeAction).toBe("destructive");
     expect(button("Delete").disabled).toBe(true);
     expect(button("Cancel").dataset.nativeAction).toBe("plain");
@@ -214,6 +226,11 @@ describe("passwordless account deletion", () => {
     expected.style.backgroundColor = tokensForAppearance(theme).overlay;
     expect(sheet.dataset.transparent).toBe("true");
     expect(overlay.style.backgroundColor).toBe(expected.style.backgroundColor);
+    // 자판이 뜨면 창이 그 위로 올라간다. 자판을 피하는 칸은 자기 아래 여백을 자판 높이로 바꾸므로
+    // 위아래 여백은 카드에 있어야 한다.
+    expect(overlay.dataset.avoidsKeyboard).toBe("");
+    expect(overlay.style.padding).toBe("");
+    expect(container.querySelector<HTMLElement>("[data-margin]")?.dataset.margin).toBe("24");
   });
 
   it("keeps deletion disabled until a fresh SSO sign-in and deletes after confirmation", async () => {
