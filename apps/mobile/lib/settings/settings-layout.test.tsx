@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsLayout from "../../app/(settings)/_layout";
+import { ScreenKeyboardFrame } from "../../components/ui/screen-keyboard-frame";
 
 type HeaderItem = { label: string; onPress: () => void };
 type BackButtonProps = {
@@ -24,14 +25,24 @@ type ScreenOptions = (props: {
   headerLeft?: (props: { tintColor?: string }) => ReactElement<BackButtonProps>;
 };
 
+type ScreenLayout = (props: { route: { name: string }; children: ReactElement }) => ReactElement;
+
 const { stack, sheet } = vi.hoisted(() => ({
-  stack: { screenOptions: undefined as ScreenOptions | undefined },
+  stack: {
+    screenOptions: undefined as ScreenOptions | undefined,
+    screenLayout: undefined as ScreenLayout | undefined,
+  },
   sheet: { canGoBack: vi.fn(), goBack: vi.fn(), dispatch: vi.fn() },
 }));
 
 vi.mock("expo-router", () => {
-  function Stack(props: { screenOptions: ScreenOptions; children?: ReactNode }) {
+  function Stack(props: {
+    screenOptions: ScreenOptions;
+    screenLayout: ScreenLayout;
+    children?: ReactNode;
+  }) {
     stack.screenOptions = props.screenOptions;
+    stack.screenLayout = props.screenLayout;
     return null;
   }
   Stack.Screen = () => null;
@@ -42,6 +53,7 @@ vi.mock("../../components/native/glass-title", () => ({
   floatingHeaderOptions: () => ({}),
   glassHeaderOptions: (title: string) => ({ title }),
 }));
+vi.mock("../../components/ui/screen-keyboard-frame", () => ({ ScreenKeyboardFrame: () => null }));
 vi.mock("expo-router/react-navigation", () => ({ HeaderBackButton: () => null }));
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
 
@@ -127,5 +139,15 @@ describe("settings sheet header", () => {
     expect(options.unstable_headerLeftItems).toBeUndefined();
     expect(sheet.goBack).not.toHaveBeenCalled();
     expect(sheet.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("안드로이드에서는 안쪽 화면마다 자판만큼 아래를 비우고, 아이폰은 그대로 둔다", () => {
+    const children = <p>음성</p>;
+    const screen = () => stack.screenLayout!({ route: { name: "voice" }, children });
+
+    Platform.OS = "android";
+    expect(screen()).toMatchObject({ type: ScreenKeyboardFrame, props: { children } });
+    Platform.OS = "ios";
+    expect(screen()).toBe(children);
   });
 });
