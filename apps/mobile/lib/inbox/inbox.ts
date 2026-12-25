@@ -6,6 +6,8 @@ import { dateLocaleForUi } from "../i18n/i18n";
 import { previewSnippet } from "../messages/preview";
 
 const DAY_MS = 86_400_000;
+/** 목록 한 줄에 보이는 마지막 말의 낱말 수. 낭독기는 이만큼을 다 읽는다. */
+const SNIPPET_WORDS = 40;
 
 // Lowercase then compose, so "é" typed as one character or as "e" plus an accent compare equal.
 function searchKey(text: string): string {
@@ -19,7 +21,8 @@ export function chatPreview(chat: ChatPreview): string {
 
 /** 목록 한 줄에 보이는 마지막 말. 카드의 물음은 이미 다듬은 글이라 마크다운으로 다시 읽지 않는다. */
 export function chatSnippet(chat: ChatPreview): string {
-  return chat.previewCard ? chatPreview(chat) : previewSnippet(chat.preview, 40);
+  if (!chat.previewCard) return previewSnippet(chat.preview, SNIPPET_WORDS);
+  return chatPreview(chat).split(" ").slice(0, SNIPPET_WORDS).join(" ");
 }
 
 export function filterBots<T extends ChatPreview & { name: string }>(
