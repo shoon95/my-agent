@@ -10,7 +10,7 @@ index bcf8da5f0e21538a6d3ac487ef397858f30ae9f1..82c2688c90e24bb33a8b8024d74dcdf3
  import androidx.core.view.ViewCompat
  import com.facebook.react.bridge.ReactContext
  import com.reactnativekeyboardcontroller.log.Logger
-@@ -37,6 +38,24 @@ fun View.requestApplyInsetsWhenAttached() {
+@@ -37,6 +38,26 @@ fun View.requestApplyInsetsWhenAttached() {
    }
  }
  
@@ -25,7 +25,9 @@ index bcf8da5f0e21538a6d3ac487ef397858f30ae9f1..82c2688c90e24bb33a8b8024d74dcdf3
 +    object : ViewTreeObserver.OnWindowFocusChangeListener {
 +      override fun onWindowFocusChanged(hasFocus: Boolean) {
 +        if (!hasFocus) return
-+        observer.removeOnWindowFocusChangeListener(this)
++        // 창에 붙기 전에 걸었으면 붙을 때 창의 관찰자로 옮겨지고, 처음 관찰자는 죽어 부르면 앱이 꺼진다.
++        val current = if (observer.isAlive) observer else viewTreeObserver
++        current.removeOnWindowFocusChangeListener(this)
 +        post(action)
 +      }
 +    },
