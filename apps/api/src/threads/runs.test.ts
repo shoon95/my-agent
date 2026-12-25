@@ -233,10 +233,13 @@ describe("run activity copy", () => {
   it("스킬을 돌리면 절차 대신 그 이름을 보여 준다", () => {
     const taught = formatSkillRunPrompt("장보기 목록", playbook, true);
     expect(snippet({ trigger: "skill", prompt: taught })).toBe("장보기 목록");
+    // 이름에는 줄바꿈이 들어갈 수 있다.
+    const lines = formatSkillRunPrompt("주간\n장보기", playbook, true);
+    expect(snippet({ trigger: "skill", prompt: lines })).toBe("주간 장보기");
     expect(snippet({ trigger: "routine", prompt: `${taught}\n\n장을 봐 줘` })).toBe("장보기 목록");
     const own = "@사이트 점검 매일 돌려 줘";
     expect(snippet({ trigger: "routine", prompt: own })).toBe(own);
-    // 손으로 돌리면 적은 스킬이 그 내용으로 펼쳐져 저장된다. 이름에는 줄바꿈이 들어갈 수 있다.
+    // 손으로 돌리면 적은 스킬이 그 내용으로 펼쳐져 저장된다.
     for (const name of [audit.name, "주간\n점검"]) {
       const { prompt } = routineSkillSnapshot(`@${name} 매일 돌려 줘`, [{ ...audit, name }]);
       expect(prompt).toContain("Look");
@@ -286,9 +289,8 @@ describe("run activity copy", () => {
       const taught = { name: "장", prompt: formatSkillRunPrompt("장보기 목록", playbook) };
       expect(await shown([taught, both[0]!])).toBe("장보기 목록 주문을 요약해 줘");
       // 이름에는 줄바꿈이, 주인이 적은 글에는 첫 줄과 닮은 말이 들어갈 수 있다.
-      expect(await shown([both[0]!, { ...taught, name: "주간\n장보기" }])).toBe(
-        "주문을 요약해 줘 장보기 목록",
-      );
+      for (const name of ["주간\n장보기", '주간 "장보기":\n금요일'])
+        expect(await shown([both[0]!, { ...taught, name }])).toBe("주문을 요약해 줘 장보기 목록");
       const alike = { name: "정리", prompt: 'Run routine "아침" 결과도 정리해 줘' };
       expect(await shown([alike, both[0]!])).toBe(`${alike.prompt} 주문을 요약해 줘`);
       // 돌릴 자동 실행 없이 받은 소식은 받은 내용뿐이다.

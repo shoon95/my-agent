@@ -1,4 +1,4 @@
-import { containsMeetingTranscript, splitSharedPrompt } from "@rakazo/contracts";
+import { containsMeetingTranscript, promptName, splitSharedPrompt } from "@rakazo/contracts";
 import { FORCED_SKILL_PREFIX } from "./agent-skill.prompt.js";
 import {
   DEFAULT_APPROVAL,
@@ -232,14 +232,10 @@ export function promptInvokesSkill(prompt: string, name: string): boolean {
  * 돌리면 지시에 적은 `@스킬`이 그 내용으로 펼쳐져 저장된다.
  */
 export function skillRunName(prompt: string): string | undefined {
-  const [first = ""] = prompt.split("\n", 1);
-  if (first.toLowerCase().startsWith(SKILL_RUN_PROMPT_PREFIX))
-    return first.slice(SKILL_RUN_PROMPT_PREFIX.length).trim();
-  // 펼친 스킬은 이름 다음이 빈 줄이다. 이름에는 줄바꿈이 들어갈 수 있다.
-  const name = prompt.slice(0, Math.max(prompt.indexOf("\n\n"), 0));
-  return name.startsWith(FORCED_SKILL_PREFIX)
-    ? name.slice(FORCED_SKILL_PREFIX.length).trim()
-    : undefined;
+  const [first = "", second] = prompt.split("\n", 2);
+  const taught = first.toLowerCase().startsWith(SKILL_RUN_PROMPT_PREFIX);
+  const expanded = first.startsWith(FORCED_SKILL_PREFIX) && second === "";
+  return taught || expanded ? first.slice(first.indexOf(":") + 1).trim() : undefined;
 }
 
 export function formatSkillRunPrompt(name: string, playbook: SkillPlaybook, test = false): string {
@@ -247,7 +243,7 @@ export function formatSkillRunPrompt(name: string, playbook: SkillPlaybook, test
     ? "This is a safe test run. Do not send, spend, delete, or publish anything."
     : "";
   return [
-    `Run taught skill: ${name}`,
+    `Run taught skill: ${promptName(name)}`,
     safety,
     `When to use: ${playbook.whenToUse}`,
     playbook.inputs.length ? `Inputs: ${playbook.inputs.join("; ")}` : undefined,
