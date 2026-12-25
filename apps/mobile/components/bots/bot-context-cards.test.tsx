@@ -3,12 +3,13 @@
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
 import { notifyManager } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient, rpcQuery } from "../../lib/query/query";
+import type { TextFieldDialog } from "../ui/name-dialog";
 import { BotContextCards } from "./bot-context-cards";
 
 const { rpc, push, focus } = vi.hoisted(() => ({
@@ -76,23 +77,26 @@ vi.mock("react-native", () => {
     View: view,
     Platform: { OS: "android" },
     Alert: {},
-    Modal: view,
-    TextInput: ({
-      value,
-      onChangeText,
-      accessibilityLabel,
-    }: {
-      value: string;
-      onChangeText: (value: string) => void;
-      accessibilityLabel: string;
-    }) =>
-      createElement("input", {
-        value,
-        "aria-label": accessibilityLabel,
-        onChange: (event: { target: { value: string } }) => onChangeText(event.target.value),
-      }),
   };
 });
+// 창의 모양과 포커스는 profile-edit-dialog.test.tsx가 본다. 여기서는 쓰던 글이 남는지만 본다.
+vi.mock("../ui/name-dialog", () => ({
+  TextFieldDialog: (props: ComponentProps<typeof TextFieldDialog>) =>
+    createElement(
+      "div",
+      null,
+      createElement("input", {
+        value: props.value,
+        onChange: (event: { target: { value: string } }) => props.onChange(event.target.value),
+      }),
+      createElement(
+        "button",
+        { type: "button", onClick: () => props.onSubmit(props.value) },
+        props.submitLabel,
+      ),
+      createElement("button", { type: "button", onClick: props.onClose }, "Cancel"),
+    ),
+}));
 
 // Cache updates reach the screen inside act instead of on a later timer.
 notifyManager.setScheduler((callback) => callback());

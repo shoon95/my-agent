@@ -1,11 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Alert, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, Text } from "react-native";
 import { lengthLimitMessage, promptText } from "../../lib/dialogs/text-prompt";
-import { native, useMobileTokens } from "../../lib/native/native";
-import { NativeActionButton } from "../native/native-action-button";
+import { useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
+import { TextFieldDialog } from "../ui/name-dialog";
 
 /**
  * Edits one line of text: the system prompt on iOS (Alert.prompt is iOS-only), a small dialog
@@ -20,7 +20,6 @@ export function useTextEditDialog(
   dialog: ReactNode;
 } {
   const { t } = useLingui();
-  const tokens = useMobileTokens();
   const [asked, setAsked] = useState<{
     draft: string;
     onCommit: (next: string) => void;
@@ -49,36 +48,17 @@ export function useTextEditDialog(
   }
   const dialog =
     Platform.OS !== "ios" && asked ? (
-      <Modal transparent animationType="fade" onRequestClose={() => setAsked(null)}>
-        <View
-          style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: native.fill }}
-        >
-          <View
-            accessibilityViewIsModal
-            style={{ padding: 24, gap: 16, borderRadius: 16, backgroundColor: tokens.card }}
-          >
-            <Text style={{ color: tokens.foreground, fontSize: 18 }}>{label}</Text>
-            <TextInput
-              autoFocus
-              accessibilityLabel={label}
-              value={asked.draft}
-              onChangeText={(draft) => setAsked({ ...asked, draft })}
-              maxLength={maxLength}
-              onSubmitEditing={() => commit(asked.draft, asked.onCommit)}
-              style={{ minHeight: 44, color: tokens.foreground }}
-            />
-            <NativeActionButton
-              label={saveLabel ?? t`Save`}
-              onPress={() => commit(asked.draft, asked.onCommit)}
-            />
-            <NativeActionButton
-              label={t`Cancel`}
-              prominence="plain"
-              onPress={() => setAsked(null)}
-            />
-          </View>
-        </View>
-      </Modal>
+      <TextFieldDialog
+        title={label}
+        submitLabel={saveLabel ?? t`Save`}
+        value={asked.draft}
+        error={null}
+        saving={false}
+        input={{ maxLength }}
+        onChange={(draft) => setAsked({ ...asked, draft })}
+        onSubmit={(draft) => commit(draft, asked.onCommit)}
+        onClose={() => setAsked(null)}
+      />
     ) : null;
   return { ask, dialog };
 }

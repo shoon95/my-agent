@@ -94,6 +94,9 @@ vi.mock("../thread/send/thread-feedback", async (importOriginal) => ({
 vi.mock("../../components/composer/composer-keyboard", () => ({
   supportsComposerHardwareEnter: false,
 }));
+vi.mock("../../components/ui/window-keyboard-avoiding-view", () => ({
+  WindowKeyboardAvoidingView: ({ children }: { children?: ReactNode }) => children,
+}));
 vi.mock("expo-clipboard", () => ({ setStringAsync: account.copy }));
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("expo-notifications", () => ({

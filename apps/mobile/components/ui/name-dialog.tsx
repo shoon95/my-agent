@@ -1,19 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { lazy, Suspense } from "react";
 import type { TextInputProps } from "react-native";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { isNameDialogAvailable } from "../../lib/native/name-dialog-available";
 import { useThemedStyles } from "../../lib/native/native";
+import { WindowKeyboardAvoidingView } from "./window-keyboard-avoiding-view";
 
 const ComposeNameDialog = lazy(() => import("./name-dialog-compose"));
 
@@ -69,7 +61,8 @@ export function TextFieldDialog({
   onClose,
 }: {
   title: string;
-  label: string;
+  /** 칸 위의 작은 글. 제목과 같으면 비운다. */
+  label?: string;
   submitLabel: string;
   value: string;
   error: string | null;
@@ -86,7 +79,7 @@ export function TextFieldDialog({
   const disabled = saving || !value.trim();
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.overlay}>
+      <WindowKeyboardAvoidingView style={styles.overlay}>
         <Pressable
           accessible={false}
           importantForAccessibility="no"
@@ -98,9 +91,9 @@ export function TextFieldDialog({
             {title}
           </Text>
           <View style={[styles.field, !!error && styles.fieldError]}>
-            <Text style={styles.label}>{label}</Text>
+            {label ? <Text style={styles.label}>{label}</Text> : null}
             <TextInput
-              accessibilityLabel={label}
+              accessibilityLabel={label ?? title}
               autoFocus
               editable={!saving}
               returnKeyType="done"
@@ -149,7 +142,7 @@ export function TextFieldDialog({
             </Pressable>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </WindowKeyboardAvoidingView>
     </Modal>
   );
 }
@@ -161,12 +154,14 @@ function createStyles() {
       flex: 1,
       justifyContent: "center",
       alignItems: "center",
-      padding: 24,
+      paddingHorizontal: 24,
       backgroundColor: tokens.overlay,
     },
     dialog: {
       width: "100%",
       maxWidth: 560,
+      // 자판을 피하는 칸은 자기 아래 여백을 자판 높이로 바꾸므로, 위아래 여백은 카드가 가진다.
+      marginVertical: 24,
       borderRadius: 28,
       padding: 24,
       gap: 16,

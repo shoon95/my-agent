@@ -302,6 +302,9 @@ vi.mock("../../components/bots/bot-email", () => ({
   useBotEmailRows: () => [],
 }));
 vi.mock("../../components/ui/row-accessories", () => ({ Chevron: () => null }));
+vi.mock("../../components/ui/window-keyboard-avoiding-view", () => ({
+  WindowKeyboardAvoidingView: ({ children }: { children?: ReactNode }) => children,
+}));
 
 const routine = (id: string, name: string, partial: Partial<Routine> = {}) => ({
   id,
