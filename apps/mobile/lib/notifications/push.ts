@@ -7,16 +7,40 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { currentApiBase, rpc, selectedSpaceId } from "../api/api";
 import { currentSessionGeneration, loadSessionToken } from "../api/session";
+import { subscribeAppState } from "../platform/app-foreground";
 import { personalServer } from "../settings/personal-server";
 import { resumeLiveNotifications } from "./live-notifications";
 
-async function notificationsAllowed() {
+async function notificationsAllowed(ask = true) {
   // On iOS getPermissionsAsync holds Expo's shared native queue until the system answers,
   // which can take minutes after a restart, and SecureStore waits behind it. The request
   // does not hold the queue and only prompts while the user hasn't chosen yet.
   if (Platform.OS === "ios") return (await Notifications.requestPermissionsAsync()).granted;
   const existing = await Notifications.getPermissionsAsync();
-  return existing.granted || (await Notifications.requestPermissionsAsync()).granted;
+  return existing.granted || (ask && (await Notifications.requestPermissionsAsync()).granted);
+}
+
+let stopWaiting: (() => void) | undefined;
+function endWait() {
+  stopWaiting?.();
+  stopWaiting = undefined;
+}
+
+/** 권한 창에서 거절한 뒤 폰 설정에서 알림을 켜면 앱은 듣지 못한다. 앱으로 돌아올 때 다시 본다. */
+function registerOnceAllowed() {
+  stopWaiting ??= subscribeAppState((state) => {
+    if (state !== "active") return;
+    const waiting = stopWaiting;
+    void bestEffort(
+      "register push once notifications are allowed",
+      notificationsAllowed(false).then((allowed) => {
+        // 앱을 빨리 오가면 확인이 겹친다. 먼저 허용을 본 하나만 등록한다.
+        if (!allowed || !waiting || waiting !== stopWaiting) return;
+        endWait();
+        return registerPushToken();
+      }),
+    );
+  });
 }
 
 /**
@@ -34,7 +58,8 @@ async function resumePersonalSession() {
 }
 
 export async function registerPushToken() {
-  if (!(await notificationsAllowed())) return;
+  if (!(await notificationsAllowed())) return registerOnceAllowed();
+  endWait();
   if (personalServer()) await resumePersonalSession();
   try {
     const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
