@@ -9,7 +9,17 @@ vi.mock("./live-notifications.js", () => ({
 const personal = vi.hoisted(() => ({ server: false }));
 vi.mock("../settings/personal-server.js", () => ({ personalServer: () => personal.server }));
 vi.mock("../api/network-cache.js", () => ({ clearNetworkCache: vi.fn() }));
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+const app = vi.hoisted(() => ({ listeners: new Set<(state: string) => void>() }));
+vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
+  AppState: {
+    currentState: "active",
+    addEventListener: (_event: string, listener: (state: string) => void) => {
+      app.listeners.add(listener);
+      return { remove: () => app.listeners.delete(listener) };
+    },
+  },
+}));
 vi.mock("expo-constants", () => ({ default: { easConfig: { projectId: "fake-project" } } }));
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: vi.fn(() => null) }));
 
@@ -163,6 +173,61 @@ it("starts the personal app's service once notifications are allowed, without a 
     "fake-session",
     expect.any(String),
   );
+});
+
+describe("notifications allowed in the phone's settings", () => {
+  const come = async (state: string) => {
+    for (const listener of [...app.listeners]) listener(state);
+    await flush();
+  };
+  const answers = (granted: boolean) => ({ granted }) as never;
+  const registered = () =>
+    fetch.mock.calls.filter(([url]) => url.endsWith("/notifications/registerPush")).length;
+
+  it.each(["android", "ios"] as const)("registers on the way back to the app on %s", async (os) => {
+    Platform.OS = os;
+    personal.server = true;
+    // iOS answers from the request, which prompts only once. Android could prompt again.
+    const ask = vi.mocked(Notifications.requestPermissionsAsync);
+    const setting = os === "ios" ? ask : vi.mocked(Notifications.getPermissionsAsync);
+    ask.mockResolvedValue(answers(false));
+    setting.mockResolvedValue(answers(false));
+    await registerPushToken();
+    await registerPushToken();
+    ask.mockClear();
+
+    await come("background");
+    await come("active");
+    expect(resumeLiveNotifications).not.toHaveBeenCalled();
+    if (os === "android") expect(ask).not.toHaveBeenCalled();
+
+    setting.mockResolvedValue(answers(true));
+    await come("background");
+    expect(resumeLiveNotifications).not.toHaveBeenCalled();
+    await come("active");
+    await vi.waitFor(() => expect(registered()).toBe(1));
+    expect(resumeLiveNotifications).toHaveBeenCalledWith(
+      "http://127.0.0.1:3100",
+      "fake-session",
+      expect.any(String),
+    );
+    // 한 번 등록하면 앱을 오갈 때마다 다시 하지 않는다.
+    await come("background");
+    await come("active");
+    expect(registered()).toBe(1);
+  });
+
+  it("leaves a signed-out app alone", async () => {
+    Platform.OS = "android";
+    personal.server = true;
+    vi.mocked(Notifications.getPermissionsAsync).mockResolvedValue(answers(false));
+    vi.mocked(Notifications.requestPermissionsAsync).mockResolvedValue(answers(false));
+    await registerPushToken();
+    await signOut();
+    vi.mocked(Notifications.getPermissionsAsync).mockResolvedValue(answers(true));
+    await come("active");
+    expect(resumeLiveNotifications).not.toHaveBeenCalled();
+  });
 });
 
 it("syncs the native session before the server can push", async () => {
