@@ -195,12 +195,14 @@ vi.mock("../../lib/bots/avatar-life", () => ({
   ),
 }));
 // Counts row executions: every bot row render builds its preview once.
-vi.mock("../../lib/messages/preview", () => ({
-  previewSnippet: (text: string) => {
+vi.mock("../../lib/messages/preview", async () => {
+  const { previewSnippet } = await import("@rakazo/core");
+  const counted = (...line: Parameters<typeof previewSnippet>) => {
     ui.previews++;
-    return text;
-  },
-}));
+    return previewSnippet(...line);
+  };
+  return { previewSnippet: counted };
+});
 vi.mock("../../lib/inbox/sections/collapsed-sections", () => ({
   loadCollapsedSections: ui.loadCollapsedSections,
   saveCollapsedSections: ui.saveCollapsedSections,
@@ -567,8 +569,9 @@ it("says a ghost bot is waiting on you without marking a read chat unread", () =
 });
 
 it("asks in the app's language on a row, when it is held and in search", () => {
-  const { text, marks } = say("allow", "Send email → Kim");
-  const words = "“Send email → Kim” 실행을 허용할까요?";
+  // 이름은 카드가 보이는 그대로다. 마크다운처럼 생긴 글자도 지우지 않는다.
+  const { text, marks } = say("allow", "Send email → Kim [Seoul](2)");
+  const words = "“Send email → Kim [Seoul](2)” 실행을 허용할까요?";
   const chat = { spaceId: "space-1", preview: text, previewCard: { text, words: marks } };
   const bot = { ...chat, id: "bot-a", name: "Worker" } as MobileBot;
   const group = { ...chat, id: "group-a", name: "Team", members: [] } as unknown as MobileGroup;

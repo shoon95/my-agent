@@ -19,12 +19,16 @@ import { androidRipple } from "../../lib/appearance/ripple";
 import { AvatarRow } from "../../lib/bots/avatar-life";
 import { mobileLogoAvatarActivity } from "../../lib/bots/logo-avatar-activity";
 import { useDateLocale } from "../../lib/i18n/i18n";
-import { chatPreview, formatSnoozeWake, formatThreadTime } from "../../lib/inbox/inbox";
+import {
+  chatPreview,
+  chatSnippet,
+  formatSnoozeWake,
+  formatThreadTime,
+} from "../../lib/inbox/inbox";
 import type { PinnedChat } from "../../lib/inbox/inbox-spaces";
 import { botNeedsAttention } from "../../lib/inbox/inbox-spaces";
 import type { InboxChatKind, InboxRowAction } from "../../lib/inbox/inbox-swipe";
 import { INBOX_ROW_ACTIONS, inboxRowActionList } from "../../lib/inbox/inbox-swipe";
-import { previewSnippet } from "../../lib/messages/preview";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { BotAvatar } from "../bots/bot-avatar";
 import { GroupAvatar } from "../bots/group-avatar";
@@ -495,7 +499,7 @@ export const BotRow = memo(function BotRow({
   onAction?: (action: InboxRowAction, bot: MobileBot | SpaceBot) => void;
 } & RowMenuProps) {
   const { t } = useLingui();
-  const preview = previewSnippet(chatPreview(bot), 40) || t`No messages yet`;
+  const preview = chatSnippet(bot) || t`No messages yet`;
   const time = useChatTime(bot, day, now, t`Woke`);
   const working = isRunWorking(bot.status);
   const waiting = useWaitingOnYou(bot);
@@ -585,8 +589,7 @@ export const GroupRow = memo(function GroupRow({
   onAction?: (action: InboxRowAction, group: MobileGroup | SpaceGroup) => void;
 } & RowMenuProps) {
   const { t } = useLingui();
-  const preview =
-    previewSnippet(chatPreview(group), 40) || group.members.map((member) => member.name).join(", ");
+  const preview = chatSnippet(group) || group.members.map((member) => member.name).join(", ");
   const time = useChatTime(group, day, now, t`Woke`);
   const runAction = (action: InboxRowAction) => onAction?.(action, group);
   const row = (
