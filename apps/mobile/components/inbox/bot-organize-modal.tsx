@@ -1,10 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { SNOOZE_PRESETS, snoozePresetTime } from "@rakazo/core";
-import type { ComponentRef, ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ViewStyle } from "react-native";
+import { useState } from "react";
 import {
-  findNodeHandle,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -15,11 +12,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import {
-  KeyboardControllerNative,
-  KeyboardEvents,
-  KeyboardAvoidingView as SheetKeyboardAvoidingView,
-} from "react-native-keyboard-controller";
 import type { MobileBot, MobileBotSection } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -31,6 +23,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSheet, useNativeSheet } from "../native/native-sheet";
 import { NativeSymbol } from "../native/native-symbol";
+import { WindowKeyboardAvoidingView } from "../ui/window-keyboard-avoiding-view";
 
 export type BotOrganizationUpdate = {
   pinned?: boolean;
@@ -313,9 +306,9 @@ export function BotOrganizeModal({
         allowSwipeDismissal
         onRequestClose={onClose}
       >
-        <FormSheetKeyboardAvoidingView style={{ ...styles.formSheet, ...sideInsets }}>
+        <WindowKeyboardAvoidingView style={{ ...styles.formSheet, ...sideInsets }}>
           {content}
-        </FormSheetKeyboardAvoidingView>
+        </WindowKeyboardAvoidingView>
       </Modal>
     );
   }
@@ -330,45 +323,6 @@ export function BotOrganizeModal({
         {content}
       </KeyboardAvoidingView>
     </Modal>
-  );
-}
-
-// The sheet starts below the top of the screen; offsetting by its window position keeps Cancel
-// above the keyboard. The measurement fails while the sheet is still being presented, so it is
-// repeated whenever the keyboard is about to show. React Native's `measureInWindow` cannot replace
-// it: on the New Architecture it ignores the form sheet's own position.
-function FormSheetKeyboardAvoidingView({
-  style,
-  children,
-}: {
-  style: ViewStyle;
-  children: ReactNode;
-}) {
-  // The library still types its ref as the View component, not the host instance it holds.
-  const ref = useRef<ComponentRef<typeof SheetKeyboardAvoidingView>>(null);
-  const [offset, setOffset] = useState(0);
-  const measure = useCallback(() => {
-    const tag = findNodeHandle(ref.current);
-    if (tag == null) return;
-    KeyboardControllerNative.viewPositionInWindow(tag).then(
-      ({ y }) => setOffset(y),
-      () => {},
-    );
-  }, []);
-  useEffect(() => {
-    const subscription = KeyboardEvents.addListener("keyboardWillShow", measure);
-    return () => subscription.remove();
-  }, [measure]);
-  return (
-    <SheetKeyboardAvoidingView
-      ref={ref}
-      behavior="padding"
-      keyboardVerticalOffset={offset}
-      onLayout={measure}
-      style={style}
-    >
-      {children}
-    </SheetKeyboardAvoidingView>
   );
 }
 

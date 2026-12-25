@@ -14,13 +14,13 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeaderFilterMenuFallback } from "../../components/native/header-filter-menu";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { EmptyState } from "../../components/ui/empty-state";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { LoadingIndicator } from "../../components/ui/loading-indicator";
+import { WindowKeyboardAvoidingView } from "../../components/ui/window-keyboard-avoiding-view";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -371,8 +371,9 @@ export default function MailScreen() {
     const lastInbound = detail ? [...detail.messages].reverse().find((m) => !m.sent) : undefined;
     const replyTo = lastInbound?.fromAddress ?? latest?.to[0] ?? "";
 
+    // 이 화면은 제목줄 아래에서 시작한다. 창에서의 자리로 재지 않으면 답장 칸이 제목줄 높이만큼 자판에 가린다.
     return (
-      <KeyboardAvoidingView behavior="padding" style={[styles.screen, sideInsets]}>
+      <WindowKeyboardAvoidingView style={[styles.screen, sideInsets]}>
         {readerHeaderBack}
         {threadDetailQuery.isPending && !detail ? (
           <View style={styles.center}>
@@ -441,7 +442,7 @@ export default function MailScreen() {
             ) : null}
           </>
         ) : null}
-      </KeyboardAvoidingView>
+      </WindowKeyboardAvoidingView>
     );
   }
 
