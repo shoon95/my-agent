@@ -284,7 +284,7 @@ function createSettingsStyles() {
     titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
     title: { color: native.label, fontSize: 17 },
-    // 앱 언어가 한국어면 안드로이드가 빈 줄을 그리는 것보다 낮게 재서 첫 줄이 잘린다.
+    // 줄 높이를 정하지 않으면 한글이 없는 줄(빈 줄, 영어)만 낮아져 줄 사이가 들쭉날쭉하다.
     lines: { lineHeight: typeScale.body.lineHeight },
     prominent: { fontSize: 20, fontWeight: "600" },
     detail: { color: native.secondaryLabel, ...typeScale.caption },
