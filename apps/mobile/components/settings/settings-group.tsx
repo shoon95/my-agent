@@ -89,7 +89,12 @@ export function SettingsInputRow(props: Omit<TextInputProps, "style">) {
     <TextInput
       placeholderTextColor={native.tertiaryLabel}
       {...props}
-      style={[styles.row, styles.title, stacked && styles.compactRow]}
+      style={[
+        styles.row,
+        styles.title,
+        props.multiline && styles.lines,
+        stacked && styles.compactRow,
+      ]}
     />
   );
 }
@@ -279,6 +284,8 @@ function createSettingsStyles() {
     titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
     title: { color: native.label, fontSize: 17 },
+    // 앱 언어가 한국어면 안드로이드가 빈 줄을 그리는 것보다 낮게 재서 첫 줄이 잘린다.
+    lines: { lineHeight: typeScale.body.lineHeight },
     prominent: { fontSize: 20, fontWeight: "600" },
     detail: { color: native.secondaryLabel, ...typeScale.caption },
     destructive: { color: tokens.destructive },

@@ -104,6 +104,7 @@ vi.mock("react-native", () => {
     Switch: MockSwitch,
     StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 0.5 },
     Text: MockText,
+    TextInput: MockText,
     View: MockView,
     useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale }),
   };
@@ -132,7 +133,7 @@ vi.mock("../native/native-symbol", () => {
   return { NativeSymbol: () => createElement("i", null, "chevron") };
 });
 
-import { SettingsGroup, SettingsRow, SettingsSwitch } from "./settings-group";
+import { SettingsGroup, SettingsInputRow, SettingsRow, SettingsSwitch } from "./settings-group";
 
 function separators(container: HTMLElement) {
   return [...container.querySelectorAll<HTMLElement>("div[data-style]")].filter((element) =>
@@ -377,6 +378,20 @@ describe("settings group", () => {
 
     fontScale = 1.353;
     expect(columnText(render(row))).toBe("LanguageEnglish");
+  });
+
+  it("gives every line of a longer text one height, blank or not", () => {
+    const lineHeight = (row: ReactNode) => {
+      const view = render(row);
+      const style = JSON.parse(view.querySelector("span")?.dataset.style ?? "null");
+      act(() => root?.unmount());
+      container?.remove();
+      return Object.assign({}, ...style.filter(Boolean)).lineHeight;
+    };
+
+    expect(lineHeight(<SettingsInputRow multiline />)).toBe(22);
+    // 한 줄짜리 칸은 글꼴의 높이를 그대로 쓴다.
+    expect(lineHeight(<SettingsInputRow />)).toBeUndefined();
   });
 
   it("moves the switch under its label at large text sizes", () => {
