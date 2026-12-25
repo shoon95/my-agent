@@ -2473,9 +2473,6 @@ msgstr "Inny bot automatycznie dołącza do spotkań z tego kalendarza."
 
 #: apps/mobile/components/calls/IncomingCall.tsx
 #: apps/mobile/lib/calls/incoming-calls.ts
-msgid "Answer"
-msgstr "Odpowiedź"
-
 #: apps/web/src/components/call/IncomingCall.tsx
 msgctxt "incoming call"
 msgid "Answer"

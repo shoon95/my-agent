@@ -2468,13 +2468,10 @@ msgstr "До цього календаря автоматично приєдну
 
 #: apps/mobile/components/calls/IncomingCall.tsx
 #: apps/mobile/lib/calls/incoming-calls.ts
-msgid "Answer"
-msgstr "Відповідь"
-
 #: apps/web/src/components/call/IncomingCall.tsx
 msgctxt "incoming call"
 msgid "Answer"
-msgstr "Відповідь"
+msgstr "Відповісти"
 
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx

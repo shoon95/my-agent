@@ -96,7 +96,7 @@ export function IncomingCall() {
             onPress={() => void respond("decline")}
           />
           <NativeActionButton
-            label={t`Answer`}
+            label={t({ message: "Answer", context: "incoming call" })}
             fill={false}
             disabled={busy}
             onPress={() => void respond("answer")}

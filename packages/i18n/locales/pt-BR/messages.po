@@ -2473,13 +2473,10 @@ msgstr "Outro bot entra automaticamente nas reuniões desta agenda."
 
 #: apps/mobile/components/calls/IncomingCall.tsx
 #: apps/mobile/lib/calls/incoming-calls.ts
-msgid "Answer"
-msgstr "Resposta"
-
 #: apps/web/src/components/call/IncomingCall.tsx
 msgctxt "incoming call"
 msgid "Answer"
-msgstr "Resposta"
+msgstr "Atender"
 
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx

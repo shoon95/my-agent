@@ -2473,9 +2473,6 @@ msgstr "ينضم بوت آخر إلى هذا التقويم تلقائيًا."
 
 #: apps/mobile/components/calls/IncomingCall.tsx
 #: apps/mobile/lib/calls/incoming-calls.ts
-msgid "Answer"
-msgstr "إجابة"
-
 #: apps/web/src/components/call/IncomingCall.tsx
 msgctxt "incoming call"
 msgid "Answer"

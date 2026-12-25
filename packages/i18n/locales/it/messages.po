@@ -2467,9 +2467,6 @@ msgstr "Un altro bot partecipa automaticamente alle riunioni di questo calendari
 
 #: apps/mobile/components/calls/IncomingCall.tsx
 #: apps/mobile/lib/calls/incoming-calls.ts
-msgid "Answer"
-msgstr "Risposta"
-
 #: apps/web/src/components/call/IncomingCall.tsx
 msgctxt "incoming call"
 msgid "Answer"

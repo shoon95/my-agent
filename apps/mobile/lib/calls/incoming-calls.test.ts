@@ -1,4 +1,6 @@
+import { i18n } from "@lingui/core";
 import { deferred } from "@rakazo/core/test-async";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fake = vi.hoisted(() => ({
@@ -12,6 +14,7 @@ const fake = vi.hoisted(() => ({
   realtime: false,
   onEvent: undefined as undefined | ((event: unknown) => void),
   lastResponse: null as unknown,
+  category: vi.fn(async (_name: string, _actions: { buttonTitle: string }[]) => {}),
   actions: [] as Record<string, string>[],
   pendingAnswer: false,
   native: {
@@ -46,7 +49,7 @@ vi.mock("expo-secure-store", () => ({
   },
 }));
 vi.mock("expo-notifications", () => ({
-  setNotificationCategoryAsync: async () => {},
+  setNotificationCategoryAsync: fake.category,
   getLastNotificationResponse: () => fake.lastResponse,
   addNotificationResponseReceivedListener: () => ({ remove() {} }),
   addNotificationReceivedListener: () => ({ remove() {} }),
@@ -194,6 +197,15 @@ describe("mobile incoming calls", () => {
     await tick();
     expect(fake.onEvent).toBeTypeOf("function");
     expect(fake.native.configureIncomingSession).toHaveBeenCalledOnce();
+  });
+  it("전화 알림의 단추를 전화에 쓰는 말로 보인다", async () => {
+    const before = i18n.locale;
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    stop = startIncomingCalls();
+    i18n.activate(before);
+    const buttons = fake.category.mock.calls[0]?.[1].map(({ buttonTitle }) => buttonTitle);
+    expect(buttons).toEqual(["거절", "받기"]);
   });
   it("rings from realtime and expires without polling", async () => {
     await ring();
