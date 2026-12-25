@@ -26,6 +26,8 @@ const send = vi.fn();
 const onSaved = vi.fn();
 const onClose = vi.fn();
 const gone = Object.assign(new Error("Resource not found"), { code: "NOT_FOUND", status: 404 });
+/** 서버가 지울 시각. 지난 시각이면 판이 곧바로 다시 확인하므로, 날짜를 박지 않고 하루 뒤로 둔다. */
+const UNTIL = new Date(Date.now() + 86_400_000).toISOString();
 
 /** 공간 하나의 서버. */
 function createSpace() {
@@ -229,8 +231,7 @@ afterEach(() => {
 });
 
 const ordinary = (id: string, text?: string) => open(id, null, text);
-const temporary = (id: string, text?: string, at?: typeof home) =>
-  open(id, "2026-12-25T01:00:00.000Z", text, at);
+const temporary = (id: string, text?: string, at?: typeof home) => open(id, UNTIL, text, at);
 
 describe("쓰던 글", () => {
   it("보통 곁가지의 글은 브라우저에 적는다", async () => {
@@ -545,7 +546,6 @@ describe("말이 다른 곳으로 나가는 단추", () => {
 
 const GONE = "This chat was deleted or is no longer available.";
 const NOTICE = "This chat isn't added to memory. It is deleted 24 hours after it was opened.";
-const UNTIL = "2026-12-25T01:00:00.000Z";
 const named = (name: string) =>
   [...document.querySelectorAll("button")].filter((item) => item.textContent === name);
 const dialog = () => document.querySelector('[role="alertdialog"]');
