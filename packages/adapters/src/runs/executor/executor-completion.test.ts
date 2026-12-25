@@ -27,11 +27,12 @@ import {
 import { handoffEndedTurn } from "../lifecycle/run-fail.js";
 import { mayOpenModelStream } from "../lifecycle/run-lifecycle.js";
 import {
-  askPreview,
   completionMarksUnread,
   completionNotificationBody,
   completionNotificationPreview,
+  questionPreview,
   runSendsFinishNotification,
+  secretAskPreview,
   subagentMarksUnread,
 } from "../lifecycle/run-notifications.js";
 import { finalBlocksAfterMidTurnProgress } from "../lifecycle/user-progress.js";
@@ -140,9 +141,9 @@ describe("completionNotificationPreview", () => {
   });
 });
 
-describe("askPreview", () => {
+describe("secretAskPreview", () => {
   it("is a short, redacted label", () => {
-    const body = askPreview(`Sign in for fake-token-123 ${"word ".repeat(100)}`, [
+    const body = secretAskPreview(`Sign in for fake-token-123 ${"word ".repeat(100)}`, [
       "fake-token-123",
     ]);
     expect(body).toHaveLength(180);
@@ -150,24 +151,57 @@ describe("askPreview", () => {
   });
 
   it("redacts a Markdown-split protected value before the notification cut", () => {
-    const body = askPreview(`${"x".repeat(167)} fake-**token**-123`, ["fake-token-123"]);
+    const body = secretAskPreview(`${"x".repeat(167)} fake-**token**-123`, ["fake-token-123"]);
     expect(body).toBe(`${"x".repeat(167)} [redacted]`);
     expect(body).not.toContain("fake-");
   });
 
   it("keeps the body within 180 characters when redaction expands a value", () => {
-    const body = askPreview(`${"x".repeat(170)} ab**c1**23`, ["abc123"]);
+    const body = secretAskPreview(`${"x".repeat(170)} ab**c1**23`, ["abc123"]);
     expect(body).toHaveLength(180);
     expect(body).not.toContain("abc");
   });
 
   it("does not let Markdown split a protected value past redaction", () => {
-    expect(askPreview("Code fake-**token**-123", ["fake-token-123"])).toBe("Code [redacted]");
+    expect(secretAskPreview("Code fake-**token**-123", ["fake-token-123"])).toBe("Code [redacted]");
   });
 
   // 별표가 든 값은 벗기면 다른 글이 되어 찾을 수 없으므로, 벗기기 전에도 가린다.
   it("redacts a protected value that stripping Markdown would change", () => {
-    expect(askPreview("Is Fake*Pass*26 right?", ["Fake*Pass*26"])).toBe("Is [redacted] right?");
+    expect(secretAskPreview("Is Fake*Pass*26 right?", ["Fake*Pass*26"])).toBe(
+      "Is [redacted] right?",
+    );
+  });
+});
+
+describe("questionPreview", () => {
+  it.each([
+    "12. 26. 오후 3시에 예약할까요?",
+    "List<String>을 List<Integer>로 바꿀까요?",
+    "**가상** 회의실은 어디로 할까요?",
+    `${"가".repeat(230)}, 이대로 할까요?`,
+  ])("keeps the bot's question as written: %s", (question) => {
+    expect(questionPreview(question, ["fake-token-123"])).toBe(question);
+  });
+
+  it("is one line", () => {
+    expect(questionPreview(" 어디로 할까요?\n\nAnswer: 첫째 ", [])).toBe(
+      "어디로 할까요? Answer: 첫째",
+    );
+  });
+
+  it.each([
+    ["fake-token-123 is right?", "[redacted] is right?"],
+    ["12. Is fake-**token**-123 right?", "Is [redacted] right?"],
+    ["Is `fake token` right?", "Is `[redacted]` right?"],
+    ["Is fake\ntoken right?", "Is [redacted] right?"],
+    // 벗기면 별표가 사라져 찾을 수 없는 값. 줄바꿈을 줄인 뒤에도 가린다.
+    ["Is *fake\nvalue* right?", "Is [redacted] right?"],
+    // 줄바꿈이 든 값은 줄이기 전에 가려야 찾을 수 있다.
+    ["Is two\nlines right?", "Is [redacted] right?"],
+  ])("hides a protected value: %s", (question, line) => {
+    const secrets = ["fake-token-123", "fake token", "*fake value*", "two\nlines"];
+    expect(questionPreview(question, secrets)).toBe(line);
   });
 });
 

@@ -1683,15 +1683,19 @@ describe("text written before a question", () => {
     expect(ask.detail?.length).toBeLessThanOrEqual(4_001);
   });
 
-  it("keeps the line its push shows on the card, for the lists", async () => {
+  it.each([
+    // 벗기면 앞 숫자와 자료형이 사라지므로 쓴 그대로 보여 준다.
+    ["12. 26. 오후 3시에 예약할까요?", "12. 26. 오후 3시에 예약할까요?"],
+    ["List<String>을 **꼭**\n\n바꿀까요?", "List<String>을 **꼭** 바꿀까요?"],
+    ["Keep the **old** fake-**secret**-value?", "Keep the old [redacted]?"],
+  ])("keeps the line its push shows on the card, for the lists: %s", async (text, preview) => {
     vi.mocked(notifyRun).mockClear();
     const { pauseRunForInput } = await runTurn("", false, "", ["fake-secret-value"], "fyi", {
       runtimeEvents: [
         { type: "tool", name: "ask_user", args: {}, executionId: "ask-1" },
-        { type: "ask", text: "Keep the **old** fake-**secret**-value?" },
+        { type: "ask", text },
       ],
     });
-    const preview = "Keep the old [redacted]?";
     expect(pauseRunForInput).toHaveBeenCalledWith(
       expect.objectContaining({ blocks: [expect.objectContaining({ kind: "ask", preview })] }),
     );

@@ -11,7 +11,7 @@ import type { RunContext } from "../assembly/run-context.js";
 import { persistTurnCheckpoint } from "../assembly/run-context.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import { enqueueSteeringContinuation, renewRunLease } from "../lifecycle/run-lifecycle.js";
-import { askPreview, notifyRun } from "../lifecycle/run-notifications.js";
+import { notifyRun, questionPreview } from "../lifecycle/run-notifications.js";
 import {
   canPublishDurableNarration,
   publishInterimMessage,
@@ -44,7 +44,7 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
   await ctx.computer.checkpoint.flush();
   await persistTurnCheckpoint(ctx, event.executionId);
   await ctx.settleRunningHelpers();
-  const alert = await waitingAlert(ctx, "answer", askPreview(event.text, ctx.secrets));
+  const alert = await waitingAlert(ctx, "answer", questionPreview(event.text, ctx.secrets));
   const paused = await deps.events.pauseRunForInput({
     spaceId: run.spaceId,
     threadId: run.threadId,

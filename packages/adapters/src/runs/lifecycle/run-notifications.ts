@@ -585,11 +585,23 @@ export function completionNotificationPreview(text: string): string {
   return truncatedPlainText(text, COMPLETION_NOTIFICATION_MAX_CHARS);
 }
 
-/** 물음 카드의 글을 알림과 목록에 보일 짧은 한 줄로 바꾼다. 표시를 벗긴 뒤에 가려야 나뉜 비밀값도 가려진다. */
-export function askPreview(asked: string, runSecrets: string[]): string {
+/** The label of a secret card in its alert, short, since the card can ask for a code or a login. */
+export function secretAskPreview(label: string, runSecrets: string[]): string {
   // Strip and redact before shortening so no protected value is left half-shown.
-  const text = plainTextFromMarkdown(redactSecrets(asked, runSecrets), { maxSource: Infinity });
+  const text = plainTextFromMarkdown(redactSecrets(label, runSecrets), { maxSource: Infinity });
   return truncatePlainText(redactSecrets(text, runSecrets), COMPLETION_NOTIFICATION_MAX_CHARS);
+}
+
+/**
+ * 봇의 물음을 알림과 목록에 보일 한 줄. 마크다운을 벗기면 "12. 26."의 앞 숫자나 `List<String>`의 자료형이
+ * 사라지므로 쓴 그대로 둔다. 벗겼을 때 나뉜 비밀값이 이어지는 글만 벗겨서 가린다.
+ */
+export function questionPreview(question: string, runSecrets: string[]): string {
+  const hide = (text: string) => redactSecrets(text, runSecrets);
+  const written = hide(hide(question).replace(/\s+/g, " ").trim());
+  const plain = plainTextFromMarkdown(written, { maxSource: Infinity });
+  const hidden = hide(plain);
+  return hidden === plain ? written : hidden;
 }
 
 export function completionMarksUnread(

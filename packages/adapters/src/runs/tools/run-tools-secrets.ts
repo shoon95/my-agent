@@ -50,7 +50,7 @@ import {
 } from "../assembly/run-context.js";
 import { isSubagentToolExecution, recordEffect } from "../lifecycle/run-effects.js";
 import { enqueueSteeringContinuation, renewRunLease } from "../lifecycle/run-lifecycle.js";
-import { askPreview, notifyRun } from "../lifecycle/run-notifications.js";
+import { notifyRun, secretAskPreview } from "../lifecycle/run-notifications.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 import { writeRunFile } from "./run-tools-files.js";
 
@@ -418,8 +418,8 @@ export const secretTools: ToolHandlers = {
     const alert = await waitingAlert(
       ctx,
       "answer",
-      askPreview(askText, ctx.secrets),
-      codeSite && askPreview(`${codeSite} 인증 코드`, ctx.secrets),
+      secretAskPreview(askText, ctx.secrets),
+      codeSite && secretAskPreview(`${codeSite} 인증 코드`, ctx.secrets),
     );
     const paused = await deps.events.pauseRunForInput({
       spaceId: run.spaceId,

@@ -201,8 +201,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     kind: z.literal("ask"),
     text: z.string(),
     /**
-     * 목록과 알림에 그대로 보일 한 줄. 마크다운을 벗기고 비밀값을 가린 글이라 다시 벗기지 않는다. 승인 카드와
-     * 옛 카드에는 없다.
+     * 목록과 알림에 그대로 보일 한 줄. 비밀값을 가린 글이고, 마크다운을 벗기면 나뉜 값이 이어질 수 있어 벗기지
+     * 않는다. 승인 카드와 옛 카드에는 없다.
      */
     preview: z.string().optional(),
     approvalEffectId: Id.optional(),
