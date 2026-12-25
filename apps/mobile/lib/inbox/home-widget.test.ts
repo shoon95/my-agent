@@ -14,6 +14,7 @@ import {
   queryClient,
   refreshRpcQueries,
   refreshRpcQueriesAfterInFlight,
+  removeSpaceQueries,
   rpcQuery,
 } from "../query/query";
 import { startHomeWidget, widgetWork } from "./home-widget";
@@ -251,6 +252,19 @@ describe("위젯 고치기", () => {
     late.resolve();
     (await started)();
     close();
+  });
+
+  it("떠난 공간에서 위젯이 읽던 것은 그만둔다", async () => {
+    const reads: AbortSignal[] = [];
+    vi.stubGlobal("fetch", (_url: string, { signal }: { signal: AbortSignal }) => {
+      reads.push(signal);
+      return deferred<Response>().promise;
+    });
+    const stop = startHomeWidget();
+    await vi.waitFor(() => expect(reads).toHaveLength(3));
+    removeSpaceQueries(["space-1"]);
+    expect(reads.map((signal) => signal.aborted)).toEqual([true, true, true]);
+    stop();
   });
 
   it("앞서 물은 답이 아직 오지 않았어도, 다시 나갈 때는 새로 묻는다", async () => {
