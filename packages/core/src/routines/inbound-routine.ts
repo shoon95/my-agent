@@ -12,7 +12,8 @@ export function inboundRoutineBlock(routine: InboundRoutine): string {
   return `Run routine "${routine.name}":\n${routine.prompt.trim()}`;
 }
 
-const INBOUND_ROUTINE_HEADER = /^Run routine ".*":$/;
+/** 위 지시의 첫 줄. 이름에는 줄바꿈이 들어갈 수 있고, 다음 자동 실행의 첫 줄은 넘지 않는다. */
+const INBOUND_ROUTINE_HEADER = /^Run routine "(?:(?!^Run routine ").)*?":$/ms;
 
 /** The tag that fences an inbound delivery's untrusted payload, as escaped JSON, in its task prompt. */
 export const INBOUND_PAYLOAD_TAG = "untrusted_delivery_payload";
@@ -46,14 +47,10 @@ export function inboundRoutinePrompts(taskPrompt: string, routines: InboundRouti
  */
 export function inboundRoutineWords(taskPrompt: string): string[] {
   const received = taskPrompt.indexOf("\n\nInbound ");
-  const routines: string[][] = [];
-  for (const line of taskPrompt.slice(0, Math.max(received, 0)).split("\n")) {
-    if (INBOUND_ROUTINE_HEADER.test(line)) routines.push([]);
-    // 자동 실행 없이 받은 소식에는 주인이 적은 말이 없다.
-    else if (!routines.length) return [];
-    else routines.at(-1)!.push(line);
-  }
-  return routines.map((lines) => lines.join("\n"));
+  const routines = taskPrompt.slice(0, Math.max(received, 0));
+  const [before, ...own] = routines.split(INBOUND_ROUTINE_HEADER);
+  // 자동 실행 없이 받은 소식에는 주인이 적은 말이 없다.
+  return before ? [] : own.map((words) => words.trim());
 }
 
 /** How many routines one inbound delivery starts, newest first. */

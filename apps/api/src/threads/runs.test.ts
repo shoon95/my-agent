@@ -236,15 +236,17 @@ describe("run activity copy", () => {
     expect(snippet({ trigger: "routine", prompt: `${taught}\n\n장을 봐 줘` })).toBe("장보기 목록");
     const own = "@사이트 점검 매일 돌려 줘";
     expect(snippet({ trigger: "routine", prompt: own })).toBe(own);
-    // 손으로 돌리면 적은 스킬이 그 내용으로 펼쳐져 저장된다.
-    const { prompt } = routineSkillSnapshot(own, [audit]);
-    expect(prompt).toContain("Look");
-    expect(snippet({ trigger: "routine", prompt })).toBe("사이트 점검");
+    // 손으로 돌리면 적은 스킬이 그 내용으로 펼쳐져 저장된다. 이름에는 줄바꿈이 들어갈 수 있다.
+    for (const name of [audit.name, "주간\n점검"]) {
+      const { prompt } = routineSkillSnapshot(`@${name} 매일 돌려 줘`, [{ ...audit, name }]);
+      expect(prompt).toContain("Look");
+      expect(snippet({ trigger: "routine", prompt })).toBe(name.replace("\n", " "));
+    }
   });
 
   it("바쁜 대화에 넘겨졌던 자동 실행도 주인이 적은 글만 보여 준다", () => {
     const own = "가격이 내리면 알려 줘\n\n짧게";
-    for (const name of ['오늘의 "특가"', null])
+    for (const name of ['오늘의 "특가"', "아침\n뉴스", null])
       expect(snippet({ trigger: "routine", prompt: dueRoutineHandoverPrompt(name, own) })).toBe(
         "가격이 내리면 알려 줘 짧게",
       );
@@ -283,6 +285,12 @@ describe("run activity copy", () => {
       expect(await shown(both)).toBe("주문을 요약해 줘 재고도 봐 줘");
       const taught = { name: "장", prompt: formatSkillRunPrompt("장보기 목록", playbook) };
       expect(await shown([taught, both[0]!])).toBe("장보기 목록 주문을 요약해 줘");
+      // 이름에는 줄바꿈이, 주인이 적은 글에는 첫 줄과 닮은 말이 들어갈 수 있다.
+      expect(await shown([both[0]!, { ...taught, name: "주간\n장보기" }])).toBe(
+        "주문을 요약해 줘 장보기 목록",
+      );
+      const alike = { name: "정리", prompt: 'Run routine "아침" 결과도 정리해 줘' };
+      expect(await shown([alike, both[0]!])).toBe(`${alike.prompt} 주문을 요약해 줘`);
       // 돌릴 자동 실행 없이 받은 소식은 받은 내용뿐이다.
       expect(await shown([])).toBe("");
     },
