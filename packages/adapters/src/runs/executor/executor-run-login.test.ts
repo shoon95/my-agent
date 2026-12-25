@@ -576,6 +576,29 @@ describe("this run's login that wasn't saved", () => {
     expect(text).not.toContain("fake-user");
     expect(text).toContain("other=kept");
   });
+
+  it("is hidden from the title of the run's next card", async () => {
+    const { cards } = await runTool(
+      requestLogin({
+        label: "fake-password-1 was refused",
+        credential: { ...DESTINATION, name: "other_login" },
+      }),
+      { secrets: [await runLogin("run-1")] },
+    );
+    expect(cards).toEqual([expect.objectContaining({ text: "[redacted] was refused" })]);
+  });
+
+  // 알림에는 마크다운을 벗긴 글이 나가므로, 표시로 나뉜 값도 가려야 한다.
+  it("is hidden from the line an alert shows of that card, even split by Markdown", async () => {
+    const { cards } = await runTool(
+      requestLogin({
+        label: "fake-**password**-1 was refused",
+        credential: { ...DESTINATION, name: "other_login" },
+      }),
+      { secrets: [await runLogin("run-1")] },
+    );
+    expect(cards).toEqual([expect.objectContaining({ preview: "[redacted] was refused" })]);
+  });
 });
 
 describe("forget_secret and generate_secret", () => {

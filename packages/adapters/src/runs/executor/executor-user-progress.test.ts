@@ -1683,6 +1683,25 @@ describe("text written before a question", () => {
     expect(ask.detail?.length).toBeLessThanOrEqual(4_001);
   });
 
+  it.each([
+    // 벗기면 앞 숫자와 자료형이 사라지므로 쓴 그대로 보여 준다.
+    ["12. 26. 오후 3시에 예약할까요?", "12. 26. 오후 3시에 예약할까요?"],
+    ["List<String>을 **꼭**\n\n바꿀까요?", "List<String>을 **꼭** 바꿀까요?"],
+    ["Keep the **old** fake-**secret**-value?", "Keep the old [redacted]?"],
+  ])("keeps the line its push shows on the card, for the lists: %s", async (text, preview) => {
+    vi.mocked(notifyRun).mockClear();
+    const { pauseRunForInput } = await runTurn("", false, "", ["fake-secret-value"], "fyi", {
+      runtimeEvents: [
+        { type: "tool", name: "ask_user", args: {}, executionId: "ask-1" },
+        { type: "ask", text },
+      ],
+    });
+    expect(pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({ blocks: [expect.objectContaining({ kind: "ask", preview })] }),
+    );
+    expect(vi.mocked(notifyRun).mock.lastCall?.[2]).toMatchObject({ kind: "help", body: preview });
+  });
+
   it("persists the Markdown opt-in alongside the literal text fallback", async () => {
     const detail = "Total is **set** and `SKU-1` ships today.";
     const { pauseRunForInput } = await runTurn("", false, "", [], "fyi", {
@@ -1724,6 +1743,7 @@ describe("text written before a question", () => {
           {
             kind: "ask",
             text: "Which order?",
+            preview: "Which order?",
             detail: undefined,
             status: "pending",
             actions: [{ id: "choice-1", label: "Art first" }],

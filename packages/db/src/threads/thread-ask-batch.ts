@@ -41,15 +41,18 @@ export async function waitingCardMessages(
 ) {
   const waiting = runs.filter((run) => isRunWaitingOnUser(run.status));
   const statuses = new Map(waiting.map((run) => [run.id, run.status]));
-  const cards = new Map<string, { id: string; seq: number }>();
+  const cards = new Map<string, { id: string; seq: number; question?: string }>();
   for (const message of await waitingRunMessages(tx, waiting)) {
     const { runId } = message;
     if (!runId || cards.has(runId)) continue;
-    const pending =
-      statuses.get(runId) === "waiting_takeover"
-        ? storedMessageBlocks(message).some(isPendingTakeoverComputer)
-        : pendingAskIn(message);
-    if (pending) cards.set(runId, { id: message.id, seq: message.seq });
+    const { id, seq } = message;
+    if (statuses.get(runId) === "waiting_takeover") {
+      if (storedMessageBlocks(message).some(isPendingTakeoverComputer))
+        cards.set(runId, { id, seq });
+      continue;
+    }
+    const ask = pendingAskIn(message)?.ask;
+    if (ask) cards.set(runId, { id, seq, question: ask.preview });
   }
   return cards;
 }

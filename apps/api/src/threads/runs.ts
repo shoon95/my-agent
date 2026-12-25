@@ -10,12 +10,14 @@ import {
   isRunWaitingOnUser,
   plainTextFromMarkdown,
   promptForPeople,
+  promptWithoutAnswers,
   truncatePlainText,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   memberVisibleWhere,
   Prisma,
+  previewFromBlocks,
   safeIsSpaceOwner,
   unreadFor,
   visibleBotSql,
@@ -45,13 +47,20 @@ function promptSnippet(prompt: string, max = 120): string {
 }
 
 export function activityPreview(
-  input: { trigger: string; prompt: string; sourceBlocks?: unknown },
+  input: { trigger: string; prompt: string; sourceBlocks?: unknown; question?: string },
   max = 120,
 ): Pick<RunActivityRow, "promptSnippet" | "agentMessage"> {
+  // 답을 기다리는 동안에는 서버 푸시처럼 무엇을 묻는지 보여 준다. 폰은 이 글로 알림도 띄운다.
+  if (input.question)
+    return { promptSnippet: promptSnippet(input.question, max), agentMessage: null };
   if (SYSTEM_PROMPT_TRIGGERS.includes(input.trigger))
     return { promptSnippet: "", agentMessage: null };
-  if (input.trigger !== "bot_message")
-    return { promptSnippet: promptSnippet(input.prompt, max), agentMessage: null };
+  if (input.trigger !== "bot_message") {
+    const own =
+      promptWithoutAnswers(input.trigger, input.prompt) ||
+      previewFromBlocks(input.sourceBlocks).preview;
+    return { promptSnippet: promptSnippet(own, max), agentMessage: null };
+  }
   const parsed = MessageBlock.array().safeParse(input.sourceBlocks);
   const message = parsed.success ? botMessageContext(parsed.data) : undefined;
   if (!message) {
@@ -218,6 +227,7 @@ export async function listSpaceRuns(
       trigger: row.trigger,
       prompt: row.task.prompt,
       sourceBlocks: row.sourceMessage?.blocks,
+      question: cards.get(row.id)?.question,
     }),
     updatedAt: (filter === "recent" && row.completedAt
       ? row.completedAt

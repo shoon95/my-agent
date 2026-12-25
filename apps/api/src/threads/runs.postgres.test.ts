@@ -1,6 +1,7 @@
 import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
+import type { Actor, MessageBlock } from "@rakazo/contracts";
 import {
+  answerRunInput,
   createDb,
   createRepos,
   ensureMemberThread,
@@ -13,6 +14,7 @@ import { restoreBotAndRoutines } from "../routines/routine-resume.js";
 import { listSpaceRuns } from "./runs.js";
 import { resolveThreadTarget } from "./thread-target.js";
 
+type Ask = Extract<MessageBlock, { kind: "ask" }>;
 type ThreadScope = { spaceId: string; userId: string; botId: string; threadId: string };
 
 const enabled = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATABASE_URL);
@@ -167,6 +169,95 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
       await runAsSystem("clean test fixture", async () => {
         await prisma.space.deleteMany({ where: { id: { in: [actor.spaceId, other.spaceId] } } });
         await prisma.user.deleteMany({ where: { id: { in: [actor.userId, other.userId] } } });
+      });
+      await pool.end();
+    }
+  });
+
+  it("shows what a waiting run asks, then its own words without the answer", async () => {
+    const { prisma, pool } = createDb(process.env.DATABASE_URL!);
+    const { spaceId, userId, botId, threadId } = await runAsSystem("test fixture", () =>
+      provisionMessagingIdentity(prisma, {
+        provider: "fixture",
+        address: `run-question-${crypto.randomUUID()}`,
+      }),
+    );
+    const actor: Actor = {
+      spaceId,
+      userId,
+      email: "fixture@example.test",
+      isDeploymentOwner: false,
+    };
+    const scope = { spaceId, userId, botId, threadId };
+    let seq = 1000;
+    try {
+      await runAsTenant(actor, async () => {
+        const wait = async (trigger: string, card: Omit<Ask, "kind" | "status">) => {
+          const task = await prisma.task.create({
+            data: { ...scope, prompt: "Plan the offsite", status: "waiting_input" },
+          });
+          const text = [{ kind: "text" as const, text: "Plan the **offsite**" }];
+          const asked = await prisma.message.create({
+            data: { threadId, seq: seq++, role: "user", blocks: text },
+          });
+          const run = await prisma.run.create({
+            data: {
+              ...scope,
+              taskId: task.id,
+              status: "waiting_input",
+              trigger,
+              sourceMessageId: trigger === "user" ? asked.id : null,
+            },
+          });
+          const blocks = [{ kind: "ask" as const, status: "pending" as const, ...card }];
+          const message = await prisma.message.create({
+            data: { threadId, seq: seq++, role: "bot", botId, runId: run.id, blocks },
+          });
+          return { runId: run.id, messageId: message.id };
+        };
+        const shown = async ({ runId }: { runId: string }) =>
+          (await listSpaceRuns(prisma, actor, { filter: "active", readQuestions: true })).find(
+            (run) => run.runId === runId,
+          )?.promptSnippet;
+        const rooms = [
+          { id: "choice-1", label: "Blue room" },
+          { id: "choice-2", label: "Red room" },
+        ];
+        const answer = (card: { runId: string; messageId: string }) =>
+          answerRunInput(prisma, {
+            spaceId,
+            threadId,
+            ...card,
+            answeredByUserId: userId,
+            answer: "choice-1",
+          });
+
+        const ask = { text: "Which **room**?", preview: "Which room?", actions: rooms };
+        const scheduled = await wait("routine", ask);
+        expect(await shown(scheduled)).toBe("Which room?");
+        expect(await answer(scheduled)).toBe(true);
+        expect(await shown(scheduled)).toBe("Plan the offsite");
+
+        const chat = await wait("user", ask);
+        expect(await shown(chat)).toBe("Which room?");
+        expect(await answer(chat)).toBe(true);
+        expect(await shown(chat)).toBe("Plan the offsite");
+
+        // 승인 카드의 제목에는 받는 사람이 있을 수 있어 카드에서만 보여 준다. 그래서 한 줄 글이 없다.
+        const approval = await wait("user", {
+          text: "Allow Send email → a@example.test?",
+          approvalEffectId: "effect",
+          actions: [
+            { id: "allow", label: "Allow" },
+            { id: "deny", label: "Deny" },
+          ],
+        });
+        expect(await shown(approval)).toBe("Plan the offsite");
+      });
+    } finally {
+      await runAsSystem("clean test fixture", async () => {
+        await prisma.space.deleteMany({ where: { id: spaceId } });
+        await prisma.user.deleteMany({ where: { id: userId } });
       });
       await pool.end();
     }
