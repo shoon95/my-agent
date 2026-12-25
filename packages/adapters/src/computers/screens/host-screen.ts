@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { isPrivateSurface, requestDeadline, withAbort } from "@rakazo/core";
 import { z } from "zod";
 import { OMITTED_ROWS } from "./host-screen.prompt.js";
+import { hostScreenAction } from "./host-screen-action.js";
 
 const HOST_SCREEN_MAX_ACTIONS = 24;
 export const LIVE_SCREEN_READ_MS = 1500;
@@ -28,43 +29,7 @@ export const screenDestination = z.union([
 export type ScreenDestination = z.infer<typeof screenDestination>;
 
 const app = z.string().trim().min(1).max(200);
-const element = z.number().int().min(0).max(100_000);
-const coordinate = z.number().finite().min(0).max(20_000);
 
-export const hostScreenAction = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("click"),
-    element: element.optional(),
-    x: coordinate.optional(),
-    y: coordinate.optional(),
-    button: z.enum(["left", "right"]).optional(),
-    double: z.boolean().optional(),
-  }),
-  z.object({ kind: z.literal("type"), text: z.string().max(10_000), element: element.optional() }),
-  z.object({ kind: z.literal("set"), element, value: z.string().max(10_000) }),
-  z.object({
-    kind: z.literal("key"),
-    key: z.string().min(1).max(32),
-    modifiers: z
-      .array(z.enum(["cmd", "shift", "option", "ctrl"]))
-      .max(4)
-      .optional(),
-    element: element.optional(),
-  }),
-  z.object({
-    kind: z.literal("scroll"),
-    direction: z.enum(["up", "down", "left", "right"]),
-    amount: z.number().int().min(1).max(20).optional(),
-    element: element.optional(),
-    x: coordinate.optional(),
-    y: coordinate.optional(),
-  }),
-  z.object({
-    kind: z.literal("menu"),
-    path: z.array(z.string().min(1).max(200)).min(1).max(8),
-  }),
-  z.object({ kind: z.literal("wait"), ms: z.number().int().min(0).max(5_000) }),
-]);
 // Live dictation is a separate wire action. Older desktops must reject it
 // rather than silently treating a conditional fill as an unconditional set.
 export const liveFill = z.strictObject({

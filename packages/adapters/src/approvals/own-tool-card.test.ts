@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { cardRows, findSensitiveArgs, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "./approval-ask.js";
@@ -299,4 +300,22 @@ describe("the card of a built-in tool", () => {
     // An address in a question would read as the recipient.
     expect(drawn("create_note", { title: "To a@example.test" })[0]).toBe("<allow Create note>");
   });
+});
+
+/** 이 파일이 돌 때 끌어오는 파일을 끝까지 따라가 `node:` 모듈을 가져오는 줄을 모은다. */
+function nodeImports(file: URL, seen = new Set<string>()): string[] {
+  if (seen.has(file.href)) return [];
+  seen.add(file.href);
+  const imports = /^(?:import|export)\s(?!type\s)(?:[^;"]*?\sfrom\s)?"([^"]+)";/gm;
+  return [...readFileSync(file, "utf8").matchAll(imports)].flatMap(([, from = ""]) => {
+    if (from.startsWith("node:")) return [`${file.pathname.split("/src/").pop()}: ${from}`];
+    if (!from.startsWith(".")) return [];
+    return nodeImports(new URL(from.replace(/\.js$/, ".ts"), file), seen);
+  });
+}
+
+it("승인 카드 코드는 브라우저에서도 돈다", () => {
+  // 웹의 시험용 화면(apps/web/e2e/fixtures/agent-connection-approval.tsx)이 이 파일을 브라우저에서
+  // 부른다. 실패하면 필요한 부분만 `node:`를 쓰지 않는 파일로 옮긴다.
+  expect(nodeImports(new URL("./approval-ask.ts", import.meta.url))).toEqual([]);
 });
