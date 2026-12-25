@@ -1178,6 +1178,17 @@ it("shows the bot's label on a code card as plain text beneath the site's own ti
   expect(container.textContent).not.toContain("hidden detail");
 });
 
+it("titles a code card in the app's language, answered or not", async () => {
+  const { text, marks } = say("codeFor", "login.example.test");
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  for (const status of ["pending", "answered"] as const) {
+    await render({ ...codeCard, text, words: { text: marks }, status });
+    expect(container.textContent).toContain("login.example.test 인증 코드");
+    expect(container.textContent).not.toContain("Code for");
+  }
+});
+
 it("keeps one-time-code autofill off the other secret cards", async () => {
   await render(secretCard);
   expect(container.querySelector<HTMLInputElement>("input")!.autocomplete).toBe("off");

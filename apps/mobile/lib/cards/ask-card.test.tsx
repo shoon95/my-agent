@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
 import type { LoginFieldInput } from "@rakazo/contracts";
+import { say } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import type { CSSProperties, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -191,6 +194,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  i18n.activate("en");
   vi.unstubAllGlobals();
 });
 
@@ -243,6 +247,23 @@ it("shows the full login request and site on the card", async () => {
   expect(container.textContent).not.toContain("https://");
   expect(container.querySelector("input")).toBeNull();
   expect(container.querySelector("button")?.textContent).toBe("Continue");
+});
+
+it("titles a code card in the app's language, answered or not", async () => {
+  const { text, marks } = say("codeFor", "login.example.test");
+  i18n.load("ko", korean);
+  i18n.activate("ko");
+  for (const status of ["pending", "answered"]) {
+    const title = await render({
+      text,
+      words: { text: marks },
+      input: "secret",
+      purpose: "otp",
+      oneTimeCode: { origin: "https://login.example.test" },
+      status,
+    });
+    expect(title.textContent).toBe("login.example.test 인증 코드");
+  }
 });
 
 it("shows the full request on an inline credential card", async () => {

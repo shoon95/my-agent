@@ -3,6 +3,7 @@ import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { LoginFieldInput } from "@rakazo/contracts";
 import { loginCardFields, normalizeOneTimeCode, vaultKind } from "@rakazo/contracts";
 import { siteHost } from "@rakazo/core";
+import { wordAsk } from "@rakazo/i18n/approval-card";
 import { secretAnswerErrorText } from "@rakazo/i18n/vault";
 import { Button, FormActions, Input } from "@rakazo/ui-web";
 import { Suspense, useState } from "react";
@@ -38,8 +39,15 @@ function CardEditor(props: Parameters<typeof VaultItemEditor>[0]) {
  * vault's own form; a code, key or variable is one field, typed right in the card. The value lives
  * only in this card's state and is cleared as soon as it is sent.
  */
-export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismiss }: AskCardProps) {
+export function SecretAskCard({
+  block: asked,
+  canAnswer,
+  canDismiss,
+  onAnswer,
+  onDismiss,
+}: AskCardProps) {
   const { t } = useLingui();
+  const block = wordAsk(asked);
   const [answer, setAnswer] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [acceptedRemembered, setAcceptedRemembered] = useState<false>();
