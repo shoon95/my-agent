@@ -371,8 +371,13 @@ export default function MailScreen() {
     const lastInbound = detail ? [...detail.messages].reverse().find((m) => !m.sent) : undefined;
     const replyTo = lastInbound?.fromAddress ?? latest?.to[0] ?? "";
 
+    // 이 화면은 제목줄 아래에서 시작한다. 창에서의 자리로 재지 않으면 답장 칸이 제목줄 높이만큼 자판에 가린다.
     return (
-      <KeyboardAvoidingView behavior="padding" style={[styles.screen, sideInsets]}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        automaticOffset
+        style={[styles.screen, sideInsets]}
+      >
         {readerHeaderBack}
         {threadDetailQuery.isPending && !detail ? (
           <View style={styles.center}>
