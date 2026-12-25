@@ -80,6 +80,14 @@ The patch wraps measured text at the width rounded down to the pixel grid.
 Drop on an upgrade whose shadow node takes the size the view laid out (1.3.0
 does): check a long mixed CJK reply at several text sizes keeps its last line.
 
+## `react-native-keyboard-controller@1.22.7.patch`
+
+안드로이드의 창(`Modal`)은 화면에 뜬 뒤에야 포커스를 받고, 그 전에 온 자판 요청은 버려진다. 그래서
+창 안의 글 칸에 `autoFocus`를 주거나 `onShow`에서 `focus()`를 불러도 자판이 뜨지 않았다. 이 라이브러리는
+이미 모든 창이 뜨는 때를 지켜보므로, 창이 포커스를 받은 뒤 글 칸에 포커스가 있으면 자판을 다시 요청한다.
+React Native나 이 라이브러리가 같은 일을 하면 지운다. 비밀값 카드의 "계속"을 열 번 열어 자판이 매번
+뜨는지로 확인한다.
+
 ## `@expo__ui@58.1.1.patch`
 
 SwiftUI bottom sheets request horizontal bars on the iPhone Duo outer display.
