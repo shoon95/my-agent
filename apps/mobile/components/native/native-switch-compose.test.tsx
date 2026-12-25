@@ -29,6 +29,7 @@ vi.mock("react-native", () => ({
     state.fallback(props);
     return null;
   },
+  StyleSheet: { absoluteFill: { position: "absolute", inset: 0 } },
 }));
 vi.mock("../../lib/native/native", () => ({
   useResolvedAppearance: () => state.scheme,
@@ -173,6 +174,18 @@ describe("guarded Android Compose switch", () => {
     });
     await render({ tintColor: "red", trackColor: { false: "grey" } });
     expect(state.switch.mock.lastCall?.[0].colors.checkedTrackColor).toBe("red");
+  });
+
+  it("손가락으로 짚어도 낭독기가 읽게, 스위치를 그림의 안쪽이 아니라 위에 덮는다", async () => {
+    const { render } = await load();
+    await render();
+    // 나중에 그린 것이 위에 놓여 신호를 먼저 받는다.
+    expect(state.pressable.mock.invocationCallOrder[0]).toBeGreaterThan(
+      state.host.mock.invocationCallOrder[0]!,
+    );
+    const [spoken] = state.pressable.mock.lastCall!;
+    expect(spoken).toMatchObject({ style: { position: "absolute", inset: 0 } });
+    expect(spoken.children).toBeUndefined();
   });
 
   it("keeps the parent value when a change is rejected and follows accepted changes and reverts", async () => {
