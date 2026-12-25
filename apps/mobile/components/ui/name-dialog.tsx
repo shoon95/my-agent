@@ -90,7 +90,7 @@ export function TextFieldDialog({
           <Text accessibilityRole="header" style={styles.title}>
             {title}
           </Text>
-          <View style={[styles.field, !!error && styles.fieldError]}>
+          <View style={[styles.field, !label && styles.unlabeled, !!error && styles.fieldError]}>
             {label ? <Text style={styles.label}>{label}</Text> : null}
             <TextInput
               accessibilityLabel={label ?? title}
@@ -175,6 +175,7 @@ function createStyles() {
       paddingHorizontal: 16,
       paddingTop: 8,
     },
+    unlabeled: { paddingTop: 4, paddingBottom: 4 },
     fieldError: { borderColor: tokens.destructive },
     label: { fontSize: 12, color: tokens.mutedForeground },
     input: { minHeight: 40, fontSize: 16, color: tokens.foreground, paddingVertical: 8 },
