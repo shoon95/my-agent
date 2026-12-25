@@ -1249,7 +1249,10 @@ describe("mobile API server and Space selection", () => {
   });
 
   it("recovers after restart when SecureStore could neither write nor clear after delete", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-deleted"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-deleted"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async () => {
       throw new Error("device locked");
@@ -1783,7 +1786,10 @@ describe("mobile API server and Space selection", () => {
   });
 
   it("does not let auth cleanup overwrite a newer selection with a stale snapshot", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-deleted"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-deleted"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     let injected = false;
     let holdCleanupReconcile = false;

@@ -843,7 +843,6 @@ async function request(
       // to distinguish lost Space access from a bad session. Restore the selection
       // if the session is bad. Only retry safe reads. For mutations, probe with
       // spaces/list and fail the original call to avoid writing to the default Space.
-      const previousSpaceId = selectedSpaceId();
       // Clear stale selection records, then re-persist a Space selected while
       // cleanup was in flight: check-then-clear cannot be atomic on
       // SecureStore, so reconcile afterwards instead of trusting the check.
@@ -864,7 +863,8 @@ async function request(
       };
       if (
         unauthorized &&
-        previousSpaceId &&
+        // 로그인이 없으면 어느 공간에서도 401이다. 비웠다 되돌리면 화면이 그때마다 다시 읽어 끝나지 않는다.
+        requestHeaders.authorization &&
         requestSpaceId &&
         selectedSpaceId() === requestSpaceId &&
         spaceSelectionGeneration === requestSpaceGeneration &&
@@ -894,13 +894,12 @@ async function request(
           await request("spaces/list", {}, recoveryOptions);
         } catch (retryError) {
           if (!selectedSpaceId()) {
-            cachedSpaceId = previousSpaceId;
+            cachedSpaceId = requestSpaceId;
             bumpSpaceSelectionGeneration();
             if (requestSessionGeneration === currentSessionGeneration()) {
-              void resumeSelectedSpaceNotifications(
-                previousSpaceId,
-                spaceSelectionGeneration,
-              ).catch(() => undefined);
+              void resumeSelectedSpaceNotifications(requestSpaceId, spaceSelectionGeneration).catch(
+                () => undefined,
+              );
             }
           }
           throw retryError;
