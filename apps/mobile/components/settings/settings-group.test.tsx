@@ -390,7 +390,7 @@ describe("settings group", () => {
     };
 
     expect(lineHeight(<SettingsInputRow multiline />)).toBe(22);
-    // A field of one line keeps the height of its font.
+    // 한 줄짜리 칸은 글꼴의 높이를 그대로 쓴다.
     expect(lineHeight(<SettingsInputRow />)).toBeUndefined();
   });
 

@@ -284,7 +284,7 @@ function createSettingsStyles() {
     titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
     title: { color: native.label, fontSize: 17 },
-    // Android measures a blank line lower than it draws it, and then cuts off the first line.
+    // 앱 언어가 한국어면 안드로이드가 빈 줄을 그리는 것보다 낮게 재서 첫 줄이 잘린다.
     lines: { lineHeight: typeScale.body.lineHeight },
     prominent: { fontSize: 20, fontWeight: "600" },
     detail: { color: native.secondaryLabel, ...typeScale.caption },
