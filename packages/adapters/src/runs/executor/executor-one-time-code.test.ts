@@ -279,6 +279,8 @@ describe("request_secret for a one-time code", () => {
       kind: "ask",
       // The site is the server's words; the bot's label is only detail beneath it.
       text: "Code for login.example.test",
+      // 목록과 알림에는 푸시와 같은 글이 나온다.
+      preview: "login.example.test 인증 코드",
       detail: "Verification code",
       input: "secret",
       oneTimeCode: { origin: ORIGIN },
@@ -390,8 +392,12 @@ describe("request_secret for a one-time code", () => {
     const run = world();
     await run.attempt([requestCode()]);
     await run.userAnswers();
-    await run.attempt([requestCode(), requestCode({ label: `${CODE} was refused` })]);
-    expect(run.asked[1]!.blocks[0]).toMatchObject({ detail: "[redacted] was refused" });
+    const oneTimeCode = { origin: `https://${CODE}.example.test` };
+    await run.attempt([requestCode(), requestCode({ label: `${CODE} was refused`, oneTimeCode })]);
+    expect(run.asked[1]!.blocks[0]).toMatchObject({
+      preview: "[redacted].example.test 인증 코드",
+      detail: "[redacted] was refused",
+    });
   });
 
   it("never hands a waiting code to a request for another site", async () => {

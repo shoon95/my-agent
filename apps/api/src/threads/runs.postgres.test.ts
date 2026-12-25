@@ -232,17 +232,18 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
             answer: "choice-1",
           });
 
-        const scheduled = await wait("routine", { text: "Which **room**?", actions: rooms });
+        const ask = { text: "Which **room**?", preview: "Which room?", actions: rooms };
+        const scheduled = await wait("routine", ask);
         expect(await shown(scheduled)).toBe("Which room?");
         expect(await answer(scheduled)).toBe(true);
         expect(await shown(scheduled)).toBe("Plan the offsite");
 
-        const chat = await wait("user", { text: "Which room?", actions: rooms });
+        const chat = await wait("user", ask);
         expect(await shown(chat)).toBe("Which room?");
         expect(await answer(chat)).toBe(true);
         expect(await shown(chat)).toBe("Plan the offsite");
 
-        // 승인 카드의 제목에는 받는 사람이 있을 수 있어 카드에서만 보여 준다.
+        // 승인 카드의 제목에는 받는 사람이 있을 수 있어 카드에서만 보여 준다. 그래서 한 줄 글이 없다.
         const approval = await wait("user", {
           text: "Allow Send email → a@example.test?",
           approvalEffectId: "effect",

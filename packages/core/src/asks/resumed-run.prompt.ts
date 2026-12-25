@@ -20,9 +20,10 @@ export function resumePrompt(
   answer: string,
 ): string {
   if (isConversationalRun(run.trigger)) return answer;
-  // 물음을 한 문단으로 만들어야 어디부터 덧붙인 글인지 알 수 있다(`promptWithoutAnswers`).
+  // 물음은 한 문단이고, 지시가 비어도 그 앞의 빈 줄은 남긴다. 그래야 어디부터 덧붙인 글인지 알 수
+  // 있다(`promptWithoutAnswers`).
   const asked = question.trim().replace(/\n\s*\n/g, "\n");
-  return [run.task?.prompt.trim(), `${asked}${ANSWER}${answer}`].filter(Boolean).join("\n\n");
+  return `${run.task?.prompt.trimEnd() ?? ""}\n\n${asked}${ANSWER}${answer}`;
 }
 
 /**

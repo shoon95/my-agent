@@ -35,6 +35,9 @@ describe("the prompt of a resumed run", () => {
     );
     // 물음처럼 생긴 문단부터는 지시여도 보이지 않는다.
     expect(shown(`Plan dinner.\n\n${quiz}`, "Who?")).toBe("Plan dinner.");
+    // 지시가 공백뿐이면 앞에 남는 말이 없다. 두 번 답한 뒤에도 그렇다.
+    expect(shown(" ", "Which room?")).toBe("");
+    expect(shown(resumed("routine", " ", "Which room?", answer), "Who?")).toBe("");
   });
 
   it("gives people what they typed in a chat, not a choice that may hold a hidden value", () => {

@@ -585,10 +585,10 @@ export function completionNotificationPreview(text: string): string {
   return truncatedPlainText(text, COMPLETION_NOTIFICATION_MAX_CHARS);
 }
 
-/** The label of a secret card in its alert, short, since the card can ask for a code or a login. */
-export function secretAskPreview(label: string, runSecrets: string[]): string {
+/** 물음 카드의 글을 알림과 목록에 보일 짧은 한 줄로 바꾼다. 표시를 벗긴 뒤에 가려야 나뉜 비밀값도 가려진다. */
+export function askPreview(asked: string, runSecrets: string[]): string {
   // Strip and redact before shortening so no protected value is left half-shown.
-  const text = plainTextFromMarkdown(redactSecrets(label, runSecrets), { maxSource: Infinity });
+  const text = plainTextFromMarkdown(redactSecrets(asked, runSecrets), { maxSource: Infinity });
   return truncatePlainText(redactSecrets(text, runSecrets), COMPLETION_NOTIFICATION_MAX_CHARS);
 }
 

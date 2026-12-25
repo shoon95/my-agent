@@ -1,4 +1,4 @@
-import { isApprovalAskBlock, isPendingTakeoverComputer, isRunWaitingOnUser } from "@rakazo/core";
+import { isPendingTakeoverComputer, isRunWaitingOnUser } from "@rakazo/core";
 import type { Prisma } from "../database/client.js";
 import { pendingAskIn, storedMessageBlocks } from "./message-blocks.js";
 import type { TextAnswerableAsk } from "./thread-ask.js";
@@ -52,9 +52,7 @@ export async function waitingCardMessages(
       continue;
     }
     const ask = pendingAskIn(message)?.ask;
-    // 승인 카드의 제목에는 받는 사람이 있을 수 있어 카드에서만 보여 준다.
-    if (ask)
-      cards.set(runId, { id, seq, question: isApprovalAskBlock(ask) ? undefined : ask.text });
+    if (ask) cards.set(runId, { id, seq, question: ask.preview });
   }
   return cards;
 }

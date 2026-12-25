@@ -1683,6 +1683,21 @@ describe("text written before a question", () => {
     expect(ask.detail?.length).toBeLessThanOrEqual(4_001);
   });
 
+  it("keeps the line its push shows on the card, for the lists", async () => {
+    vi.mocked(notifyRun).mockClear();
+    const { pauseRunForInput } = await runTurn("", false, "", ["fake-secret-value"], "fyi", {
+      runtimeEvents: [
+        { type: "tool", name: "ask_user", args: {}, executionId: "ask-1" },
+        { type: "ask", text: "Keep the **old** fake-**secret**-value?" },
+      ],
+    });
+    const preview = "Keep the old [redacted]?";
+    expect(pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({ blocks: [expect.objectContaining({ kind: "ask", preview })] }),
+    );
+    expect(vi.mocked(notifyRun).mock.lastCall?.[2]).toMatchObject({ kind: "help", body: preview });
+  });
+
   it("persists the Markdown opt-in alongside the literal text fallback", async () => {
     const detail = "Total is **set** and `SKU-1` ships today.";
     const { pauseRunForInput } = await runTurn("", false, "", [], "fyi", {
@@ -1724,6 +1739,7 @@ describe("text written before a question", () => {
           {
             kind: "ask",
             text: "Which order?",
+            preview: "Which order?",
             detail: undefined,
             status: "pending",
             actions: [{ id: "choice-1", label: "Art first" }],

@@ -11,7 +11,7 @@ import type { RunContext } from "../assembly/run-context.js";
 import { persistTurnCheckpoint } from "../assembly/run-context.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import { enqueueSteeringContinuation, renewRunLease } from "../lifecycle/run-lifecycle.js";
-import { notifyRun } from "../lifecycle/run-notifications.js";
+import { askPreview, notifyRun } from "../lifecycle/run-notifications.js";
 import {
   canPublishDurableNarration,
   publishInterimMessage,
@@ -44,6 +44,7 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
   await ctx.computer.checkpoint.flush();
   await persistTurnCheckpoint(ctx, event.executionId);
   await ctx.settleRunningHelpers();
+  const alert = await waitingAlert(ctx, "answer", askPreview(event.text, ctx.secrets));
   const paused = await deps.events.pauseRunForInput({
     spaceId: run.spaceId,
     threadId: run.threadId,
@@ -57,6 +58,7 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
       {
         kind: "ask",
         text: safeText,
+        preview: alert.body,
         detail: safeDetail,
         // A runtime ask's detail is prose the bot wrote, never tool arguments.
         ...(safeDetail ? { detailFormat: "text" as const } : {}),
@@ -74,7 +76,7 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
   await reportBotMessageWait(deps, run, bot, safeText, ctx.attempt.id);
   await notifyRun(deps, run, {
     kind: "help",
-    ...(await waitingAlert(ctx, "answer", safeText)),
+    ...alert,
     botId: bot.id,
     threadId: thread.id,
     messageId: paused.messageId,

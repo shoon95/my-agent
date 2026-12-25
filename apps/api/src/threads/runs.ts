@@ -52,10 +52,7 @@ export function activityPreview(
 ): Pick<RunActivityRow, "promptSnippet" | "agentMessage"> {
   // 답을 기다리는 동안에는 서버 푸시처럼 무엇을 묻는지 보여 준다. 폰은 이 글로 알림도 띄운다.
   if (input.question)
-    return {
-      promptSnippet: promptSnippet(plainTextFromMarkdown(input.question), max),
-      agentMessage: null,
-    };
+    return { promptSnippet: promptSnippet(input.question, max), agentMessage: null };
   if (SYSTEM_PROMPT_TRIGGERS.includes(input.trigger))
     return { promptSnippet: "", agentMessage: null };
   if (input.trigger !== "bot_message") {

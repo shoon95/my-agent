@@ -43,13 +43,14 @@ describe("run activity copy", () => {
   );
 
   it("shows what a waiting run asks instead of its prompt", () => {
-    const question = " Which **room**?\n\nIt seats ten. ";
+    // 카드가 마크다운을 벗기고 비밀값을 가려 둔 글이다. 또 벗기면 나뉘어 있던 값이 이어질 수 있다.
+    const question = "Which room, 48**29**13?";
     const sourceBlocks = [
       { kind: "bot_message_received", fromBotId: "peer", fromBotName: "Maya", text: "Hi" },
     ];
     for (const trigger of ["user", "routine", "created", "bot_message"])
       expect(activityPreview({ trigger, prompt: "Plan it", sourceBlocks, question })).toEqual({
-        promptSnippet: "Which room? It seats ten.",
+        promptSnippet: question,
         agentMessage: null,
       });
   });

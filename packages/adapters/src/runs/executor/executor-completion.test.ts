@@ -27,11 +27,11 @@ import {
 import { handoffEndedTurn } from "../lifecycle/run-fail.js";
 import { mayOpenModelStream } from "../lifecycle/run-lifecycle.js";
 import {
+  askPreview,
   completionMarksUnread,
   completionNotificationBody,
   completionNotificationPreview,
   runSendsFinishNotification,
-  secretAskPreview,
   subagentMarksUnread,
 } from "../lifecycle/run-notifications.js";
 import { finalBlocksAfterMidTurnProgress } from "../lifecycle/user-progress.js";
@@ -140,9 +140,9 @@ describe("completionNotificationPreview", () => {
   });
 });
 
-describe("secretAskPreview", () => {
+describe("askPreview", () => {
   it("is a short, redacted label", () => {
-    const body = secretAskPreview(`Sign in for fake-token-123 ${"word ".repeat(100)}`, [
+    const body = askPreview(`Sign in for fake-token-123 ${"word ".repeat(100)}`, [
       "fake-token-123",
     ]);
     expect(body).toHaveLength(180);
@@ -150,19 +150,24 @@ describe("secretAskPreview", () => {
   });
 
   it("redacts a Markdown-split protected value before the notification cut", () => {
-    const body = secretAskPreview(`${"x".repeat(167)} fake-**token**-123`, ["fake-token-123"]);
+    const body = askPreview(`${"x".repeat(167)} fake-**token**-123`, ["fake-token-123"]);
     expect(body).toBe(`${"x".repeat(167)} [redacted]`);
     expect(body).not.toContain("fake-");
   });
 
   it("keeps the body within 180 characters when redaction expands a value", () => {
-    const body = secretAskPreview(`${"x".repeat(170)} ab**c1**23`, ["abc123"]);
+    const body = askPreview(`${"x".repeat(170)} ab**c1**23`, ["abc123"]);
     expect(body).toHaveLength(180);
     expect(body).not.toContain("abc");
   });
 
   it("does not let Markdown split a protected value past redaction", () => {
-    expect(secretAskPreview("Code fake-**token**-123", ["fake-token-123"])).toBe("Code [redacted]");
+    expect(askPreview("Code fake-**token**-123", ["fake-token-123"])).toBe("Code [redacted]");
+  });
+
+  // 별표가 든 값은 벗기면 다른 글이 되어 찾을 수 없으므로, 벗기기 전에도 가린다.
+  it("redacts a protected value that stripping Markdown would change", () => {
+    expect(askPreview("Is Fake*Pass*26 right?", ["Fake*Pass*26"])).toBe("Is [redacted] right?");
   });
 });
 
