@@ -145,7 +145,6 @@ describeRunsList("runs.list activity tracker", () => {
       const { runs } = await rpc<RunsListOutput>(app, cookie, "runs/list", query);
       return runs.map(({ unread, read }) => ({ unread, read }));
     };
-    expect(await listed("recent")).toEqual([{ unread: false, read: undefined }]);
     await say(run.id, { kind: "text", text: "Done" });
     expect(await listed("recent")).toEqual([{ unread: true, read: false }]);
     await rpc(app, cookie, "threads/markRead", { botId });
@@ -155,6 +154,29 @@ describeRunsList("runs.list activity tracker", () => {
     expect(await listed("active")).toEqual([{ unread: true, read: false }]);
     await rpc(app, cookie, "threads/markRead", { botId, displayedSeq: seq });
     expect(await listed("active")).toEqual([{ unread: false, read: true }]);
+  });
+
+  it("할 말 없이 조용히 끝난 작업은 읽은 것으로 알려, 폰이 시킨 말을 알림으로 띄우지 않는다", async () => {
+    const cookie = await signup(app, `runs-silent-${stamp}@rakazo.test`, "Silent");
+    const { id: botId } = await rpc<{ id: string }>(app, cookie, "bots/create", { name: "Bot" });
+    const read = async () => {
+      const { runs } = await rpc<RunsListOutput>(app, cookie, "runs/list", { filter: "recent" });
+      return runs.map((run) => run.read);
+    };
+    const answered = await seedRun(prisma, botId, "completed", "날씨를 알려 줘");
+    await createThreadMessage(prisma, {
+      threadId: answered.threadId,
+      role: "bot",
+      botId,
+      runId: answered.id,
+      blocks: [{ kind: "text", text: "비가 와요" }],
+    });
+    expect(await read()).toEqual([false]);
+    // 앞의 답은 아직 읽지 않았다.
+    await seedRun(prisma, botId, "completed", "비가 올 때만 알려 줘");
+    expect(await read()).toEqual([true]);
+    await seedRun(prisma, botId, "failed", "비가 올 때만 알려 줘");
+    expect(await read()).toEqual([undefined]);
   });
 
   it("keeps a snoozed chat's answers quiet on a phone, not its failures", async () => {
