@@ -167,6 +167,56 @@ it("re-reads a completed run when its signal arrives during the first Activity r
   }
 });
 
+it("승인 목록을 읽는 동안 소식이 몰려도 끊지 않고, 끝난 뒤 한 번만 더 읽는다", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const first = deferred<string[]>();
+  const read = vi
+    .fn()
+    .mockImplementationOnce(() => first.promise)
+    .mockResolvedValue(["새 승인"]);
+  const queryKey = key("runs", "approvals");
+  const observer = new QueryObserver(client, { queryKey, queryFn: read });
+  const stop = observer.subscribe(() => {});
+  try {
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    const signal = read.mock.calls[0]?.[0]?.signal as AbortSignal;
+    const changed = Array.from({ length: 3 }, () => spaceChanged("runs", client));
+    first.resolve([]);
+    await Promise.all(changed);
+    await vi.waitFor(() => expect(client.getQueryData(queryKey)).toEqual(["새 승인"]));
+    expect(signal.aborted).toBe(false);
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    stop();
+    client.clear();
+  }
+});
+
+it("느린 메일 목록을 읽는 동안에도 승인 목록은 바로 다시 읽는다", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const slow = deferred<string[]>();
+  const mail = new QueryObserver(client, {
+    queryKey: key("mail", "threads"),
+    queryFn: () => slow.promise,
+  });
+  const read = vi.fn().mockResolvedValue([]);
+  const approvals = new QueryObserver(client, {
+    queryKey: key("runs", "approvals"),
+    queryFn: read,
+  });
+  const stops = [mail.subscribe(() => {}), approvals.subscribe(() => {})];
+  try {
+    await vi.waitFor(() => expect(approvals.getCurrentResult().fetchStatus).toBe("idle"));
+    const changed = spaceChanged("runs", client);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    slow.resolve([]);
+    await changed;
+  } finally {
+    for (const stop of stops) stop();
+    client.clear();
+  }
+});
+
 it("lets a Space policy read in flight finish, then reads the policy again", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const first = deferred<{ model: null }>();

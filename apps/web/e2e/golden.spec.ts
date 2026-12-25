@@ -422,6 +422,7 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
 test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) => {
   const browserErrors: string[] = [];
   const failedRequests: string[] = [];
+  let resized = false;
   page.on("pageerror", (error) => browserErrors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") browserErrors.push(message.text());
@@ -429,12 +430,17 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   page.on("requestfailed", (request) => {
     // Leaving a page closes its live streams and can cancel a voice status read the shell starts again.
     // Refetching can replace in-flight account and skill reads.
+    // 대화를 다시 읽을 때 봇의 예약과 스킬은 읽던 것을 버리고 새로 읽는다(use-thread-sync.ts).
+    // 폭을 바꾸면 화면이 다시 만들어져 그때 읽던 요청이 끊긴다. 나머지는 그 전에 끊기면 안 된다.
     const pathname = new URL(request.url()).pathname;
     if (
-      (pathname === "/rpc/notifications/subscribe" ||
+      (resized ||
+        pathname === "/rpc/notifications/subscribe" ||
         pathname === "/rpc/notifications/subscribeCalls" ||
         pathname === "/rpc/me" ||
         pathname === "/rpc/agentSkills/list" ||
+        pathname === "/rpc/skills/list" ||
+        pathname === "/rpc/routines/list" ||
         pathname === "/rpc/voice/status") &&
       request.failure()?.errorText === "net::ERR_ABORTED"
     )
@@ -495,6 +501,7 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "14-active-bot-work");
+  resized = true;
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByTestId("call-button")).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
