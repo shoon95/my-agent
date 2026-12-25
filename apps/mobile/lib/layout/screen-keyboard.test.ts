@@ -54,6 +54,13 @@ describe("안드로이드에서 자판만큼 아래를 비우는 화면", () => 
     check(),
   );
 
+  // 작은 폰에서는 자판 위에 남은 자리가 메모와 도구, 단추를 모두 담기에 모자란다.
+  it("사진에 표시하는 화면은 자리가 모자라면 보내기 단추까지 스크롤된다", () => {
+    expect(read("components/media/image-markup.tsx")).toMatch(
+      /<ScrollView\s+style=\{\[styles\.panel,.*sending\.run\(.*<\/ScrollView>\s+<\/KeyboardAvoidingView>/s,
+    );
+  });
+
   it("아이폰은 화면마다 정한 대로 두고 비우지 않는다", () => {
     expect(screens.filter((route) => screenMakesKeyboardRoom("ios", route))).toEqual([]);
   });

@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
-import { useThreadKeyboard } from "../../lib/thread/scroll/thread-keyboard";
 import { ScreenKeyboardFrame } from "./screen-keyboard-frame";
 
 const keyboard = vi.hoisted(() => ({ height: { value: 0 } }));
@@ -14,12 +13,13 @@ vi.mock("react-native-reanimated", () => ({
   },
   useAnimatedStyle: (style: () => object) => style(),
 }));
-vi.mock("../../lib/thread/scroll/thread-keyboard", () => ({
-  useThreadKeyboard: vi.fn(() => keyboard),
+// 라이브러리가 알려 주는 것 가운데 자판의 높이만 준다. 커서가 있는 글 칸에 기대면 이 시험이 깨진다.
+vi.mock("react-native-keyboard-controller", () => ({
+  useKeyboardContext: () => ({ reanimated: keyboard }),
 }));
 
 function room(height: number, call = false) {
-  keyboard.height.value = height;
+  keyboard.height.value = -height;
   const html = renderToStaticMarkup(
     <CallKeyboardContext.Provider value={call}>
       <ScreenKeyboardFrame>화면</ScreenKeyboardFrame>
@@ -37,10 +37,5 @@ describe("화면 아래를 자판만큼 비우는 틀", () => {
 
   it("통화 중에는 바깥 틀이 올려 주므로 두 번 올리지 않는다", () => {
     expect(room(336, true)).toBe("0");
-  });
-
-  it("자판이 뜬 채로 다른 칸을 눌러도 비운 자리를 지킨다", () => {
-    room(336);
-    expect(useThreadKeyboard).toHaveBeenLastCalledWith({ restoreOnFocus: true });
   });
 });

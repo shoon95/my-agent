@@ -162,9 +162,15 @@ export function ImageMarkup({
           </GestureDetector>
         ) : null}
       </View>
-      <View style={[styles.panel, { backgroundColor: tokens.card }]}>
+      {/* 자판까지 떠서 자리가 모자라면 메모와 도구, 단추를 함께 스크롤한다. */}
+      <ScrollView
+        style={[styles.panel, { backgroundColor: tokens.card }]}
+        contentContainerStyle={styles.panelContent}
+        alwaysBounceVertical={false}
+        keyboardShouldPersistTaps="always"
+      >
         {marks.length ? (
-          <ScrollView style={styles.notes} keyboardShouldPersistTaps="handled">
+          <ScrollView style={styles.notes} nestedScrollEnabled keyboardShouldPersistTaps="handled">
             {marks.map((_, index) => (
               <View key={index} style={styles.note}>
                 <View style={[styles.badge, badge]}>
@@ -224,7 +230,7 @@ export function ImageMarkup({
             onPress={() => sending.run(markup.sendNonce())}
           />
         </View>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -232,7 +238,8 @@ export function ImageMarkup({
 const styles = StyleSheet.create({
   screen: { flex: 1, alignSelf: "stretch" },
   area: { flex: 1, alignItems: "center", justifyContent: "center" },
-  panel: { gap: 10, padding: 12, borderRadius: 16, marginHorizontal: 12, marginBottom: 8 },
+  panel: { flexGrow: 0, borderRadius: 16, marginHorizontal: 12, marginBottom: 8 },
+  panelContent: { gap: 10, padding: 12 },
   notes: { maxHeight: 160 },
   note: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
   input: { flex: 1, fontSize: 16 },
