@@ -26,9 +26,10 @@ let stopWaiting: (() => void) | undefined;
 function registerOnceAllowed() {
   stopWaiting ??= subscribeAppState((state) => {
     if (state !== "active") return;
-    void notificationsAllowed(false)
-      .then((allowed) => (allowed ? registerPushToken() : undefined))
-      .catch(() => undefined);
+    void bestEffort(
+      "register push once notifications are allowed",
+      notificationsAllowed(false).then((allowed) => (allowed ? registerPushToken() : undefined)),
+    );
   });
 }
 
