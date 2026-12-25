@@ -98,7 +98,7 @@ import { useInboxHeader } from "../lib/inbox/use-inbox-header";
 import { useInboxView } from "../lib/inbox/use-inbox-view";
 import { useSnoozeClock } from "../lib/inbox/use-snooze-clock";
 import { useSpaceActivity } from "../lib/inbox/use-space-activity";
-import { readableGutters } from "../lib/layout/adaptive-layout";
+import { inboxColumn } from "../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../lib/layout/content-bottom-inset";
 import { useTopBarInset } from "../lib/layout/floating-header";
 import { useSplitView } from "../lib/layout/split-view";
@@ -118,8 +118,6 @@ import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 /** A row counts as on screen as soon as any of it shows. */
 const AVATAR_VIEWABILITY = { itemVisiblePercentThreshold: 1 };
-// A list narrower than this, beside an open chat, uses tighter rows.
-const COMPACT_LIST_WIDTH = 360;
 
 function openMobileSpace(spaceId: string | undefined, open: () => void) {
   return openInboxChat(spaceId, open, () => Alert.alert(t`Could not switch spaces`, t`Try again.`));
@@ -135,6 +133,8 @@ type InboxPaneProps = {
   visible?: boolean;
   onSelectSpace?: (spaceId: string) => void;
   onShareSelect?: (bot: MobileBot | SpaceBot) => void;
+  /** 목록이 창의 오른쪽 일부만 쓸 때 그 폭 */
+  rightPane?: number;
 };
 
 export function InboxPane(props: InboxPaneProps) {
@@ -173,6 +173,7 @@ function Home({
   visible: sidebarVisible = true,
   onSelectSpace,
   onShareSelect,
+  rightPane,
 }: InboxPaneProps & {
   embedded: boolean;
   inboxFilter: [string | null, (id: string | null) => void];
@@ -436,11 +437,9 @@ function Home({
   const contentBottomInset = useContentBottomInset();
   // An unfolded or tablet window keeps the inbox in a centred column.
   const { inboxWidth, windowWidth } = useSplitView();
-  const inboxInsets = { left: insets.left, right: embedded ? 0 : insets.right };
-  const inboxLayoutWidth = embedded ? inboxWidth : windowWidth;
-  const columnInsets = readableGutters(inboxLayoutWidth, inboxInsets);
-  const compactRows =
-    embedded && inboxLayoutWidth - columnInsets.left - columnInsets.right < COMPACT_LIST_WIDTH;
+  const inboxInsets = { left: rightPane ? 0 : insets.left, right: embedded ? 0 : insets.right };
+  const column = inboxColumn(windowWidth, inboxInsets, embedded ? inboxWidth : rightPane);
+  const { columnInsets } = column;
   // Liquid Glass uses the native bar: glass bar items and a native menu.
   // The list beside a chat and the share picker have no navigation bar of their own.
   const nativeHeader = iosAtLeast(26) && !embedded && !onShareSelect;
@@ -875,7 +874,7 @@ function Home({
       {showToolbar ? <InboxToolbar /> : null}
 
       <SelectedChatContext.Provider value={embedded ? selectedChatId : null}>
-        <CompactRowsContext.Provider value={compactRows}>
+        <CompactRowsContext.Provider value={column.compactRows}>
           <View style={styles.listArea}>
             {reordering ? (
               <BotReorderList
@@ -905,7 +904,7 @@ function Home({
                       empty={listEmpty}
                       footer={listFooter}
                       sideInsets={inboxInsets}
-                      width={inboxLayoutWidth}
+                      width={column.width}
                       avatarViewport={avatarViewport}
                       onRefresh={refreshInbox}
                       signals={jumpSignals}

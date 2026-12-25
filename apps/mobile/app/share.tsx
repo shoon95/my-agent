@@ -123,6 +123,8 @@ export default function ShareRoute() {
   const main = chief?.threadId ? chief : undefined;
   const bySpace = spaces.data?.spaces;
   const beside = Boolean(main) && width > height;
+  // 가로에서는 창을 반씩 쓴다. `flex`로 나누면 세로에서 돌렸을 때 세로 칸의 높이가 폭에 더해진다.
+  const half = width / 2;
   const direct = useShareSend({
     limits: me,
     onSent: ({ id, name, spaceId }) =>
@@ -236,11 +238,11 @@ export default function ShareRoute() {
             style={[
               main
                 ? beside
-                  ? { flex: 1, marginHorizontal: 16 }
+                  ? { width: half - 32, marginHorizontal: 16 }
                   : { flexShrink: 1, maxHeight: height * 0.7, marginHorizontal: 16 }
                 : { marginHorizontal: 20 },
               { paddingBottom: 12 },
-              sideInsets,
+              beside ? { paddingLeft: sideInsets.paddingLeft } : sideInsets,
             ]}
           >
             {main ? (
@@ -265,7 +267,7 @@ export default function ShareRoute() {
             )}
           </View>
         ) : null}
-        <HomeSession onShareSelect={open} />
+        <HomeSession onShareSelect={open} rightPane={beside ? half : undefined} />
       </View>
     </KeyboardAvoidingView>
   );
