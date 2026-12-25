@@ -1,4 +1,4 @@
-import { isPendingTakeoverComputer, isRunWaitingOnUser } from "@rakazo/core";
+import { isApprovalAskBlock, isPendingTakeoverComputer, isRunWaitingOnUser } from "@rakazo/core";
 import type { Prisma } from "../database/client.js";
 import { pendingAskIn, storedMessageBlocks } from "./message-blocks.js";
 import type { TextAnswerableAsk } from "./thread-ask.js";
@@ -41,15 +41,20 @@ export async function waitingCardMessages(
 ) {
   const waiting = runs.filter((run) => isRunWaitingOnUser(run.status));
   const statuses = new Map(waiting.map((run) => [run.id, run.status]));
-  const cards = new Map<string, { id: string; seq: number }>();
+  const cards = new Map<string, { id: string; seq: number; question?: string }>();
   for (const message of await waitingRunMessages(tx, waiting)) {
     const { runId } = message;
     if (!runId || cards.has(runId)) continue;
-    const pending =
-      statuses.get(runId) === "waiting_takeover"
-        ? storedMessageBlocks(message).some(isPendingTakeoverComputer)
-        : pendingAskIn(message);
-    if (pending) cards.set(runId, { id: message.id, seq: message.seq });
+    const { id, seq } = message;
+    if (statuses.get(runId) === "waiting_takeover") {
+      if (storedMessageBlocks(message).some(isPendingTakeoverComputer))
+        cards.set(runId, { id, seq });
+      continue;
+    }
+    const ask = pendingAskIn(message)?.ask;
+    // 승인 카드의 제목에는 받는 사람이 있을 수 있어 카드에서만 보여 준다.
+    if (ask)
+      cards.set(runId, { id, seq, question: isApprovalAskBlock(ask) ? undefined : ask.text });
   }
   return cards;
 }

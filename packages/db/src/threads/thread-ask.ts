@@ -19,12 +19,14 @@ import {
   BACKGROUND_HELPER_TRIGGER,
   ClientError,
   callIdFromClientNonce,
+  choicePrompt,
+  DISMISSED_SECRET_PROMPT,
   instructionUpdateDiff,
   isApprovalAskBlock,
-  isConversationalRun,
   isSecretAskBlock,
   messageReaction,
   resolveAskChoice,
+  resumePrompt,
   standingApprovalSite,
   toolAllowsStandingApproval,
 } from "@rakazo/core";
@@ -125,22 +127,6 @@ function resumeChoiceLabel(
   }
 }
 
-/**
- * A conversational run's request and earlier answers stay in thread history, so its resumed
- * attempt gets just the answer. A background run's prompt never reaches the thread, so it keeps
- * its instructions and every earlier answer; otherwise the resumed attempt forgets them.
- */
-function resumePrompt(
-  run: { trigger: string; task?: { prompt: string } | null },
-  question: string,
-  answer: string,
-): string {
-  if (isConversationalRun(run.trigger)) return answer;
-  return [run.task?.prompt.trim(), `${question.trim()}\nAnswer: ${answer}`]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
 /** The stored call an approval card asks about; allowing the card runs it as stored. */
 export interface ApprovalCall {
   id: string;
@@ -184,7 +170,6 @@ export const APPROVAL_EXPIRED_RESULT = {
 
 /** What request_secret returns to the bot once the user dismissed its card. */
 const DISMISSED_SECRET_RESULT = { ok: false, dismissed: true } as const;
-const DISMISSED_SECRET_PROMPT = "The user dismissed this request.";
 
 export interface RunSecretWriter {
   withPrepared?<T>(
@@ -561,16 +546,15 @@ async function commitAnswerRunInput(
       },
     });
   } else {
-    const resumeLabel = selectedChoice
-      ? resumeChoiceLabel(selectedChoice, run.checkpoint)
-      : undefined;
     await tx.task.update({
       where: { id: run.taskId },
       data: {
         prompt: resumePrompt(
           { ...run, trigger: resumedTrigger },
           pendingAsk.text,
-          selectedChoice ? `Selected choice ${selectedChoice.id}: ${resumeLabel}` : input.answer,
+          selectedChoice
+            ? choicePrompt(selectedChoice.id, resumeChoiceLabel(selectedChoice, run.checkpoint))
+            : input.answer,
         ),
       },
       select: { id: true },

@@ -1,4 +1,4 @@
-import { sharedTextNote } from "@rakazo/core";
+import { choicePrompt, resumePrompt, sharedTextNote } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { activityNotificationsEnabled, activityPreview } from "./runs.js";
 
@@ -41,6 +41,28 @@ describe("run activity copy", () => {
       });
     },
   );
+
+  it("shows what a waiting run asks instead of its prompt", () => {
+    const question = " Which **room**?\n\nIt seats ten. ";
+    const sourceBlocks = [
+      { kind: "bot_message_received", fromBotId: "peer", fromBotName: "Maya", text: "Hi" },
+    ];
+    for (const trigger of ["user", "routine", "created", "bot_message"])
+      expect(activityPreview({ trigger, prompt: "Plan it", sourceBlocks, question })).toEqual({
+        promptSnippet: "Which room? It seats ten.",
+        agentMessage: null,
+      });
+  });
+
+  it("leaves the answers a resumed run reads out of its prompt", () => {
+    const first = resumePrompt({ trigger: "routine", task: { prompt: "Plan it" } }, "Who?", "Us");
+    expect(activityPreview({ trigger: "routine", prompt: first }).promptSnippet).toBe("Plan it");
+    // 고른 답 대신 처음 부탁한 말을 보여 준다. 고른 답에는 카드가 가린 값이 들어 있을 수 있다.
+    const picked = { trigger: "user", prompt: choicePrompt("choice-1", "use hidden-value") };
+    const sourceBlocks = [{ kind: "text", text: "Plan **dinner**" }];
+    expect(activityPreview({ ...picked, sourceBlocks }).promptSnippet).toBe("Plan dinner");
+    expect(activityPreview(picked).promptSnippet).toBe("");
+  });
 
   it.each(["created", "call_end"])("shows no prompt for a %s run", (trigger) => {
     expect(
