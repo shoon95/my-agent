@@ -268,8 +268,9 @@ export function useReadingPlace(side: Side, talk: Talk, scrollTo: (y: number) =>
   useLayoutEffect(() => {
     const news = newsOf(side, seen.current, talk);
     seen.current = talk;
-    // 읽을 것이 늘지 않은 변화 때문에, 아직 보여 주지 못한 새 말을 잊지 않는다.
-    if (news !== undefined || !waiting.current) show({ news, top: tops.current.get(news) });
+    // 읽을 것이 늘지 않은 변화 때문에, 아직 보여 주지 못한 것을 잊지 않는다. 사라진 안내는 잊는다.
+    const kept = waiting.current && (reason || place.current.news !== "alert");
+    if (news !== undefined || !kept) show({ news, top: tops.current.get(news) });
   }, [talk.turns, reason]);
   function show(changed: Partial<Place>) {
     const { news, top, content, view } = Object.assign(place.current, changed);

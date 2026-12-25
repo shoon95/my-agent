@@ -235,6 +235,18 @@ it.each([
   expect(scrollTo.mock.calls.filter(([side]) => side === "theirs")).toEqual([]);
 });
 
+it("옮기기 전에 사라진 안내로는 옮기지 않는다", async () => {
+  rpc.mockRejectedValueOnce(failure("offline"));
+  await say("mine");
+  const { show, placed } = places[0]!;
+  show({ content: 1000, view: 200 });
+  placed("alert", 700);
+  // 다시 말하기 시작하면 안내가 사라진다.
+  await act(async () => void talk.speak("mine"));
+  vi.advanceTimersToNextFrame();
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
 it("stops listening after half an hour until someone goes on", async () => {
   await act(async () => vi.advanceTimersByTimeAsync(SITTING_MS - 1_000));
   await act(async () => void talk.speak("mine"));
