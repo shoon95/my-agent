@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { tokensForAppearance } from "@rakazo/ui-tokens";
+import { MAX_FONT_SCALE, tokensForAppearance } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,13 +8,14 @@ import ComposeSegmentedControl from "./native-segmented-control-compose";
 
 beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
 
-const state = vi.hoisted(() => ({ scheme: "light" as "light" | "dark" }));
+const state = vi.hoisted(() => ({ scheme: "light" as "light" | "dark", fontScale: 1 }));
 vi.mock("../../lib/native/native", () => ({
   useResolvedAppearance: () => state.scheme,
   useMobileTokens: () => tokensForAppearance(state.scheme),
 }));
 vi.mock("react-native", () => ({
   StyleSheet: { absoluteFill: { position: "absolute" } },
+  useWindowDimensions: () => ({ fontScale: state.fontScale }),
   ScrollView: () => {
     throw new Error("Segmented controls must not scroll");
   },
@@ -22,12 +23,18 @@ vi.mock("react-native", () => ({
     children,
     importantForAccessibility,
     pointerEvents,
+    style,
   }: {
     children: ReactNode;
     importantForAccessibility?: string;
     pointerEvents?: string;
+    style?: { height?: number };
   }) => (
-    <div data-a11y={importantForAccessibility} data-pointer-events={pointerEvents}>
+    <div
+      data-a11y={importantForAccessibility}
+      data-pointer-events={pointerEvents}
+      data-height={style?.height}
+    >
       {children}
     </div>
   ),
@@ -111,6 +118,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   root = undefined as unknown as ReturnType<typeof createRoot>;
   onChange.mockClear();
+  state.fontScale = 1;
 });
 function props(selector: string) {
   return Array.from(container.querySelectorAll(`[data-${selector}]`), (element) =>
@@ -150,6 +158,23 @@ it.each([
       disabledInactiveBorderColor: tokens.border,
     },
   });
+});
+it.each([
+  { fontScale: 0.85, rowHeight: 40, shownText: 14 * 0.85 },
+  { fontScale: 1, rowHeight: 40, shownText: 14 },
+  { fontScale: 1.2, rowHeight: 48, shownText: 14 * 1.2 },
+  { fontScale: 2, rowHeight: 40 * MAX_FONT_SCALE, shownText: 14 * MAX_FONT_SCALE },
+])("grows the row with its text at $fontScale and stops at the app's limit", async (large) => {
+  state.fontScale = large.fontScale;
+  await render("direct");
+  expect(props("height")[0]).toBeCloseTo(large.rowHeight);
+  expect(props("host")[0].style.height).toBeCloseTo(large.rowHeight);
+  expect(props("row")[0].modifiers.find((entry: object) => "height" in entry).height).toBeCloseTo(
+    large.rowHeight,
+  );
+  // Compose가 이 값에 폰의 배율을 곱해 그린다.
+  for (const text of props("text"))
+    expect(text.style.fontSize * large.fontScale).toBeCloseTo(large.shownText);
 });
 it("stays controlled when the parent ignores a press and follows later parent changes", async () => {
   await render("direct");

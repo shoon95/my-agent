@@ -5,7 +5,8 @@ import {
   Text,
 } from "@expo/ui/jetpack-compose";
 import { alpha, fillMaxWidth, height, weight } from "@expo/ui/jetpack-compose/modifiers";
-import { Pressable, StyleSheet, View } from "react-native";
+import { MAX_FONT_SCALE } from "@rakazo/ui-tokens";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
 
@@ -19,6 +20,10 @@ export default function ComposeSegmentedControl<T extends string>({
 }: NativeSegmentedControlProps<T>) {
   const tokens = useMobileTokens();
   const scheme = useResolvedAppearance();
+  const { fontScale } = useWindowDimensions();
+  // Compose의 글에는 앱의 글자 크기 상한이 걸리지 않는다. 같은 상한까지만 키우고 단추도 그만큼 높인다.
+  const textScale = Math.min(fontScale, MAX_FONT_SCALE);
+  const rowHeight = 40 * Math.max(textScale, 1);
   const selectedFill = scheme === "light" ? tokens.accent : tokens.chatUser;
   const colors = {
     activeContainerColor: selectedFill,
@@ -35,11 +40,11 @@ export default function ComposeSegmentedControl<T extends string>({
     disabledInactiveBorderColor: tokens.border,
   };
   return (
-    <View style={{ alignSelf: "stretch", height: 40 }}>
+    <View style={{ alignSelf: "stretch", height: rowHeight }}>
       <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
-        <Host colorScheme={scheme} seedColor={tokens.foreground} style={{ height: 40 }}>
+        <Host colorScheme={scheme} seedColor={tokens.foreground} style={{ height: rowHeight }}>
           <SingleChoiceSegmentedButtonRow
-            modifiers={[fillMaxWidth(), height(40), alpha(disabled ? 0.38 : 1)]}
+            modifiers={[fillMaxWidth(), height(rowHeight), alpha(disabled ? 0.38 : 1)]}
           >
             {options.map((option) => (
               <SegmentedButton
@@ -53,7 +58,12 @@ export default function ComposeSegmentedControl<T extends string>({
                 }}
               >
                 <SegmentedButton.Label>
-                  <Text maxLines={1} softWrap={false} overflow="clip" style={{ fontSize: 14 }}>
+                  <Text
+                    maxLines={1}
+                    softWrap={false}
+                    overflow="clip"
+                    style={{ fontSize: (14 * textScale) / fontScale }}
+                  >
                     {option.label}
                   </Text>
                 </SegmentedButton.Label>
