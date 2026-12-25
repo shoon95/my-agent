@@ -576,6 +576,17 @@ describe("this run's login that wasn't saved", () => {
     expect(text).not.toContain("fake-user");
     expect(text).toContain("other=kept");
   });
+
+  it("is hidden from the title of the run's next card", async () => {
+    const { cards } = await runTool(
+      requestLogin({
+        label: "fake-password-1 was refused",
+        credential: { ...DESTINATION, name: "other_login" },
+      }),
+      { secrets: [await runLogin("run-1")] },
+    );
+    expect(cards).toEqual([expect.objectContaining({ text: "[redacted] was refused" })]);
+  });
 });
 
 describe("forget_secret and generate_secret", () => {

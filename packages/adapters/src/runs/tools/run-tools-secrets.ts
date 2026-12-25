@@ -406,7 +406,9 @@ export const secretTools: ToolHandlers = {
     }
     // A code card names the site itself, so a label cannot pose as another one.
     const codeSite = codeOrigin && new URL(codeOrigin).host;
-    const askText = codeSite ? `Code for ${codeSite}` : String(args.label ?? "Code");
+    // 카드의 글은 대화와 알림에 그대로 나온다. 이 작업이 아는 비밀값은 적기 전에 가린다.
+    const label = redactSecrets(String(args.label ?? "Code"), ctx.secrets);
+    const askText = codeSite ? `Code for ${codeSite}` : label;
     if (!(await renewRunLease(deps, runId, ctx.workerId, ctx.fence))) {
       return pauseForSecret(ctx);
     }
@@ -427,7 +429,7 @@ export const secretTools: ToolHandlers = {
           kind: "ask",
           text: askText,
           // The site is the server's words in the title; the bot's own label is plain detail.
-          ...(codeOrigin && args.label ? { detail: String(args.label).slice(0, 200) } : {}),
+          ...(codeOrigin && args.label ? { detail: label.slice(0, 200) } : {}),
           input: "secret",
           ...(destination ? { credential: destination } : {}),
           ...(codeOrigin ? { oneTimeCode: { origin: codeOrigin } } : {}),

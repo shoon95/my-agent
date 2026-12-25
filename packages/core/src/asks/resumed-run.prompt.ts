@@ -20,9 +20,9 @@ export function resumePrompt(
   answer: string,
 ): string {
   if (isConversationalRun(run.trigger)) return answer;
-  return [run.task?.prompt.trim(), `${question.trim()}${ANSWER}${answer}`]
-    .filter(Boolean)
-    .join("\n\n");
+  // 물음을 한 문단으로 만들어야 어디부터 덧붙인 글인지 알 수 있다(`promptWithoutAnswers`).
+  const asked = question.trim().replace(/\n\s*\n/g, "\n");
+  return [run.task?.prompt.trim(), `${asked}${ANSWER}${answer}`].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -32,7 +32,7 @@ export function resumePrompt(
 export function promptWithoutAnswers(trigger: string, prompt: string): string {
   if (isConversationalRun(trigger))
     return prompt === DISMISSED_SECRET_PROMPT || prompt.startsWith(CHOICE) ? "" : prompt;
-  const answered = prompt.indexOf(ANSWER);
-  const asked = answered < 0 ? -1 : prompt.lastIndexOf("\n\n", answered);
-  return asked < 0 ? prompt : prompt.slice(0, asked);
+  const paragraphs = prompt.split("\n\n");
+  const asked = paragraphs.findIndex((text, index) => index > 0 && text.includes(ANSWER));
+  return asked < 0 ? prompt : paragraphs.slice(0, asked).join("\n\n");
 }

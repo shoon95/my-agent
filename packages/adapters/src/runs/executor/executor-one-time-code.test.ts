@@ -386,6 +386,14 @@ describe("request_secret for a one-time code", () => {
     expect(run.asked).toHaveLength(2);
   });
 
+  it("hides a code the run holds from the words of its next card", async () => {
+    const run = world();
+    await run.attempt([requestCode()]);
+    await run.userAnswers();
+    await run.attempt([requestCode(), requestCode({ label: `${CODE} was refused` })]);
+    expect(run.asked[1]!.blocks[0]).toMatchObject({ detail: "[redacted] was refused" });
+  });
+
   it("never hands a waiting code to a request for another site", async () => {
     const run = world();
     await run.attempt([requestCode()]);

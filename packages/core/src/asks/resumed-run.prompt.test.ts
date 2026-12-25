@@ -23,9 +23,18 @@ describe("the prompt of a resumed run", () => {
       expect(promptWithoutAnswers(trigger, prompt)).toBe("Plan dinner.\n\nKeep it cheap.");
   });
 
-  it("keeps instructions that hold an answer of their own", () => {
+  it("never shows people a question or its answer, whatever the instructions hold", () => {
+    const answer = choicePrompt("choice-1", "use hidden-value");
+    const shown = (prompt: string, question: string) =>
+      promptWithoutAnswers("routine", resumed("routine", prompt, question, answer));
     const quiz = "Ask me this.\nAnswer: Paris";
     expect(promptWithoutAnswers("routine", quiz)).toBe(quiz);
+    expect(shown(quiz, "Right?")).toBe(quiz);
+    expect(shown("Plan dinner.", "Which room?\n\nIt seats ten.\n \nPick one.")).toBe(
+      "Plan dinner.",
+    );
+    // 물음처럼 생긴 문단부터는 지시여도 보이지 않는다.
+    expect(shown(`Plan dinner.\n\n${quiz}`, "Who?")).toBe("Plan dinner.");
   });
 
   it("gives people what they typed in a chat, not a choice that may hold a hidden value", () => {
