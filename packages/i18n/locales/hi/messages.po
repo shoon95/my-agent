@@ -12866,6 +12866,10 @@ msgstr "30 दिन से ज़्यादा समय से बंद"
 msgid "Offline"
 msgstr "ऑफ़लाइन"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "ठीक है"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "ठीक है, {name} पर स्विच कर रहे हैं।"

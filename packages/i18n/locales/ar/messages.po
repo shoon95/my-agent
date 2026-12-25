@@ -12866,6 +12866,10 @@ msgstr "متوقف منذ أكثر من 30 يومًا"
 msgid "Offline"
 msgstr "غير متصل بالإنترنت"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "حسنًا"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "حسنًا، جارٍ التحويل إلى {name}."

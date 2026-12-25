@@ -12866,6 +12866,10 @@ msgstr "Wyłączona od ponad 30 dni"
 msgid "Offline"
 msgstr "Offline"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "OK"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "OK, przełączam na {name}."

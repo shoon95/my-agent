@@ -12860,6 +12860,10 @@ msgstr "ปิดมานานกว่า 30 วัน"
 msgid "Offline"
 msgstr "ออฟไลน์"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "ตกลง"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "ตกลง สลับไปที่ {name}"

@@ -12866,6 +12866,10 @@ msgstr "Выключена больше 30 дней"
 msgid "Offline"
 msgstr "Не в сети"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "ОК"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "Хорошо, переключаю на {name}."

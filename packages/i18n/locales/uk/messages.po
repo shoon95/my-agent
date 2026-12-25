@@ -12861,6 +12861,10 @@ msgstr "Вимкнено понад 30 днів"
 msgid "Offline"
 msgstr "Офлайн"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "ОК"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "Гаразд, перемикаюся на {name}."

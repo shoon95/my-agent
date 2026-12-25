@@ -12866,6 +12866,10 @@ msgstr "Đã tắt hơn 30 ngày"
 msgid "Offline"
 msgstr "Ngoại tuyến"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "OK"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "OK, đang chuyển sang {name}."

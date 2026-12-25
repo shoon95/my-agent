@@ -90,6 +90,7 @@ import { startIncomingCalls } from "../lib/calls/incoming-calls";
 import { loadComposerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-preference";
 import { loadComposerModelPickerPreference } from "../lib/composer/composer-model-picker-preference";
 import { useDeviceRuntime } from "../lib/devices/device-runtime";
+import { localizeAlertButton } from "../lib/i18n/alert-button";
 import { bootstrapI18n, i18n, refreshDeviceDateFormat } from "../lib/i18n/i18n";
 import { startHomeWidget } from "../lib/inbox/home-widget";
 import { clearLastBot } from "../lib/inbox/last-bot";
@@ -151,6 +152,7 @@ import { InboxPane } from "./index";
 
 // Before anything renders: text grows with the iOS text size only up to a fixed maximum.
 capTextScaling();
+localizeAlertButton();
 configureForegroundNotifications();
 registerSessionDiskCache(clearSavedChats);
 registerSessionDiskCache(() => publishHomeBots(null));

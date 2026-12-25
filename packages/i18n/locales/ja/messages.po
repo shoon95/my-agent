@@ -12866,6 +12866,10 @@ msgstr "30日以上オフになっています"
 msgid "Offline"
 msgstr "オフライン"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "OK"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "了解しました。{name}に切り替えます。"
