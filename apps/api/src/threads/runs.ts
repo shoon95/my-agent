@@ -197,7 +197,9 @@ export async function listSpaceRuns(
   const now = new Date();
   const isRead = (row: (typeof rows)[number]) => {
     const seq = cards.get(row.id)?.seq ?? lastSeq.get(row.id);
-    return seq == null ? undefined : (row.thread.reads[0]?.lastReadSeq ?? -1) >= seq;
+    // 할 말이 없어 조용히 끝난 작업은 글을 남기지 않는다. 읽을 것이 없으니 폰도 알리지 않는다.
+    if (seq == null) return row.status === "completed" ? true : undefined;
+    return (row.thread.reads[0]?.lastReadSeq ?? -1) >= seq;
   };
   // 미룬 대화의 새 답은 서버 푸시처럼 알리지 않는다. 묻거나 실패한 것은 알린다.
   const isSnoozed = (row: (typeof rows)[number]) =>
