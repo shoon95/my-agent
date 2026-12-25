@@ -3212,7 +3212,7 @@ msgstr "라이브 데스크톱 시작 중…"
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
 msgid "bot"
-msgstr "Bot"
+msgstr "봇"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/mobile/app/(settings)/team-conversation.tsx
@@ -3247,7 +3247,7 @@ msgstr "봇"
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "Bot"
-msgstr "Bot"
+msgstr "봇"
 
 #: apps/mobile/app/bot-profile.tsx
 msgid "Bot actions"
@@ -3277,7 +3277,7 @@ msgstr "이 서버에서는 봇 이메일 주소가 활성화되어 있지 않�
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Bot is watching, not acting"
-msgstr "Bot은 화면만 보고 직접 조작하지 않습니다"
+msgstr "봇은 화면만 보고 직접 조작하지 않습니다"
 
 #: apps/mobile/components/bots/bot-context-cards.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
@@ -3291,7 +3291,7 @@ msgstr "봇 모델"
 
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Bot screen"
-msgstr "Bot 화면"
+msgstr "봇 화면"
 
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Bot screen preview"
@@ -3311,7 +3311,7 @@ msgstr "봇 스타일"
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 #: apps/web/src/pages/shell/use-palette-actions.ts
 msgid "Bot templates"
-msgstr "Bot 템플릿"
+msgstr "봇 템플릿"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Bot to ask"
@@ -4456,7 +4456,7 @@ msgstr "닫기"
 
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Close bot templates"
-msgstr "Bot 템플릿 닫기"
+msgstr "봇 템플릿 닫기"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Close chart"
@@ -5613,7 +5613,7 @@ msgstr "페어링 링크를 만들지 못했습니다"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
 msgid "Could not create bot"
-msgstr "Bot을 만들지 못했습니다."
+msgstr "봇을 만들지 못했습니다."
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import.tsx
@@ -5666,7 +5666,7 @@ msgstr "작업을 만들지 못했습니다"
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not create the bot"
-msgstr "Bot을 만들지 못했습니다"
+msgstr "봇을 만들지 못했습니다"
 
 #: apps/web/src/pages/shell/use-routine-editor.ts
 msgid "Could not create the webhook key"
@@ -5678,7 +5678,7 @@ msgstr "계정을 만들지 못했습니다"
 
 #: apps/web/src/pages/onboarding/Onboarding.tsx
 msgid "Could not create your bot"
-msgstr "Bot을 만들지 못했습니다."
+msgstr "봇을 만들지 못했습니다."
 
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/lib/auth/api-auth.ts
@@ -5689,7 +5689,7 @@ msgstr "계정을 삭제하지 못했습니다"
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Could not delete bot"
-msgstr "Bot을 삭제하지 못했습니다."
+msgstr "봇을 삭제하지 못했습니다."
 
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "Could not delete entry"
@@ -6265,7 +6265,7 @@ msgstr "보안 설정을 열지 못했습니다. 다시 시도해 주세요."
 
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not open the bot"
-msgstr "Bot을 열지 못했습니다"
+msgstr "봇을 열지 못했습니다"
 
 #: apps/mobile/lib/routines/routine.ts
 msgid "Could not open the product page"
@@ -7377,7 +7377,7 @@ msgstr "계정 만들기"
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Create bot"
-msgstr "Bot 만들기"
+msgstr "봇 만들기"
 
 #: apps/web/src/pages/space/GroupPanel.tsx
 msgid "Create group"
@@ -8544,7 +8544,7 @@ msgstr "조직 접근 권한 편집"
 
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Edit Profile"
-msgstr "Bot 정보 수정"
+msgstr "봇 정보 수정"
 
 #: apps/mobile/lib/collections/crm-sheets.tsx
 msgid "Edit record"
@@ -9543,7 +9543,7 @@ msgstr "홈으로"
 
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Go to bot"
-msgstr "Bot으로 이동"
+msgstr "봇으로 이동"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Goal"
@@ -10344,7 +10344,7 @@ msgstr "청구서, 연체"
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
-msgstr "이 Bot만 사용"
+msgstr "이 봇만 사용"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Isolated preview: no access to your account"
@@ -10375,11 +10375,11 @@ msgstr "항목"
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/web/src/pages/shell/shell-dialogs.tsx
 msgid "Its bots and groups are kept and leave the section."
-msgstr "이 섹션의 Bot과 그룹은 유지되며 섹션에서 빠집니다."
+msgstr "이 섹션의 봇과 그룹은 유지되며 섹션에서 빠집니다."
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
-msgstr "대화, 파일, 자동 실행이 영구 삭제됩니다. 이 Bot이 만든 다른 Bot은 목록에 남습니다."
+msgstr "대화, 파일, 자동 실행이 영구 삭제됩니다. 이 봇이 만든 다른 봇은 목록에 남습니다."
 
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 msgid "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
@@ -10792,7 +10792,7 @@ msgstr "목록 보기"
 #: apps/mobile/app/(settings)/bot-templates/share.tsx
 #: apps/web/src/components/bot-templates/share-bot-template-dialog.tsx
 msgid "Listed in Bot templates."
-msgstr "Bot 템플릿에 등록되어 있습니다."
+msgstr "봇 템플릿에 등록되어 있습니다."
 
 #: apps/web/src/components/call/CallCard.tsx
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -10989,7 +10989,7 @@ msgstr "불러오는 중…"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Local access lets bots run commands without asking. Avoid it on shared or public servers."
-msgstr "로컬 접근을 허용하면 Bot이 묻지 않고 명령을 실행할 수 있습니다. 공유 서버나 공개 서버에서는 허용하지 마세요."
+msgstr "로컬 접근을 허용하면 봇이 묻지 않고 명령을 실행할 수 있습니다. 공유 서버나 공개 서버에서는 허용하지 마세요."
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Local computer access requires the latest desktop app."
@@ -11896,7 +11896,7 @@ msgstr "카드 소유자 이름"
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Name this bot"
-msgstr "Bot 이름"
+msgstr "봇 이름"
 
 #: apps/web/src/pages/space/GroupPanel.tsx
 msgid "Name this group"
@@ -12020,7 +12020,7 @@ msgstr "새 Bearer 토큰"
 #: apps/web/src/pages/shell/bots/new-bot-prompt.tsx
 #: apps/web/src/pages/shell/use-palette-actions.ts
 msgid "New bot"
-msgstr "새 Bot 만들기"
+msgstr "새 봇 만들기"
 
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "New calendar entry"
@@ -12195,7 +12195,7 @@ msgstr "다음 달"
 
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Next or previous bot"
-msgstr "다음 또는 이전 Bot"
+msgstr "다음 또는 이전 봇"
 
 #: apps/web/src/pages/shell/chat/products-block.tsx
 msgid "Next products"
@@ -14149,7 +14149,7 @@ msgstr "개인정보 처리방침"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 msgid "Private"
-msgstr "Bot 전용"
+msgstr "봇 전용"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
@@ -16071,7 +16071,7 @@ msgstr "아티팩트 검색…"
 #: apps/mobile/components/composer/bot-chip-picker.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Search bots"
-msgstr "Bot 검색"
+msgstr "봇 검색"
 
 #: apps/web/src/pages/shell/command-palette.tsx
 msgid "Search bots, actions, and settings"
@@ -18083,7 +18083,7 @@ msgstr "이 서버에서 제공하지 않는 음성이어서 대신 {served}을(
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
-msgstr "Bot은 파일을 사용할 수 있지만 이미지는 볼 수 없습니다."
+msgstr "봇은 파일을 사용할 수 있지만 이미지는 볼 수 없습니다."
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
@@ -18429,7 +18429,7 @@ msgstr "메일·일정 같은 개인 자료를 이 봇이 맡아요."
 
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
-msgstr "이 Bot은 별도 Linux 화면이 아니라 현재 컴퓨터에서 실행됩니다. 터미널과 파일 작업은 홈 폴더를 사용합니다."
+msgstr "이 봇은 별도 Linux 화면이 아니라 현재 컴퓨터에서 실행됩니다. 터미널과 파일 작업은 홈 폴더를 사용합니다."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "This bot's reply stopped at its key's daily limit. Your own key has its own limits."
@@ -18769,7 +18769,7 @@ msgstr "이 서버는 아직 가격을 확인할 수 없어요."
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "This server cannot be assigned without a bot."
-msgstr "연결할 Bot이 없어 이 서버를 배정할 수 없습니다."
+msgstr "연결할 봇이 없어 이 서버를 배정할 수 없습니다."
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
@@ -20196,7 +20196,7 @@ msgstr "Rakazo에 오신 것을 환영합니다"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What about its memories?"
-msgstr "이 Bot의 기억은 어떻게 할까요?"
+msgstr "이 봇의 기억은 어떻게 할까요?"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What can this space use?"
@@ -20249,7 +20249,7 @@ msgstr "이 봇이 하는 일"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 msgid "What this bot is for"
-msgstr "이 Bot을 언제, 어떤 일에 사용할지 적어주세요"
+msgstr "이 봇을 언제, 어떤 일에 사용할지 적어주세요"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "What to recall"
@@ -20341,7 +20341,7 @@ msgstr "실행 위치"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Where should bots run?"
-msgstr "Bot을 어디에서 실행할까요?"
+msgstr "봇을 어디에서 실행할까요?"
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Where your bots pay from."
