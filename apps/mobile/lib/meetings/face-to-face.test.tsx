@@ -175,19 +175,37 @@ it("scrolls to an earlier turn that is translated without being laid out again",
   const again = deferred<object>();
   rpc.mockReturnValueOnce(again.promise);
   await act(async () => talk.retry(talk.turns[0]!));
+  vi.advanceTimersToNextFrame();
   scrollTo.mockClear();
   await act(async () => again.resolve({ translation: "はい" }));
+  vi.advanceTimersToNextFrame();
   expect(scrollTo.mock.calls).toEqual([
     ["mine", 50],
     ["theirs", 50],
   ]);
   // Never past the end, and nowhere once the reader has scrolled away.
   for (const { show } of places) show({ content: 230 });
+  vi.advanceTimersToNextFrame();
   expect(scrollTo.mock.lastCall).toEqual(["theirs", 30]);
   scrollTo.mockClear();
-  for (const { show } of places) show({ news: undefined, top: undefined });
   for (const { show } of places) show({ content: 1000 });
+  for (const { show } of places) show({ news: undefined, top: undefined });
+  for (const { show } of places) show({ content: 900 });
+  vi.advanceTimersToNextFrame();
   expect(scrollTo).not.toHaveBeenCalled();
+});
+
+it("늘어난 글이 화면에 붙은 다음 프레임에 한 번만 내려간다", async () => {
+  rpc.mockRejectedValueOnce(failure("offline"));
+  await say("mine");
+  const { show, placed } = places[0]!;
+  show({ view: 200 });
+  placed("alert", 300);
+  show({ content: 400 });
+  // 아직 새 글이 붙지 않아, 안드로이드에서 지금 옮기면 옛 끝에서 멈춘다.
+  expect(scrollTo).not.toHaveBeenCalled();
+  vi.advanceTimersToNextFrame();
+  expect(scrollTo.mock.calls).toEqual([["mine", 200]]);
 });
 
 it("stops listening after half an hour until someone goes on", async () => {
