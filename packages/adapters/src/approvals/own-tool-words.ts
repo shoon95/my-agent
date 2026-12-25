@@ -3,7 +3,7 @@ import { isBuiltinToolName, TimeZoneSchema } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
 import { CARD_PHRASES, joinWords, say, zonedDateTime } from "@rakazo/core";
 import { urlSite } from "@rakazo/core/egress";
-import { hostScreenAction } from "../computers/screens/host-screen.js";
+import { hostScreenAction } from "../computers/screens/host-screen-action.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
 import { cronWords, moment, SECOND } from "./schedule-words.js";
