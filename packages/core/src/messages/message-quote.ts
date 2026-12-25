@@ -11,6 +11,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { isQuestionAskBlock } from "../asks/ask-kind.js";
+import { askMarks } from "../runs/approval/card-words.js";
 import { blocksToAgentHistoryText } from "./attachments.js";
 import {
   compactReplyExcerpt,
@@ -254,7 +255,7 @@ export function messageReplyPreview(
   );
   const text = excerpt?.text || (attachment?.kind === "file" ? attachment.name : "");
   const ask = excerpt?.block.kind === "ask" ? excerpt.block : undefined;
-  const words = ask?.words?.text;
+  const words = ask && askMarks(ask);
   const page = isPageCardMessage(blocks);
   return {
     role,

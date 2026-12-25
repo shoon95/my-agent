@@ -19492,6 +19492,7 @@ msgstr "要更新群組「{0}」嗎？"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Update instructions?"
 msgstr "更新指令？"
 

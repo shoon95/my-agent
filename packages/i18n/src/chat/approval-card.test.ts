@@ -148,7 +148,7 @@ describe("approval card phrases", () => {
 
   it("previews a card on one line in the app's language, and any other message as it is", () => {
     korean();
-    const { text, marks } = say("allow", "Send email → weekly\\_report\n*2*");
+    const { text, marks } = say("allow", "Send email → weekly\\_report\n2");
     const chat = { preview: "Allow Send email → weekly_report 2?" };
     const card = { ...chat, previewCard: { text, words: marks } };
     expect(chatPreview(card)).toBe("“Send email → weekly_report 2” 실행을 허용할까요?");
@@ -176,6 +176,12 @@ describe("approval card phrases", () => {
       replyQuote: worded,
       replyPreview: { text: worded },
     });
+    // 이름은 카드가 보이는 그대로다. 마크다운처럼 생긴 글자도 지우지 않는다.
+    const named = say("createSpace", "기획 [서울](2팀)  `a` <b> **c**");
+    const card = { text: named.text, words: named.marks };
+    const name = "“기획 [서울](2팀) `a` <b> **c**” 스페이스를 만들까요?";
+    expect(wordReply({ replyPreview: { ...replyPreview, card } }).replyPreview?.text).toBe(name);
+    expect(chatPreview({ preview: "", previewCard: card })).toBe(name);
     // 사람이 고른 글과, 카드가 아니거나 지워진 말에 단 답장은 그대로다.
     expect(wordReply({ replyQuote: "report", replyPreview }).replyQuote).toBe("report");
     for (const preview of [null, undefined, { role: "bot" as const, text }]) {
@@ -194,6 +200,21 @@ describe("approval card phrases", () => {
     expect(wordAsk(app).text).toBe("“Send email → Kim” 실행을 허용할까요?");
     const { words: _, ...old } = space;
     expect(wordAsk(old)).toBe(old);
+  });
+
+  it("words an instruction change, whose stored card has no places for it", () => {
+    korean();
+    const instructionUpdate = { botId: "bot-1", before: "", after: "Draft only", reason: "Asked" };
+    const card: Ask = {
+      kind: "ask",
+      text: "Update instructions?",
+      detail: "+ Allow Delete email?",
+    };
+    expect(wordAsk({ ...card, instructionUpdate })).toMatchObject({
+      text: "지침을 업데이트할까요?",
+      detail: card.detail,
+    });
+    expect(wordAsk(card)).toBe(card);
   });
 
   it("names an answered card's action, or repeats what a sentence of its own asked", () => {

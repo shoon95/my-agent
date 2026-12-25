@@ -409,6 +409,17 @@ it("sends the question of a card with the places apps show in their own language
     expect(messageReplyPreview(blocks, "bot")).not.toHaveProperty("card");
 });
 
+it("sends the places of a stored instruction change, whose card has none", () => {
+  const text = "Update instructions?";
+  const instructionUpdate = { botId: "bot-1", before: "", after: "Draft only", reason: "Asked" };
+  const words = [{ at: [0, text.length], say: "updateInstructions" }];
+  expect(messageReplyPreview([{ kind: "ask", text, instructionUpdate }], "bot")).toEqual({
+    role: "bot",
+    text,
+    card: { text, words },
+  });
+});
+
 describe("a retired import checklist", () => {
   it("gives no reply excerpt", () => {
     const item = { kind: "routine" as const, routineId: "routine-1", name: "morning" };

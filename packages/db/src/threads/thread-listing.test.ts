@@ -45,6 +45,15 @@ describe("previewFromBlocks", () => {
     for (const words of [undefined, null, {}, { detail: marks }, { text: [] }, { text: broken }])
       expect(card(words)).toEqual({ preview });
   });
+
+  it("gives the words of a stored instruction change, whose card has none", () => {
+    const { text, marks } = say("updateInstructions");
+    const instructionUpdate = { botId: "bot-1", before: "", after: "Draft only", reason: "Asked" };
+    expect(previewFromBlocks([{ kind: "ask", text, instructionUpdate }])).toEqual({
+      preview: "Update instructions?",
+      previewCard: { text, words: marks },
+    });
+  });
 });
 
 describe("primaryActiveRun", () => {

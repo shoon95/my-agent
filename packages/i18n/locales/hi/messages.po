@@ -19491,6 +19491,7 @@ msgstr "समूह “{0}” अपडेट करें?"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Update instructions?"
 msgstr "निर्देश अपडेट करें?"
 

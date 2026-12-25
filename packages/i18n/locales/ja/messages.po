@@ -19491,6 +19491,7 @@ msgstr "グループ「{0}」を更新しますか？"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Update instructions?"
 msgstr "指示を更新しますか？"
 

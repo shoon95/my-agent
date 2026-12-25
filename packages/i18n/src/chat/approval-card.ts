@@ -4,11 +4,11 @@ import type { Bot, MessageBlock, ReplyPreview } from "@rakazo/contracts";
 import { ThinkingLevelSchema } from "@rakazo/contracts";
 import type { CardPhrase, CardRow } from "@rakazo/core";
 import {
+  askMarks,
   cardRows,
   formatCron,
   localTimezone,
   plainCardTitle,
-  plainTextFromMarkdown,
   sameTimeZone,
   settledApprovalTitle,
   wordCard,
@@ -356,6 +356,7 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   allowOwn: (v) => t`Allow ${ownAction(v[0])}?`,
   answerConnection: (v) => t`${answerWord(v[0])} connection with “${v[1]}”?`,
   childInstructions: (v) => t`Replace the instructions of ${v[0]}?`,
+  updateInstructions: () => t`Update instructions?`,
   secretRequest: (v) => t`Send a request to ${v[0]} with your secret “${v[1]}”?`,
   paidService: (v) => t`Use the paid service “${v[0]}” for up to ${v[1]}?`,
   category: () => t`Category`,
@@ -392,19 +393,21 @@ const words = (dates: string) => (phrase: CardPhrase, values: string[]) => {
  * `dates` is the locale whose dates and clock the device uses.
  */
 export function wordAsk(ask: Ask, dates = i18n.locale): Ask {
-  if (!ask.words) return ask;
+  const asked = askMarks(ask);
+  if (!asked && !ask.words) return ask;
   return {
     ...ask,
-    text: wordCard(ask.text, ask.words.text, words(dates)),
-    detail: ask.detail && wordCard(ask.detail, ask.words.detail, words(dates)),
+    text: wordCard(ask.text, asked, words(dates)),
+    detail: ask.detail && wordCard(ask.detail, ask.words?.detail, words(dates)),
   };
 }
 
 export type ChatPreview = Pick<Bot, "preview" | "previewCard">;
 
-/** 카드의 물음을 앱 언어로, 마크다운 없이 한 줄로. */
+/** 카드의 물음을 앱 언어로 한 줄에. 이름은 카드 제목처럼 적힌 그대로다. */
 function askedLine(card: NonNullable<ReplyPreview["card"]>, dates: string): string {
-  return plainTextFromMarkdown(wordCard(card.text, card.words, words(dates)));
+  const asked = plainCardTitle(wordCard(card.text, card.words, words(dates)));
+  return asked.replace(/\s+/g, " ").trim();
 }
 
 /** A chat's last message for a list: the question of a card in the app's language, on one line. */
