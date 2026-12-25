@@ -67,7 +67,8 @@ async function follow(signal: AbortSignal) {
           if (kind === "runs") {
             invalidateWatchChat();
             void refreshRpcQueries("mail/threads");
-            void refreshRpcQueries("runs/approvals");
+            // 목록 맨 위에 늘 떠 있다. 끊으면 봇들이 일하는 동안 처음부터 다시 읽기만 한다.
+            void refreshRpcQueriesAfterInFlight("runs/approvals");
           }
           if (kind === "memory") {
             void refreshRpcQueries("memory/list");

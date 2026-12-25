@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { deferred } from "@rakazo/core/test-async";
+import { QueryObserver } from "@tanstack/react-query";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -132,6 +134,27 @@ describe("useRosterSignals", () => {
     await act(async () => streams[0]!.signal());
     expect(watch.invalidateWatchChat).toHaveBeenLastCalledWith("roster");
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    queryClient.clear();
+  });
+
+  it("승인 목록을 읽는 동안 소식이 몰려도 끊지 않고, 끝난 뒤 한 번만 더 읽는다", async () => {
+    const first = deferred<string[]>();
+    const read = vi
+      .fn()
+      .mockImplementationOnce(() => first.promise)
+      .mockResolvedValue(["새 승인"]);
+    const queryKey = ["scope", "runs/approvals", {}];
+    const stop = new QueryObserver(queryClient, { queryKey, queryFn: read }).subscribe(() => {});
+    const signal = read.mock.calls[0]?.[0]?.signal as AbortSignal;
+    act(() => root.render(<Stream />));
+    await act(async () => {
+      for (let count = 0; count < 3; count += 1) streams[0]!.change("runs");
+    });
+    await act(async () => first.resolve([]));
+    expect(queryClient.getQueryData(queryKey)).toEqual(["새 승인"]);
+    expect(signal.aborted).toBe(false);
+    expect(read).toHaveBeenCalledTimes(2);
+    stop();
     queryClient.clear();
   });
 

@@ -1,7 +1,7 @@
 import type { OnboardingChecklist, SpaceChangeKind } from "@rakazo/contracts";
 import { affectsAvatarGeneration, CAPABILITY_READ_PATHS } from "@rakazo/contracts";
 import { refreshQueriesAfterInFlight, refreshQueriesAfterSignal } from "@rakazo/core";
-import type { QueryFilters } from "@tanstack/react-query";
+import type { QueryClient, QueryFilters } from "@tanstack/react-query";
 import { queryClient } from "./query";
 import type { RpcClient } from "./rpc";
 
@@ -53,7 +53,6 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
   ],
   runs: [
     ["runs", "list"],
-    ["runs", "approvals"],
     ["routines", "history"],
     ["usage", "breakdown"],
     ["mail", "threads"],
@@ -148,6 +147,15 @@ export async function refreshOnboardingChecklist(client = queryClient): Promise<
   await refreshQueriesAfterInFlight(client, filters);
 }
 
+/** 왼쪽 메뉴에 늘 떠 있는 승인 줄. 읽는 중에 끊으면 봇들이 일하는 동안 처음부터 다시 읽기만 한다. */
+function refreshPendingApprovals(client: QueryClient): Promise<void> {
+  const filters: QueryFilters = {
+    predicate: ({ queryKey: [path] }) =>
+      Array.isArray(path) && path.slice(-2).join(".") === "runs.approvals",
+  };
+  return refreshQueriesAfterInFlight(client, filters);
+}
+
 const hasScopeInput = (options: unknown) => {
   const input =
     options && typeof options === "object" && "input" in options ? options.input : undefined;
@@ -202,9 +210,11 @@ export async function spaceChanged(kind: ReadChangeKind, client = queryClient): 
   const checklistRefresh = ONBOARDING_CHECKLIST_CHANGE_KINDS.has(kind)
     ? refreshOnboardingChecklist(client)
     : undefined;
+  const approvalsRefresh = kind === "runs" ? refreshPendingApprovals(client) : undefined;
   // Every open chat reads the Space's limits, so a capabilities change lets a read in flight finish.
   if (kind === "capabilities") await refreshQueriesAfterInFlight(client, filters);
   else await refreshQueriesAfterSignal(client, filters);
   await checklistRefresh;
+  await approvalsRefresh;
   if (kind === "preferences") preferencesChanges.dispatchEvent(new Event("change"));
 }
