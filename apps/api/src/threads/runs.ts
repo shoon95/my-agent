@@ -1,4 +1,4 @@
-import { isStrategicInitiativeRun } from "@rakazo/adapters";
+import { dueRoutineWords, isStrategicInitiativeRun } from "@rakazo/adapters";
 import type { Actor, RpcInput, RunActivityRow, RunStatus, RunTrigger } from "@rakazo/contracts";
 import { MessageBlock } from "@rakazo/contracts";
 import {
@@ -16,6 +16,7 @@ import {
   promptWithoutAnswers,
   skillRunName,
   truncatePlainText,
+  visibleTranscriptBlock,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
@@ -61,12 +62,15 @@ type ActivityInput = {
   routinePromptLength?: number | null;
   clientNonce?: string | null;
   sourceBlocks?: unknown;
+  /** 팀 채팅에서 받은 말. 이런 작업은 보낸 메시지에도 봇이 읽는 지시가 통째로 저장된다. */
+  received?: string;
   question?: string;
 };
 
 /** 보낸 메시지에 적힌 말. 글 없이 보냈으면 함께 보낸 것의 이름이다. */
 function sentWords(blocks: readonly MessageBlock[]): string {
-  for (const block of blocks)
+  // 회의 기록에는 봇에게 하는 말이 함께 저장된다. 대화 화면처럼 뺀다.
+  for (const block of blocks.map(visibleTranscriptBlock))
     if (block.kind === "text" || block.kind === "channel_message" || block.kind === "handoff")
       return block.text;
   for (const block of blocks) {
@@ -76,20 +80,27 @@ function sentWords(blocks: readonly MessageBlock[]): string {
   return "";
 }
 
+/** 자동 실행의 지시에서 주인이 적은 글. 스킬을 돌리면 절차 대신 그 이름이다. */
+const routineWords = (prompt: string) => skillRunName(prompt) ?? prompt;
+
 /**
  * 무엇을 하는 작업인지 사람이 쓴 말로. 지시(`prompt`)는 봇이 읽는 글이라 제품이 봇에게만 하는 말(이어서
  * 답하라는 말, 첨부 설명, 바깥에서 받은 내용)이 섞여 있다. 그래서 대화에서 시작한 작업은 보낸 메시지를 본다.
  */
 function requestWords(run: ActivityInput, sent: readonly MessageBlock[] | undefined): string {
   if (SYSTEM_PROMPT_TRIGGERS.includes(run.trigger) || isStrategicInitiativeRun(run)) return "";
-  if (run.trigger === "webhook") return inboundRoutineWords(run.prompt);
-  if (sent && isConversationalRun(run.trigger)) return sentWords(sent);
+  if (run.trigger === "webhook")
+    return inboundRoutineWords(run.prompt).map(routineWords).join("\n");
+  if (isConversationalRun(run.trigger)) {
+    if (run.received !== undefined) return run.received;
+    if (sent) return sentWords(sent);
+  }
   if (isConnectedPrompt(run.prompt)) return "";
   const own = promptWithoutAnswers(
     run.trigger,
     run.prompt.slice(0, run.routinePromptLength ?? undefined),
   );
-  return skillRunName(own) ?? own;
+  return routineWords(dueRoutineWords(own));
 }
 
 export function activityPreview(
@@ -194,6 +205,7 @@ export async function listSpaceRuns(
       bot: { select: { name: true, archivedAt: true, restoredAt: true, notifyOnFinish: true } },
       task: { select: { prompt: true, routinePromptLength: true } },
       sourceMessage: { select: { blocks: true } },
+      externalMessage: { select: { content: true } },
       thread: {
         select: {
           externalConversationId: true,
@@ -269,6 +281,7 @@ export async function listSpaceRuns(
       clientNonce: row.clientNonce,
       ...row.task,
       sourceBlocks: row.sourceMessage?.blocks,
+      received: row.externalMessage?.content,
       question: cards.get(row.id)?.question,
     }),
     updatedAt: (filter === "recent" && row.completedAt

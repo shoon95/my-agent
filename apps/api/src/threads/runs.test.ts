@@ -1,11 +1,16 @@
+import { dueRoutineHandoverPrompt } from "@rakazo/adapters";
 import type { MessageBlock } from "@rakazo/contracts";
+import type { SkillRecord } from "@rakazo/core";
 import {
   choicePrompt,
   formatSkillRunPrompt,
+  meetingTranscriptMessage,
   pointSourceNote,
   resumePrompt,
+  routineSkillSnapshot,
   STEERING_CONTINUATION_PROMPT,
   sharedTextNote,
+  teamChatPrompt,
 } from "@rakazo/core";
 import { STRATEGIC_INITIATIVE_NONCE_PREFIX } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
@@ -157,6 +162,13 @@ describe("run activity copy", () => {
       "기사 한 줄",
     ],
     [
+      "회의 기록",
+      "user",
+      meetingTranscriptMessage("금요일에 계약서를 <보내기>로 했다"),
+      [{ kind: "text", text: meetingTranscriptMessage("금요일에 계약서를 <보내기>로 했다") }],
+      "금요일에 계약서를 <보내기>로 했다",
+    ],
+    [
       "그룹에서 넘겨받은 일",
       "follow_up",
       "초안을 써 줘",
@@ -169,6 +181,15 @@ describe("run activity copy", () => {
       expect(snippet({ trigger, prompt, sourceBlocks })).toBe(shown);
     },
   );
+
+  it("팀 채팅에서 시작한 작업은 받은 말을 보여 준다", () => {
+    const received = "배포는 언제 해요?";
+    const prompt = teamChatPrompt("slack", "지우", received);
+    const sourceBlocks = [{ kind: "text", text: prompt }];
+    expect(snippet({ trigger: "messaging", prompt, sourceBlocks, received })).toBe(received);
+    // 사진만 받았으면 보여 줄 말이 없다.
+    expect(snippet({ trigger: "messaging", prompt, sourceBlocks, received: "" })).toBe("");
+  });
 
   it("보낸 메시지를 모르면 제품이 봇에게만 한 말은 비운다", () => {
     for (const prompt of [
@@ -192,19 +213,45 @@ describe("run activity copy", () => {
     expect(snippet({ trigger: "routine", clientNonce: checkIn, prompt })).toBe("");
   });
 
-  it("배운 스킬을 돌리면 절차 대신 그 이름을 보여 준다", () => {
-    const playbook = {
-      whenToUse: "Weekly",
-      inputs: [],
-      steps: ["Open the shop"],
-      howToCheck: "Look",
-      whatToReturn: "A list",
-      approvalBoundaries: "Ask",
-      failureHandling: "Stop",
-    };
-    const prompt = formatSkillRunPrompt("장보기 목록", playbook, true);
-    expect(snippet({ trigger: "skill", prompt })).toBe("장보기 목록");
-    expect(snippet({ trigger: "routine", prompt: `${prompt}\n\n장을 봐 줘` })).toBe("장보기 목록");
+  const playbook = {
+    whenToUse: "Weekly",
+    inputs: [],
+    steps: ["Open the shop"],
+    howToCheck: "Look",
+    whatToReturn: "A list",
+    approvalBoundaries: "Ask",
+    failureHandling: "Stop",
+  };
+  const audit: SkillRecord = {
+    name: "사이트 점검",
+    description: "",
+    source: "user",
+    readOnly: false,
+    content: "# Audit\n\nLook",
+  };
+
+  it("스킬을 돌리면 절차 대신 그 이름을 보여 준다", () => {
+    const taught = formatSkillRunPrompt("장보기 목록", playbook, true);
+    expect(snippet({ trigger: "skill", prompt: taught })).toBe("장보기 목록");
+    expect(snippet({ trigger: "routine", prompt: `${taught}\n\n장을 봐 줘` })).toBe("장보기 목록");
+    const own = "@사이트 점검 매일 돌려 줘";
+    expect(snippet({ trigger: "routine", prompt: own })).toBe(own);
+    // 손으로 돌리면 적은 스킬이 그 내용으로 펼쳐져 저장된다.
+    const { prompt } = routineSkillSnapshot(own, [audit]);
+    expect(prompt).toContain("Look");
+    expect(snippet({ trigger: "routine", prompt })).toBe("사이트 점검");
+  });
+
+  it("바쁜 대화에 넘겨졌던 자동 실행도 주인이 적은 글만 보여 준다", () => {
+    const own = "가격이 내리면 알려 줘\n\n짧게";
+    for (const name of ['오늘의 "특가"', null])
+      expect(snippet({ trigger: "routine", prompt: dueRoutineHandoverPrompt(name, own) })).toBe(
+        "가격이 내리면 알려 줘 짧게",
+      );
+    const taught = formatSkillRunPrompt("장보기 목록", playbook);
+    expect(snippet({ trigger: "routine", prompt: dueRoutineHandoverPrompt("장", taught) })).toBe(
+      "장보기 목록",
+    );
   });
 
   it.each(["webhook", "github", "messaging", "email"] as const)(
@@ -234,6 +281,8 @@ describe("run activity copy", () => {
         { name: 'The "big" one', prompt: "재고도 봐 줘" },
       ];
       expect(await shown(both)).toBe("주문을 요약해 줘 재고도 봐 줘");
+      const taught = { name: "장", prompt: formatSkillRunPrompt("장보기 목록", playbook) };
+      expect(await shown([taught, both[0]!])).toBe("장보기 목록 주문을 요약해 줘");
       // 돌릴 자동 실행 없이 받은 소식은 받은 내용뿐이다.
       expect(await shown([])).toBe("");
     },

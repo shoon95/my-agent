@@ -41,15 +41,19 @@ export function inboundRoutinePrompts(taskPrompt: string, routines: InboundRouti
 }
 
 /**
- * 바깥 소식으로 시작한 작업의 지시에서 사람에게 보여 줄 말: 그 소식에 돌리기로 한 자동 실행에 주인이 적은 글.
+ * 바깥 소식으로 시작한 작업의 지시에서 사람에게 보여 줄 말: 그 소식에 돌리기로 한 자동 실행마다 주인이 적은 글.
  * 받은 내용과 그것을 어떻게 읽으라는 설명은 봇만 읽는다.
  */
-export function inboundRoutineWords(taskPrompt: string): string {
+export function inboundRoutineWords(taskPrompt: string): string[] {
   const received = taskPrompt.indexOf("\n\nInbound ");
-  const lines = taskPrompt.slice(0, Math.max(received, 0)).split("\n");
-  // 자동 실행 없이 받은 소식에는 주인이 적은 말이 없다.
-  if (!INBOUND_ROUTINE_HEADER.test(lines[0]!)) return "";
-  return lines.filter((line) => !INBOUND_ROUTINE_HEADER.test(line)).join("\n");
+  const routines: string[][] = [];
+  for (const line of taskPrompt.slice(0, Math.max(received, 0)).split("\n")) {
+    if (INBOUND_ROUTINE_HEADER.test(line)) routines.push([]);
+    // 자동 실행 없이 받은 소식에는 주인이 적은 말이 없다.
+    else if (!routines.length) return [];
+    else routines.at(-1)!.push(line);
+  }
+  return routines.map((lines) => lines.join("\n"));
 }
 
 /** How many routines one inbound delivery starts, newest first. */

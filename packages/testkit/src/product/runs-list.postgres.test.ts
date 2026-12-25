@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RunActivityRow, RunsListOutput } from "@rakazo/contracts";
+import { teamChatAmbientPrompt } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   createPendingSteeringRun,
@@ -505,6 +506,42 @@ describeRunsList("runs.list activity tracker", () => {
       },
     });
     expect(await shown(checkIn.id)).toBe("");
+  });
+
+  it("팀 채팅에서 시작한 작업은 봇이 읽는 지시 대신 받은 말을 보여 준다", async () => {
+    const cookie = await signup(app, `runs-team-${stamp}@rakazo.test`, "Runs User");
+    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", { name: "Worker" });
+    const thread = await bridgedThread(prisma, bot.id, `team-${stamp}`);
+    const content = "배포는 언제 해요?";
+    const prompt = teamChatAmbientPrompt({
+      provider: "slack",
+      channelId: "C1",
+      rules: "Answer briefly",
+      messages: [{ senderName: "지우", senderId: "U1", content }],
+    });
+    const run = await seedRun(prisma, bot.id, "running", prompt, null, thread.id);
+    const source = await createThreadMessage(prisma, {
+      threadId: thread.id,
+      role: "user",
+      blocks: [{ kind: "text", text: prompt }],
+    });
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { trigger: "messaging", sourceMessageId: source.id },
+    });
+    await prisma.externalMessage.create({
+      data: {
+        externalConversationId: thread.externalConversationId!,
+        providerEventId: "event",
+        senderId: "U1",
+        senderName: "지우",
+        content,
+        status: "running",
+        runId: run.id,
+      },
+    });
+    const { runs } = await rpc<RunsListOutput>(app, cookie, "runs/list", { filter: "active" });
+    expect(runs.map((row) => row.promptSnippet)).toEqual([content]);
   });
 
   it("returns group runs with groupId for navigation", async () => {

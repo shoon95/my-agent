@@ -16,8 +16,10 @@ export function formatSkillsCatalogInstruction(entries: SkillCatalogEntry[]): st
   ].join("\n");
 }
 
+export const FORCED_SKILL_PREFIX = "Use skill: ";
+
 export function formatForcedSkillPrompt(name: string, content: string, rest?: string): string {
-  const parts = [`Use skill: ${name}`, "", content.trim()];
+  const parts = [`${FORCED_SKILL_PREFIX}${name}`, "", content.trim()];
   const trailing = rest?.trim();
   if (trailing) parts.push("", trailing);
   return parts.join("\n");
