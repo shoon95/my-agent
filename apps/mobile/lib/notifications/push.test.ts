@@ -217,6 +217,24 @@ describe("notifications allowed in the phone's settings", () => {
     expect(registered()).toBe(1);
   });
 
+  it("registers once when the answers to two returns overlap", async () => {
+    Platform.OS = "android";
+    personal.server = true;
+    const setting = vi.mocked(Notifications.getPermissionsAsync);
+    setting.mockResolvedValue(answers(false));
+    vi.mocked(Notifications.requestPermissionsAsync).mockResolvedValue(answers(false));
+    await registerPushToken();
+
+    setting.mockReturnValue(permission.promise as never);
+    await come("active");
+    await come("background");
+    await come("active");
+    permission.resolve({ granted: true });
+    await vi.waitFor(() => expect(registered()).toBeGreaterThan(0));
+    await flush();
+    expect(registered()).toBe(1);
+  });
+
   it("leaves a signed-out app alone", async () => {
     Platform.OS = "android";
     personal.server = true;
