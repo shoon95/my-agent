@@ -263,21 +263,28 @@ export function useReadingPlace(side: Side, talk: Talk, scrollTo: (y: number) =>
   // A turn that keeps its size is not laid out again. An alert is new each time, so it always is.
   const tops = useRef(new Map<Place["news"], number>());
   const frame = useRef(0);
+  // 새로 읽을 것이 생겼지만 아직 그 자리로 옮기지 않았는지.
+  const waiting = useRef(false);
   useLayoutEffect(() => {
     const news = newsOf(side, seen.current, talk);
-    show({ news, top: tops.current.get(news) });
     seen.current = talk;
+    // 읽을 것이 늘지 않은 변화 때문에, 아직 보여 주지 못한 새 말을 잊지 않는다.
+    if (news !== undefined || !waiting.current) show({ news, top: tops.current.get(news) });
   }, [talk.turns, reason]);
   function show(changed: Partial<Place>) {
-    const { top, content, view } = Object.assign(place.current, changed);
+    const { news, top, content, view } = Object.assign(place.current, changed);
     cancelAnimationFrame(frame.current);
+    waiting.current = news !== undefined;
     // Not laid out yet, or nothing new.
     if (top === undefined) return;
     // iOS scrolls past the end when asked to.
     const y = Math.max(0, Math.min(top, content - view));
     // 안드로이드는 한 프레임에서 스크롤을 새 글을 붙이기보다 먼저 한다. 바로 부르면 옛 끝까지만
     // 내려가 새로 늘어난 만큼 잘리므로, 글이 붙은 다음 프레임에 옮긴다.
-    frame.current = requestAnimationFrame(() => scrollTo(y));
+    frame.current = requestAnimationFrame(() => {
+      waiting.current = false;
+      scrollTo(y);
+    });
   }
   function placed(item: Place["news"], top: number) {
     if (item !== "alert") tops.current.set(item, top);

@@ -208,6 +208,33 @@ it("늘어난 글이 화면에 붙은 다음 프레임에 한 번만 내려간�
   expect(scrollTo.mock.calls).toEqual([["mine", 200]]);
 });
 
+it.each([
+  { when: "새 말의 자리를 알기 전에", laidOut: false },
+  { when: "그 자리로 옮기기 직전에", laidOut: true },
+])("$when 읽을 것이 늘지 않은 변화가 와도 새 말로 옮긴다", async ({ laidOut }) => {
+  const [translated, heard] = [deferred<object>(), deferred<string>()];
+  rpc.mockReturnValueOnce(translated.promise).mockReturnValue(deferred<object>().promise);
+  await say("mine");
+  voice.transcribeClip.mockReturnValueOnce(heard.promise);
+  await say("mine");
+  const { show, placed } = places[1]!;
+  show({ content: 1000, view: 200 });
+  await act(async () => translated.resolve({ translation: "こんにちは" }));
+  if (laidOut) placed(0, 50);
+  // 아직 번역되지 않은 다음 말은 듣는 쪽에서 읽을 것이 아니다.
+  await act(async () => heard.resolve("네"));
+  if (!laidOut) placed(0, 50);
+  vi.advanceTimersToNextFrame();
+  expect(scrollTo.mock.calls.filter(([side]) => side === "theirs")).toEqual([["theirs", 50]]);
+
+  // 한 번 보여 준 뒤에는 그런 변화가 와도 읽던 자리를 옮기지 않는다.
+  scrollTo.mockClear();
+  await say("mine");
+  show({ content: 1100 });
+  vi.advanceTimersToNextFrame();
+  expect(scrollTo.mock.calls.filter(([side]) => side === "theirs")).toEqual([]);
+});
+
 it("stops listening after half an hour until someone goes on", async () => {
   await act(async () => vi.advanceTimersByTimeAsync(SITTING_MS - 1_000));
   await act(async () => void talk.speak("mine"));
