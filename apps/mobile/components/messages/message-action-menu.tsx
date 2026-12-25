@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import Ionicons from "@react-native-vector-icons/ionicons";
+import type Ionicons from "@react-native-vector-icons/ionicons";
 import type { ComponentProps } from "react";
 import { useState, useSyncExternalStore } from "react";
 import {
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { messageMenuPlacement } from "../../lib/messages/message-menu-placement";
 import { hapticImpact } from "../../lib/native/haptics";
 import { useMobileTokens } from "../../lib/native/native";
+import { FontIcon } from "../native/native-symbol";
 
 export type MessageMenuItem = {
   name: string;
@@ -156,7 +157,7 @@ export function MessageMenuHost() {
                       borderTopColor: tokens.border,
                     })}
                   >
-                    <Ionicons name={item.icon} size={20} color={tokens.foreground} />
+                    <FontIcon name={item.icon} size={20} color={tokens.foreground} />
                     <Text style={{ color: tokens.foreground, fontSize: 16 }}>{item.text}</Text>
                   </Pressable>
                 ))}
