@@ -501,7 +501,7 @@ describe("mobile API requests", () => {
   });
 
   it("keeps the Space when a non-401 failure mentions unauthorized", async () => {
-    const store = new Map<string, string>();
+    const store = new Map<string, string>([["rakazo.session_token", "session-token"]]);
     mockSecureStore(store);
     await selectSpace("space-support");
     const fetchMock = vi.fn(async () =>
@@ -955,7 +955,10 @@ describe("mobile API requests", () => {
   });
 
   it("ignores a 401 from a request sent before the user switched Spaces", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-a"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-a"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
       storage.delete(key);
@@ -988,7 +991,10 @@ describe("mobile API requests", () => {
   });
 
   it("ignores a stale 401 after switching away and back to the same Space", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-a"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-a"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
       storage.delete(key);
