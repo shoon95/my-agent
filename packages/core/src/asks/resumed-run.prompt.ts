@@ -1,4 +1,4 @@
-import { isConversationalRun } from "../runs/run-state.js";
+import { isConversationalRun, STEERING_CONTINUATION_PROMPT } from "../runs/run-state.js";
 
 export const DISMISSED_SECRET_PROMPT = "The user dismissed this request.";
 const CHOICE = "Selected choice ";
@@ -26,13 +26,15 @@ export function resumePrompt(
   return `${run.task?.prompt.trimEnd() ?? ""}\n\n${asked}${ANSWER}${answer}`;
 }
 
+const PRODUCT_WORDS = [DISMISSED_SECRET_PROMPT, STEERING_CONTINUATION_PROMPT];
+
 /**
- * 이어 가는 작업의 지시에서 사람에게 보여 줄 말. 봇에게만 붙인 물음과 답을 뺀다. 고른 답에는 카드가 가린
- * 값이 들어 있을 수 있어 빈 글을 준다.
+ * 이어 가는 작업의 지시에서 사람에게 보여 줄 말. 봇에게만 붙인 물음과 답을 뺀다. 제품이 봇에게만 하는 말과,
+ * 카드가 가린 값이 들어 있을 수 있는 고른 답은 빈 글로 준다.
  */
 export function promptWithoutAnswers(trigger: string, prompt: string): string {
   if (isConversationalRun(trigger))
-    return prompt === DISMISSED_SECRET_PROMPT || prompt.startsWith(CHOICE) ? "" : prompt;
+    return PRODUCT_WORDS.includes(prompt) || prompt.startsWith(CHOICE) ? "" : prompt;
   const paragraphs = prompt.split("\n\n");
   const asked = paragraphs.findIndex((text, index) => index > 0 && text.includes(ANSWER));
   return asked < 0 ? prompt : paragraphs.slice(0, asked).join("\n\n");

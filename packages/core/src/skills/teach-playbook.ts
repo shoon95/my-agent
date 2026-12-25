@@ -1,4 +1,5 @@
-import { containsMeetingTranscript, splitSharedPrompt } from "@rakazo/contracts";
+import { containsMeetingTranscript, promptName, splitSharedPrompt } from "@rakazo/contracts";
+import { FORCED_SKILL_PREFIX } from "./agent-skill.prompt.js";
 import {
   DEFAULT_APPROVAL,
   DEFAULT_FAILURE,
@@ -226,12 +227,23 @@ export function promptInvokesSkill(prompt: string, name: string): boolean {
   return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(skill)}([^\\p{L}\\p{N}]|$)`, "u").test(text);
 }
 
+/**
+ * 스킬을 돌리는 지시면 그 스킬의 이름. 나머지는 봇이 따를 절차라 사람에게 보이지 않는다. 자동 실행을 손으로
+ * 돌리면 지시에 적은 `@스킬`이 그 내용으로 펼쳐져 저장된다.
+ */
+export function skillRunName(prompt: string): string | undefined {
+  const [first = "", second] = prompt.split("\n", 2);
+  const taught = first.toLowerCase().startsWith(SKILL_RUN_PROMPT_PREFIX);
+  const expanded = first.startsWith(FORCED_SKILL_PREFIX) && second === "";
+  return taught || expanded ? first.slice(first.indexOf(":") + 1).trim() : undefined;
+}
+
 export function formatSkillRunPrompt(name: string, playbook: SkillPlaybook, test = false): string {
   const safety = test
     ? "This is a safe test run. Do not send, spend, delete, or publish anything."
     : "";
   return [
-    `Run taught skill: ${name}`,
+    `Run taught skill: ${promptName(name)}`,
     safety,
     `When to use: ${playbook.whenToUse}`,
     playbook.inputs.length ? `Inputs: ${playbook.inputs.join("; ")}` : undefined,
