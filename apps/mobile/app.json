@@ -109,6 +109,7 @@
       "./plugins/with-android-no-gwp-asan",
       "./plugins/with-android-blank-lines",
       "./plugins/with-android-restart-intent",
+      "./plugins/with-android-patched-libraries",
       "./plugins/with-agent-notifications",
       "./plugins/with-app-intents",
       "./plugins/with-alternate-app-icons",
