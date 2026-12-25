@@ -7,6 +7,7 @@ import {
   plainTextFromMarkdown,
   TAKEOVER_COMPUTER_PENDING_STATE,
 } from "@rakazo/core";
+import { wordAsk } from "@rakazo/i18n/approval-card";
 import { i18n } from "../locale/i18n";
 
 export type BrowserNotificationPermission = "default" | "denied" | "granted";
@@ -103,7 +104,7 @@ export function browserNotificationMessage(
     const body = blocks
       .map((block) =>
         block && typeof block === "object" && "text" in block && typeof block.text === "string"
-          ? plainTextFromMarkdown(block.text)
+          ? plainTextFromMarkdown(wordAsk(block as Parameters<typeof wordAsk>[0]).text)
           : "",
       )
       .filter(Boolean)

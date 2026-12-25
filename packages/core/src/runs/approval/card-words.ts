@@ -44,6 +44,7 @@ export const CARD_PHRASES = {
   payWith: "Pay with {0} on {1}?",
   signIn: "Sign in to {0} with {1}?",
   typesCode: "This types the login's authenticator code.",
+  codeFor: "Code for {0}",
   runOnComputer: "Run on your computer?",
   useApp: "Use {0} on your computer?",
   runShell: "Allow Shell?",

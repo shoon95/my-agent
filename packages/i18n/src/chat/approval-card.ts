@@ -198,6 +198,7 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   payWith: (v) => t`Pay with ${v[0]} on ${v[1]}?`,
   signIn: (v) => t`Sign in to ${v[0]} with ${v[1]}?`,
   typesCode: () => t`This types the login's authenticator code.`,
+  codeFor: (v) => t`Code for ${v[0]}`,
   runOnComputer: () => t`Run on your computer?`,
   useApp: (v) => t`Use ${v[0]} on your computer?`,
   runShell: () => t`Allow Shell?`,

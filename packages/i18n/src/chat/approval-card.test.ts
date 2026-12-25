@@ -62,6 +62,7 @@ const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   payOn: "{0}",
   payWith: "{1}",
   signIn: "{0}",
+  codeFor: "{0}",
   typeOn: "{0}",
   ...{ setRule: "{0}", removeRule: "{0}", secretRequest: "{0}", paidService: "{0}" },
 };

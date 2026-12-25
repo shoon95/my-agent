@@ -1,4 +1,5 @@
 import type { ComputerRef } from "@rakazo/adapter-kit";
+import { say } from "@rakazo/core";
 import { runCodeKind } from "@rakazo/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeRunCode } from "../../secrets/bot-secrets.js";
@@ -279,6 +280,8 @@ describe("request_secret for a one-time code", () => {
       kind: "ask",
       // The site is the server's words; the bot's label is only detail beneath it.
       text: "Code for login.example.test",
+      // 앱은 이 표시로 제목을 제 언어로 보여 준다.
+      words: { text: say("codeFor", "login.example.test").marks },
       // 목록과 알림에는 푸시와 같은 글이 나온다.
       preview: "login.example.test 인증 코드",
       detail: "Verification code",

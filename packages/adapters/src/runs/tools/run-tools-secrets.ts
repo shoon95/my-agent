@@ -1,5 +1,5 @@
 import { BotSecretName, botSecretSubmissionSchema } from "@rakazo/contracts";
-import { createStreamingRedactor, redactSecrets } from "@rakazo/core";
+import { createStreamingRedactor, redactSecrets, say } from "@rakazo/core";
 import { runCodeKind, runLoginKind, runSecretKind, spaceIsShared } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { waitingAlert } from "../../approvals/approval-alert.js";
@@ -408,7 +408,8 @@ export const secretTools: ToolHandlers = {
     const codeSite = codeOrigin && new URL(codeOrigin).host;
     // 카드의 글은 대화에 그대로 나온다. 이 작업이 아는 비밀값은 적기 전에 가린다.
     const label = redactSecrets(String(args.label ?? "Code"), ctx.secrets);
-    const askText = codeSite ? `Code for ${codeSite}` : label;
+    const codeTitle = codeSite ? say("codeFor", codeSite) : undefined;
+    const askText = codeTitle?.text ?? label;
     if (!(await renewRunLease(deps, runId, ctx.workerId, ctx.fence))) {
       return pauseForSecret(ctx);
     }
@@ -434,6 +435,7 @@ export const secretTools: ToolHandlers = {
         {
           kind: "ask",
           text: askText,
+          ...(codeTitle ? { words: { text: codeTitle.marks } } : {}),
           preview: alert.body,
           // The site is the server's words in the title; the bot's own label is plain detail.
           ...(codeOrigin && args.label ? { detail: label.slice(0, 200) } : {}),

@@ -4562,6 +4562,11 @@ msgctxt "email sign-in"
 msgid "Code"
 msgstr "Codice"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Code for {0}"
+msgstr "Codice per {0}"
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Code from {host}"

@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { LoginFieldInput } from "@rakazo/contracts";
 import { normalizeOneTimeCode, vaultKind } from "@rakazo/contracts";
 import { isQuestionAskBlock, isSecretAskBlock, siteHost } from "@rakazo/core";
+import { wordAsk } from "@rakazo/i18n/approval-card";
 import { secretAnswerErrorText } from "@rakazo/i18n/vault";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useRef, useState } from "react";
@@ -10,6 +11,7 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { plainAskTitle } from "../../lib/cards/ask-title";
+import { dateLocaleForUi } from "../../lib/i18n/i18n";
 import { useMobileTokens } from "../../lib/native/native";
 import { secretDestinationLabel } from "../../lib/vault/secret-destination";
 import { secretFieldTraits } from "../../lib/vault/secret-field-traits";
@@ -22,7 +24,7 @@ import { VaultTile } from "../vault/vault-tile";
 import type { MessageActionProps } from "./message-bubble";
 
 export function AskBlock({
-  ask,
+  ask: asked,
   canAnswer,
   answerIsSeparate,
   canDismiss,
@@ -45,6 +47,7 @@ export function AskBlock({
 }) {
   const tokens = useMobileTokens();
   const { t } = useLingui();
+  const ask = wordAsk(asked, dateLocaleForUi());
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

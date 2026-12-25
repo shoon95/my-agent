@@ -1,6 +1,8 @@
-import { TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
+import type { Messages } from "@lingui/core";
+import { say, TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../locale/i18n.js";
 import type {
@@ -166,6 +168,15 @@ describe("browser notifications", () => {
       title: "Chief stopped",
       body: "Stopped.",
     });
+  });
+
+  it("shows a card in the app's language", () => {
+    i18n.load("ko", korean as Messages);
+    i18n.activate("ko");
+    const { text, marks } = say("codeFor", "login.example.test");
+    const blocks = [{ kind: "ask", text, words: { text: marks }, status: "pending" }];
+    const shown = browserNotificationMessage(event({ payload: { role: "bot", blocks } }), "Chief");
+    expect(shown.body).toBe("login.example.test 인증 코드");
   });
 
   it("keeps an ask-card notification when a later message arrives", () => {
