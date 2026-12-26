@@ -418,6 +418,8 @@ export interface RunContext {
   thread: Thread;
   /** The member this chat is private to (a background helper inherits it), or null when shared. */
   privateMemberUserId: string | null;
+  /** 이 본 대화가 개인 기억도 함께 읽는 사람(soleMemberOf). 없으면 null. */
+  soleMemberUserId: string | null;
   task: Task;
   /** Provider context for this run's calls; aborting the run aborts its signal. */
   context: AdapterContext;

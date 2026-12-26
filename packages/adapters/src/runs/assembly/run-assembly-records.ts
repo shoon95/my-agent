@@ -12,6 +12,7 @@ import {
   isMessagingChannelRun,
   messagingChannelId,
 } from "@rakazo/core";
+import type { PrismaClient } from "@rakazo/db";
 import {
   connectionListIn,
   effectiveMemoryScope,
@@ -190,6 +191,21 @@ export function tracksRoutineItemsIn(
     !thread.externalConversationId &&
     (thread.botId ?? thread.memberBotId) === botId
   );
+}
+
+/**
+ * 혼자 쓰는 공간에서 본 대화에 직접 말한 사람. 곁가지에서 기억하라고 한 것은 개인 기억에 있어서, 가려야
+ * 할 다른 사람이 없는 동안은 본 대화도 함께 읽는다. 누가 들어오면 다음 말부터 읽지 않는다.
+ */
+async function soleMemberOf(
+  prisma: Pick<PrismaClient, "spaceMember">,
+  run: { spaceId: string; userId: string; trigger: string },
+): Promise<string | null> {
+  if (run.trigger !== "user" && run.trigger !== "follow_up") return null;
+  const others = await prisma.spaceMember.count({
+    where: { spaceId: run.spaceId, userId: { not: run.userId } },
+  });
+  return others ? null : run.userId;
 }
 
 export async function loadRunRecords(
@@ -386,8 +402,9 @@ export async function loadRunRecords(
     tracksRoutineItemsIn(conversationThread, run.botId)
       ? { routineId: run.routineId, spaceId: run.spaceId, botId: run.botId, userId: run.userId }
       : undefined;
+  const fromUser = messages.find((message) => message.id === run.sourceMessageId)?.role === "user";
   const replaysToolHistory = runReplaysToolHistory(run.trigger, {
-    fromUser: messages.find((message) => message.id === run.sourceMessageId)?.role === "user",
+    fromUser,
     nonOwnerChat: nonOwnerChatRun,
   });
   const effectiveLabs = resolveLabs(ownerLabs, deps.deploymentLabs);
@@ -456,6 +473,10 @@ export async function loadRunRecords(
       : Promise.resolve(null),
     privateMemberOfRun(deps.prisma, run, thread),
   ]);
+  const soleMemberUserId =
+    fromUser && !nonOwnerChatRun && thread.botId === bot.id
+      ? await soleMemberOf(deps.prisma, run)
+      : null;
   // 컴퓨터에 남은 파일은 대화를 지워도 남으므로 임시 대화에는 컴퓨터를 주지 않는다.
   const memberComputer =
     privateMemberUserId && !isTemporaryChat(thread)
@@ -463,6 +484,7 @@ export async function loadRunRecords(
       : undefined;
   return {
     privateMemberUserId,
+    soleMemberUserId,
     // A private bot's shared computer is off for every chat; a private chat's run gets its member's own.
     computerOff: !memberComputer && (Boolean(privateMemberUserId) || isPrivateBot(bot)),
     historyReach,

@@ -685,6 +685,17 @@ it.each([
     expect(container.textContent).toContain("projects/shared");
     expect(container.textContent?.includes("Your private memory")).toBe(shown);
     expect(container.textContent?.includes("notes/mine")).toBe(shown);
+    if (!shown) return;
+    const click = (text: string) =>
+      act(async () =>
+        [...container.querySelectorAll("button")].find((b) => b.textContent === text)!.click(),
+      );
+    await click("notes/mine");
+    memoryApi.remove.mockResolvedValueOnce({ ok: true });
+    await click("Delete");
+    await click("Confirm delete");
+    expect(memoryApi.remove).toHaveBeenCalledWith({ documentId: "mine" });
+    expect(container.textContent).not.toContain("Your private memory");
   } finally {
     await act(async () => root.unmount());
     container.remove();

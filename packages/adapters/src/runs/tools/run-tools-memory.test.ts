@@ -889,49 +889,58 @@ describe("suggesting a team learning from a private chat", () => {
   });
 });
 
-describe("나만 보는 대화에서 기억하기", () => {
-  it.each([
-    ["혼자 쓰는 공간의 곁가지는 봇의 기억에", "shared", 0, "bot"],
-    ["여럿이 쓰는 공간의 곁가지는 그 사람만의 기억에", "shared", 1, "member"],
-    ["대화를 따로 하는 봇은 혼자여도 그 사람만의 기억에", "private", 0, "member"],
-  ])("%s 적는다", async (_name, conversationMode, others, scope) => {
+describe("본 대화가 함께 읽는 개인 기억 고치기", () => {
+  const remember = async (operations: unknown[], soleMemberUserId: string | null = "person-1") => {
     const commit = vi.fn();
-    const read = vi.fn(async () => ({ documents: [] }));
-    const count = vi.fn(async () => others);
+    const saved: Record<string, string> = { bot: "Red scarf.", member: "Blue umbrella." };
+    const read = vi.fn(async ({ scope }: { scope: string }) => ({
+      documents: [{ path: "MEMORY.md", content: saved[scope]!, revision: 1 }],
+    }));
     const ctx = {
       runId: "run-1",
-      bot: { id: "bot-1", conversationMode },
-      thread: { id: "side-chat" },
+      bot: { id: "bot-1", conversationMode: "shared" },
+      thread: { id: "main-chat" },
       run: { spaceId: "space-1", userId: "person-1" },
       context: {},
       secrets: [],
-      privateMemberUserId: "person-1",
+      privateMemberUserId: null,
+      soleMemberUserId,
       deps: {
-        prisma: { user: { findUnique: async () => null }, spaceMember: { count } },
+        prisma: { user: { findUnique: async () => null } },
         memory: { read, commit },
       },
     };
     const result = await memoryTools.remember!(
       ctx as never,
-      {
-        args: { operations: [{ action: "add", content: "Blue umbrella." }] },
-        finish: (value: unknown) => value,
-      } as never,
+      { args: { operations }, finish: (value: unknown) => value } as never,
     );
-    expect(result).toEqual({ ok: true });
-    const owner = {
-      scope,
-      botId: "bot-1",
-      ...(scope === "member" && { memberUserId: "person-1" }),
-    };
-    expect(read).toHaveBeenCalledWith({ ...owner, path: "MEMORY.md" }, {});
-    const [saved] = commit.mock.lastCall!;
-    expect(saved).toMatchObject(owner);
-    expect("memberUserId" in saved).toBe(scope === "member");
-    if (conversationMode === "shared")
-      expect(count).toHaveBeenCalledWith({
-        where: { spaceId: "space-1", userId: { not: "person-1" } },
-      });
+    return { commit, result };
+  };
+  const own = { scope: "member", botId: "bot-1", memberUserId: "person-1", content: "" };
+
+  it("봇의 기억에 없는 항목은 개인 기억에서 지운다", async () => {
+    const { commit, result } = await remember([{ action: "remove", old_text: "Blue umbrella." }]);
+    expect(result).toMatchObject({ ok: true });
+    expect(commit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(own), {});
+  });
+
+  it.each([
+    ["새로 적는 것", [{ action: "add", content: "Green hat." }]],
+    ["봇의 기억에 있는 것", [{ action: "remove", old_text: "Red scarf." }]],
+  ])("%s은 봇의 기억에만 쓴다", async (_name, operations) => {
+    const { commit } = await remember(operations);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(commit.mock.lastCall![0]).toMatchObject({ scope: "bot", botId: "bot-1" });
+  });
+
+  it("두 곳에 다 없거나 함께 읽지 않는 대화면 못 찾았다고 한다", async () => {
+    const missing = [{ action: "remove", old_text: "Yellow boots." }];
+    const both = await remember(missing);
+    expect(both.result).toMatchObject({ error: expect.stringContaining("No entry matches") });
+    const others = await remember([{ action: "remove", old_text: "Blue umbrella." }], null);
+    expect(others.result).toMatchObject({ error: expect.stringContaining("No entry matches") });
+    expect(both.commit).not.toHaveBeenCalled();
+    expect(others.commit).not.toHaveBeenCalled();
   });
 });
 

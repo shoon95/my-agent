@@ -221,25 +221,12 @@ function errorLines(ctx: RunContext, stored: string): (lines: string[]) => strin
 
 const ReadMemoryArchiveInputSchema = z.object({ query: z.string().max(500).optional() });
 
-/**
- * remember가 적는 개인 기억의 주인. 함께 쓰는 봇의 본 대화는 개인 기억을 읽지 않는다. 그래서 혼자 쓰는
- * 공간의 곁가지는 봇의 기억에 적어 본 대화도 알게 한다. 가려야 할 다른 사람이 없다.
- */
-async function privateMemoryOwner(ctx: RunContext): Promise<string | null> {
-  const { bot, deps, privateMemberUserId: member, run } = ctx;
-  if (!member || isPrivateBot(bot)) return member;
-  const others = await deps.prisma.spaceMember.count({
-    where: { spaceId: run.spaceId, userId: { not: member } },
-  });
-  return others > 0 ? member : null;
-}
-
 async function readMemoryArchive(ctx: RunContext, call: ToolCall) {
   const { deps, bot, context } = ctx;
   const parsed = ReadMemoryArchiveInputSchema.safeParse(withoutBlankFields(call.args));
   if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
   const query = parsed.data.query?.trim();
-  const member = ctx.privateMemberUserId;
+  const member = ctx.privateMemberUserId ?? ctx.soleMemberUserId;
   const [memberArchive, botArchive, sharedArchive] = await Promise.all([
     member
       ? deps.memory.read(
@@ -314,12 +301,25 @@ export const memoryTools: ToolHandlers = {
       )
     )
       return call.finish({ error: "Memory cannot store hidden values." });
-    const memberUserId = parsed.data.shared ? null : await privateMemoryOwner(ctx);
-    const owner = parsed.data.shared
+    const privateTo = (memberUserId: string) => ({
+      scope: "member" as const,
+      botId: bot.id,
+      memberUserId,
+    });
+    let owner = parsed.data.shared
       ? { scope: "user" as const }
-      : memberUserId
-        ? { scope: "member" as const, botId: bot.id, memberUserId }
+      : member
+        ? privateTo(member)
         : { scope: "bot" as const, botId: bot.id };
+    // 본 대화가 함께 읽는 개인 기억의 항목은 봇의 기억에 없으므로, 못 찾으면 그쪽을 고친다.
+    let alsoRead =
+      !parsed.data.shared &&
+      !member &&
+      ctx.soleMemberUserId &&
+      operations.every((operation) => operation.action !== "add")
+        ? privateTo(ctx.soleMemberUserId)
+        : null;
+    let notFound: { error: string } | undefined;
     // A save may edit any document the memory already has, such as an imported one. A path it
     // does not have means the index: a save never creates a document, so models cannot
     // invent file names to get past the size cap.
@@ -348,7 +348,13 @@ export const memoryTools: ToolHandlers = {
         undefined,
         errorLines(ctx, existing?.content ?? ""),
       );
-      if ("error" in edit) return call.finish(edit);
+      if ("error" in edit) {
+        if (!alsoRead) return call.finish(notFound ?? edit);
+        notFound = edit;
+        owner = alsoRead;
+        alsoRead = null;
+        continue;
+      }
       const { content, alreadySaved } = edit;
       // Compared after hiding protected values, as the memory prompt shows them, so no part of
       // one can come back as dropped wording.
@@ -473,7 +479,7 @@ export const memoryTools: ToolHandlers = {
             bot.id,
             context,
             latestEndedDate(ctx.deps.now?.() ?? new Date()),
-            ctx.privateMemberUserId ?? undefined,
+            ctx.privateMemberUserId ?? ctx.soleMemberUserId ?? undefined,
           ),
           redactSecrets(query, ctx.secrets),
           (content) => redactSecrets(content, ctx.secrets),

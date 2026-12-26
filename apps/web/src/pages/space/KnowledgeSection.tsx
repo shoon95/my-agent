@@ -154,7 +154,7 @@ function MemoryDocumentList({
     else setConfirmingDelete(true);
   }
 
-  if (compact && !memoryVisible && !error) return null;
+  if (compact && !(memoryVisible && docs.length) && !error) return null;
   return (
     <section className={compact ? "mt-6" : undefined}>
       {compact ? (
