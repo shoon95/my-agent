@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter, useIsFocused } from "expo-router";
+import { useLocalSearchParams, useRoute, useRouter, useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -22,6 +22,7 @@ import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
+import { noteWriting } from "../lib/navigation/linked-screens";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { currentSessionGeneration } from "../lib/api/session";
 import { useRecordingAccount } from "../lib/meetings/recording-device";
@@ -79,6 +80,7 @@ const when = (ms: number) =>
 export default function TodayScreen() {
   const account = useRecordingAccount();
   const { section } = useLocalSearchParams<{ section?: string }>();
+  const route = useRoute();
   const tab =
     section === "connections" || section === "goals" || section === "miniapps" ? section : "today";
   useScreenHeader({
@@ -88,7 +90,12 @@ export default function TodayScreen() {
     side = useSideInsets();
   if (account === null || !personalServer()) return null;
   return (
-    <View key={account} style={{ flex: 1, backgroundColor: color.background }}>
+    <View
+      key={account}
+      // 이 안의 어느 글 칸을 눌러도 여기까지 올라온다.
+      onFocus={() => noteWriting(route.key)}
+      style={{ flex: 1, backgroundColor: color.background }}
+    >
       <View style={[{ flex: 1 }, side]}>
         {tab === "miniapps" ? (
           <ScrollView

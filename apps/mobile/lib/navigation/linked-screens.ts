@@ -25,10 +25,18 @@ const linkedScreens = new Map([
 ]);
 const chats = new Set(["thread", "group-thread"]);
 
-/** '오늘'은 연결이나 미니앱 탭으로 바꾸면 적던 글이 사라져서, 그 탭들을 서로 다른 화면으로 본다. */
-function screenId({ name, params }: { name: string; params?: object | undefined }): string {
-  const section = name === "today" && params && "section" in params ? params.section : undefined;
-  return section === "connections" || section === "miniapps" ? `${name}/${section}` : name;
+/** '오늘' 화면의 탭. 오늘과 목표는 한 부품이 그려서 서로 바꿔도 적던 글이 남고, 나머지는 사라진다. */
+function tabOf(params: object | undefined): unknown {
+  const section = params && "section" in params ? params.section : undefined;
+  return section === "connections" || section === "miniapps" ? section : undefined;
+}
+
+/** 글 칸을 누른 적이 있어서 적던 글이 남아 있을 수 있는 화면의 key. */
+const written = new Set<string>();
+
+/** 이 화면의 글 칸을 눌렀다고 알려 둔다. */
+export function noteWriting(key: string): void {
+  written.add(key);
 }
 
 let navigation: StackNavigation | null = null;
@@ -56,9 +64,11 @@ export function openLinkedScreen(link: string): boolean {
   const query = link.split("#", 1)[0]?.split("?").slice(1).join("?");
   const target = { name, params: Object.fromEntries(new URLSearchParams(query)) };
   const kept = open.slice(0, open.findLastIndex((route) => !chats.has(route.name)) + 1);
-  // 열려는 것과 같은 화면이 바로 위에 있으면 새로 만들지 않고 다시 쓴다.
+  // 바로 위에 이름이 같은 화면이 있으면 새로 만들지 않고 다시 쓴다. 다만 '오늘'은 탭이 바뀌면 적던 글이
+  // 사라져서, 글을 적던 화면이면 그대로 두고 새로 연다.
   const last = chats.has(name) ? open.at(-1) : kept.at(-1);
-  const reused = last && screenId(last) === screenId(target) ? last : undefined;
+  const losesText = last && written.has(last.key) && tabOf(last.params) !== tabOf(target.params);
+  const reused = last?.name === name && !losesText ? last : undefined;
   const under = kept.filter((route) => route !== reused);
   // 설정에서 시작한 앱처럼 밑에 아무것도 없으면 목록을 둔다.
   const routes = [...(under.length ? under : [{ name: "index" }]), { ...reused, ...target }];

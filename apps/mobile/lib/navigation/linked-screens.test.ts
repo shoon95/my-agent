@@ -6,7 +6,7 @@ import type { ParamListBase } from "expo-router/build/react-navigation/routers/t
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { redirectSystemPath } from "../../app/+native-intent";
 import type { StackNavigation } from "./linked-screens";
-import { registerLinkNavigation } from "./linked-screens";
+import { noteWriting, registerLinkNavigation } from "./linked-screens";
 
 vi.mock("../composer/incoming-share", () => ({ receiveIncomingShare: vi.fn() }));
 
@@ -130,19 +130,36 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     });
   });
 
-  it("목표를 적다가 '오늘'과 연결 끊김, 대화 알림을 몇 번을 눌러도 적던 화면이 그대로 있다", () => {
-    openScreens("index", "today");
+  it("적던 글이 없으면 '오늘'과 연결 끊김을 열 번씩 번갈아 눌러도 화면 하나를 다시 쓴다", () => {
+    arrive(today);
+    const opened = keys();
+    for (let day = 0; day < 10; day++) {
+      for (const link of [connections, today]) arrive(link);
+      expect(keys()).toEqual(opened);
+    }
+    // 사이에 대화를 열어도 같다.
+    for (let day = 0; day < 10; day++) {
+      for (const link of [connections, bot("bot-1"), today, group("group-1")]) arrive(link);
+    }
+    expect(screens()).toEqual(["index", "today", "group-thread"]);
+    expect(keys().slice(0, 2)).toEqual(opened);
+    arrive(connections);
+    expect(top()?.params).toEqual({ section: "connections" });
+  });
+
+  it("목표를 적다가 '오늘'과 연결 끊김, 대화 알림을 열 번씩 눌러도 적던 화면이 그대로 있다", () => {
+    arrive(today);
     pressTab("goals");
     const writing = top();
-    for (const link of [connections, today, connections, today, bot("bot-1"), approvals]) {
-      arrive(link);
-      expect(stack.routes[1]).toEqual(writing);
+    noteWriting(writing?.key ?? "");
+    for (let day = 0; day < 10; day++) {
+      for (const link of [connections, today, bot("bot-1")]) {
+        arrive(link);
+        expect(stack.routes[1]).toEqual(writing);
+      }
     }
-    // 새로 열린 화면에서 '오늘' 탭을 눌러 같은 화면이 둘이 되어도 먼저 적던 것을 닫지 않는다.
-    openScreens("index", "today", "today");
-    pressTab("today");
-    arrive(bot("bot-2"));
-    expect(keys().slice(0, 3)).toEqual(["index-0", "today-1", "today-2"]);
+    // 늘어나는 것은 적던 화면 위에 새로 연 '오늘' 하나뿐이다.
+    expect(screens()).toEqual(["index", "today", "today", "thread"]);
   });
 
   it("승인 목록에서 메일을 고치다가 대화 알림을 눌러도, 위젯으로 돌아오면 고치던 화면이 나온다", () => {
@@ -156,11 +173,13 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
   });
 
   it("목표를 적다가 대화를 거쳐 '오늘' 알림을 누르면 적던 화면으로 돌아간다", () => {
-    openScreens("index", "today");
+    arrive(today);
     pressTab("goals");
+    noteWriting(top()?.key ?? "");
+    const opened = keys();
     arrive(bot("bot-1"));
     arrive(today);
-    expect(keys()).toEqual(["index-0", "today-1"]);
+    expect(keys()).toEqual(opened);
   });
 
   it("대화 위에서 '오늘'에 글을 적다가 다른 대화 알림을 눌러도 '오늘'은 닫지 않는다", () => {
