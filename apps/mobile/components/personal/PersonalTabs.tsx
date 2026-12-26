@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
-import { Pressable, Text, View, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMobileTokens } from "../../lib/native/native";
+import type { PersonalTab } from "../../lib/navigation/personal-tabs";
+import { openPersonalTab } from "../../lib/navigation/personal-tabs";
 import { NativeSymbol } from "../native/native-symbol";
 
 const tabs = [
@@ -11,20 +13,11 @@ const tabs = [
   ["goals", "목표", "flag-outline", "flag"],
   ["connections", "연결", "grid-outline", "square.grid.2x2"],
 ] as const;
-type Page = (typeof tabs)[number][0];
 
-export function PersonalTabs({ current }: { current: Page }) {
+export function PersonalTabs({ current }: { current: PersonalTab }) {
   const router = useRouter();
   const inset = useSafeAreaInsets();
   const t = useMobileTokens();
-  function show(section: Page) {
-    if (section === current) return;
-    if (section === "chats") return router.dismissTo("/");
-    if (section === "meetings") return router.push("/moa");
-    if (current === "chats") return router.push({ pathname: "/today", params: { section } });
-    if (current === "meetings") return router.replace({ pathname: "/today", params: { section } });
-    router.setParams({ section });
-  }
   return (
     <View
       accessibilityRole="tablist"
@@ -47,7 +40,7 @@ export function PersonalTabs({ current }: { current: Page }) {
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             accessibilityLabel={label}
-            onPress={() => show(id)}
+            onPress={() => openPersonalTab(router, current, id)}
             style={({ pressed }) => ({
               flex: 1,
               alignItems: "center",
