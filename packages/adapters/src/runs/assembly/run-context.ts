@@ -545,6 +545,15 @@ export async function isRunTainted(ctx: RunContext) {
   return state.tainted;
 }
 
+/**
+ * isRunTainted에 더해, 예약 실행이 바깥 글이 섞인 옛 답을 읽은 것도 센다. 답할 사람이 없을 수 있어 예약의
+ * 읽기는 이것으로 멈추지 않는다. 하지만 새 예약, 기억, 설정은 나중에 주인의 말로 쓰이고 명령은 자료를
+ * 내보낼 수 있으니, 이런 일은 예약에서도 심사한다.
+ */
+export async function mayRepeatOutsideContent(ctx: RunContext) {
+  return ctx.deps.runLease?.recallsOutside === true || (await isRunTainted(ctx));
+}
+
 /** Like isRunTainted, but the owner's own computer output does not count. */
 export async function isRunTaintedBeyondOwnComputer(ctx: RunContext) {
   await isRunTainted(ctx);
