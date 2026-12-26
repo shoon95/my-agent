@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import * as Clipboard from "expo-clipboard";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useRoute } from "expo-router";
 import type { ReactNode } from "react";
 import { act, Children, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,6 +9,7 @@ import { Alert } from "react-native";
 import { expect, it, vi } from "vitest";
 import TodayScreen from "../../app/today";
 import { requestPersonal } from "../../lib/meetings/personal-api";
+import { openLinkedScreen, registerLinkNavigation } from "../../lib/navigation/linked-screens";
 import { refreshBirthdays } from "../../lib/phone-data/birthdays";
 import { openMailDraft } from "../../lib/platform/open-url";
 
@@ -58,8 +59,16 @@ vi.mock("react-native", () => ({
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   Switch: () => null,
   Text: box("span"),
-  TextInput: () => null,
-  View: box("div"),
+  // 누르면 "적던 글"을 쓴 것으로 친다.
+  TextInput: ({ value, accessibilityLabel, onChangeText }: Input) =>
+    createElement("input", {
+      "aria-label": accessibilityLabel,
+      readOnly: true,
+      value,
+      onClick: () => onChangeText("적던 글"),
+    }),
+  View: ({ onFocus, children }: { onFocus?: () => void; children?: ReactNode }) =>
+    createElement("div", { onFocus }, children),
 }));
 vi.mock("./PersonalTabs", () => ({ PersonalTabs: () => null }));
 vi.mock("./MiniApps", () => ({ MiniApps: () => null }));
@@ -358,6 +367,68 @@ it("생일을 켜 두었으면 오늘 화면을 열 때만 연락처를 다시 �
     expect(vi.mocked(refreshBirthdays).mock.calls).toEqual([ask, ask]);
   } finally {
     act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("적던 목표는 화면이 '오늘'로 바뀌었다가 돌아와도 남는다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const show = async (section?: string) => {
+    vi.mocked(useLocalSearchParams).mockReturnValue(section ? { section } : {});
+    await act(async () => root.render(<TodayScreen />));
+  };
+  const goal = () => host.querySelector<HTMLInputElement>('[aria-label="새 목표"]');
+  try {
+    await show("goals");
+    act(() => goal()!.click());
+    await show();
+    expect(goal()).toBeNull();
+    await show("goals");
+    expect(goal()?.value).toBe("적던 글");
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("글 칸을 누른 뒤에 연결 끊김 알림이 오면 '오늘'을 바꾸지 않고 위에 새로 연다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(useLocalSearchParams).mockReturnValue({ section: "goals" });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const dispatch = vi.fn();
+  const unregister = registerLinkNavigation({
+    dispatch,
+    getRootState: () => ({
+      stale: false,
+      type: "stack",
+      key: "app-stack",
+      index: 1,
+      routeKeySeq: 2,
+      routeNames: ["index", "thread", "today"],
+      routes: [
+        { name: "index", key: "index" },
+        { name: "today", key: useRoute().key, params: { section: "goals" } },
+      ],
+    }),
+  });
+  const opened = () => {
+    openLinkedScreen("shoonagent://today?section=connections");
+    return dispatch.mock.lastCall?.[0].payload.routes.length;
+  };
+  try {
+    await act(async () => root.render(<TodayScreen />));
+    expect(opened()).toBe(2);
+    const goal = host.querySelector('[aria-label="새 목표"]');
+    act(() => void goal?.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(opened()).toBe(3);
+    // 닫힌 화면의 표시는 남기지 않는다.
+    act(() => root.unmount());
+    expect(opened()).toBe(2);
+  } finally {
+    unregister();
     vi.unstubAllGlobals();
   }
 });

@@ -3,6 +3,7 @@ import {
   MOBILE_MEETING_CALENDAR_CALLBACK_URL,
 } from "@rakazo/contracts";
 import { receiveIncomingShare } from "../lib/composer/incoming-share";
+import { openLinkedScreen } from "../lib/navigation/linked-screens";
 import { closeSettingsSheet, isSettingsLink, linkScreen } from "../lib/settings/settings-sheet";
 
 const browserCallbacks = new Set(
@@ -11,15 +12,18 @@ const browserCallbacks = new Set(
 
 /** A link to a screen outside settings closes the settings sheet first, so the screen opens on
  * the root stack instead of over the sheet. Settings links open inside the sheet. Something
- * shared from another app (expo-sharing opens `rakazo://expo-sharing`) opens the share target screen. */
+ * shared from another app (expo-sharing opens `rakazo://expo-sharing`) opens the share target screen.
+ * 안드로이드에서 켜져 있는 앱에 온 알림의 링크는 라우터에 넘기지 않고 대화 목록 위에 바로 연다. */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string {
   const screen = linkScreen(path);
   const isShare = screen === "expo-sharing";
   receiveIncomingShare(isShare, initial);
   // The in-app browser already handed this to the sign-in that opened it; stay put.
   if (browserCallbacks.has(screen)) return "";
+  const link = systemLink(path, screen);
+  if (!initial && openLinkedScreen(link)) return "";
   if (!isSettingsLink(path)) closeSettingsSheet();
-  return isShare ? "/share" : systemLink(path, screen);
+  return isShare ? "/share" : link;
 }
 
 let widgetOpen = 0;
