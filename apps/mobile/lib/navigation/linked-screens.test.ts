@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { setParams } from "expo-router/build/react-navigation/routers/CommonActions";
 import type { StackNavigationState } from "expo-router/build/react-navigation/routers/StackRouter";
 import { StackRouter } from "expo-router/build/react-navigation/routers/StackRouter";
 import type { ParamListBase } from "expo-router/build/react-navigation/routers/types";
@@ -11,7 +13,10 @@ vi.mock("../composer/incoming-share", () => ({ receiveIncomingShare: vi.fn() }))
 // 앱이 쓰는 라우터의 실제 계산이다. 화면만 그리지 않는다.
 const router = StackRouter({ initialRouteName: "index" });
 const config = {
-  routeNames: ["index", "thread", "group-thread", "today", "(settings)", "new-bot", "sign-in"],
+  routeNames: [
+    ...["index", "thread", "group-thread", "today", "pending-approvals/index"],
+    ...["(settings)", "bot-settings", "new-bot", "sign-in"],
+  ],
   routeParamList: {},
   routeGetIdList: {},
 };
@@ -43,18 +48,25 @@ function arrive(link: string) {
   const rest = redirectSystemPath({ path: link, initial: false });
   if (!rest) return;
   const url = new URL(rest);
+  const name = config.routeNames.find((route) => route.replace("/index", "") === url.hostname);
   dispatch({
     type: "NAVIGATE",
-    payload: { name: url.hostname, params: Object.fromEntries(url.searchParams) },
+    payload: { name: name ?? url.hostname, params: Object.fromEntries(url.searchParams) },
   });
 }
 
+/** '오늘' 아래의 탭을 누른다. 화면은 그대로 두고 값만 바꾼다(PersonalTabs.tsx). */
+const pressTab = (section: string) => dispatch(setParams({ section }));
+
 const screens = () => stack.routes.map((route) => route.name);
+const keys = () => stack.routes.map((route) => route.key);
 const top = () => stack.routes[stack.index];
 
 const bot = (id: string) => `rakazo://thread?botId=${id}&name=%EA%B0%80%EC%83%81&spaceId=space-1`;
 const group = (id: string) => `rakazo://group-thread?groupId=${id}&spaceId=space-1`;
 const today = "shoonagent://today";
+const connections = `${today}?section=connections`;
+const approvals = "rakazo://pending-approvals";
 
 beforeEach(() => {
   openScreens("index");
@@ -86,6 +98,15 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     expect(screens()).toEqual(["index", "today"]);
   });
 
+  it("연결 끊김 알림과 위젯의 승인 목록까지 섞어도 하나씩만 남는다", () => {
+    for (let day = 0; day < 10; day++) {
+      for (const link of [today, bot(`bot-${day}`), connections, approvals, bot("bot-1")]) {
+        arrive(link);
+      }
+    }
+    expect(screens()).toEqual(["index", "today", "today", "pending-approvals/index", "thread"]);
+  });
+
   it("그룹 대화를 보다가 1:1 알림을 누르면 뒤로 갔을 때 목록이 나온다", () => {
     openScreens("index", "group-thread");
     arrive(bot("bot-1"));
@@ -93,23 +114,79 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     expect(screens()).toEqual(["index"]);
   });
 
-  it("같은 종류의 화면은 새로 만들지 않고 다시 쓴다", () => {
+  it("보던 대화와 같은 종류면 새로 만들지 않고 다시 쓴다", () => {
     openScreens("index", "thread");
     arrive(bot("bot-2"));
     expect(top()).toMatchObject({
       key: "thread-1",
       params: { botId: "bot-2", name: "가상", spaceId: "space-1" },
     });
-    arrive(`${today}?section=connections`);
-    const shown = top()?.key;
-    arrive(today);
-    expect(top()).toMatchObject({ name: "today", key: shown, params: {} });
   });
 
-  it("쓰던 화면은 밑에 남기고 설정은 닫는다", () => {
-    openScreens("index", "thread", "new-bot", "(settings)");
+  it("목표를 적다가 다른 알림을 눌러도 적던 '오늘' 화면은 그대로 남는다", () => {
+    openScreens("index", "today");
+    pressTab("goals");
+    const writing = top();
+    arrive(bot("bot-1"));
+    arrive(connections);
+    expect(screens()).toEqual(["index", "today", "today"]);
+    expect(stack.routes[1]).toEqual(writing);
+    // '오늘'은 목표와 같은 칸이라 적던 글을 잃지 않는다.
+    arrive(today);
+    expect(keys()).toEqual(["index-0", "today-1"]);
+  });
+
+  it("대화 위에서 '오늘'에 글을 적다가 다른 대화 알림을 눌러도 '오늘'은 닫지 않는다", () => {
+    openScreens("index", "thread", "today");
+    arrive(bot("bot-2"));
+    expect(screens()).toEqual(["index", "today", "thread"]);
+    expect(keys().slice(0, 2)).toEqual(["index-0", "today-2"]);
+  });
+
+  it("탭을 바꿔 같은 화면이 둘이 되면 나중 것만 남긴다", () => {
+    for (let day = 0; day < 10; day++) {
+      arrive(connections);
+      pressTab("goals");
+      arrive(bot("bot-1"));
+    }
+    expect(screens()).toEqual(["index", "today", "thread"]);
+  });
+
+  it("스스로 연 화면이 있으면 그 밑의 대화까지 차례도 바꾸지 않고 그 위에 연다", () => {
+    openScreens("index", "thread", "bot-settings");
+    const opened = keys();
+    for (let day = 0; day < 10; day++) {
+      arrive(bot("bot-2"));
+      arrive(group("group-1"));
+      arrive(today);
+    }
+    expect(screens()).toEqual(["index", "thread", "bot-settings", "today"]);
+    expect(keys().slice(0, 3)).toEqual(opened);
+    arrive(bot("bot-2"));
+    expect(new Set(keys()).size).toBe(5);
+  });
+
+  it("쓰던 화면 밑에 같은 화면이 있어도 꺼내 옮기지 않는다", () => {
+    openScreens("index", "today", "new-bot");
+    arrive(today);
+    expect(screens()).toEqual(["index", "today", "new-bot", "today"]);
+    expect(keys().slice(0, 3)).toEqual(["index-0", "today-1", "new-bot-2"]);
+  });
+
+  it("설정은 닫는다", () => {
+    openScreens("index", "thread", "(settings)");
     arrive(group("group-1"));
-    expect(screens()).toEqual(["index", "new-bot", "group-thread"]);
+    expect(screens()).toEqual(["index", "group-thread"]);
+    // 설정에서 시작해 밑에 아무것도 없으면 목록을 둔다.
+    openScreens("(settings)");
+    arrive(group("group-1"));
+    expect(screens()).toEqual(["index", "group-thread"]);
+  });
+
+  it("대화 목록이 없어도(로그인 화면) 쌓이지 않는다", () => {
+    openScreens("sign-in");
+    for (const link of [bot("bot-1"), today, bot("bot-2"), group("group-1")]) arrive(link);
+    expect(screens()).toEqual(["sign-in", "today", "group-thread"]);
   });
 
   it("홈 화면 위젯의 표시를 잃지 않는다", () => {
@@ -125,10 +202,12 @@ describe("라우터에 맡기는 링크", () => {
     expect(screens()).toEqual(["index"]);
   });
 
-  it("대화 목록이 없을 때(로그인 전)", () => {
-    openScreens("sign-in");
-    arrive(bot("bot-1"));
-    expect(screens()).toEqual(["sign-in", "thread"]);
+  it("화면 파일의 이름이 바뀌어 열 수 없을 때", () => {
+    for (const name of ["thread", "group-thread", "today", "pending-approvals/index"]) {
+      expect(existsSync(`${import.meta.dirname}/../../app/${name}.tsx`), name).toBe(true);
+    }
+    stack = { ...stack, routeNames: ["index", "thread"] };
+    expect(redirectSystemPath({ path: today, initial: false })).toBe(today);
   });
 
   it("앱이 아직 준비되지 않았을 때와 다른 화면의 링크", () => {

@@ -4,7 +4,7 @@ import { CommonActions } from "expo-router/react-navigation";
 import { useEffect } from "react";
 import { currentSessionGeneration, snapshotSessionToken } from "../api/session";
 import type { StackNavigation } from "../navigation/linked-screens";
-import { findChatStack, replaceableScreens } from "../navigation/linked-screens";
+import { findChatStack } from "../navigation/linked-screens";
 import { closeSettingsSheet } from "../settings/settings-sheet";
 import type { NotificationRoute } from "./notification-open";
 import {
@@ -15,6 +15,9 @@ import {
 
 // A retryable response keeps the session generation from its first attempt.
 const responseStates = new Map<string, number | "claimed">();
+
+// Screens a notification may replace. Settings is closed for a notification either way.
+const replaceableScreens = new Set(["index", "thread", "group-thread", "(settings)"]);
 
 /** Opens the chat with the chat list under it, so Back returns to the list. Any other screen
  * in the stack (an editor, the share picker) stays, and the chat opens above it. */

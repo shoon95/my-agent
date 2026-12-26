@@ -58,7 +58,14 @@ vi.mock("react-native", () => ({
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   Switch: () => null,
   Text: box("span"),
-  TextInput: () => null,
+  // 누르면 "적던 글"을 쓴 것으로 친다.
+  TextInput: ({ value, accessibilityLabel, onChangeText }: Input) =>
+    createElement("input", {
+      "aria-label": accessibilityLabel,
+      readOnly: true,
+      value,
+      onClick: () => onChangeText("적던 글"),
+    }),
   View: box("div"),
 }));
 vi.mock("./PersonalTabs", () => ({ PersonalTabs: () => null }));
@@ -356,6 +363,28 @@ it("생일을 켜 두었으면 오늘 화면을 열 때만 연락처를 다시 �
     vi.mocked(useLocalSearchParams).mockReturnValue({});
     await act(async () => root.render(<TodayScreen key="goals" />));
     expect(vi.mocked(refreshBirthdays).mock.calls).toEqual([ask, ask]);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("적던 목표는 화면이 '오늘'로 바뀌었다가 돌아와도 남는다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const show = async (section?: string) => {
+    vi.mocked(useLocalSearchParams).mockReturnValue(section ? { section } : {});
+    await act(async () => root.render(<TodayScreen />));
+  };
+  const goal = () => host.querySelector<HTMLInputElement>('[aria-label="새 목표"]');
+  try {
+    await show("goals");
+    act(() => goal()!.click());
+    await show();
+    expect(goal()).toBeNull();
+    await show("goals");
+    expect(goal()?.value).toBe("적던 글");
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();
