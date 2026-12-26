@@ -27,15 +27,21 @@ describe("mobile remote images preference", () => {
     expect(getCachedRemoteImagesEnabled()).toBe(false);
   });
 
-  it("enables images when storage returns no saved choice", async () => {
+  it("고른 값이 없으면 바깥 그림을 열지 않고, 켜 둔 값은 그대로 따른다", async () => {
     const { getCachedRemoteImagesEnabled, loadRemoteImagesPreference, subscribeRemoteImages } =
       await import("./remote-images-preference");
     const listener = vi.fn();
     subscribeRemoteImages(listener);
 
-    await expect(loadRemoteImagesPreference()).resolves.toBe("on");
-    expect(getCachedRemoteImagesEnabled()).toBe(true);
-    expect(listener).toHaveBeenCalledOnce();
+    await expect(loadRemoteImagesPreference()).resolves.toBe("off");
+    expect(getCachedRemoteImagesEnabled()).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+
+    vi.resetModules();
+    store.set(REMOTE_IMAGES_STORAGE_KEY, "on");
+    const saved = await import("./remote-images-preference");
+    await expect(saved.loadRemoteImagesPreference()).resolves.toBe("on");
+    expect(saved.getCachedRemoteImagesEnabled()).toBe(true);
   });
 
   it("keeps a choice made while startup is reading storage", async () => {
@@ -50,10 +56,10 @@ describe("mobile remote images preference", () => {
     });
     const loading = loadRemoteImagesPreference();
     await started.promise;
-    await setRemoteImagesPreference("off");
+    await setRemoteImagesPreference("on");
     read.resolve(null);
-    await expect(loading).resolves.toBe("off");
-    expect(getCachedRemoteImagesEnabled()).toBe(false);
-    expect(store.get(REMOTE_IMAGES_STORAGE_KEY)).toBe("off");
+    await expect(loading).resolves.toBe("on");
+    expect(getCachedRemoteImagesEnabled()).toBe(true);
+    expect(store.get(REMOTE_IMAGES_STORAGE_KEY)).toBe("on");
   });
 });

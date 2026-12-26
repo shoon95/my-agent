@@ -227,7 +227,7 @@ it("flips the stored tool activity preference from the settings toggle", async (
   }
 });
 
-it("turns automatic web image loading off and back on from the settings toggle", async () => {
+it("바깥 그림을 저절로 여는 것은 꺼진 채로 시작하고, 설정에서 켜고 끌 수 있다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.append(container);
@@ -241,12 +241,6 @@ it("turns automatic web image loading off and back on from the settings toggle",
       '[data-testid="remote-images-toggle"]',
     );
     if (!toggle) throw new Error("Missing remote images toggle");
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    expect(remoteImagesPreference.get()).toBe(true);
-
-    await act(async () => {
-      toggle.click();
-    });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(remoteImagesPreference.get()).toBe(false);
 
@@ -255,6 +249,12 @@ it("turns automatic web image loading off and back on from the settings toggle",
     });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     expect(remoteImagesPreference.get()).toBe(true);
+
+    await act(async () => {
+      toggle.click();
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(remoteImagesPreference.get()).toBe(false);
   } finally {
     await act(async () => root.unmount());
     container.remove();
