@@ -6,6 +6,8 @@ import { HeaderBackButton } from "expo-router/react-navigation";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 import { floatingHeaderOptions, glassHeaderOptions } from "../../components/native/glass-title";
+import { ScreenKeyboardFrame } from "../../components/ui/screen-keyboard-frame";
+import { screenMakesKeyboardRoom } from "../../lib/layout/screen-keyboard";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { registerSettingsSheet, settingsSheetCloser } from "../../lib/settings/settings-sheet";
 
@@ -20,6 +22,13 @@ export default function SettingsLayout() {
 
   return (
     <Stack
+      screenLayout={({ route, children }) =>
+        screenMakesKeyboardRoom(Platform.OS, route.name) ? (
+          <ScreenKeyboardFrame>{children}</ScreenKeyboardFrame>
+        ) : (
+          children
+        )
+      }
       screenOptions={({ navigation, route }) => ({
         headerStyle: { backgroundColor: tokens.background },
         ...floatingHeaderOptions(),

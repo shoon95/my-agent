@@ -10,14 +10,20 @@ import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanima
  * 거기서 멈춘다.
  */
 export function KeyboardRoom({
-  taken,
+  taken = 0,
+  opened = 0,
+  enabled = true,
   children,
 }: {
   /** 바깥 틀이 이미 비워 둔 아래 여백. */
-  taken: number;
+  taken?: number;
+  /** 이 틀이 생길 때 이미 떠 있던 자판의 높이. */
+  opened?: number;
+  /** 거짓이면 자판이 떠도 비우지 않는다. */
+  enabled?: boolean;
   children: ReactNode;
 }) {
-  const keyboard = useSharedValue(0);
+  const keyboard = useSharedValue(opened);
   useKeyboardHandler(
     {
       onStart: ({ height }) => {
@@ -32,6 +38,8 @@ export function KeyboardRoom({
     },
     [],
   );
-  const room = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, keyboard.value - taken) }));
+  const room = useAnimatedStyle(() => ({
+    paddingBottom: enabled ? Math.max(0, keyboard.value - taken) : 0,
+  }));
   return <Animated.View style={[{ flex: 1 }, room]}>{children}</Animated.View>;
 }

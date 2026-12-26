@@ -58,6 +58,7 @@ if (process.env.EXPO_PUBLIC_HIDE_LOGBOX === "1") LogBox.ignoreAllLogs();
 
 import { chatRouteHeader } from "../components/thread/header/chat-route-header";
 import { AppErrorBoundary } from "../components/ui/app-error-boundary";
+import { ScreenKeyboardFrame } from "../components/ui/screen-keyboard-frame";
 import {
   currentApiBase,
   rpc,
@@ -98,6 +99,7 @@ import { clearLastBot } from "../lib/inbox/last-bot";
 import { invalidateHomeBotsForSpace, publishHomeBots } from "../lib/inbox/publish-home-bots";
 import { clearSavedChats } from "../lib/inbox/saved-chats";
 import { ThreadDockHeightContext } from "../lib/layout/content-bottom-inset";
+import { screenMakesKeyboardRoom } from "../lib/layout/screen-keyboard";
 import { InboxBesideContext } from "../lib/layout/side-insets";
 import {
   chooseInboxWidth,
@@ -582,22 +584,29 @@ function LayoutContent() {
                 <CallKeyboardContext.Provider value={call}>
                   <CallKeyboardFrame call={call}>
                     <Stack
-                      screenLayout={({ navigation, options, children }) => (
-                        <AvatarScreenFocus navigation={navigation}>
-                          {/* Sheets and modals cover the window, so the chat list is not beside them. */}
-                          {options.presentation && options.presentation !== "card" ? (
-                            <InboxBesideContext.Provider value={false}>
-                              <CallKeyboardContext.Provider
-                                value={Platform.OS === "ios" ? false : call}
-                              >
-                                {children}
-                              </CallKeyboardContext.Provider>
-                            </InboxBesideContext.Provider>
-                          ) : (
-                            children
-                          )}
-                        </AvatarScreenFocus>
-                      )}
+                      screenLayout={({ navigation, route, options, children }) => {
+                        const screen = screenMakesKeyboardRoom(Platform.OS, route.name) ? (
+                          <ScreenKeyboardFrame>{children}</ScreenKeyboardFrame>
+                        ) : (
+                          children
+                        );
+                        return (
+                          <AvatarScreenFocus navigation={navigation}>
+                            {/* Sheets and modals cover the window, so the chat list is not beside them. */}
+                            {options.presentation && options.presentation !== "card" ? (
+                              <InboxBesideContext.Provider value={false}>
+                                <CallKeyboardContext.Provider
+                                  value={Platform.OS === "ios" ? false : call}
+                                >
+                                  {screen}
+                                </CallKeyboardContext.Provider>
+                              </InboxBesideContext.Provider>
+                            ) : (
+                              screen
+                            )}
+                          </AvatarScreenFocus>
+                        );
+                      }}
                       screenOptions={{
                         headerStyle: { backgroundColor: navigationTheme.colors.background },
                         ...floatingHeaderOptions(),
