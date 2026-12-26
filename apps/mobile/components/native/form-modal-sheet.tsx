@@ -4,7 +4,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { Modal, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
-import { WindowKeyboardAvoidingView } from "../ui/window-keyboard-avoiding-view";
+import { KeyboardRoom } from "../ui/keyboard-room";
 import { SheetBar, SheetBarClose, SheetBarConfirm } from "./sheet-bar";
 
 /** Shared pageSheet modal frame with cancel/confirm bar (or custom leading/trailing slots) and safe-area insets. */
@@ -96,8 +96,8 @@ export function FormModalSheet({
           }
         />
         {Platform.OS === "android" ? (
-          // `automaticallyAdjustKeyboardInsets`는 아이폰에만 있고, 안드로이드의 창은 자판이 떠도 줄지 않는다.
-          <WindowKeyboardAvoidingView style={styles.body}>{body}</WindowKeyboardAvoidingView>
+          // `automaticallyAdjustKeyboardInsets`는 아이폰에만 있다.
+          <KeyboardRoom taken={sheetPadding.paddingBottom}>{body}</KeyboardRoom>
         ) : (
           body
         )}
@@ -109,7 +109,6 @@ export function FormModalSheet({
 function createStyles() {
   return StyleSheet.create({
     sheet: { flex: 1, backgroundColor: native.groupedPage },
-    body: { flex: 1 },
     content: { paddingHorizontal: 16, paddingBottom: 32, gap: 16 },
     heading: {
       fontSize: 22,

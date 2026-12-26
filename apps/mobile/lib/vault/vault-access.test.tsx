@@ -56,8 +56,8 @@ vi.mock("../../components/vault/vault-tile", () => ({
   VaultTile: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("../../components/ui/menu-picker", () => ({ MenuPicker: () => null }));
-vi.mock("../../components/ui/window-keyboard-avoiding-view", () => ({
-  WindowKeyboardAvoidingView: ({ children }: { children?: ReactNode }) => children,
+vi.mock("../../components/ui/keyboard-room", () => ({
+  KeyboardRoom: ({ children }: { children?: ReactNode }) => children,
 }));
 vi.mock("../../components/vault/login-fields-editor", () => ({
   LoginFieldsEditor: ({

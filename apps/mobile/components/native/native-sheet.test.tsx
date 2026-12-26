@@ -3,7 +3,7 @@
 import { deferred } from "@rakazo/core/test-async";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ErrorModule from "../cards/run-error-sheet-container";
@@ -19,7 +19,7 @@ let RunErrorSheetContainer: typeof ErrorModule.RunErrorSheetContainer;
 const announce = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/layout/side-insets", () => ({
   useSideInsets: () => ({}),
-  useSheetPadding: () => ({}),
+  useSheetPadding: () => ({ paddingBottom: 24 }),
 }));
 vi.mock("../../lib/native/announce", () => ({ announceToScreenReader: announce }));
 
@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   keyboardAvoider: vi.fn(),
   viewPositionInWindow: vi.fn(),
   keyboardEvents: new Map<string, () => void>(),
+  keyboardHandler: {} as Record<string, ((event: { height: number }) => void) | undefined>,
   views: vi.fn(),
   listeners: new Map<string, (event: { endCoordinates: { height: number } }) => void>(),
   styles: [] as Record<string, unknown>[],
@@ -90,7 +91,7 @@ vi.mock("./native-action-button", () => ({
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardAvoidingView: (props: { children: ReactNode }) => {
     mocks.keyboardAvoider(props);
-    return createElement("div", { "data-avoids-keyboard": "" }, props.children);
+    return createElement("div", null, props.children);
   },
   KeyboardControllerNative: { viewPositionInWindow: mocks.viewPositionInWindow },
   KeyboardEvents: {
@@ -98,6 +99,27 @@ vi.mock("react-native-keyboard-controller", () => ({
       mocks.keyboardEvents.set(name, callback);
       return { remove: () => mocks.keyboardEvents.delete(name) };
     },
+  },
+  useKeyboardHandler: (handler: typeof mocks.keyboardHandler) => {
+    mocks.keyboardHandler = handler;
+  },
+}));
+vi.mock("react-native-reanimated", () => ({
+  default: {
+    View: ({ style, children }: { style: object[]; children: ReactNode }) =>
+      createElement("div", { "data-room": "", style: Object.assign({}, ...style) }, children),
+  },
+  useAnimatedStyle: (style: () => object) => style(),
+  useSharedValue: (initial: number) => {
+    const [value, setValue] = useState(initial);
+    return {
+      get value() {
+        return value;
+      },
+      set value(next) {
+        setValue(next);
+      },
+    };
   },
 }));
 vi.mock("react-native", () => ({
@@ -146,8 +168,6 @@ vi.mock("react-native", () => ({
   ScrollView: (props: { children: ReactNode }) => createElement("div", null, props.children),
 }));
 
-/** 부모 안에서 위로부터 `y`만큼 내려온 자리. */
-const layoutAt = (y: number) => ({ nativeEvent: { layout: { x: 0, y, width: 400, height: 900 } } });
 const roots: ReturnType<typeof createRoot>[] = [];
 async function mount(node: ReactNode) {
   const element = document.createElement("div");
@@ -534,7 +554,7 @@ describe("inbox organization actions", () => {
     await organize();
     // The first measurement can fail while the sheet is still being presented.
     mocks.viewPositionInWindow.mockRejectedValueOnce(new Error("Could not find view for tag"));
-    await act(async () => mocks.keyboardAvoider.mock.lastCall?.[0].onLayout(layoutAt(0)));
+    await act(async () => mocks.keyboardAvoider.mock.lastCall?.[0].onLayout?.());
     expect(mocks.keyboardAvoider.mock.lastCall?.[0]).toMatchObject({ keyboardVerticalOffset: 0 });
     mocks.viewPositionInWindow.mockResolvedValueOnce({ x: 0, y: 62, width: 400, height: 938 });
     await act(async () => mocks.keyboardEvents.get("keyboardWillShow")?.());
@@ -564,27 +584,57 @@ describe("글을 적는 긴 시트", () => {
         <p>이메일</p>
       </FormModalSheet>,
     );
+  /** 자판이 차례로 보내는 소식마다, 글 칸들 아래에 비운 높이. */
+  async function roomAfter(element: HTMLElement, events: [string, number][]) {
+    const area = element.querySelector<HTMLElement>("[data-room]")!;
+    const room = () => Number.parseFloat(area.style.paddingBottom);
+    const seen = [room()];
+    for (const [name, height] of events) {
+      await act(async () => mocks.keyboardHandler[name]?.({ height }));
+      seen.push(room());
+    }
+    return seen;
+  }
 
   it("안드로이드에서는 막대 아래의 칸들만 자판 위에서 끝난다", async () => {
     const { element } = await sheet();
-    const avoider = mocks.keyboardAvoider.mock.lastCall?.[0];
-    expect(avoider).toMatchObject({ behavior: "padding", style: { flex: 1 } });
-    const field = element.querySelector("p")!;
-    const save = [...element.querySelectorAll("button")].find((b) => b.textContent === "저장")!;
-    const area = field.closest("[data-avoids-keyboard]")!;
-    expect(area.textContent).toBe("연락처이메일");
-    expect(area.contains(save)).toBe(false);
+    expect(element.querySelector("[data-room]")?.textContent).toBe("연락처이메일");
+    // 시트가 아래 24를 이미 비워 두었다.
+    expect(await roomAfter(element, [["onStart", 336]])).toEqual([0, 312]);
+  });
 
-    // 막대가 56을 차지한다. 라이브러리가 그 56을 스스로 더하므로 창에서의 자리에서 뺀다.
-    mocks.viewPositionInWindow.mockResolvedValueOnce({ x: 0, y: 92, width: 400, height: 900 });
-    await act(async () => avoider.onLayout(layoutAt(56)));
-    expect(mocks.keyboardAvoider.mock.lastCall?.[0]).toMatchObject({ keyboardVerticalOffset: 36 });
+  // 자판을 따라 조금씩 비우면 안드로이드의 스크롤 칸이 아래쪽 글 칸을 놓쳐서 자판 뒤에 남는다.
+  it("자판이 뜨고 내려가기 시작할 때 한 번씩만 바뀐다", async () => {
+    const { element } = await sheet();
+    const up: [string, number][] = [
+      ["onStart", 336],
+      ["onMove", 40],
+      ["onMove", 200],
+      ["onEnd", 336],
+    ];
+    const down: [string, number][] = [
+      ["onStart", 0],
+      ["onMove", 200],
+      ["onMove", 40],
+      ["onEnd", 0],
+    ];
+    expect(await roomAfter(element, up)).toEqual([0, 312, 312, 312, 312]);
+    expect(await roomAfter(element, down)).toEqual([312, 0, 0, 0, 0]);
+  });
+
+  it("자판이 뜨다가 그만두면 다시 채운다", async () => {
+    const { element } = await sheet();
+    const events: [string, number][] = [
+      ["onStart", 336],
+      ["onEnd", 0],
+    ];
+    expect(await roomAfter(element, events)).toEqual([0, 312, 0]);
   });
 
   it("아이폰에서는 스크롤 칸이 스스로 피하므로 감싸지 않는다", async () => {
     mocks.platform = "ios";
     const { element } = await sheet();
     expect(element.textContent).toContain("이메일");
-    expect(mocks.keyboardAvoider).not.toHaveBeenCalled();
+    expect(element.querySelector("[data-room]")).toBeNull();
   });
 });

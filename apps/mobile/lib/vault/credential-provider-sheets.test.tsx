@@ -145,8 +145,8 @@ vi.mock("@expo/ui/community/menu", () => ({
     ),
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
-vi.mock("../../components/ui/window-keyboard-avoiding-view", () => ({
-  WindowKeyboardAvoidingView: ({ children }: { children?: ReactNode }) => children,
+vi.mock("../../components/ui/keyboard-room", () => ({
+  KeyboardRoom: ({ children }: { children?: ReactNode }) => children,
 }));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: element("section"),
