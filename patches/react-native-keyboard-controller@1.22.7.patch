@@ -1,27 +1,89 @@
-diff --git a/android/src/main/java/com/reactnativekeyboardcontroller/modal/ModalAttachedWatcher.kt b/android/src/main/java/com/reactnativekeyboardcontroller/modal/ModalAttachedWatcher.kt
-index 155097488c397d15da8b425c49aaa0647e2d00a0..0011c197cd327247dc09255ac5dba081d3729443 100644
---- a/android/src/main/java/com/reactnativekeyboardcontroller/modal/ModalAttachedWatcher.kt
-+++ b/android/src/main/java/com/reactnativekeyboardcontroller/modal/ModalAttachedWatcher.kt
-@@ -1,7 +1,10 @@
- package com.reactnativekeyboardcontroller.modal
- 
-+import android.view.View
+diff --git a/android/src/main/java/com/reactnativekeyboardcontroller/extensions/View.kt b/android/src/main/java/com/reactnativekeyboardcontroller/extensions/View.kt
+index bcf8da5f0e21538a6d3ac487ef397858f30ae9f1..82c2688c90e24bb33a8b8024d74dcdf3242727b4 100644
+--- a/android/src/main/java/com/reactnativekeyboardcontroller/extensions/View.kt
++++ b/android/src/main/java/com/reactnativekeyboardcontroller/extensions/View.kt
+@@ -5,6 +5,7 @@ import android.graphics.Rect
+ import android.os.Build
+ import android.view.View
  import android.view.ViewGroup
 +import android.view.ViewTreeObserver
+ import androidx.core.view.ViewCompat
+ import com.facebook.react.bridge.ReactContext
+ import com.reactnativekeyboardcontroller.log.Logger
+@@ -37,6 +38,26 @@ fun View.requestApplyInsetsWhenAttached() {
+   }
+ }
+ 
++/** 창이 포커스를 받으면 [action]을 한 번 한다. 입력기는 이 알림 바로 뒤에 준비되므로 한 박자 늦춘다. */
++fun View.onceWindowFocused(action: () -> Unit) {
++  if (hasWindowFocus()) {
++    post(action)
++    return
++  }
++  val observer = viewTreeObserver
++  observer.addOnWindowFocusChangeListener(
++    object : ViewTreeObserver.OnWindowFocusChangeListener {
++      override fun onWindowFocusChanged(hasFocus: Boolean) {
++        if (!hasFocus) return
++        // 창에 붙기 전에 걸었으면 붙을 때 창의 관찰자로 옮겨지고, 처음 관찰자는 죽어 부르면 앱이 꺼진다.
++        val current = if (observer.isAlive) observer else viewTreeObserver
++        current.removeOnWindowFocusChangeListener(this)
++        post(action)
++      }
++    },
++  )
++}
++
+ private val tmpIntArr = IntArray(2)
+ 
+ /**
+diff --git a/android/src/main/java/com/reactnativekeyboardcontroller/listeners/FocusedInputObserver.kt b/android/src/main/java/com/reactnativekeyboardcontroller/listeners/FocusedInputObserver.kt
+index 2bdaed1f916571202f67aba96703b55f2a7813ef..afbb2c648d9bd059d829c5ad0fcf0e9f2cde63ce 100644
+--- a/android/src/main/java/com/reactnativekeyboardcontroller/listeners/FocusedInputObserver.kt
++++ b/android/src/main/java/com/reactnativekeyboardcontroller/listeners/FocusedInputObserver.kt
+@@ -19,6 +19,8 @@ import com.reactnativekeyboardcontroller.extensions.addOnTextChangedListener
+ import com.reactnativekeyboardcontroller.extensions.dispatchEvent
+ import com.reactnativekeyboardcontroller.extensions.dp
+ import com.reactnativekeyboardcontroller.extensions.emitEvent
++import com.reactnativekeyboardcontroller.extensions.focus
++import com.reactnativekeyboardcontroller.extensions.onceWindowFocused
+ import com.reactnativekeyboardcontroller.extensions.parentScrollViewTarget
+ import com.reactnativekeyboardcontroller.extensions.rootView
+ import com.reactnativekeyboardcontroller.extensions.screenLocation
+@@ -110,6 +112,11 @@ class FocusedInputObserver(
+         selectionSubscription = newFocus.addOnSelectionChangedListener(selectionListener)
+         FocusedInputHolder.set(newFocus)
+ 
++        // 메뉴나 창이 닫히는 중에 커서를 받으면 이 창은 아직 포커스를 돌려받지 못해 자판 요청이 버려진다.
++        if (!view.hasWindowFocus()) {
++          view.onceWindowFocused { if (newFocus.isFocused) newFocus.focus() }
++        }
++
+         val groupAncestor = ViewHierarchyNavigator.findGroupAncestor(newFocus)
+         val allInputFields = ViewHierarchyNavigator.getAllInputFields(groupAncestor ?: context?.rootView)
+         val currentIndex = allInputFields.indexOf(newFocus)
+diff --git a/android/src/main/java/com/reactnativekeyboardcontroller/modal/ModalAttachedWatcher.kt b/android/src/main/java/com/reactnativekeyboardcontroller/modal/ModalAttachedWatcher.kt
+index 155097488c397d15da8b425c49aaa0647e2d00a0..5aa44681b1fd6361448d28d1363a2918e75be563 100644
+--- a/android/src/main/java/com/reactnativekeyboardcontroller/modal/ModalAttachedWatcher.kt
++++ b/android/src/main/java/com/reactnativekeyboardcontroller/modal/ModalAttachedWatcher.kt
+@@ -2,6 +2,7 @@ package com.reactnativekeyboardcontroller.modal
+ 
+ import android.view.ViewGroup
  import android.view.WindowManager
 +import android.widget.EditText
  import androidx.core.view.ViewCompat
  import com.facebook.react.uimanager.ThemedReactContext
  import com.facebook.react.uimanager.events.Event
-@@ -10,6 +13,7 @@ import com.facebook.react.views.modal.ReactModalHostView
+@@ -10,6 +11,8 @@ import com.facebook.react.views.modal.ReactModalHostView
  import com.facebook.react.views.view.ReactViewGroup
  import com.reactnativekeyboardcontroller.constants.Keyboard
  import com.reactnativekeyboardcontroller.extensions.eventDispatcher
 +import com.reactnativekeyboardcontroller.extensions.focus
++import com.reactnativekeyboardcontroller.extensions.onceWindowFocused
  import com.reactnativekeyboardcontroller.extensions.removeSelf
  import com.reactnativekeyboardcontroller.extensions.uiManager
  import com.reactnativekeyboardcontroller.listeners.KeyboardAnimationCallback
-@@ -99,6 +103,10 @@ class ModalAttachedWatcher(
+@@ -99,6 +102,10 @@ class ModalAttachedWatcher(
  
        // imitating edge-to-edge mode behavior
        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
@@ -32,24 +94,3 @@ index 155097488c397d15da8b425c49aaa0647e2d00a0..0011c197cd327247dc09255ac5dba081
      }
    }
  
-@@ -114,3 +122,20 @@ class ModalAttachedWatcher(
-     private const val MODAL_SHOW_EVENT = "topShow"
-   }
- }
-+
-+/** 창이 포커스를 받으면 [action]을 한 번 한다. 입력기는 이 알림 바로 뒤에 준비되므로 한 박자 늦춘다. */
-+private fun View.onceWindowFocused(action: () -> Unit) {
-+  if (hasWindowFocus()) {
-+    post(action)
-+    return
-+  }
-+  viewTreeObserver.addOnWindowFocusChangeListener(
-+    object : ViewTreeObserver.OnWindowFocusChangeListener {
-+      override fun onWindowFocusChanged(hasFocus: Boolean) {
-+        if (!hasFocus) return
-+        viewTreeObserver.removeOnWindowFocusChangeListener(this)
-+        post(action)
-+      }
-+    },
-+  )
-+}
