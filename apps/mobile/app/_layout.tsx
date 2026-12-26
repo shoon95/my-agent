@@ -17,6 +17,7 @@ import {
   Stack,
   ThemeProvider,
   useGlobalSearchParams,
+  useNavigationContainerRef,
   usePathname,
   useRouter,
   useSegments,
@@ -109,6 +110,7 @@ import { loadLinkFavicon } from "../lib/messages/link-favicons";
 import { OpenPageContext } from "../lib/messages/message-mentions";
 import { loadHapticsPreference } from "../lib/native/haptics";
 import { native, useMobileTokens, useResolvedAppearance } from "../lib/native/native";
+import { registerLinkNavigation } from "../lib/navigation/linked-screens";
 import { useNavigatorMounted } from "../lib/navigation/navigator-mounted";
 import { clearAppBadge } from "../lib/notifications/app-badge";
 import {
@@ -385,6 +387,12 @@ function LayoutContent() {
   const [ready, setReady] = useState(false);
   useNavigatorMounted(ready);
   useNotificationResponses(ready);
+  const navigation = useNavigationContainerRef();
+  useEffect(() => {
+    // 안드로이드의 알림은 응답이 아니라 링크로 온다.
+    if (!ready || Platform.OS !== "android") return;
+    return registerLinkNavigation(navigation);
+  }, [ready, navigation]);
   useDeviceRuntime();
   useEffect(() => {
     if (Platform.OS !== "ios") return;

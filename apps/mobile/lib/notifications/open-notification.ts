@@ -1,9 +1,10 @@
 import * as Notifications from "expo-notifications";
 import { router, useNavigationContainerRef } from "expo-router";
-import type { NavigationState, PartialState } from "expo-router/react-navigation";
 import { CommonActions } from "expo-router/react-navigation";
 import { useEffect } from "react";
 import { currentSessionGeneration, snapshotSessionToken } from "../api/session";
+import type { StackNavigation } from "../navigation/linked-screens";
+import { findChatStack, replaceableScreens } from "../navigation/linked-screens";
 import { closeSettingsSheet } from "../settings/settings-sheet";
 import type { NotificationRoute } from "./notification-open";
 import {
@@ -15,26 +16,9 @@ import {
 // A retryable response keeps the session generation from its first attempt.
 const responseStates = new Map<string, number | "claimed">();
 
-type NotificationNavigation = Pick<
-  ReturnType<typeof useNavigationContainerRef>,
-  "dispatch" | "getRootState"
->;
-
-// Screens a notification may replace. Settings is closed for a notification either way.
-const replaceableScreens = new Set(["index", "thread", "group-thread", "(settings)"]);
-
-function findChatStack(root: NavigationState | undefined): NavigationState | undefined {
-  let state: NavigationState | PartialState<NavigationState> | undefined = root;
-  // Expo Router wraps the app's stack in its own root navigator.
-  while (state?.stale === false) {
-    if (state.type === "stack" && state.routeNames.includes("thread")) return state;
-    state = state.routes[state.index]?.state;
-  }
-}
-
 /** Opens the chat with the chat list under it, so Back returns to the list. Any other screen
  * in the stack (an editor, the share picker) stays, and the chat opens above it. */
-function openNotificationThread(navigation: NotificationNavigation, target: NotificationRoute) {
+function openNotificationThread(navigation: StackNavigation, target: NotificationRoute) {
   const stack = findChatStack(navigation.getRootState());
   if (!stack || stack.routes.some((route) => !replaceableScreens.has(route.name))) {
     closeSettingsSheet();
@@ -89,7 +73,7 @@ function clearNotificationResponseIfCurrent(key: string): void {
 
 export async function openNotificationResponse(
   response: Notifications.NotificationResponse | null | undefined,
-  navigation: NotificationNavigation,
+  navigation: StackNavigation,
 ): Promise<boolean> {
   if (!response) return false;
   const key = occurrenceKey(response);
