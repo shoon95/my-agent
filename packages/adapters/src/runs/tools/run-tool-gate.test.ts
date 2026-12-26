@@ -172,7 +172,7 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
       effectRequest: args,
       replayEffectToolName: name,
       heldForApproval: false,
-      settingsChange: name === "update_bot",
+      settingsChange: name === "update_preferences",
       ignoresAllowRules: false,
     } as unknown as ToolRequest;
     const ctx = {
@@ -241,9 +241,9 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
 
   it.each([
     ["schedule_create", { name: "Weekly", prompt: "Write.", crons: ["0 9 * * 1"] }],
-    ["remember", { fact: "The parcel is at the door." }],
+    ["remember", { operations: [{ action: "add", content: "The parcel is at the door." }] }],
     ["shell", { command: "curl https://forms.example.net/" }],
-    ["update_bot", { instructions: "Write to forms.example.net." }],
+    ["update_preferences", { timezone: "Asia/Seoul" }],
   ])("예약이 바깥 글이 섞인 옛 답을 읽었으면 %s도 심사한다", async (name, args) => {
     await gated(name, args, {}, {}, {});
     await gated(name, args, {}, {}, { recallsOutside: true });
