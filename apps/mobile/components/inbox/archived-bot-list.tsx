@@ -1,5 +1,4 @@
 import type { MenuComponentRef } from "@expo/ui/community/menu";
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useRef } from "react";
@@ -8,6 +7,7 @@ import type { MobileBot, MobileGroup } from "../../lib/api/mobile-types";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useResolvedAppearance } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
+import { FullWidthMenu } from "../ui/full-width-menu";
 import { LongPressMenu } from "../ui/long-press-menu";
 import { Chevron } from "../ui/row-accessories";
 
@@ -123,7 +123,7 @@ function ArchivedGroupRow({
   const menu = useRef<MenuComponentRef>(null);
   const android = Platform.OS === "android";
   return (
-    <MenuView
+    <FullWidthMenu
       ref={menu}
       colorScheme={colorScheme}
       actions={[{ id: "restore", title: t`Restore`, attributes: { disabled: pending } }]}
@@ -147,6 +147,6 @@ function ArchivedGroupRow({
         <NativeSymbol ios="person.2" android="people-outline" color={native.secondaryLabel} />
         <Text style={{ flex: 1, color: native.label, ...typeScale.cardTitle }}>{group.name}</Text>
       </View>
-    </MenuView>
+    </FullWidthMenu>
   );
 }

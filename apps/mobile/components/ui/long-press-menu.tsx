@@ -1,10 +1,13 @@
 import type { MenuComponentProps, MenuComponentRef } from "@expo/ui/community/menu";
-import { MenuView } from "@expo/ui/community/menu";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 import { Platform } from "react-native";
+import { FullWidthMenu } from "./full-width-menu";
 
-type LongPressMenuProps = Omit<MenuComponentProps, "children" | "shouldOpenOnLongPress"> & {
+type LongPressMenuProps = Omit<
+  MenuComponentProps,
+  "children" | "shouldOpenOnLongPress" | "style"
+> & {
   /** Pass `onLongPress` to the row's own pressable. */
   children: (onLongPress: (() => void) | undefined) => ReactNode;
 };
@@ -18,8 +21,8 @@ export function LongPressMenu({ children, ...props }: LongPressMenuProps) {
   const menu = useRef<MenuComponentRef>(null);
   const onLongPress = Platform.OS === "android" ? () => menu.current?.show() : undefined;
   return (
-    <MenuView ref={menu} shouldOpenOnLongPress {...props}>
+    <FullWidthMenu ref={menu} shouldOpenOnLongPress {...props}>
       {children(onLongPress)}
-    </MenuView>
+    </FullWidthMenu>
   );
 }

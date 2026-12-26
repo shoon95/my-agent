@@ -1,6 +1,5 @@
 // My Agent v19에서 수정한 Rakazo 파일입니다. 변경 내역은 저장소의 MIGRATION.md에 있습니다.
-import { personalServer } from "../../lib/settings/personal-server";
-import { MenuView } from "@expo/ui/community/menu";
+
 import { useLingui } from "@lingui/react/macro";
 import type { AccountSecurity, SignInProvider } from "@rakazo/contracts";
 import { accountDisplay, displayName } from "@rakazo/core";
@@ -14,6 +13,7 @@ import {
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { FullWidthMenu } from "../../components/ui/full-width-menu";
 import { NameDialog } from "../../components/ui/name-dialog";
 import { createAccountNameEditor } from "../../lib/account/account-name-editor";
 import { errorText } from "../../lib/api/user-error";
@@ -38,6 +38,7 @@ import { useSideInsets } from "../../lib/layout/side-insets";
 import { useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { accountRpcQuery, queryClient } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { personalServer } from "../../lib/settings/personal-server";
 import { createSettingsPageStyles } from "../../lib/settings/settings-page-styles";
 import {
   loadTrustedLinkSites,
@@ -250,7 +251,7 @@ export default function Profile() {
               const name = passkey.name ?? t`Passkey`;
               const created = passkey.createdAt ? new Date(passkey.createdAt) : null;
               return (
-                <MenuView
+                <FullWidthMenu
                   key={passkey.id}
                   actions={[
                     // Alert.prompt, which renames, exists only on iOS.
@@ -289,7 +290,7 @@ export default function Profile() {
                     dimmed={passkeyPending}
                     title={name}
                   />
-                </MenuView>
+                </FullWidthMenu>
               );
             })}
             <SettingsRow
@@ -322,7 +323,7 @@ export default function Profile() {
         {trustedSites.length > 0 ? (
           <SettingsGroup accessibilityLabel={t`Trusted sites`} label={t`Trusted sites`}>
             {trustedSites.map((site) => (
-              <MenuView
+              <FullWidthMenu
                 key={site}
                 actions={[
                   {
@@ -337,7 +338,7 @@ export default function Profile() {
                 title={site}
               >
                 <SettingsRow accessible accessibilityRole="button" title={site} />
-              </MenuView>
+              </FullWidthMenu>
             ))}
           </SettingsGroup>
         ) : null}

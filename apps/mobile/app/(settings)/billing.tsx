@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { BillingStatus, HeldCreditAmount } from "@rakazo/contracts";
@@ -36,6 +35,7 @@ import {
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { FullWidthMenu } from "../../components/ui/full-width-menu";
 import { selectedSpaceId } from "../../lib/api/api";
 import { currentPlan, openBillingPage, planEndsAt } from "../../lib/billing/billing";
 import { rememberReferral } from "../../lib/billing/referral";
@@ -222,7 +222,7 @@ export default function BillingScreen() {
           }
         />
         {currentTier && tierChange ? (
-          <MenuView
+          <FullWidthMenu
             actions={tiers.flatMap((offer) => {
               const cents = tierCents(offer);
               return cents === null
@@ -243,7 +243,7 @@ export default function BillingScreen() {
             }}
           >
             {tierRow}
-          </MenuView>
+          </FullWidthMenu>
         ) : (
           tierRow
         )}
@@ -338,7 +338,7 @@ export default function BillingScreen() {
             />
           ) : null}
           {renewalChoices.length ? (
-            <MenuView
+            <FullWidthMenu
               actions={renewalChoices}
               onPressAction={({ nativeEvent }) => {
                 const [period, tier] = nativeEvent.event.split(":");
@@ -351,7 +351,7 @@ export default function BillingScreen() {
               }}
             >
               <SettingsRow title={t`Renew plan`} chevron="down" disabled={pending} />
-            </MenuView>
+            </FullWidthMenu>
           ) : cancelledTrial && canBuy && status.hasCustomer ? (
             <SettingsRow
               title={t`Renew plan`}
@@ -422,7 +422,7 @@ export default function BillingScreen() {
           )}
           {canBuy && recurring ? (
             <>
-              <MenuView
+              <FullWidthMenu
                 actions={creditAmountChoices(
                   HeldCreditAmountSchema.catch(amount).parse(status.monthlyAmountCents),
                 ).map((value) => {
@@ -445,7 +445,7 @@ export default function BillingScreen() {
                   chevron="down"
                   disabled={pending}
                 />
-              </MenuView>
+              </FullWidthMenu>
               {amount !== status.monthlyAmountCents ? (
                 <SettingsRow
                   title={
@@ -467,7 +467,7 @@ export default function BillingScreen() {
             </>
           ) : null}
           {canBuy ? (
-            <MenuView
+            <FullWidthMenu
               actions={MODEL_CREDIT_AMOUNTS.map((value) => ({
                 id: String(value),
                 title: usd(value),
@@ -488,7 +488,7 @@ export default function BillingScreen() {
                 chevron="right"
                 disabled={pending || !status.creditPurchasesEnabled}
               />
-            </MenuView>
+            </FullWidthMenu>
           ) : null}
           {status.canManage && status.funding === "byok" && (status.balanceUsd ?? 0) > 0 ? (
             <SettingsRow

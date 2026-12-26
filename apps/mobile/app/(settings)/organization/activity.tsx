@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { AuditEventFilter } from "@rakazo/contracts";
 import { AUDIT_OUTCOMES } from "@rakazo/contracts";
@@ -14,6 +13,7 @@ import {
   SettingsInputRow,
   SettingsRow,
 } from "../../../components/settings/settings-group";
+import { FullWidthMenu } from "../../../components/ui/full-width-menu";
 import { LoadFailure } from "../../../components/ui/load-failure";
 import { errorText } from "../../../lib/api/user-error";
 import { useSideInsets } from "../../../lib/layout/side-insets";
@@ -95,7 +95,7 @@ function ActivityPage() {
           />
         ) : null}
         {open ? (
-          <MenuView
+          <FullWidthMenu
             actions={outcomes}
             onPressAction={({ nativeEvent }) =>
               setDraft({
@@ -109,7 +109,7 @@ function ActivityPage() {
               value={outcomes.find((item) => item.id === (draft.outcome ?? "all"))?.title}
               chevron="down"
             />
-          </MenuView>
+          </FullWidthMenu>
         ) : null}
         {open
           ? (["from", "through"] as const).map((key) => {

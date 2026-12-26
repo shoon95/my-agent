@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceMember } from "@rakazo/contracts";
@@ -15,6 +14,7 @@ import {
   SettingsRow,
   SettingsSwitch,
 } from "../components/settings/settings-group";
+import { FullWidthMenu } from "../components/ui/full-width-menu";
 import { LoadFailure } from "../components/ui/load-failure";
 import { selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
@@ -224,7 +224,7 @@ export default function SpaceMembersScreen() {
                 />
               );
               return canManage && member.role !== "owner" ? (
-                <MenuView
+                <FullWidthMenu
                   key={member.userId}
                   shouldOpenOnLongPress
                   colorScheme={appearance}
@@ -239,7 +239,7 @@ export default function SpaceMembersScreen() {
                   onPressAction={() => confirmRemove(member, display.label)}
                 >
                   {row}
-                </MenuView>
+                </FullWidthMenu>
               ) : (
                 row
               );
@@ -247,7 +247,7 @@ export default function SpaceMembersScreen() {
             {canManage ? (
               // People already in the organization come first; an email or a link is for anyone
               // else.
-              <MenuView
+              <FullWidthMenu
                 key="invite"
                 colorScheme={appearance}
                 actions={[
@@ -267,7 +267,7 @@ export default function SpaceMembersScreen() {
                 }
               >
                 {inviteRow}
-              </MenuView>
+              </FullWidthMenu>
             ) : null}
           </SettingsGroup>
         ) : null}

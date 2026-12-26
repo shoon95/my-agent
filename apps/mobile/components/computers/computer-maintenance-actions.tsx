@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { AwakeHours } from "@rakazo/contracts";
@@ -13,6 +12,7 @@ import { computerUpdates } from "../../lib/computers/computer-updates";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { SettingsRow } from "../settings/settings-group";
+import { FullWidthMenu } from "../ui/full-width-menu";
 
 /** The one repair a bot's computer offers, and only while that computer is broken. */
 export function useComputerMaintenanceRows(
@@ -76,7 +76,7 @@ export function useComputerMaintenanceRows(
   if (computerId && until !== undefined) {
     const choices = awakeChoices(until);
     return [
-      <MenuView
+      <FullWidthMenu
         key="awake"
         actions={choices.options.map((option) => ({
           id: option.value,
@@ -95,7 +95,7 @@ export function useComputerMaintenanceRows(
           chevron="down"
           disabled={change.pending}
         />
-      </MenuView>,
+      </FullWidthMenu>,
     ];
   }
   if (computer.state !== "error") return [];

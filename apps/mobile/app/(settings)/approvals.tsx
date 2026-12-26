@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionApprovalRule } from "@rakazo/contracts";
 import {
@@ -15,6 +14,7 @@ import { useCallback, useMemo } from "react";
 import { StyleSheet, Text } from "react-native";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { SettingsScreen } from "../../components/settings/settings-screen";
+import { FullWidthMenu } from "../../components/ui/full-width-menu";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -141,7 +141,7 @@ export default function ApprovalRules() {
               const title = approvalRuleTitle(rule);
               const effects = approvalRuleEffectChoices(rule);
               return (
-                <MenuView
+                <FullWidthMenu
                   key={rule.id}
                   actions={[
                     ...groups
@@ -172,7 +172,7 @@ export default function ApprovalRules() {
                     title={title}
                     detail={approvalRulePath(rule)}
                   />
-                </MenuView>
+                </FullWidthMenu>
               );
             })}
         </SettingsGroup>
