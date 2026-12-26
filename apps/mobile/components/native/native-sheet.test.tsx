@@ -598,7 +598,9 @@ describe("글을 적는 긴 시트", () => {
 
   it("안드로이드에서는 막대 아래의 칸들만 자판 위에서 끝난다", async () => {
     const { element } = await sheet();
-    expect(element.querySelector("[data-room]")?.textContent).toBe("연락처이메일");
+    const area = element.querySelector<HTMLElement>("[data-room]")!;
+    expect(area.textContent).toBe("연락처이메일");
+    expect(area.style.flexGrow).toBe("1");
     // 시트가 아래 24를 이미 비워 두었다.
     expect(await roomAfter(element, [["onStart", 336]])).toEqual([0, 312]);
   });
