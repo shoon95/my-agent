@@ -12866,6 +12866,10 @@ msgstr "30 günden uzun süredir kapalı"
 msgid "Offline"
 msgstr "Çevrimdışı"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "Tamam"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "Tamam, {name} adlı bota geçiliyor."

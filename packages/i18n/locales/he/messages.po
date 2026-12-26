@@ -12866,6 +12866,10 @@ msgstr "כבויה יותר מ-30 יום"
 msgid "Offline"
 msgstr "לא מחובר"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "אישור"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "בסדר, עוברים ל-{name}."

@@ -12866,6 +12866,10 @@ msgstr "关闭超过 30 天"
 msgid "Offline"
 msgstr "离线"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "确定"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "好的，正在切换到 {name}。"

@@ -12883,6 +12883,10 @@ msgstr "꺼 둔 지 30일이 넘었어요"
 msgid "Offline"
 msgstr "오프라인"
 
+#: apps/mobile/lib/i18n/alert-button.ts
+msgid "OK"
+msgstr "확인"
+
 #: apps/mobile/lib/calls/call-session.ts
 msgid "OK, switching to {name}."
 msgstr "네, {name}(으)로 전환합니다."
