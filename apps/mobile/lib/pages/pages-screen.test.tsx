@@ -38,13 +38,11 @@ vi.mock("react-native", () => ({
       host.prompt = buttons;
     },
   },
-  Modal: () => null,
   Platform: { OS: "ios" },
   Pressable: () => null,
   ScrollView: ({ children }: { children?: ReactNode }) => createElement("div", {}, children),
   StyleSheet: { create: (styles: unknown) => styles },
   Text: ({ children }: { children?: ReactNode }) => createElement("p", {}, children),
-  TextInput: () => null,
   View: ({ children }: { children?: ReactNode }) => createElement("div", {}, children),
 }));
 vi.mock("@expo/ui/community/menu", () => ({
@@ -78,6 +76,7 @@ vi.mock("expo-router", () => ({
     useEffect(effect, [effect]);
   },
 }));
+vi.mock("../../components/ui/name-dialog", () => ({ TextFieldDialog: () => null }));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ children }: { children?: ReactNode }) => createElement("section", {}, children),
   SettingsRow: ({ title, detail }: { title: string; detail?: string }) =>

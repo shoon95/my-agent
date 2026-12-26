@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
+import { tokensForAppearance } from "@rakazo/ui-tokens";
+import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
+import type { PressableProps, StyleProp, TextInputProps, ViewStyle } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useTextEditDialog } from "./profile-edit-dialog";
 
@@ -12,33 +15,77 @@ const { platform, prompt } = vi.hoisted(() => ({
 vi.mock("react-native", () => ({
   Platform: platform,
   Alert: { prompt },
-  Modal: () => null,
-  Pressable: () => null,
-  Text: () => null,
-  TextInput: () => null,
-  View: () => null,
+  StyleSheet: { create: (styles: unknown) => styles, absoluteFill: {} },
+  Modal: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
+  Pressable: ({ children, disabled, onPress, accessibilityRole }: PressableProps) =>
+    createElement(
+      accessibilityRole === "button" ? "button" : "i",
+      { disabled, onClick: onPress as () => void },
+      children as ReactNode,
+    ),
+  Text: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
+  TextInput: ({ accessibilityLabel, autoFocus, maxLength, onChangeText, value }: TextInputProps) =>
+    createElement("input", {
+      "aria-label": accessibilityLabel,
+      autoFocus,
+      maxLength,
+      value,
+      onChange: (event: { target: HTMLInputElement }) => onChangeText?.(event.target.value),
+    }),
+  View: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
 }));
-vi.mock("../../lib/native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
-vi.mock("../native/native-action-button", () => ({ NativeActionButton: () => null }));
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardEvents: { addListener: () => ({ remove: () => {} }) },
+  KeyboardAvoidingView: ({
+    children,
+    behavior,
+    style,
+  }: {
+    children?: ReactNode;
+    behavior?: string;
+    style?: StyleProp<ViewStyle>;
+  }) =>
+    createElement(
+      "div",
+      {
+        "data-behavior": behavior,
+        "data-background": (style as ViewStyle).backgroundColor as string,
+      },
+      children,
+    ),
+}));
+vi.mock("../../lib/appearance/appearance", () => ({
+  mobileTokens: () => tokensForAppearance("light"),
+}));
+vi.mock("../../lib/native/native", () => ({
+  native: {},
+  useMobileTokens: () => tokensForAppearance("light"),
+  useThemedStyles: (factory: () => unknown) => factory(),
+}));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 
 type Buttons = { text: string; onPress?: (value?: string) => void }[];
 
 let ask: (value: string, onCommit: (next: string) => void) => void;
+let container: HTMLElement;
 let unmount: () => void;
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   platform.OS = "ios";
   prompt.mockReset();
-  const container = document.createElement("div");
+  container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   function Probe() {
-    ask = useTextEditDialog("Rename", 5).ask;
-    return null;
+    const edit = useTextEditDialog("Rename", 5);
+    ask = edit.ask;
+    return edit.dialog;
   }
   act(() => root.render(createElement(Probe)));
-  unmount = () => act(() => root.unmount());
+  unmount = () => {
+    act(() => root.unmount());
+    container.remove();
+  };
 });
 
 afterEach(() => unmount());
@@ -79,10 +126,57 @@ describe("text edit dialog", () => {
     expect(onCommit).toHaveBeenCalledExactlyOnceWith("Short");
     expect(prompt).toHaveBeenCalledTimes(1);
   });
+});
 
-  it("does not open the iOS prompt on Android", () => {
+describe("안드로이드의 이름 바꾸기 창", () => {
+  const field = () => container.querySelector("input");
+  const button = (label: string) =>
+    [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
+  const press = (label: string) => act(() => button(label).click());
+  function type(text: string) {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      set.call(field(), text);
+      field()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  function open(value = "Old") {
     platform.OS = "android";
-    ask("Old", vi.fn());
+    const onCommit = vi.fn();
+    act(() => ask(value, onCommit));
     expect(prompt).not.toHaveBeenCalled();
+    return onCommit;
+  }
+
+  it("뒤 화면을 어둡게 비추고, 자판이 뜨면 그 위로 올라간다", () => {
+    open();
+    expect(
+      container.querySelector("[data-behavior='padding']")?.getAttribute("data-background"),
+    ).toBe(tokensForAppearance("light").overlay);
+    // 제목과 칸의 이름이 같으므로 한 번만 보인다.
+    expect(container.textContent).toBe("RenameCancelSave");
+    expect(field()?.getAttribute("aria-label")).toBe("Rename");
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("고친 글을 다듬어 한 번 저장하고 닫는다. 빈 글은 저장할 수 없다", () => {
+    const onCommit = open();
+    expect(field()?.maxLength).toBe(5);
+    type("  ");
+    expect(button("Save").disabled).toBe(true);
+    type(" New ");
+    press("Save");
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith("New");
+    expect(field()).toBeNull();
+  });
+
+  it("취소하면 저장하지 않고 닫고, 다시 열면 처음 글이 보인다", () => {
+    const onCommit = open();
+    type("New");
+    press("Cancel");
+    expect(field()).toBeNull();
+    expect(onCommit).not.toHaveBeenCalled();
+    act(() => ask("Old", onCommit));
+    expect(field()?.value).toBe("Old");
   });
 });

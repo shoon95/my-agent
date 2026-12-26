@@ -610,6 +610,9 @@ vi.mock("../../components/settings/settings-group", () => ({
   },
 }));
 vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../../components/ui/window-keyboard-avoiding-view", () => ({
+  WindowKeyboardAvoidingView: ({ children }: { children?: ReactNode }) => children,
+}));
 vi.mock("../../components/models/model-mark", () => ({ ModelMarkIcon: () => null }));
 vi.mock("../../components/computers/computer-mode-picker", () => ({
   ComputerModePicker: () => null,
