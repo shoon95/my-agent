@@ -27,6 +27,7 @@ import { continueWithSso } from "../../lib/auth/sso";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
+import { WindowKeyboardAvoidingView } from "../ui/window-keyboard-avoiding-view";
 
 /**
  * Deleting the account: confirms it's the owner (password, a fresh SSO sign-in, or an emailed
@@ -154,6 +155,8 @@ export function useAccountDeletion({
     }
   }
 
+  // 안드로이드의 창은 자판이 떠도 줄지 않는다.
+  const Frame = Platform.OS === "ios" ? View : WindowKeyboardAvoidingView;
   const dialog = open ? (
     <Modal
       transparent={Platform.OS !== "ios"}
@@ -163,7 +166,7 @@ export function useAccountDeletion({
       allowSwipeDismissal={!pending}
       onRequestClose={close}
     >
-      <View
+      <Frame
         style={Platform.OS === "ios" ? { ...styles.sheet, ...sideInsets } : styles.dialogOverlay}
       >
         {Platform.OS !== "ios" ? (
@@ -258,7 +261,7 @@ export function useAccountDeletion({
             />
           </View>
         </ScrollView>
-      </View>
+      </Frame>
     </Modal>
   ) : null;
 
@@ -281,13 +284,15 @@ function createStyles() {
     dialogOverlay: {
       flex: 1,
       justifyContent: "center",
-      padding: 24,
+      paddingHorizontal: 24,
       backgroundColor: tokens.overlay,
     },
     dialogScroll: {
       flexGrow: 0,
       flexShrink: 1,
       maxHeight: "100%",
+      // 자판을 피하는 칸은 자기 아래 여백을 자판 높이로 바꾸므로, 위아래 여백은 카드가 가진다.
+      marginVertical: 24,
       borderRadius: 14,
       backgroundColor: native.page,
     },

@@ -136,6 +136,9 @@ vi.mock("../../lib/native/native", () => ({
   native: {},
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
+vi.mock("../ui/keyboard-room", () => ({
+  KeyboardRoom: ({ children }: { children?: ReactNode }) => children,
+}));
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: ({
     label,
