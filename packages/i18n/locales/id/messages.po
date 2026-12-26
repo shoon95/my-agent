@@ -2467,9 +2467,6 @@ msgstr "Bot lain otomatis bergabung ke rapat di kalender ini."
 
 #: apps/mobile/components/calls/IncomingCall.tsx
 #: apps/mobile/lib/calls/incoming-calls.ts
-msgid "Answer"
-msgstr "Jawaban"
-
 #: apps/web/src/components/call/IncomingCall.tsx
 msgctxt "incoming call"
 msgid "Answer"

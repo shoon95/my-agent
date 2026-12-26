@@ -588,7 +588,11 @@ export function startIncomingCalls() {
       buttonTitle: t`Decline`,
       options: { opensAppToForeground: true, isDestructive: true },
     },
-    { identifier: "answer", buttonTitle: t`Answer`, options: { opensAppToForeground: true } },
+    {
+      identifier: "answer",
+      buttonTitle: t({ message: "Answer", context: "incoming call" }),
+      options: { opensAppToForeground: true },
+    },
   ]).catch(() => undefined);
   const refresh = () => {
     const generation = currentSessionGeneration();
