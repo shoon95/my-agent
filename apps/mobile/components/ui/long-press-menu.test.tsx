@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { ReactNode, Ref } from "react";
-import { act, useImperativeHandle } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
+import { act, useImperativeHandle, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { LongPressMenu } from "./long-press-menu";
@@ -12,6 +12,19 @@ vi.mock("react-native", () => ({
     get OS() {
       return state.os;
     },
+  },
+  // 폰은 줄이 놓인 자리의 폭을 onLayout으로 알려 준다. 여기서는 360으로 둔다.
+  View: ({
+    children,
+    onLayout,
+    style,
+  }: {
+    children: ReactNode;
+    onLayout?: (event: { nativeEvent: { layout: { width: number } } }) => void;
+    style?: CSSProperties | CSSProperties[];
+  }) => {
+    useLayoutEffect(() => onLayout?.({ nativeEvent: { layout: { width: 360 } } }), []);
+    return <div style={Object.assign({}, ...[style].flat())}>{children}</div>;
   },
 }));
 vi.mock("@expo/ui/community/menu", () => ({
@@ -62,6 +75,13 @@ it("lets an Android row open the menu, since the row claims the long press", () 
   );
   onLongPress?.();
   expect(state.show).toHaveBeenCalledOnce();
+});
+
+it("메뉴 부품 안의 줄이 글자 폭이 아니라 놓인 자리의 폭을 채운다", () => {
+  state.os = "android";
+  render();
+  const row = container.querySelector<HTMLElement>("[data-long-press] > div");
+  expect(row?.style.width).toBe("360px");
 });
 
 it("leaves iOS rows to the native context menu", () => {

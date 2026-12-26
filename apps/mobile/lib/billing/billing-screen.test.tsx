@@ -78,6 +78,7 @@ vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     ScrollView: View,
+    View,
     Alert: { alert: mocks.alert },
     Linking: { openURL: mocks.openURL },
     Platform: mocks.platform,

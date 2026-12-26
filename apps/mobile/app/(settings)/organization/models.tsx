@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { OrganizationModelConnectInput } from "@rakazo/contracts";
@@ -16,6 +15,7 @@ import {
   SettingsInputRow,
   SettingsRow,
 } from "../../../components/settings/settings-group";
+import { FullWidthMenu } from "../../../components/ui/full-width-menu";
 import { LoadFailure } from "../../../components/ui/load-failure";
 import { MenuPickerMenu } from "../../../components/ui/menu-picker";
 import { errorText } from "../../../lib/api/user-error";
@@ -165,7 +165,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
         <SettingsGroup accessibilityLabel={t`Models`}>
           {view.connections.map((connection) =>
             view.canManage ? (
-              <MenuView
+              <FullWidthMenu
                 key={connection.id}
                 shouldOpenOnLongPress
                 colorScheme={appearance}
@@ -184,7 +184,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
                   accessibilityActions={[{ name: "remove", label: t`Remove` }]}
                   onAccessibilityAction={() => confirmRemove(connection)}
                 />
-              </MenuView>
+              </FullWidthMenu>
             ) : (
               <SettingsRow key={connection.id} title={connection.label} />
             ),

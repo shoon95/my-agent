@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { ComputerSize, ComputerSizeSetting } from "@rakazo/contracts";
 import {
@@ -17,6 +16,7 @@ import { allowsWebCheckout } from "../../lib/billing/store-billing";
 import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { SettingsRow } from "../settings/settings-group";
+import { FullWidthMenu } from "../ui/full-width-menu";
 
 /** The size the account's bots' computers start at, or the Space's own over it. */
 export function computerSizeRead(target: SettingsTarget) {
@@ -90,7 +90,7 @@ export function ComputerSizeRow({
     title: id === SAME_AS_ACCOUNT_SIZE ? sameAsYours : computerSizeLabel(id),
   }));
   return (
-    <MenuView
+    <FullWidthMenu
       actions={options.map(({ id, title }) => ({
         id,
         title,
@@ -100,6 +100,6 @@ export function ComputerSizeRow({
       onPressAction={({ nativeEvent }) => choose(nativeEvent.event)}
     >
       {row}
-    </MenuView>
+    </FullWidthMenu>
   );
 }

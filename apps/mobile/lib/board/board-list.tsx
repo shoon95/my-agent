@@ -1,5 +1,4 @@
 import type { MenuComponentRef } from "@expo/ui/community/menu";
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { Ticket, TicketStatus } from "@rakazo/contracts";
 import { TICKET_STATUSES, TicketStatusSchema } from "@rakazo/contracts";
@@ -17,6 +16,7 @@ import {
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { FullWidthMenu } from "../../components/ui/full-width-menu";
 import type { ResolvedAppearance } from "../appearance/appearance";
 import { useSideInsets } from "../layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../native/native";
@@ -117,7 +117,7 @@ function TicketMoveRow({
       : [];
   if (moving) return <SettingsRow title={ticket.title} detail={ticket.ref} disabled dimmed />;
   return (
-    <MenuView
+    <FullWidthMenu
       ref={menu}
       actions={[
         ...statuses.map((status) => ({ id: status, title: ticketStatusLabel(status) })),
@@ -139,7 +139,7 @@ function TicketMoveRow({
         detail={ticket.ref}
         onPress={openMenu}
       />
-    </MenuView>
+    </FullWidthMenu>
   );
 }
 

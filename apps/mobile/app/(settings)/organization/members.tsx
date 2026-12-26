@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { OrganizationInvitation, OrganizationMember } from "@rakazo/contracts";
@@ -15,6 +14,7 @@ import {
   SettingsInputRow,
   SettingsRow,
 } from "../../../components/settings/settings-group";
+import { FullWidthMenu } from "../../../components/ui/full-width-menu";
 import { LoadFailure } from "../../../components/ui/load-failure";
 import { useLiveStream } from "../../../lib/api/roster-signals";
 import { errorText } from "../../../lib/api/user-error";
@@ -236,7 +236,7 @@ export default function OrganizationMembersScreen() {
             autoCapitalize="none"
             autoCorrect={false}
           />
-          <MenuView
+          <FullWidthMenu
             key="filter"
             colorScheme={appearance}
             actions={filters}
@@ -246,7 +246,7 @@ export default function OrganizationMembersScreen() {
             }}
           >
             <SettingsRow title={t`Filter members`} value={selected?.title} />
-          </MenuView>
+          </FullWidthMenu>
           {!visible.members.length && !visible.invitations.length ? (
             <SettingsRow key="empty" title={t`No matches`} />
           ) : null}
@@ -270,7 +270,7 @@ export default function OrganizationMembersScreen() {
             const roleTitle = member.role === "admin" ? t`Make member` : t`Make admin`;
             const nextRole = member.role === "admin" ? "member" : "admin";
             return (
-              <MenuView
+              <FullWidthMenu
                 key={member.userId}
                 shouldOpenOnLongPress
                 colorScheme={appearance}
@@ -303,11 +303,11 @@ export default function OrganizationMembersScreen() {
                     else change.run({ kind: "role", member, role: nextRole });
                   }}
                 />
-              </MenuView>
+              </FullWidthMenu>
             );
           })}
           {visible.invitations.map((invitation) => (
-            <MenuView
+            <FullWidthMenu
               key={invitation.id}
               shouldOpenOnLongPress
               colorScheme={appearance}
@@ -338,7 +338,7 @@ export default function OrganizationMembersScreen() {
                   else void shareLink(invitation.url);
                 }}
               />
-            </MenuView>
+            </FullWidthMenu>
           ))}
         </SettingsGroup>
       ) : null}
@@ -411,7 +411,7 @@ export default function OrganizationMembersScreen() {
         >
           {allowedDomains.map((allowed) =>
             canManage ? (
-              <MenuView
+              <FullWidthMenu
                 key={allowed}
                 shouldOpenOnLongPress
                 colorScheme={appearance}
@@ -431,7 +431,7 @@ export default function OrganizationMembersScreen() {
                   accessibilityActions={[{ name: "remove", label: t`Remove ${allowed}` }]}
                   onAccessibilityAction={() => removeDomain(allowed)}
                 />
-              </MenuView>
+              </FullWidthMenu>
             ) : (
               <SettingsRow key={allowed} title={allowed} />
             ),

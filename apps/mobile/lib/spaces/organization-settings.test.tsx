@@ -78,6 +78,7 @@ vi.mock("react-native", () => ({
   ActivityIndicator: () => <progress />,
   StyleSheet: { create: (styles: unknown) => styles },
   ScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Text: ({ children, accessibilityRole }: { children?: ReactNode; accessibilityRole?: string }) => (
     <span role={accessibilityRole === "alert" ? "alert" : undefined}>{children}</span>
   ),
