@@ -171,6 +171,8 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
             key={reason}
             onLayout={({ nativeEvent }) => placed("alert", nativeEvent.layout.y)}
             accessibilityRole="alert"
+            // 안드로이드에서 alert는 종류만 알린다. 뜨자마자 낭독기가 읽게 하는 것은 이 값이다.
+            accessibilityLiveRegion="polite"
             accessibilityLanguage={language}
             style={[styles.alert, reason === "kept" && styles.quiet]}
           >
@@ -182,6 +184,7 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
       {barred ? (
         <Text
           accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
           accessibilityLanguage={language}
           style={[styles.alert, talk.expired && styles.quiet]}
         >
