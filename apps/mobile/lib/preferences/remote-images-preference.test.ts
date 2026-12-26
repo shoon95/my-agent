@@ -56,10 +56,10 @@ describe("mobile remote images preference", () => {
     });
     const loading = loadRemoteImagesPreference();
     await started.promise;
-    await setRemoteImagesPreference("off");
+    await setRemoteImagesPreference("on");
     read.resolve(null);
-    await expect(loading).resolves.toBe("off");
-    expect(getCachedRemoteImagesEnabled()).toBe(false);
-    expect(store.get(REMOTE_IMAGES_STORAGE_KEY)).toBe("off");
+    await expect(loading).resolves.toBe("on");
+    expect(getCachedRemoteImagesEnabled()).toBe(true);
+    expect(store.get(REMOTE_IMAGES_STORAGE_KEY)).toBe("on");
   });
 });
