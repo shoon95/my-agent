@@ -32,6 +32,7 @@ import {
   subscribeAiConsentGranted,
   subscribeServerReachable,
   subscribeSessionRejected,
+  subscribeSpaceSelection,
 } from "./api.js";
 import { subscribeThread } from "./api-live.js";
 import { loadApiBase, selectSpace } from "./api-server.js";
@@ -500,7 +501,7 @@ describe("mobile API requests", () => {
   });
 
   it("keeps the Space when a non-401 failure mentions unauthorized", async () => {
-    const store = new Map<string, string>();
+    const store = new Map<string, string>([["rakazo.session_token", "session-token"]]);
     mockSecureStore(store);
     await selectSpace("space-support");
     const fetchMock = vi.fn(async () =>
@@ -866,8 +867,30 @@ describe("mobile API requests", () => {
     expect(fetchMock.mock.calls[1]![1].headers["x-rakazo-space-id"]).toBeUndefined();
   });
 
+  it("leaves the Space selection alone while signed out", async () => {
+    mockSecureStore(new Map([["rakazo.space_id", "space-support"]]));
+    await loadApiBase();
+    // 열린 화면은 이 알림마다 다시 읽는다. 거절될 때마다 알리면 요청이 끝없이 이어진다.
+    const changed = vi.fn();
+    const unsubscribe = subscribeSpaceSelection(changed);
+    const fetchMock = vi.fn(async () => rpcErrorResponse(401, "UNAUTHORIZED", "Unauthorized"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(rpc("spaces/list")).rejects.toThrow("Unauthorized");
+      await expect(rpc("botAvatars/generation")).rejects.toThrow("Unauthorized");
+    } finally {
+      unsubscribe();
+    }
+    expect(changed).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(selectedSpaceId()).toBe("space-support");
+  });
+
   it("keeps a Space selected during unauthorized recovery when the retry succeeds", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-deleted"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-deleted"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
       storage.delete(key);
@@ -898,7 +921,10 @@ describe("mobile API requests", () => {
   });
 
   it("keeps a Space selected during unauthorized recovery when the retry fails", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-deleted"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-deleted"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
       storage.delete(key);
@@ -929,7 +955,10 @@ describe("mobile API requests", () => {
   });
 
   it("ignores a 401 from a request sent before the user switched Spaces", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-a"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-a"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
       storage.delete(key);
@@ -962,7 +991,10 @@ describe("mobile API requests", () => {
   });
 
   it("ignores a stale 401 after switching away and back to the same Space", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-a"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-a"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
       storage.delete(key);
@@ -1220,7 +1252,10 @@ describe("mobile API requests", () => {
   });
 
   it("re-persists a Space selected while recovery cleanup is in flight", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-deleted"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-deleted"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     let injected = false;
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
@@ -1248,7 +1283,10 @@ describe("mobile API requests", () => {
   });
 
   it("does not retry a mutating RPC against the default Space after Space auth failure", async () => {
-    const storage = new Map<string, string>([["rakazo.space_id", "space-deleted"]]);
+    const storage = new Map<string, string>([
+      ["rakazo.session_token", "session-token"],
+      ["rakazo.space_id", "space-deleted"],
+    ]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
     vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
       storage.delete(key);
