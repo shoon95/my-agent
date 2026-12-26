@@ -15,6 +15,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 const base = mkdtempSync("/tmp/personal-check-");
 const room = base + "/home";
+// 서버가 쓰는 중이면 서버와 같은 시간만큼 기다린다. 기다리지 않으면 가끔 "database is locked"로 멈춘다.
+const openData = () =>
+  new DatabaseSync(room + "/data/personal.sqlite", { timeout: 5000 });
 mkdirSync(room);
 const servers = [];
 let child,
@@ -167,7 +170,7 @@ try {
   writeFileSync(room + "/rakazo-owner", "3f0a9a52-6f0e-4d0b-9f6e-0d2f6c1b7a11");
   await serve();
   assert.notEqual((await call("/mail-events")).status, 200);
-  const db = new DatabaseSync(room + "/data/personal.sqlite");
+  const db = openData();
   const noticeId = "5a9adca1-4749-492b-a08d-dfe90555f3ee";
   const older = "c2bd940e-5171-4058-b64c-af7ba516b759";
   for (const [key, at] of [
@@ -592,7 +595,7 @@ try {
   assert.equal((await phone("tasks")).tasks[0].done, 1);
   assert.deepEqual((await phone("invalid")).messages, []);
   // pdf는 읽지 못하는 형식이라, 여는 순간 이름을 넣어 거절한다.
-  const files = new DatabaseSync(room + "/data/personal.sqlite");
+  const files = openData();
   files.exec(`INSERT INTO settings VALUES('mailPhone','example@naver.com');
     INSERT INTO inputs VALUES('m','mail','a','b',0);
     INSERT INTO mail_files VALUES('f1','m',0,'77','901','2','a.pdf',1,'unsupported');
@@ -717,7 +720,7 @@ try {
   };
   // 답장 초안을 가져간 쪽이 답하지 않거나(p) 아무도 가져가지 않으면(q) 쓰지 못한 것이 되고, 개인 대화에는 아무 말도 남기지 않는다.
   // 이동 시간을 가져간 쪽이 답하지 않아도 그렇다.
-  const book = new DatabaseSync(room + "/data/personal.sqlite");
+  const book = openData();
   const promise = book.prepare(
     "INSERT INTO promises(id,mail,text,who,title,at,due) VALUES(?,?,'자료 보내 드릴게요.','kim@example.com','문의',?,'')",
   );
@@ -762,7 +765,7 @@ try {
   // 남아 있는 회의를 확인하면서 4초쯤에 한 번 깨운다. 그때도 보내지 않아야 하고, 끝낸 뒤에는 저절로 보내야 한다.
   await sleep(6000);
   await hears("clear", "meeting:clear", "morning:clear");
-  const over = new DatabaseSync(room + "/data/personal.sqlite");
+  const over = openData();
   over.exec("UPDATE settings SET v='null' WHERE k='quietHours'");
   over.close();
   await hears("connection:" + told[0]);
