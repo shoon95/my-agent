@@ -60,7 +60,8 @@ type MemoryOperation = z.infer<typeof RememberInputSchema>["operations"][number]
 /** `alreadySaved` lists added facts memory already held, which were left as they were. */
 export type MemoryEdit =
   | { content: string; alreadySaved?: string[] }
-  | { error: string; entries: string[] };
+  /** `missing`은 고칠 항목이 이 글에 없다는 뜻이다. 다른 글에 있을 수 있다. */
+  | { error: string; entries: string[]; missing?: true };
 type EntryRange = { start: number; end: number };
 /** How a document's lines read where an error lists them, one shown line for each line. */
 type ShowLines = (lines: string[]) => string[];
@@ -167,7 +168,7 @@ function findEntries(
   lines: string[],
   target: string,
   show: ShowLines,
-): EntryRange[] | { error: string; entries: string[] } {
+): EntryRange[] | { error: string; entries: string[]; missing?: true } {
   const tiers = [
     () => lines.flatMap((line, i) => (line.trim() === target ? [{ start: i, end: i }] : [])),
     () => quoted(lines, target),
@@ -211,6 +212,7 @@ function findEntries(
   return {
     error: "No entry matches old_text. Quote the entry as it is written; the closest are listed.",
     entries: closestEntries(lines, target, show),
+    missing: true,
   };
 }
 

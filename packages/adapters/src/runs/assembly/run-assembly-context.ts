@@ -226,6 +226,7 @@ export async function createRunContext(
     bot,
     thread,
     privateMemberUserId,
+    soleMemberUserId: parts.records.soleMemberUserId,
     // Ordinary call review sees the same permitted expansion as the model.
     // Trust loaders continue to use the owner's original words.
     task:

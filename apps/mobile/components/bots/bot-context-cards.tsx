@@ -41,7 +41,7 @@ export function BotContextCards({
     onForeground: false,
   });
   const memberDocsQuery = useScreenQuery(rpcQuery("memory/list", { botId, scope: "member" }), {
-    enabled: section === "memory" && isPrivate,
+    enabled: section === "memory",
     onForeground: false,
   });
   const docsQuery = useScreenQuery(rpcQuery("memory/list", { botId, scope: "bot" }), {
@@ -52,8 +52,8 @@ export function BotContextCards({
   // Parked work waits behind Show more, so what is still open leads the list.
   const shownWork = shownOpenWork(work, allWork);
   const memberDocs = useMemo(
-    () => (section === "memory" && isPrivate ? (memberDocsQuery.data ?? []) : []),
-    [section, isPrivate, memberDocsQuery.data],
+    () => (section === "memory" ? (memberDocsQuery.data ?? []) : []),
+    [section, memberDocsQuery.data],
   );
   const docs = useMemo(
     () =>
@@ -99,7 +99,7 @@ export function BotContextCards({
   const readError =
     section === "work"
       ? reportableReadError(workQuery.error, work.length > 0)
-      : ((isPrivate ? reportableReadError(memberDocsQuery.error, memberDocs.length > 0) : null) ??
+      : (reportableReadError(memberDocsQuery.error, memberDocs.length > 0) ??
         reportableReadError(docsQuery.error, docs.length > 0));
   const failure = change.error ?? readError;
   const error = failure ? errorText(failure) : null;

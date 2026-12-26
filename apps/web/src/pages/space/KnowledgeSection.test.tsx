@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), get: vi.fn() }))
 const organization = vi.hoisted(() => ({ id: "org-1", role: "member" }));
 const memoryApi = vi.hoisted(() => ({
   list: vi.fn(async () => []),
+  /** 그 사람만의 기억은 따로 묻는다. 없는 것이 보통이다. */
+  listPrivate: vi.fn(async () => []),
   remove: vi.fn(),
   update: vi.fn(),
   budget: vi.fn(async () => ({
@@ -32,7 +34,12 @@ vi.mock("../../components/integrations/space-availability", () => ({
 }));
 
 vi.mock("../../lib/query/rpc", () => {
-  const client = { agentSkills: api, memory: memoryApi };
+  const list = (input: { scope?: string }, ...rest: unknown[]) =>
+    Reflect.apply(input.scope === "member" ? memoryApi.listPrivate : memoryApi.list, null, [
+      input,
+      ...rest,
+    ]);
+  const client = { agentSkills: api, memory: { ...memoryApi, list } };
   return {
     rpc: client,
     rpcForSpace: () => client,
@@ -658,6 +665,46 @@ it("says a document changed elsewhere instead of failing the save, and reads the
   }
 });
 
+it.each([
+  ["있으면 보이고", "Side chat fact.", true],
+  ["비었으면 자리를 만들지 않는다", "", false],
+])("함께 쓰는 봇에서도 곁가지의 개인 기억이 %s", async (_name, content, shown) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const saved = { botId: "bot-fixture", revision: 1, updatedAt: "" };
+  memoryApi.list.mockResolvedValue([
+    { ...saved, id: "bot", scope: "bot", path: "projects/shared.md", content: "Bot fact." },
+  ] as never);
+  memoryApi.listPrivate.mockResolvedValueOnce([
+    { ...saved, id: "mine", scope: "member", path: "notes/mine.md", content },
+  ] as never);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await show(root, <KnowledgeSection botId="bot-fixture" />);
+    expect(container.textContent).toContain("projects/shared");
+    expect(container.textContent?.includes("Your private memory")).toBe(shown);
+    expect(container.textContent?.includes("notes/mine")).toBe(shown);
+    if (!shown) return;
+    const click = (text: string) =>
+      act(async () =>
+        [...container.querySelectorAll("button")].find((b) => b.textContent === text)!.click(),
+      );
+    await click("notes/mine");
+    memoryApi.remove.mockResolvedValueOnce({ ok: true });
+    await click("Delete");
+    await click("Confirm delete");
+    expect(memoryApi.remove).toHaveBeenCalledWith({ documentId: "mine" });
+    expect(container.textContent).not.toContain("Your private memory");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    memoryApi.list.mockReset();
+    memoryApi.list.mockResolvedValue([]);
+    vi.unstubAllGlobals();
+  }
+});
+
 it("lets a member edit their private memory but only read a private bot's memory", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const doc = (id: string, scope: "bot" | "member", path: string) => ({
@@ -671,10 +718,8 @@ it("lets a member edit their private memory but only read a private bot's memory
   });
   api.list.mockReset();
   api.list.mockResolvedValue([]);
-  memoryApi.list.mockImplementation((async (input: { scope: string }) =>
-    input.scope === "member"
-      ? [doc("mine", "member", "notes/mine.md")]
-      : [doc("shared", "bot", "projects/shared.md")]) as never);
+  memoryApi.list.mockResolvedValue([doc("shared", "bot", "projects/shared.md")] as never);
+  memoryApi.listPrivate.mockResolvedValueOnce([doc("mine", "member", "notes/mine.md")] as never);
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);

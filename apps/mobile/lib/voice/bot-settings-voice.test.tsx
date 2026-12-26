@@ -71,7 +71,7 @@ vi.mock("../api/api", () => ({
     sessionGeneration: 1,
     headers: { "x-rakazo-space-id": "space-a" },
   }),
-  rpc: async (procedure: string, input?: unknown) => {
+  rpc: async (procedure: string, input?: { scope?: string }) => {
     if (procedure === "bots/update") {
       const answer = await mocks.rpc(procedure, input);
       // The server keeps what a write saved, so the next read returns it.
@@ -130,7 +130,7 @@ vi.mock("../api/api", () => ({
       };
     }
     if (procedure === "scratchpad/list") return mocks.work;
-    if (procedure === "memory/list") return mocks.docs;
+    if (procedure === "memory/list") return input?.scope === "member" ? [] : mocks.docs;
     if (procedure === "me") return {};
     return [];
   },

@@ -135,7 +135,7 @@ describe("bot context cards", () => {
       called === "scratchpad/list" ? work : memory,
     );
     await render("bot-a", section);
-    expect(rpc.mock.calls.map(([called]) => called)).toEqual([method]);
+    expect([...new Set(rpc.mock.calls.map(([called]) => called))]).toEqual([method]);
     expect(container.textContent).toContain(heading);
     expect(container.textContent).toContain(item);
     expect(container.textContent).not.toContain(other);
@@ -237,8 +237,10 @@ describe("bot context cards", () => {
   });
 
   it("hides empty work and placeholder-only memory", async () => {
-    rpc.mockImplementation(async (method: string) =>
-      method === "scratchpad/list" ? [] : [{ id: "memory-a", path: "MEMORY.md", content: "" }],
+    rpc.mockImplementation(async (method: string, input?: { scope?: string }) =>
+      method === "scratchpad/list" || input?.scope === "member"
+        ? []
+        : [{ id: "memory-a", path: "MEMORY.md", content: "" }],
     );
     await render("bot-a", "work");
     expect(container.textContent).toBe("");
@@ -262,7 +264,9 @@ describe("bot context cards", () => {
   });
 
   it("opens a remembered note in its editor", async () => {
-    rpc.mockImplementation(async (method: string) => (method === "scratchpad/list" ? [] : memory));
+    rpc.mockImplementation(async (method: string, input?: { scope?: string }) =>
+      method === "scratchpad/list" || input?.scope === "member" ? [] : memory,
+    );
     await render("bot-a", "memory");
     await act(async () =>
       container.querySelector<HTMLButtonElement>('[aria-label="notes.md"]')?.click(),
@@ -270,6 +274,22 @@ describe("bot context cards", () => {
     expect(push).toHaveBeenCalledWith({
       pathname: "/memory-note",
       params: { id: "memory-a", botId: "bot-a" },
+    });
+  });
+
+  it("함께 쓰는 봇에서도 곁가지가 적은 개인 기억을 보이고 연다", async () => {
+    rpc.mockImplementation(async (_method: string, input?: { scope?: string }) =>
+      input?.scope === "member" ? [{ id: "member-a", path: "mine.md", content: "Mine" }] : memory,
+    );
+    await render("bot-a", "memory");
+    expect(container.textContent).toContain("Your private memory");
+    expect(container.querySelector('[aria-label="notes.md"]')).not.toBeNull();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[aria-label="mine.md"]')?.click(),
+    );
+    expect(push).toHaveBeenCalledWith({
+      pathname: "/memory-note",
+      params: { id: "member-a", botId: "bot-a", scope: "member" },
     });
   });
 

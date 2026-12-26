@@ -95,6 +95,14 @@ export async function requireSpaceOwner(
   if (!(await isSpaceOwner(db, input))) throw new SpaceOwnerRequiredError();
 }
 
+/** 이 공간에 이 사람 말고 아무도 없는지. */
+export async function isAloneInSpace(
+  db: Pick<PrismaClient, "spaceMember">,
+  { spaceId, userId }: SpaceRef,
+): Promise<boolean> {
+  return !(await db.spaceMember.count({ where: { spaceId, userId: { not: userId } } }));
+}
+
 export async function isSpaceOwner(
   db: Pick<PrismaClient, "spaceMember">,
   ref: SpaceRef,

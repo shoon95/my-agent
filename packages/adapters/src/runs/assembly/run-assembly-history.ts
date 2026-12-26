@@ -399,7 +399,7 @@ export async function loadTurnContext(
         ? Promise.resolve({ documents: [] })
         : loadAgentMemory(deps.memory, bot.id, context, {
             today: latestEndedDate(deps.now?.() ?? new Date()),
-            memberUserId: parts.records.privateMemberUserId,
+            memberUserId: parts.records.privateMemberUserId ?? parts.records.soleMemberUserId,
           }),
       savedContextHidden
         ? Promise.resolve("")

@@ -185,21 +185,28 @@ function modelTurnRequest(
   // The scripted runtime interprets the prompt as fixture commands.
   const currentTurnDataInPrompt = !scripted;
   // Each document is hidden whole before it is cut to fit; the rest covers headings.
-  const memory = buildAgentMemoryPrompt(
-    memoryDocuments,
-    undefined,
-    (content) => redactSecrets(content, runSecrets),
-    taskPrompt,
-  ).text;
+  const memoryText = (documents: typeof memoryDocuments) =>
+    buildAgentMemoryPrompt(
+      documents,
+      undefined,
+      (content) => redactSecrets(content, runSecrets),
+      taskPrompt,
+    ).text;
+  const memory = memoryText(memoryDocuments);
+  // 본 대화가 함께 읽은 개인 기억은 이번 말에만 쓴다. 기록에 남으면 다른 사람이 들어온 뒤에도 다시 보내진다.
+  const keptDocuments = turn.records.soleMemberUserId
+    ? memoryDocuments.filter((document) => document.scope !== "member")
+    : memoryDocuments;
+  const passing = keptDocuments.length < memoryDocuments.length;
   const redactedScratchpadContext = scratchpadContext
     ? redactSecrets(scratchpadContext, runSecrets)
     : undefined;
   // Keep these snapshots on the live turn. Replayed history comes from stored chat messages.
-  const promptWith = (notes?: string) => {
-    const memoryText = [memory, notes].filter(Boolean).join("\n");
+  const promptWith = (...notes: Array<string | undefined>) => {
+    const known = notes.filter(Boolean).join("\n");
     const turnData = currentTurnDataInPrompt
       ? currentTurnDataPrompt(
-          memoryText ? redactSecrets(memoryText, runSecrets) : undefined,
+          known ? redactSecrets(known, runSecrets) : undefined,
           redactedScratchpadContext,
         )
       : undefined;
@@ -227,9 +234,11 @@ function modelTurnRequest(
         operationId: runId,
       });
     },
-    prompt: promptWith(personal?.notes),
+    prompt: promptWith(memory, personal?.notes),
     // The private assistant's notes are for this turn only: later turns ask for their own.
-    ...(personal?.notes ? { transcriptPrompt: promptWith() } : {}),
+    ...(personal?.notes || passing
+      ? { transcriptPrompt: promptWith(passing ? memoryText(keptDocuments) : memory) }
+      : {}),
     ...(speakers &&
     (run.trigger === "user" || (run.trigger === "follow_up" && sourceMessage?.role === "user"))
       ? { promptSpeaker: personSpeaker(people, run.userId) }
