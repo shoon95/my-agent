@@ -56,15 +56,18 @@ describe("비서 화면의 아래 탭", () => {
     expect(screens()).toEqual(["index", "today"]);
   });
 
-  it("회의에 갔다 와도 목표를 적던 화면 그대로다", () => {
+  it("목표를 적다가 회의에 갔다 와도 적던 화면 그대로다", () => {
     press("today", "goals");
     expect(current()).toBe("goals");
-    const writing = stack.routes[1]?.key;
-    press("meetings", "connections", "meetings", "goals");
-    expect(stack.routes).toMatchObject([
-      { name: "index" },
-      { key: writing, params: { section: "goals" } },
-    ]);
+    const writing = stack.routes[1];
+    press("meetings", "goals");
+    expect(stack.routes.slice(1)).toEqual([writing]);
+  });
+
+  it("회의에서 다른 탭을 눌러도 밑의 화면을 다시 쓴다", () => {
+    press("today", "meetings", "connections");
+    expect(screens()).toEqual(["index", "today"]);
+    expect(current()).toBe("connections");
   });
 
   it("밑에 '오늘'이 없으면 회의 자리에 연다", () => {
