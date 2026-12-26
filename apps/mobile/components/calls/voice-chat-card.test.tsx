@@ -11,10 +11,21 @@ vi.mock("react-native", async () => {
 
   const element =
     (tag: string) =>
-    ({ children, style }: { children?: ReactNode; style?: unknown }) =>
+    ({
+      children,
+      style,
+      pointerEvents,
+    }: {
+      children?: ReactNode;
+      style?: unknown;
+      pointerEvents?: string;
+    }) =>
       createElement(
         tag,
-        { "data-style": JSON.stringify(Object.assign({}, ...[style].flat())) },
+        {
+          "data-style": JSON.stringify(Object.assign({}, ...[style].flat())),
+          "data-pointer-events": pointerEvents,
+        },
         children,
       );
 
@@ -196,6 +207,9 @@ describe("VoiceChatCard", () => {
     // A card holding a chosen turn mounts open, as it does when the list remounts it.
     const checkboxes = [...container.querySelectorAll<HTMLElement>('[data-role="checkbox"]')];
     expect(checkboxes.map((box) => box.dataset.checked)).toEqual(["false", "true"]);
+    // 안쪽에 만질 수 없는 칸이 있으면, 그 자리를 손가락으로 짚어도 안드로이드 낭독기가 읽지 않는다.
+    expect(checkboxes[0]?.textContent).toBe("Hello there");
+    expect(checkboxes[0]?.querySelector('[data-pointer-events="none"]')).toBeNull();
     await act(async () => {
       checkboxes[0]?.click();
     });

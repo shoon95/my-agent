@@ -127,9 +127,7 @@ export function VoiceChatCard({
                   size={22}
                   color={selected ? tokens.primary : tokens.mutedForeground}
                 />
-                <View style={styles.choosableTurn} pointerEvents="none">
-                  {turn}
-                </View>
+                <View style={styles.choosableTurn}>{turn}</View>
               </Pressable>
             );
           })}

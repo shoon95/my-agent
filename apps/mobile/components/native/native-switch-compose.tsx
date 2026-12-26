@@ -1,7 +1,7 @@
 import { Host, Switch } from "@expo/ui/jetpack-compose";
 import { alpha } from "@expo/ui/jetpack-compose/modifiers";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { systemGreen, useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSwitchProps } from "../../lib/native/native-controls";
 
@@ -27,16 +27,7 @@ export default function ComposeSwitch({
   return (
     // Expo UI's description modifier exposes a separate node from Material's toggle state.
     // Own one accessible switch and hide Compose descendants from accessibility services.
-    <Pressable
-      accessible
-      accessibilityRole="switch"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ checked: value, disabled: !!disabled }}
-      disabled={disabled}
-      onPress={disabled ? undefined : () => onValueChange(!value)}
-      style={{ flexShrink: 0 }}
-    >
+    <View style={{ flexShrink: 0 }}>
       <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
         {/* Leave room for track rounding without increasing the row's height. */}
         <Host colorScheme={scheme} style={{ width: 56, height: 32, flexShrink: 0 }}>
@@ -62,6 +53,18 @@ export default function ComposeSwitch({
           />
         </Host>
       </View>
-    </Pressable>
+      {/* 그림을 감싸지 않고 위에 덮는다. 손가락으로 짚으면 안드로이드는 안쪽 칸이 낭독기에 알린다고 보고
+          감싼 스위치는 알리지 않는데, 누를 수 없게 한 안쪽 칸도 알리지 않아 아무것도 읽지 않는다. */}
+      <Pressable
+        accessible
+        accessibilityRole="switch"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ checked: value, disabled: !!disabled }}
+        disabled={disabled}
+        onPress={disabled ? undefined : () => onValueChange(!value)}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
   );
 }
