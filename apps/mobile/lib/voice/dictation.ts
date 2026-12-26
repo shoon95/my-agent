@@ -66,7 +66,6 @@ export type SpeechRecognizer = {
   stop(): void;
   abort(): void;
   isRecognitionAvailable(): boolean;
-  getPermissionsAsync(): Promise<{ granted: boolean }>;
   requestPermissionsAsync(): Promise<{ granted: boolean }>;
   getSupportedLocales(options: Record<string, never>): Promise<{ locales: string[] }>;
   addListener<Event extends keyof DictationEventMap>(
@@ -157,9 +156,7 @@ export async function available(): Promise<boolean> {
   try {
     const recognizer = await load();
     if (!recognizer.isRecognitionAvailable()) return false;
-    // 안드로이드는 이미 허락됐어도 물을 때마다 창을 잠깐 열고, 톡백은 그때 읽던 말을 끊는다. 없을 때만 묻는다.
-    const allowed = await recognizer.getPermissionsAsync();
-    return allowed.granted || (await recognizer.requestPermissionsAsync()).granted;
+    return (await recognizer.requestPermissionsAsync()).granted;
   } catch {
     return false;
   }

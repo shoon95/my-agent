@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reportMobileError } from "../platform/monitoring";
 import type { SpeechRecognizer } from "./dictation";
 import {
-  available,
   END_OF_SPEECH_GRACE_MS,
   ENDPOINT_SILENCE_MS,
   finishListening,
@@ -35,7 +34,6 @@ function fakeRecognizer() {
     stop: vi.fn(),
     abort,
     isRecognitionAvailable: () => true,
-    getPermissionsAsync: async () => ({ granted: true }),
     requestPermissionsAsync: async () => ({ granted: true }),
     getSupportedLocales: async () => ({ locales: [] }),
     getAudioSessionCategoryAndOptionsIOS: () => CALL_SESSION,
@@ -635,20 +633,6 @@ describe("mobile dictation", () => {
       "voice.microphone",
       { source: "dictation" },
     );
-  });
-
-  it.each([
-    [true, 0],
-    [false, 1],
-  ])("마이크가 이미 허락됐는지(%s)에 따라 %i번 묻는다", async (granted, asked) => {
-    const ask = vi.fn(async () => ({ granted: true }));
-    setSpeechRecognizer({
-      ...fake.recognizer,
-      getPermissionsAsync: async () => ({ granted }),
-      requestPermissionsAsync: ask,
-    });
-    expect(await available()).toBe(true);
-    expect(ask).toHaveBeenCalledTimes(asked);
   });
 
   it("removes its abort listener from opts.signal when a turn stops", async () => {
