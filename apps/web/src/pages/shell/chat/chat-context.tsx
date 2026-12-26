@@ -7,6 +7,7 @@ import {
   replyLabel,
   replyLineLabel,
 } from "@rakazo/core";
+import { wordReply } from "@rakazo/i18n/approval-card";
 import { cn, SectionHeading } from "@rakazo/ui-web";
 import { ArrowUpLeft, ChevronDown, Quote, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -168,7 +169,7 @@ export function ReplyLine({
       >{t`Original message unavailable`}</div>
     );
   const attachment = message.replyPreview?.attachment;
-  const text = replyLineLabel(message, fallbackText, {
+  const text = replyLineLabel(wordReply(message), fallbackText, {
     photo: t`Photo`,
     attachment: t`Attachment`,
   });

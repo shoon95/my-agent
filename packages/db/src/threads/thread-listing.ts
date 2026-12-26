@@ -2,6 +2,7 @@ import type { ListedBot } from "@rakazo/contracts";
 import { PreviewCard } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
+  askMarks,
   BACKGROUND_HELPER_TRIGGER,
   BACKGROUND_RUN_TRIGGERS,
   isDeliveryMessage,
@@ -102,7 +103,7 @@ export function previewFromBlocks(blocks: unknown): Pick<ListedBot, "preview" | 
     : rows.find((row) => typeof row?.text === "string");
   if (!block) return { preview: "" };
   // Words that are broken in the row leave the line in English.
-  const card = PreviewCard.safeParse({ text: block.text, words: block.words?.text });
+  const card = PreviewCard.safeParse({ text: block.text, words: askMarks(block) });
   return {
     preview: plainTextFromMarkdown(block.text),
     ...(card.success ? { previewCard: card.data } : {}),

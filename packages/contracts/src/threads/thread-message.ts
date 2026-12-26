@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { Id } from "../ids.js";
-import { MessageBlock, MessageRole, ProductItemSchema } from "./message-blocks.js";
+import { MessageBlock, MessageRole, PreviewCard, ProductItemSchema } from "./message-blocks.js";
 
 /** The person who wrote a user message, when known. */
 export const MessageAuthorSchema = z.object({ id: Id, name: z.string() });
@@ -13,6 +13,8 @@ export const ReplyPreviewSchema = z.object({
   botId: Id.optional(),
   author: MessageAuthorSchema.optional(),
   text: z.string(),
+  /** 원래 말이 카드의 물음일 때, 앱이 제 언어로 바꿔 보일 수 있게 함께 보내는 글과 자리. */
+  card: PreviewCard.optional(),
   attachment: z
     .object({
       kind: z.enum(["image", "file"]),

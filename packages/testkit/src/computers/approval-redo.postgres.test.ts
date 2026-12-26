@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { approvalExpireJob } from "@rakazo/adapter-kit";
 import { ComposioConnector, FakeComposioClient } from "@rakazo/adapters";
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock, ThreadSnapshot } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
 import { sessionCookieHeader } from "../index.js";
@@ -136,6 +136,12 @@ describe.skipIf(!enabled)("an approval a webhook waited too long for", () => {
       await Promise.all([rpc("threads/redoApproval", redo), rpc("threads/redoApproval", redo)]);
       const started = await db.run.findMany({ where: { botId, trigger: "user" } });
       expect(started).toHaveLength(1);
+      // 다시 시킨 말은 그 카드의 물음을, 앱이 제 언어로 바꿀 자리와 함께 인용한다.
+      const { text, words } = missed!.block;
+      const { messages } = await rpc<ThreadSnapshot>("threads/get", { botId });
+      expect(
+        messages.find(({ replyToMessageId }) => replyToMessageId === missed!.messageId),
+      ).toMatchObject({ replyPreview: { text, card: { text, words: words!.text } } });
       const redoRun = started[0]!.id;
       await reaches(redoRun, "waiting_input");
       expect(redoPrompt).toContain(note);

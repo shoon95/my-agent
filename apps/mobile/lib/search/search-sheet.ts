@@ -3,9 +3,8 @@ import type { SearchHit, SpaceBot, SpaceGroup } from "@rakazo/contracts";
 import { dedupeSearchHits, searchHitListKey, searchHitRowPreview } from "@rakazo/core";
 import { searchKindLabel } from "@rakazo/i18n/search";
 import type { MobileBot, MobileGroup } from "../api/mobile-types";
-import { chatPreview, filterBots } from "../inbox/inbox";
+import { chatSnippet, filterBots } from "../inbox/inbox";
 import type { InboxSpace } from "../inbox/inbox-spaces";
-import { previewSnippet } from "../messages/preview";
 import { mobileSearchDestination } from "./search-destination";
 
 export type SearchSheetRow = {
@@ -35,7 +34,7 @@ export function searchSheetRows(
       (bot): SearchSheetRow => ({
         key: `bot-${bot.id}`,
         title: bot.name,
-        preview: previewSnippet(chatPreview(bot), 40) || t`No messages yet`,
+        preview: chatSnippet(bot) || t`No messages yet`,
         label: t`Bot`,
         bot,
         kind: "conversation",
@@ -47,9 +46,7 @@ export function searchSheetRows(
       (group): SearchSheetRow => ({
         key: `group-${group.id}`,
         title: group.name,
-        preview:
-          previewSnippet(chatPreview(group), 40) ||
-          group.members.map((member) => member.name).join(", "),
+        preview: chatSnippet(group) || group.members.map((member) => member.name).join(", "),
         label: t`Group`,
         group,
         kind: "conversation",

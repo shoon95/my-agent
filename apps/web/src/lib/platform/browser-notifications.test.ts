@@ -173,10 +173,21 @@ describe("browser notifications", () => {
   it("shows a card in the app's language", () => {
     i18n.load("ko", korean as Messages);
     i18n.activate("ko");
-    const { text, marks } = say("codeFor", "login.example.test");
-    const blocks = [{ kind: "ask", text, words: { text: marks }, status: "pending" }];
-    const shown = browserNotificationMessage(event({ payload: { role: "bot", blocks } }), "Chief");
-    expect(shown.body).toBe("login.example.test 인증 코드");
+    const card = ({ text, marks }: ReturnType<typeof say>) => ({ text, words: { text: marks } });
+    const body = (block: object) => {
+      const blocks = [{ kind: "ask", status: "pending", ...block }];
+      return browserNotificationMessage(event({ payload: { role: "bot", blocks } }), "Chief").body;
+    };
+    expect(body(card(say("codeFor", "login.example.test")))).toBe("login.example.test 인증 코드");
+    // 이름은 카드가 보이는 그대로고, 지침을 바꾸는 카드에는 바꿀 자리가 저장돼 있지 않다.
+    expect(body(card(say("createSpace", "Kim [Seoul](2)")))).toBe(
+      "“Kim [Seoul](2)” 스페이스를 만들까요?",
+    );
+    const instructionUpdate = { botId: "bot-1", before: "", after: "Draft only", reason: "Asked" };
+    expect(body({ text: "Update instructions?", instructionUpdate })).toBe(
+      "지침을 업데이트할까요?",
+    );
+    expect(body({ text: "Which **city**?" })).toBe("Which city?");
   });
 
   it("keeps an ask-card notification when a later message arrives", () => {

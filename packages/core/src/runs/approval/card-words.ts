@@ -206,6 +206,7 @@ export const CARD_PHRASES = {
   // `{0}` is `Approve` or `Decline`.
   answerConnection: "{0} connection with “{1}”?",
   childInstructions: "Replace the instructions of {0}?",
+  updateInstructions: "Update instructions?",
   secretRequest: "Send a request to {0} with your secret “{1}”?",
   paidService: "Use the paid service “{0}” for up to {1}?",
   category: "Category",
@@ -246,6 +247,14 @@ export function say(phrase: CardPhrase, ...values: string[]): WordedText {
   });
   const mark = { at: [0, text.length] as Span, say: phrase };
   return { text, marks: [spans.length ? { ...mark, values: spans } : mark] };
+}
+
+/** 카드의 물음에서 앱 언어로 바꿀 자리. 지침 변경 카드는 자리 없이 저장되므로 여기서 만든다. */
+export function askMarks(ask: {
+  words?: { text?: CardMark[] };
+  instructionUpdate?: unknown;
+}): CardMark[] | undefined {
+  return ask.words?.text ?? (ask.instructionUpdate ? say("updateInstructions").marks : undefined);
 }
 
 function moved({ at, say, values }: CardMark, by: number): CardMark {

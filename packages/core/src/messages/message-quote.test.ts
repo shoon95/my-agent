@@ -1,6 +1,7 @@
 import type { MessageBlock } from "@rakazo/contracts";
 import { meetingTranscriptMessage, REPLY_QUOTE_MAX_LENGTH } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
+import { say } from "../runs/approval/card-words.js";
 import {
   deriveMessageQuote,
   messageReplyExcerpt,
@@ -390,6 +391,33 @@ it("keeps a filename in file-only previews for older clients", () => {
   };
   expect(messageReplyPreview([file], "user").text).toBe("notes.txt");
   expect(messageReplyPreview([file, ...textBlock("Caption")], "user").text).toBe("Caption");
+});
+
+it("sends the question of a card with the places apps show in their own language", () => {
+  const { text, marks } = say("allow", "Send email → minji@example.test");
+  const ask = { kind: "ask" as const, text, words: { text: marks } };
+  const line = "Allow Send email → minji@example.test?";
+  expect(messageReplyPreview([ask], "bot", "bot-1")).toEqual({
+    role: "bot",
+    botId: "bot-1",
+    text: line,
+    card: { text, words: marks },
+  });
+  // 카드보다 앞서 보이는 글이나, 바꿀 자리가 없는 카드에는 싣지 않는다.
+  const others = [[...textBlock("Shall I send it?"), ask], [{ ...ask, words: undefined }]];
+  for (const blocks of [...others, [{ ...ask, words: { text: [] } }]])
+    expect(messageReplyPreview(blocks, "bot")).not.toHaveProperty("card");
+});
+
+it("sends the places of a stored instruction change, whose card has none", () => {
+  const text = "Update instructions?";
+  const instructionUpdate = { botId: "bot-1", before: "", after: "Draft only", reason: "Asked" };
+  const words = [{ at: [0, text.length], say: "updateInstructions" }];
+  expect(messageReplyPreview([{ kind: "ask", text, instructionUpdate }], "bot")).toEqual({
+    role: "bot",
+    text,
+    card: { text, words },
+  });
 });
 
 describe("a retired import checklist", () => {

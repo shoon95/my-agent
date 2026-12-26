@@ -2,6 +2,7 @@
 import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import type { ThreadMessage } from "@rakazo/contracts";
+import { say } from "@rakazo/core";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -73,6 +74,21 @@ it("navigates a one-line authoritative quote without a loaded parent", () => {
   expect(container.textContent).toBe("↩ Helper: First line");
   act(() => container.querySelector("button")!.click());
   expect(onJump).toHaveBeenCalledWith("parent");
+});
+it("shows the question of an approval card in the app's language", () => {
+  const { text, marks } = say("allow", "Send email → minji@example.test");
+  const replyPreview = { role: "bot" as const, text, card: { text, words: marks } };
+  const before = i18n.locale;
+  act(() => i18n.loadAndActivate({ locale: "ko", messages: korean as Messages }));
+  // 단추로 다시 시킨 답장에는 인용이 없고, 손으로 단 답장에는 서버가 물음을 인용으로도 남긴다.
+  const shown = [undefined, text].map((replyQuote) => {
+    const reply = { ...message, replyQuote, replyPreview };
+    act(() => root.render(<ReplyLine message={reply} author="Helper" />));
+    return container.textContent;
+  });
+  act(() => i18n.activate(before));
+  const worded = "↩ Helper: “Send email → minji@example.test” 실행을 허용할까요?";
+  expect(shown).toEqual([worded, worded]);
 });
 it("renders a deleted target as static unavailable text", () => {
   act(() =>

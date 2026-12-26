@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import type { Messages } from "@lingui/core";
+import { i18n } from "@lingui/core";
+import { say } from "@rakazo/core";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { lightTokens } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
@@ -114,6 +118,22 @@ it("navigates to the authoritative reply target and hides subsequent lines", () 
   expect(container.firstElementChild?.getAttribute("role")).toBe("button");
   act(() => (container.firstElementChild as HTMLElement).click());
   expect(onJump).toHaveBeenCalledWith("parent");
+});
+it("shows the question of an approval card in the app's language", () => {
+  const { text, marks } = say("allow", "Send email → minji@example.test");
+  const preview = { role: "bot" as const, text, card: { text, words: marks } };
+  const before = i18n.locale;
+  act(() => i18n.loadAndActivate({ locale: "ko", messages: korean as Messages }));
+  // 단추로 다시 시킨 답장에는 인용이 없고, 손으로 단 답장에는 서버가 물음을 인용으로도 남긴다.
+  const shown = [undefined, text].map((quote) => {
+    act(() =>
+      root.render(<ReplyLine targetId="card" quote={quote} preview={preview} author="Helper" />),
+    );
+    return container.textContent;
+  });
+  act(() => i18n.activate(before));
+  const worded = "Helper: “Send email → minji@example.test” 실행을 허용할까요?";
+  expect(shown).toEqual([worded, worded]);
 });
 it("exposes deleted targets as static text", () => {
   const onJump = vi.fn();

@@ -19514,6 +19514,7 @@ msgstr "‎“{0}” 그룹을 바꿀까요?"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Update instructions?"
 msgstr "지침을 업데이트할까요?"
 

@@ -1,5 +1,6 @@
 import type { ProductEvent } from "@rakazo/contracts";
 import {
+  askMarks,
   displayName,
   memberMessageAlerts,
   messageUnreadFor,
@@ -7,7 +8,7 @@ import {
   plainTextFromMarkdown,
   TAKEOVER_COMPUTER_PENDING_STATE,
 } from "@rakazo/core";
-import { wordAsk } from "@rakazo/i18n/approval-card";
+import { chatPreview } from "@rakazo/i18n/approval-card";
 import { i18n } from "../locale/i18n";
 
 export type BrowserNotificationPermission = "default" | "denied" | "granted";
@@ -94,6 +95,15 @@ export function shouldNotifyBrowser(
   );
 }
 
+/** 알림 한 줄. 카드의 물음은 대화 목록에서처럼 앱 언어로, 다른 글은 마크다운 없이 보여 준다. */
+function lineOf(block: Parameters<typeof askMarks>[0] & { text: string }): string {
+  const words = askMarks(block);
+  return chatPreview({
+    preview: plainTextFromMarkdown(block.text),
+    ...(words ? { previewCard: { text: block.text, words } } : {}),
+  });
+}
+
 export function browserNotificationMessage(
   event: Pick<ProductEvent, "type" | "payload">,
   botName: string,
@@ -104,7 +114,7 @@ export function browserNotificationMessage(
     const body = blocks
       .map((block) =>
         block && typeof block === "object" && "text" in block && typeof block.text === "string"
-          ? plainTextFromMarkdown(wordAsk(block as Parameters<typeof wordAsk>[0]).text)
+          ? lineOf(block as Parameters<typeof lineOf>[0])
           : "",
       )
       .filter(Boolean)

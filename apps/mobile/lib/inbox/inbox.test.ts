@@ -1,7 +1,7 @@
 import { say } from "@rakazo/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetI18nForTests, setDeviceDateFormatForTests } from "../i18n/i18n";
-import { filterBots, formatThreadTime } from "./inbox.js";
+import { chatSnippet, filterBots, formatThreadTime } from "./inbox.js";
 
 const now = new Date(2026, 7, 13, 21, 53, 0);
 
@@ -71,6 +71,14 @@ describe("filterBots", () => {
     expect([found("7:30"), found("19:30")]).toEqual([1, 0]);
     setDeviceDateFormatForTests({ region: "GB", hourCycle: "h23" });
     expect([found("7:30 pm"), found("19:30")]).toEqual([0, 1]);
+  });
+
+  it("shows the first 40 words of a card as of any other message, which a screen reader reads", () => {
+    const { text, marks } = say("createSpace", "[a](b) ".repeat(60).trim());
+    const line = chatSnippet({ preview: "", previewCard: { text, words: marks } });
+    expect(line.split(" ")).toHaveLength(40);
+    expect(line).toMatch(/^Create space “\[a\]\(b\) \[a\]\(b\) /);
+    expect(chatSnippet({ preview: "word ".repeat(60) }).split(" ")).toHaveLength(40);
   });
 });
 
