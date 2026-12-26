@@ -1927,6 +1927,7 @@ describe("mobile call speech locales", () => {
         stop: vi.fn(),
         abort: vi.fn(),
         isRecognitionAvailable: () => true,
+        getPermissionsAsync: async () => ({ granted: true }),
         requestPermissionsAsync: async () => ({ granted: true }),
         getSupportedLocales: async () => ({ locales: IOS_LOCALES }),
         getAudioSessionCategoryAndOptionsIOS: () => CALL_SESSION,
@@ -1987,6 +1988,7 @@ describe("mobile call recognition recovery", () => {
       stop: vi.fn(),
       abort: vi.fn(),
       isRecognitionAvailable: () => true,
+      getPermissionsAsync: async () => ({ granted: true }),
       requestPermissionsAsync: async () => ({ granted: true }),
       getSupportedLocales: async () => ({ locales: [] }),
       getAudioSessionCategoryAndOptionsIOS: () => CALL_SESSION,
@@ -3275,6 +3277,7 @@ describe("mobile call microphone after hang-up", () => {
       stop: vi.fn(),
       abort,
       isRecognitionAvailable: () => true,
+      getPermissionsAsync: async () => ({ granted: false }),
       requestPermissionsAsync: () => {
         const next = deferred<{ granted: boolean }>();
         permissions.push(next);
