@@ -892,7 +892,10 @@ describe("suggesting a team learning from a private chat", () => {
 describe("본 대화가 함께 읽는 개인 기억 고치기", () => {
   const remember = async (operations: unknown[], soleMemberUserId: string | null = "person-1") => {
     const commit = vi.fn();
-    const saved: Record<string, string> = { bot: "Red scarf.", member: "Blue umbrella." };
+    const saved: Record<string, string> = {
+      bot: "Red scarf.\nGangnam meeting.\nGangnam trip.",
+      member: "Blue umbrella.\nGangnam clinic.\nOld boots.\nNew boots.",
+    };
     const read = vi.fn(async ({ scope }: { scope: string }) => ({
       documents: [{ path: "MEMORY.md", content: saved[scope]!, revision: 1 }],
     }));
@@ -916,7 +919,10 @@ describe("본 대화가 함께 읽는 개인 기억 고치기", () => {
     );
     return { commit, result };
   };
-  const own = { scope: "member", botId: "bot-1", memberUserId: "person-1", content: "" };
+  const own = {
+    ...{ scope: "member", botId: "bot-1", memberUserId: "person-1" },
+    content: "Gangnam clinic.\nOld boots.\nNew boots.",
+  };
 
   it("봇의 기억에 없는 항목은 개인 기억에서 지운다", async () => {
     const { commit, result } = await remember([{ action: "remove", old_text: "Blue umbrella." }]);
@@ -933,8 +939,20 @@ describe("본 대화가 함께 읽는 개인 기억 고치기", () => {
     expect(commit.mock.lastCall![0]).toMatchObject({ scope: "bot", botId: "bot-1" });
   });
 
+  it.each([
+    ["봇의 기억에서 여럿에 맞으면 개인 기억을 보지 않고", "Gangnam"],
+    ["개인 기억에서 여럿에 맞으면 그 까닭을 알리고", "boots."],
+  ])("%s 되묻는다", async (_name, old_text) => {
+    const { commit, result } = await remember([{ action: "remove", old_text }]);
+    expect(result).toEqual({
+      error: expect.stringContaining("more than one entry"),
+      entries: [expect.stringContaining(old_text), expect.stringContaining(old_text)],
+    });
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it("두 곳에 다 없거나 함께 읽지 않는 대화면 못 찾았다고 한다", async () => {
-    const missing = [{ action: "remove", old_text: "Yellow boots." }];
+    const missing = [{ action: "remove", old_text: "Yellow hat." }];
     const both = await remember(missing);
     expect(both.result).toMatchObject({ error: expect.stringContaining("No entry matches") });
     const others = await remember([{ action: "remove", old_text: "Blue umbrella." }], null);

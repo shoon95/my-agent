@@ -22,6 +22,7 @@ import {
   canViewBot,
   conversationModeOf,
   IsolationError,
+  isAloneInSpace,
   isPrivateBot,
   listMemorySuggestions,
   lockBotForSettings,
@@ -197,7 +198,10 @@ export function memoryRoutes(ctx: RouterContext) {
             signal: context.signal ?? new AbortController().signal,
           },
           latestEndedDate(new Date()),
-          isPrivateBot(bot) ? context.actor.userId : undefined,
+          // 혼자 쓰는 공간에서는 본 대화도 개인 기억을 읽어 같은 상한을 나눠 쓴다.
+          isPrivateBot(bot) || (await isAloneInSpace(deps.prisma, context.actor))
+            ? context.actor.userId
+            : undefined,
         );
         return buildAgentMemoryPrompt(documents).plan;
       }),

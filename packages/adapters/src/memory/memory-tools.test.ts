@@ -329,6 +329,7 @@ describe("editMemory", () => {
     expect(editMemory(doc, [remove("Enjoys green tea")])).toEqual({
       error: expect.stringContaining("No entry matches"),
       entries: ["- Likes green tea.", "- Tea at 4pm."],
+      missing: true,
     });
   });
 

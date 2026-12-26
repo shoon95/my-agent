@@ -44,6 +44,8 @@ entry moving to the archive does not change the system instructions or the list 
 What you ask a bot to remember in a side chat goes into **Your private memory**, which other people
 in the space cannot read. While you are the only person in the space, the bot reads it in your main
 chat too, when you write there. Once someone joins, only your private chats with the bot read it.
+What the main chat already said or looked up stays in that chat, where everyone in the space can read
+it, so clear the chat before inviting someone if it holds anything private.
 
 To see what a bot remembers, click its name at the top of the chat and open **Memory**. Each note can
 be edited, downloaded or deleted. In the mobile app, the notes are in the bot's chat settings, where

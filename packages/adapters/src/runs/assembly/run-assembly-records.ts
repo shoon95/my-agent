@@ -17,6 +17,7 @@ import {
   connectionListIn,
   effectiveMemoryScope,
   expireRunToolQuestions,
+  isAloneInSpace,
   isPrivateBot,
   isTemporaryChat,
   loadRunHistoryMessages,
@@ -201,11 +202,8 @@ async function soleMemberOf(
   prisma: Pick<PrismaClient, "spaceMember">,
   run: { spaceId: string; userId: string; trigger: string },
 ): Promise<string | null> {
-  if (run.trigger !== "user" && run.trigger !== "follow_up") return null;
-  const others = await prisma.spaceMember.count({
-    where: { spaceId: run.spaceId, userId: { not: run.userId } },
-  });
-  return others ? null : run.userId;
+  const direct = run.trigger === "user" || run.trigger === "follow_up";
+  return direct && (await isAloneInSpace(prisma, run)) ? run.userId : null;
 }
 
 export async function loadRunRecords(

@@ -94,6 +94,12 @@ describe.skipIf(!databaseAvailable)("곁가지에서 기억하라고 한 것", (
           .map(({ content }) => content)
           .join("\n");
 
+      /** 기억 화면의 용량 안내가 개인 기억도 세는지. */
+      const budgetCounts = async () =>
+        (
+          await rpc<{ documents: Array<{ scope: string }> }>("memory/budget", { botId })
+        ).documents.some(({ scope }) => scope === "member");
+
       const { id: threadId, spaceId } = await prisma.thread.findUniqueOrThrow({
         where: { botId },
       });
@@ -107,6 +113,7 @@ describe.skipIf(!databaseAvailable)("곁가지에서 기억하라고 한 것", (
       await ask({ sideThreadId }, remember({ action: "add", content: FACT }));
       expect(await privateNotes()).toContain(FACT);
       expect(await ask({}), "혼자일 때").toBe(true);
+      expect(await budgetCounts()).toBe(true);
 
       const { organizationId } = await prisma.space.findUniqueOrThrow({ where: { id: spaceId } });
       // 조직에 들어온 사람은 기본 공간에도 함께 들어온다.
@@ -115,6 +122,7 @@ describe.skipIf(!databaseAvailable)("곁가지에서 기억하라고 한 것", (
       const seat = { spaceId_userId: { spaceId, userId: visitor.id } };
       await prisma.spaceMember.findUniqueOrThrow({ where: seat });
       expect(await ask({}), "다른 사람이 들어온 뒤").toBe(false);
+      expect(await budgetCounts()).toBe(false);
       expect(await ask({ sideThreadId }), "들어온 뒤의 곁가지").toBe(true);
 
       await prisma.spaceMember.delete({ where: seat });

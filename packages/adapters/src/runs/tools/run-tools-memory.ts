@@ -319,7 +319,7 @@ export const memoryTools: ToolHandlers = {
       operations.every((operation) => operation.action !== "add")
         ? privateTo(ctx.soleMemberUserId)
         : null;
-    let notFound: { error: string } | undefined;
+    let notFound: { error: string; entries: string[] } | undefined;
     // A save may edit any document the memory already has, such as an imported one. A path it
     // does not have means the index: a save never creates a document, so models cannot
     // invent file names to get past the size cap.
@@ -349,8 +349,9 @@ export const memoryTools: ToolHandlers = {
         errorLines(ctx, existing?.content ?? ""),
       );
       if ("error" in edit) {
-        if (!alsoRead) return call.finish(notFound ?? edit);
-        notFound = edit;
+        const { missing, ...failure } = edit;
+        if (!missing || !alsoRead) return call.finish(missing && notFound ? notFound : failure);
+        notFound = failure;
         owner = alsoRead;
         alsoRead = null;
         continue;
