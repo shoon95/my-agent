@@ -69,6 +69,7 @@ import { userTimeZone, watchFromTool } from "../../tools/schedule-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   isRunTainted,
+  mayRepeatOutsideContent,
   nextMutatingEffectOccurrence,
   pauseForApproval,
   pauseForSecret,
@@ -292,7 +293,7 @@ export async function gateToolCall(
     (name === "schedule_create" ||
       name === "create_child_routine" ||
       (name === "schedule_update" && Boolean(args.prompt))) &&
-    (await isRunTainted(ctx)) &&
+    (await mayRepeatOutsideContent(ctx)) &&
     (await ctx.trust.routineNamesNewSite(String(args.prompt ?? "")));
   const changesMcpWatch = name === "schedule_update" && watchFromTool(args.watch)?.kind === "mcp";
   // An event trigger opens a standing way in for outside text (a chat app's every message, mail,
@@ -300,7 +301,7 @@ export async function gateToolCall(
   const routineAddsEvents =
     (name === "schedule_create" || name === "schedule_update" || name === "create_child_routine") &&
     (asksRoutineEvents(args.on) || watch?.kind === "mcp" || changesMcpWatch) &&
-    (await isRunTainted(ctx));
+    (await mayRepeatOutsideContent(ctx));
   // A routine runs later as the owner's own words, so one written or rewritten after outside
   // content entered this run goes through the approval mode like any consequential action: text
   // the bot read must not plant a prompt that later runs with the owner's trust.
@@ -309,9 +310,9 @@ export async function gateToolCall(
       name === "create_child_routine" ||
       (name === "schedule_update" &&
         (writesRoutinePrompt(args) || asksRoutineEvents(args.on) || changesMcpWatch))) &&
-    (await isRunTainted(ctx));
+    (await mayRepeatOutsideContent(ctx));
   const savedContextWriteReviewed = await savedContextWriteNeedsReview(name, () =>
-    isRunTainted(ctx),
+    mayRepeatOutsideContent(ctx),
   );
   // The page a call opens, or types into: opening one sends its whole URL to the site, like a
   // fetch, and typing sends the text to the site of the page the browser last reported.
@@ -337,7 +338,7 @@ export async function gateToolCall(
   effectRequest = sensitive.effectRequest;
   // Only the approval model reads this, so only Auto looks for outside content here.
   const ownComputerActionReviewed = await ownComputerActionNeedsReview(name, args, {
-    tainted: async () => mode === "auto" && (await isRunTainted(ctx)),
+    tainted: async () => mode === "auto" && (await mayRepeatOutsideContent(ctx)),
     pageSiteGiven: async () =>
       pageUrl !== undefined &&
       pageSite !== undefined &&
@@ -364,7 +365,7 @@ export async function gateToolCall(
     connectorReadGated ||
     savedContextWriteReviewed ||
     ownComputerActionReviewed ||
-    (Boolean(request.settingsChange) && (await isRunTainted(ctx)));
+    (Boolean(request.settingsChange) && (await mayRepeatOutsideContent(ctx)));
   const { purchase, cardUse, loginUse } = request;
   // Saved logins that ask first require the owner on every use, like saved cards.
   const paying = Boolean(purchase) || Boolean(cardUse) || Boolean(loginUse);

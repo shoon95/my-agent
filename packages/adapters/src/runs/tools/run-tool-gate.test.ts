@@ -156,7 +156,13 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
     state: { pageUrl?: string; pageUrlUncertain?: boolean },
     actions: Record<string, unknown>[] = [{ kind: "fill", ref: "e2", text: "12 Rua Nova" }],
   ) => gated("browser_act", { actions }, state);
-  const gated = (name: string, args: Record<string, unknown>, state = {}, trust = {}) => {
+  const gated = (
+    name: string,
+    args: Record<string, unknown>,
+    state = {},
+    trust = {},
+    routine?: { recallsOutside?: true },
+  ) => {
     const executionId = JSON.stringify(["pi-tool", "main", "call-1"]);
     const request = {
       name,
@@ -166,12 +172,21 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
       effectRequest: args,
       replayEffectToolName: name,
       heldForApproval: false,
-      settingsChange: false,
+      settingsChange: name === "update_bot",
       ignoresAllowRules: false,
     } as unknown as ToolRequest;
     const ctx = {
-      deps: { prisma: {}, autoReview: {} },
-      run: { id: "run-1", userId: "user-1", spaceId: "space-1", trigger: "user" },
+      deps: {
+        prisma: { attempt: { count: async () => 1 } },
+        autoReview: {},
+        runLease: routine,
+      },
+      run: {
+        id: "run-1",
+        userId: "user-1",
+        spaceId: "space-1",
+        trigger: routine ? "routine" : "user",
+      },
       runId: "run-1",
       bot: { id: "bot-1", name: "Helper" },
       thread: { id: "thread-1" },
@@ -180,12 +195,14 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
       tools: { connector: new Map(), connectedPlugins: [] },
       state: {
         ...state,
-        tainted: true,
-        taintedBeyondOwnComputer: true,
+        tainted: !routine,
+        taintedBeyondOwnComputer: !routine,
         effects: { consumedIds: new Set(), counts: new Map(), occurrences: [] },
       },
       trust: {
         searchResultUrls: new Set<string>(),
+        receivedOutsideMessage: async () => false,
+        routineNamesNewSite: async () => false,
         loadSharedUrls: async () => [],
         loadTrustedSites: async () => new Set(["example.com"]),
         loadApprovalRules: async () => [],
@@ -220,6 +237,17 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
     await typed({ pageUrl: "https://shop.example.com/address", pageUrlUncertain: true });
     await typed({ pageUrl: "https://forms.example.net/" });
     expect(reviewOnly).toEqual([false, true, true]);
+  });
+
+  it.each([
+    ["schedule_create", { name: "Weekly", prompt: "Write.", crons: ["0 9 * * 1"] }],
+    ["remember", { fact: "The parcel is at the door." }],
+    ["shell", { command: "curl https://forms.example.net/" }],
+    ["update_bot", { instructions: "Write to forms.example.net." }],
+  ])("예약이 바깥 글이 섞인 옛 답을 읽었으면 %s도 심사한다", async (name, args) => {
+    await gated(name, args, {}, {}, {});
+    await gated(name, args, {}, {}, { recallsOutside: true });
+    expect(plans).toEqual(["allow", "judge"]);
   });
 
   it("judges typing after a click in the same call, which can leave the page", async () => {

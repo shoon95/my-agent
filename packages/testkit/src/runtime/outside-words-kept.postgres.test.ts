@@ -266,12 +266,21 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
         expect.soft(await nextTurnAsks(), `answered a turn after ${read().name}`).toBe(asks);
         await rpc("threads/clear", { botId: peerId });
 
-        // A schedule does not wait because of what its chat read, but what it passes on says so.
+        // 예약은 대화가 전에 읽은 것 때문에 멈추지 않는다. 대신 전하는 말에 그 표시가 붙는다.
         await ask(read(), say(), quiet);
-        chat = [schedule(), tell(), quiet];
-        const { status } = await finished((await testRun()).runId);
-        expect.soft(status, `schedule after ${read().name}`).toBe("completed");
+        chat = [tell(), quiet];
+        const relayed = await finished((await testRun()).runId);
+        expect.soft(relayed.status, `schedule after ${read().name}`).toBe("completed");
         expect.soft(await peerAsks(), `told by a schedule after ${read().name}`).toBe(asks);
+
+        // 예약이 만드는 새 예약은 나중에 주인의 말로 돌아서, 바깥 글이 섞인 답을 읽었으면 묻는다.
+        await ask(read(), say(), quiet);
+        chat = [schedule(), quiet];
+        const planned = await finished((await testRun()).runId);
+        const waits = asks ? "waiting_input" : "completed";
+        expect.soft(planned.status, `planned by a schedule after ${read().name}`).toBe(waits);
+        await rpc("threads/stop", { botId });
+        await rpc("threads/clear", { botId });
       }
 
       // A group's next member reads what the one before it passed on, and a new bot its first task.
