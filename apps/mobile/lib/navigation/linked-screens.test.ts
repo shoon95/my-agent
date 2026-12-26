@@ -98,13 +98,20 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     expect(screens()).toEqual(["index", "today"]);
   });
 
-  it("연결 끊김 알림과 위젯의 승인 목록까지 열 번씩 섞어도 '오늘'만 셋까지 남는다", () => {
-    for (let day = 0; day < 10; day++) {
-      for (const link of [today, bot(`bot-${day}`), connections, approvals, bot("bot-1")]) {
-        arrive(link);
+  it("어떤 차례로 눌러도 대화는 맨 위에 하나뿐이고, 다른 화면은 하나도 닫히지 않는다", () => {
+    const isChat = (route: { name: string }) => /thread$/.test(route.name);
+    const links = [today, bot("bot-1"), connections, group("group-1"), approvals, bot("bot-2")];
+    for (const first of links) {
+      openScreens("index", "new-bot");
+      for (const second of links) {
+        for (const link of [first, second]) {
+          const kept = stack.routes.filter((route) => !isChat(route)).map((route) => route.key);
+          arrive(link);
+          expect(stack.routes.slice(0, -1).filter(isChat)).toEqual([]);
+          expect(keys().slice(0, kept.length)).toEqual(kept);
+        }
       }
     }
-    expect(screens()).toEqual(["index", "today", "today", "today", "thread"]);
   });
 
   it("그룹 대화를 보다가 1:1 알림을 누르면 뒤로 갔을 때 목록이 나온다", () => {
@@ -123,20 +130,29 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     });
   });
 
-  it.each([
-    ["대화와 연결 끊김 알림", [bot("bot-1"), connections]],
-    ["연결 끊김 알림을 거친 '오늘' 알림", [connections, today]],
-    ["승인 목록과 대화", [approvals, bot("bot-1")]],
-  ])("목표를 적다가 %s을 차례로 눌러도 적던 화면이 그대로 있다", (_, links) => {
-    openScreens("index", "pending-approvals/index", "today");
+  it("목표를 적다가 '오늘'과 연결 끊김, 대화 알림을 몇 번을 눌러도 적던 화면이 그대로 있다", () => {
+    openScreens("index", "today");
     pressTab("goals");
     const writing = top();
-    for (const link of links) arrive(link);
-    expect(stack.routes[1]).toEqual(writing);
+    for (const link of [connections, today, connections, today, bot("bot-1"), approvals]) {
+      arrive(link);
+      expect(stack.routes[1]).toEqual(writing);
+    }
     // 새로 열린 화면에서 '오늘' 탭을 눌러 같은 화면이 둘이 되어도 먼저 적던 것을 닫지 않는다.
-    if (top()?.name === "today") pressTab("today");
+    openScreens("index", "today", "today");
+    pressTab("today");
     arrive(bot("bot-2"));
-    expect(stack.routes[1]).toEqual(writing);
+    expect(keys().slice(0, 3)).toEqual(["index-0", "today-1", "today-2"]);
+  });
+
+  it("승인 목록에서 메일을 고치다가 대화 알림을 눌러도, 위젯으로 돌아오면 고치던 화면이 나온다", () => {
+    openScreens("index", "pending-approvals/index");
+    const writing = top()?.key;
+    arrive(bot("bot-1"));
+    arrive(group("group-1"));
+    expect(keys()[1]).toBe(writing);
+    arrive(approvals);
+    expect(keys()).toEqual(["index-0", writing]);
   });
 
   it("목표를 적다가 대화를 거쳐 '오늘' 알림을 누르면 적던 화면으로 돌아간다", () => {
@@ -149,9 +165,10 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
 
   it("대화 위에서 '오늘'에 글을 적다가 다른 대화 알림을 눌러도 '오늘'은 닫지 않는다", () => {
     openScreens("index", "thread", "today");
-    arrive(bot("bot-2"));
-    expect(screens()).toEqual(["index", "today", "thread"]);
-    expect(keys().slice(0, 2)).toEqual(["index-0", "today-2"]);
+    const opened = keys();
+    for (const link of [bot("bot-2"), group("group-1")]) arrive(link);
+    expect(screens()).toEqual(["index", "thread", "today", "group-thread"]);
+    expect(keys().slice(0, 3)).toEqual(opened);
   });
 
   it("스스로 연 화면이 있으면 그 밑의 대화까지 차례도 바꾸지 않고 그 위에 연다", () => {
