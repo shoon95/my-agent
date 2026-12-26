@@ -41,6 +41,10 @@ For past arrangements the same tool reads the archive separately. Searching the 
 messages is a different operation with its own access controls. A changing note or an
 entry moving to the archive does not change the system instructions or the list of tools.
 
+What you ask a bot to remember in a side chat goes into the bot's memory when you are the only
+person in the space. In a space with other people it stays in **Your private memory**, which only
+your private chats with that bot read. Both are in the bot's **Memory**.
+
 To see what a bot remembers, click its name at the top of the chat and open **Memory**. Each note can
 be edited, downloaded or deleted. In the mobile app, the notes are in the bot's chat settings, where
 you can edit or delete them.

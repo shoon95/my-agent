@@ -221,6 +221,19 @@ function errorLines(ctx: RunContext, stored: string): (lines: string[]) => strin
 
 const ReadMemoryArchiveInputSchema = z.object({ query: z.string().max(500).optional() });
 
+/**
+ * remember가 적는 개인 기억의 주인. 함께 쓰는 봇의 본 대화는 개인 기억을 읽지 않는다. 그래서 혼자 쓰는
+ * 공간의 곁가지는 봇의 기억에 적어 본 대화도 알게 한다. 가려야 할 다른 사람이 없다.
+ */
+async function privateMemoryOwner(ctx: RunContext): Promise<string | null> {
+  const { bot, deps, privateMemberUserId: member, run } = ctx;
+  if (!member || isPrivateBot(bot)) return member;
+  const others = await deps.prisma.spaceMember.count({
+    where: { spaceId: run.spaceId, userId: { not: member } },
+  });
+  return others > 0 ? member : null;
+}
+
 async function readMemoryArchive(ctx: RunContext, call: ToolCall) {
   const { deps, bot, context } = ctx;
   const parsed = ReadMemoryArchiveInputSchema.safeParse(withoutBlankFields(call.args));
@@ -301,10 +314,11 @@ export const memoryTools: ToolHandlers = {
       )
     )
       return call.finish({ error: "Memory cannot store hidden values." });
+    const memberUserId = parsed.data.shared ? null : await privateMemoryOwner(ctx);
     const owner = parsed.data.shared
       ? { scope: "user" as const }
-      : member
-        ? { scope: "member" as const, botId: bot.id, memberUserId: member }
+      : memberUserId
+        ? { scope: "member" as const, botId: bot.id, memberUserId }
         : { scope: "bot" as const, botId: bot.id };
     // A save may edit any document the memory already has, such as an imported one. A path it
     // does not have means the index: a save never creates a document, so models cannot

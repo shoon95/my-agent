@@ -889,6 +889,52 @@ describe("suggesting a team learning from a private chat", () => {
   });
 });
 
+describe("나만 보는 대화에서 기억하기", () => {
+  it.each([
+    ["혼자 쓰는 공간의 곁가지는 봇의 기억에", "shared", 0, "bot"],
+    ["여럿이 쓰는 공간의 곁가지는 그 사람만의 기억에", "shared", 1, "member"],
+    ["대화를 따로 하는 봇은 혼자여도 그 사람만의 기억에", "private", 0, "member"],
+  ])("%s 적는다", async (_name, conversationMode, others, scope) => {
+    const commit = vi.fn();
+    const read = vi.fn(async () => ({ documents: [] }));
+    const count = vi.fn(async () => others);
+    const ctx = {
+      runId: "run-1",
+      bot: { id: "bot-1", conversationMode },
+      thread: { id: "side-chat" },
+      run: { spaceId: "space-1", userId: "person-1" },
+      context: {},
+      secrets: [],
+      privateMemberUserId: "person-1",
+      deps: {
+        prisma: { user: { findUnique: async () => null }, spaceMember: { count } },
+        memory: { read, commit },
+      },
+    };
+    const result = await memoryTools.remember!(
+      ctx as never,
+      {
+        args: { operations: [{ action: "add", content: "Blue umbrella." }] },
+        finish: (value: unknown) => value,
+      } as never,
+    );
+    expect(result).toEqual({ ok: true });
+    const owner = {
+      scope,
+      botId: "bot-1",
+      ...(scope === "member" && { memberUserId: "person-1" }),
+    };
+    expect(read).toHaveBeenCalledWith({ ...owner, path: "MEMORY.md" }, {});
+    const [saved] = commit.mock.lastCall!;
+    expect(saved).toMatchObject(owner);
+    expect("memberUserId" in saved).toBe(scope === "member");
+    if (conversationMode === "shared")
+      expect(count).toHaveBeenCalledWith({
+        where: { spaceId: "space-1", userId: { not: "person-1" } },
+      });
+  });
+});
+
 describe("shared memory from a private chat", () => {
   const remember = (role: "owner" | "member") => {
     const commit = vi.fn();

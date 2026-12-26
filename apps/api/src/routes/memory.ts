@@ -75,13 +75,17 @@ export function memoryRoutes(ctx: RouterContext) {
     return existing;
   }
 
-  /** The actor's own private memory with a private bot, with its index ready to write in. */
+  /**
+   * The actor's own private memory with a bot. A private bot has its index ready to write in.
+   * 함께 쓰는 봇에서는 곁가지가 적어 둔 것만 있고, 없으면 빈 글을 만들지 않는다.
+   */
   async function listMemberMemory(actor: Actor, botId: string) {
     const bot = await repos.getBot(actor, botId);
-    if (!isPrivateBot(bot)) return [];
     const scope = { scope: "member" as const, botId, memberUserId: actor.userId };
     let { documents } = await deps.memory.read(scope, memoryContext(actor, botId));
-    if (!documents.some((doc) => doc.path === MEMORY_INDEX_PATH)) {
+    if (!isPrivateBot(bot)) {
+      documents = documents.filter((doc) => doc.content.trim());
+    } else if (!documents.some((doc) => doc.path === MEMORY_INDEX_PATH)) {
       await deps.memory
         .commit(
           {

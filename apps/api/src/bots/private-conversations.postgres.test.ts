@@ -1075,6 +1075,23 @@ describe.skipIf(!enabled)("private chats per member (API, PostgreSQL)", () => {
     expect(aliceMemory.map((doc) => doc.content).join("\n")).not.toContain("bobmemory");
   });
 
+  it("함께 쓰는 봇의 곁가지가 적은 개인 기억은 그 사람만 보고 고친다", async () => {
+    await setMode(alice, "shared");
+    const mine = { spaceId, botId, memberUserId: alice };
+    await system.memberMemoryDocument.deleteMany({ where: mine });
+    const list = (userId: string) => as(userId).memory.list({ botId, scope: "member" });
+    expect(await list(alice)).toEqual([]);
+    expect(await system.memberMemoryDocument.count({ where: mine })).toBe(0);
+    const { id } = await system.memberMemoryDocument.create({
+      data: { ...mine, path: "MEMORY.md", content: "alice umbrella", revision: 1 },
+    });
+    expect(await list(alice)).toMatchObject([{ id, scope: "member", content: "alice umbrella" }]);
+    const edit = { documentId: id, content: "", expectedRevision: 1 };
+    await expect(as(bob).memory.update(edit)).rejects.toThrow();
+    await as(alice).memory.update(edit);
+    expect(await list(alice)).toEqual([]);
+  });
+
   it("attaches a member's private file only in their own private chat", async () => {
     await setMode(alice, "private");
     const file = await fileRow("bob-attach.pdf", bob, bob);

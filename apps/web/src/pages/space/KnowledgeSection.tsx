@@ -64,15 +64,13 @@ export function KnowledgeSection({
 }) {
   return (
     <>
-      {privateChats ? (
-        <MemoryDocumentList
-          key={`${botId}-member`}
-          input={{ botId, scope: "member" }}
-          testId="bot-member-memory"
-          label={<Trans>Your private memory</Trans>}
-          compact
-        />
-      ) : null}
+      <MemoryDocumentList
+        key={`${botId}-member`}
+        input={{ botId, scope: "member" }}
+        testId="bot-member-memory"
+        label={<Trans>Your private memory</Trans>}
+        compact
+      />
       <MemoryDocumentList
         key={botId}
         input={{ botId, scope: "bot" }}
