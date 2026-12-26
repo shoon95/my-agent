@@ -31,13 +31,8 @@ function tabOf(params: object | undefined): unknown {
   return section === "connections" || section === "miniapps" ? section : undefined;
 }
 
-/** 글 칸을 누른 적이 있어서 적던 글이 남아 있을 수 있는 화면의 key. */
-const written = new Set<string>();
-
-/** 이 화면의 글 칸을 눌렀다고 알려 둔다. */
-export function noteWriting(key: string): void {
-  written.add(key);
-}
+/** 링크가 와도 탭을 바꾸지 않을 '오늘' 화면의 key. 적거나 고르던 것이 있을 수 있다. 화면이 닫히면 뺀다. */
+export const pinnedScreens = new Set<string>();
 
 let navigation: StackNavigation | null = null;
 
@@ -64,11 +59,12 @@ export function openLinkedScreen(link: string): boolean {
   const query = link.split("#", 1)[0]?.split("?").slice(1).join("?");
   const target = { name, params: Object.fromEntries(new URLSearchParams(query)) };
   const kept = open.slice(0, open.findLastIndex((route) => !chats.has(route.name)) + 1);
-  // 바로 위에 이름이 같은 화면이 있으면 새로 만들지 않고 다시 쓴다. 다만 '오늘'은 탭이 바뀌면 적던 글이
-  // 사라져서, 글을 적던 화면이면 그대로 두고 새로 연다.
+  // 바로 위에 이름이 같은 화면이 있으면 새로 만들지 않고 다시 쓴다. 다만 '오늘'은 탭이 바뀌면 적거나 고르던
+  // 것이 사라진다. 대화 밑에 있던 '오늘'은 라우터에 맡겼으면 그대로 남았을 화면이라 탭을 바꾸지 않는다.
   const last = chats.has(name) ? open.at(-1) : kept.at(-1);
-  const losesText = last && written.has(last.key) && tabOf(last.params) !== tabOf(target.params);
-  const reused = last?.name === name && !losesText ? last : undefined;
+  if (last?.name === "today" && last !== open.at(-1)) pinnedScreens.add(last.key);
+  const stays = last && pinnedScreens.has(last.key) && tabOf(last.params) !== tabOf(target.params);
+  const reused = last?.name === name && !stays ? last : undefined;
   const under = kept.filter((route) => route !== reused);
   // 설정에서 시작한 앱처럼 밑에 아무것도 없으면 목록을 둔다.
   const routes = [...(under.length ? under : [{ name: "index" }]), { ...reused, ...target }];

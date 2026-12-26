@@ -424,8 +424,10 @@ it("글 칸을 누른 뒤에 연결 끊김 알림이 오면 '오늘'을 바꾸�
     const goal = host.querySelector('[aria-label="새 목표"]');
     act(() => void goal?.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
     expect(opened()).toBe(3);
-  } finally {
+    // 닫힌 화면의 표시는 남기지 않는다.
     act(() => root.unmount());
+    expect(opened()).toBe(2);
+  } finally {
     unregister();
     vi.unstubAllGlobals();
   }

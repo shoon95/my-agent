@@ -6,7 +6,7 @@ import type { ParamListBase } from "expo-router/build/react-navigation/routers/t
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { redirectSystemPath } from "../../app/+native-intent";
 import type { StackNavigation } from "./linked-screens";
-import { noteWriting, registerLinkNavigation } from "./linked-screens";
+import { pinnedScreens, registerLinkNavigation } from "./linked-screens";
 
 vi.mock("../composer/incoming-share", () => ({ receiveIncomingShare: vi.fn() }));
 
@@ -43,11 +43,15 @@ function dispatch(action: Action) {
   stack = result.state;
 }
 
-/** 켜져 있는 앱에 링크가 온다. 앱이 열지 않은 링크는 Expo Router가 하듯이 연다. */
+/** 켜져 있는 앱에 링크가 온다. 앱이 열지 않은 링크는 라우터가 연다. */
 function arrive(link: string) {
   const rest = redirectSystemPath({ path: link, initial: false });
-  if (!rest) return;
-  const url = new URL(rest);
+  if (rest) routerOpens(rest);
+}
+
+/** Expo Router가 링크를 여는 방법이다. 고치기 전에는 모든 링크를 이렇게 열었다. */
+function routerOpens(link: string) {
+  const url = new URL(link);
   const name = config.routeNames.find((route) => route.replace("/index", "") === url.hostname);
   dispatch({
     type: "NAVIGATE",
@@ -83,7 +87,10 @@ beforeEach(() => {
     dispatch: dispatch as StackNavigation["dispatch"],
   });
 });
-afterEach(() => unregister());
+afterEach(() => {
+  unregister();
+  pinnedScreens.clear();
+});
 
 describe("켜져 있는 앱에서 알림을 누름", () => {
   it("종류가 다른 알림을 번갈아 열 번씩 눌러도 화면이 쌓이지 않는다", () => {
@@ -137,29 +144,57 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
       for (const link of [connections, today]) arrive(link);
       expect(keys()).toEqual(opened);
     }
-    // 사이에 대화를 열어도 같다.
-    for (let day = 0; day < 10; day++) {
-      for (const link of [connections, bot("bot-1"), today, group("group-1")]) arrive(link);
-    }
-    expect(screens()).toEqual(["index", "today", "group-thread"]);
-    expect(keys().slice(0, 2)).toEqual(opened);
-    arrive(connections);
-    expect(top()?.params).toEqual({ section: "connections" });
   });
 
-  it("목표를 적다가 '오늘'과 연결 끊김, 대화 알림을 열 번씩 눌러도 적던 화면이 그대로 있다", () => {
+  it("목표를 적다가 '오늘'과 연결 끊김을 열 번씩 번갈아 눌러도 적던 화면이 그대로 있다", () => {
     arrive(today);
     pressTab("goals");
     const writing = top();
-    noteWriting(writing?.key ?? "");
+    pinnedScreens.add(writing?.key ?? "");
     for (let day = 0; day < 10; day++) {
-      for (const link of [connections, today, bot("bot-1")]) {
+      for (const link of [connections, today]) {
         arrive(link);
         expect(stack.routes[1]).toEqual(writing);
       }
     }
     // 늘어나는 것은 적던 화면 위에 새로 연 '오늘' 하나뿐이다.
-    expect(screens()).toEqual(["index", "today", "today", "thread"]);
+    expect(screens()).toEqual(["index", "today", "today"]);
+  });
+
+  it("연결 화면에서 전달할 일정을 고르다가 대화를 거쳐 '오늘'을 열어도 고르던 화면이 남는다", () => {
+    arrive(connections);
+    const choosing = top();
+    arrive(bot("bot-1"));
+    arrive(today);
+    expect(screens()).toEqual(["index", "today", "today"]);
+    expect(stack.routes[1]).toEqual(choosing);
+  });
+
+  it("어떤 차례로 눌러도 고치기 전보다 더 쌓이거나 더 잃지 않는다", () => {
+    const links = [today, connections, approvals, bot("bot-1"), group("group-1")];
+    const orders = (length: number): string[][] =>
+      length ? links.flatMap((link) => orders(length - 1).map((rest) => [link, ...rest])) : [[]];
+    // 화면의 key와 탭이 그대로면 거기서 적거나 고르던 것도 남아 있다.
+    const contents = () => stack.routes.map(({ key, params }) => key + JSON.stringify(params));
+    for (const first of [...orders(1), ...orders(2)]) {
+      for (const then of orders(3)) {
+        const order = [...first, "|", ...then].join(" ");
+        openScreens("index");
+        pinnedScreens.clear();
+        first.forEach(arrive);
+        // 이 화면에서 무언가 고르고 있었다. 대화는 닫으니 뺀다.
+        const start = stack;
+        const using = /thread$/.test(top()?.name ?? "") ? "index-0{}" : (contents().at(-1) ?? "");
+        then.forEach(arrive);
+        const now = contents();
+        stack = start;
+        then.forEach(routerOpens);
+        if (contents().includes(using)) expect(now, order).toContain(using);
+        openScreens("index");
+        [...first, ...then].forEach(routerOpens);
+        expect(now.length, order).toBeLessThanOrEqual(stack.routes.length);
+      }
+    }
   });
 
   it("승인 목록에서 메일을 고치다가 대화 알림을 눌러도, 위젯으로 돌아오면 고치던 화면이 나온다", () => {
@@ -175,7 +210,7 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
   it("목표를 적다가 대화를 거쳐 '오늘' 알림을 누르면 적던 화면으로 돌아간다", () => {
     arrive(today);
     pressTab("goals");
-    noteWriting(top()?.key ?? "");
+    pinnedScreens.add(top()?.key ?? "");
     const opened = keys();
     arrive(bot("bot-1"));
     arrive(today);
