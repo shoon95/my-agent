@@ -24,7 +24,6 @@ const linkedScreens = new Map([
   ["pending-approvals", "pending-approvals/index"],
 ]);
 const linkedNames = new Set(linkedScreens.values());
-const chats = new Set(["thread", "group-thread"]);
 
 /** '오늘'은 연결이나 미니앱 탭으로 바꾸면 적던 글이 사라져서, 그 탭들을 서로 다른 화면으로 본다. */
 function screenId({ name, params }: { name: string; params?: object | undefined }): string {
@@ -44,7 +43,7 @@ export function registerLinkNavigation(next: StackNavigation): () => void {
 
 /** 켜져 있는 앱에 온 링크를 연다. 라우터에 맡기면 지금 화면과 이름이 다를 때마다 위에 새로 쌓여서, 뒤로
  * 가기를 여러 번 눌러야 목록이 나오고 앱이 점점 무거워진다. 목록과 사용자가 스스로 연 화면은 차례까지
- * 그대로 두고, 그 위에 열려 있던 대화와 설정만 닫는다. 이런 화면의 링크가 아니면 false를 돌려준다. */
+ * 그대로 두고, 그 위에 열려 있던 대화와 승인 목록, 설정만 닫는다. 이런 화면의 링크가 아니면 false를 돌려준다. */
 export function openLinkedScreen(link: string): boolean {
   const name = linkedScreens.get(linkScreen(link));
   const stack = findChatStack(navigation?.getRootState());
@@ -58,15 +57,13 @@ export function openLinkedScreen(link: string): boolean {
   const own = open.findLastIndex((route) => !linkedNames.has(route.name)) + 1;
   // 설정에서 시작한 앱처럼 밑에 아무것도 없으면 목록을 둔다.
   const base = own ? open.slice(0, own) : [{ name: "index" }];
-  // 대화는 맨 위에 있을 때만 다시 쓴다. '오늘'과 승인 목록은 하나씩만 남긴다.
-  const linked = open.slice(own).filter((route, index, all) => {
-    const above = all.slice(index + 1);
-    if (chats.has(route.name)) return !above.length;
-    return !above.some((other) => screenId(other) === screenId(route));
-  });
-  const at = linked.findIndex((route) => screenId(route) === screenId(target));
-  const kept = linked.slice(0, at < 0 ? undefined : at).filter((route) => !chats.has(route.name));
-  const routes = [...base, ...kept, { ...linked[at], ...target }];
+  const linked = open.slice(own);
+  // '오늘'에는 저장하지 않은 글이 있을 수 있다. 어느 것에 있는지는 알 수 없어서 나중에 연 셋까지는 닫지 않는다.
+  const days = linked.filter((route) => route.name === "today");
+  const last = name === "today" ? days.at(-1) : linked.at(-1);
+  const reused = last && screenId(last) === screenId(target) ? last : undefined;
+  const kept = days.filter((route) => route !== reused).slice(-3);
+  const routes = [...base, ...kept, { ...reused, ...target }];
   navigation.dispatch({
     type: "RESET",
     target: stack.key,

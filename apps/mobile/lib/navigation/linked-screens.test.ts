@@ -98,13 +98,13 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     expect(screens()).toEqual(["index", "today"]);
   });
 
-  it("연결 끊김 알림과 위젯의 승인 목록까지 섞어도 하나씩만 남는다", () => {
+  it("연결 끊김 알림과 위젯의 승인 목록까지 열 번씩 섞어도 '오늘'만 셋까지 남는다", () => {
     for (let day = 0; day < 10; day++) {
       for (const link of [today, bot(`bot-${day}`), connections, approvals, bot("bot-1")]) {
         arrive(link);
       }
     }
-    expect(screens()).toEqual(["index", "today", "today", "pending-approvals/index", "thread"]);
+    expect(screens()).toEqual(["index", "today", "today", "today", "thread"]);
   });
 
   it("그룹 대화를 보다가 1:1 알림을 누르면 뒤로 갔을 때 목록이 나온다", () => {
@@ -123,15 +123,26 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     });
   });
 
-  it("목표를 적다가 다른 알림을 눌러도 적던 '오늘' 화면은 그대로 남는다", () => {
-    openScreens("index", "today");
+  it.each([
+    ["대화와 연결 끊김 알림", [bot("bot-1"), connections]],
+    ["연결 끊김 알림을 거친 '오늘' 알림", [connections, today]],
+    ["승인 목록과 대화", [approvals, bot("bot-1")]],
+  ])("목표를 적다가 %s을 차례로 눌러도 적던 화면이 그대로 있다", (_, links) => {
+    openScreens("index", "pending-approvals/index", "today");
     pressTab("goals");
     const writing = top();
-    arrive(bot("bot-1"));
-    arrive(connections);
-    expect(screens()).toEqual(["index", "today", "today"]);
+    for (const link of links) arrive(link);
     expect(stack.routes[1]).toEqual(writing);
-    // '오늘'은 목표와 같은 칸이라 적던 글을 잃지 않는다.
+    // 새로 열린 화면에서 '오늘' 탭을 눌러 같은 화면이 둘이 되어도 먼저 적던 것을 닫지 않는다.
+    if (top()?.name === "today") pressTab("today");
+    arrive(bot("bot-2"));
+    expect(stack.routes[1]).toEqual(writing);
+  });
+
+  it("목표를 적다가 대화를 거쳐 '오늘' 알림을 누르면 적던 화면으로 돌아간다", () => {
+    openScreens("index", "today");
+    pressTab("goals");
+    arrive(bot("bot-1"));
     arrive(today);
     expect(keys()).toEqual(["index-0", "today-1"]);
   });
@@ -141,15 +152,6 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     arrive(bot("bot-2"));
     expect(screens()).toEqual(["index", "today", "thread"]);
     expect(keys().slice(0, 2)).toEqual(["index-0", "today-2"]);
-  });
-
-  it("탭을 바꿔 같은 화면이 둘이 되면 나중 것만 남긴다", () => {
-    for (let day = 0; day < 10; day++) {
-      arrive(connections);
-      pressTab("goals");
-      arrive(bot("bot-1"));
-    }
-    expect(screens()).toEqual(["index", "today", "thread"]);
   });
 
   it("스스로 연 화면이 있으면 그 밑의 대화까지 차례도 바꾸지 않고 그 위에 연다", () => {
