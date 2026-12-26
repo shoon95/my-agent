@@ -38,6 +38,7 @@ const state = vi.hoisted(() => {
     renew: vi.fn(),
     changed: () => {},
     direct: {} as Parameters<typeof useShareSend>[0],
+    window: { width: 390, height: 844 },
   };
 });
 const stackRouter = StackRouter({ initialRouteName: "index" });
@@ -158,8 +159,11 @@ vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ t
 vi.mock("react-native", () => ({
   Alert: { alert: state.alert },
   Platform: { OS: "ios" },
-  useWindowDimensions: () => ({ width: 390, height: 844 }),
-  View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+  useWindowDimensions: () => state.window,
+  View: ({ children, style }: { children: ReactNode; style?: unknown }) => {
+    const { flex, width } = Object.assign({}, ...[style].flat().filter(Boolean));
+    return createElement("div", { "data-flex": flex, "data-width": width }, children);
+  },
   Text: ({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) =>
     createElement("span", { "data-lines": numberOfLines }, children),
   ScrollView: ({ children }: { children: ReactNode }) => createElement("div", null, children),
@@ -178,12 +182,18 @@ vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => nu
 vi.mock("../../app/index", () => ({
   HomeSession: ({
     onShareSelect,
+    rightPane,
   }: {
     onShareSelect: (bot: { id: string; name: string }) => void;
+    rightPane?: number;
   }) =>
     createElement(
       "button",
-      { type: "button", onClick: () => onShareSelect({ id: "example", name: "Bot" }) },
+      {
+        type: "button",
+        "data-pane": rightPane,
+        onClick: () => onShareSelect({ id: "example", name: "Bot" }),
+      },
       "Chat",
     ),
 }));
@@ -215,6 +225,7 @@ afterEach(async () => {
   state.dropNextAction = false;
   state.main = undefined;
   state.sending = null;
+  state.window = { width: 390, height: 844 };
   vi.useRealTimers();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -404,6 +415,26 @@ describe("sending straight to the main bot", () => {
     await act(async () => send());
     expect(state.send).toHaveBeenCalledExactlyOnceWith(main, "Read this");
     expect(routeNames()).toEqual(["index", "share"]);
+  });
+  it("splits a wide window in half, and says so to the chat list", async () => {
+    const list = () =>
+      [...container.querySelectorAll("button")].find((button) => button.textContent === "Chat");
+    const panel = () => list()?.previousElementSibling as HTMLElement | undefined;
+    state.main = main;
+    await render();
+    expect(list()?.dataset.pane).toBeUndefined();
+    await act(async () => root.unmount());
+    state.window = { width: 914, height: 411 };
+    await render();
+    expect(list()?.dataset.pane).toBe("457");
+    // 정해 둔 폭이어야 한다. `flex`로 나누면 세로에서 돌렸을 때 세로 칸의 높이가 폭에 더해진다.
+    expect(panel()?.dataset).toMatchObject({ width: String(457 - 32) });
+    expect(panel()?.dataset.flex).toBeUndefined();
+    await act(async () => root.unmount());
+    // 바로 보낼 봇이 없으면 목록이 아래에서 창 전체를 쓴다.
+    state.main = undefined;
+    await render();
+    expect(list()?.dataset.pane).toBeUndefined();
   });
   it("keeps a note with its share, and keeps the share while the note is written", async () => {
     state.main = main;
