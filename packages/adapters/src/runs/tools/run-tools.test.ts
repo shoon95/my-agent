@@ -516,15 +516,17 @@ describe("daily check-in dispatch restriction", () => {
   });
 });
 
-it.each(["open_mail_attachment", "set_proactive_frequency", "attend_meeting"])(
-  "refuses %s in a run that was not offered it, whatever name the runtime emits",
-  async (name) => {
-    const ctx = {
-      ...dispatchContext(false),
-      deps: { personalAssistantSocket: "/run/unused.sock" },
-    };
-    expect(await applyTool(ctx as never, name, { id: "a1" }, "call-1")).toEqual({
-      error: `${name} is not available in this run.`,
-    });
-  },
-);
+it.each([
+  "open_mail_attachment",
+  "set_proactive_frequency",
+  "attend_meeting",
+  "update_personal_plan",
+])("refuses %s in a run that was not offered it, whatever name the runtime emits", async (name) => {
+  const ctx = {
+    ...dispatchContext(false),
+    deps: { personalAssistantSocket: "/run/unused.sock" },
+  };
+  expect(await applyTool(ctx as never, name, { id: "a1" }, "call-1")).toEqual({
+    error: `${name} is not available in this run.`,
+  });
+});

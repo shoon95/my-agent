@@ -24,11 +24,11 @@ import { PhoneDownload } from "./phone";
 import { bindRakazo } from "./rakazo";
 import { naverPages } from "./naver-page";
 import { dashboard, planAction, reviewWithMail } from "./planner";
-import { wake } from "./settings";
 import { phoneSignals, settleCore } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
 import { mayTell, moveFrequency } from "./frequency";
 import { googleSoon, readGoogle, wholeDay } from "./google-calendar";
+import { assistantSettings, changePlan } from "./talk/plan-by-talk";
 import { prepareMeetings } from "./meeting-prep";
 import { readCalendar, readCore } from "./activity";
 import {
@@ -74,7 +74,7 @@ import {
   researchPublicTopic,
   researchInMeet,
 } from "./live-meeting.prompt";
-import { attendance } from "./attendance";
+import { attendance } from "./talk/attendance";
 import { Attendee, chats, currentHost, requestInChat } from "./attendee";
 
 process.umask(0o077);
@@ -482,12 +482,7 @@ function workspace(data: string, account: string, primary: boolean) {
         );
         break;
       case "done":
-        db.write(
-          "UPDATE tasks SET done=? WHERE id=?",
-          b.done === true ? 1 : 0,
-          clean(b.id),
-        );
-        wake(db);
+        db.finishTask(clean(b.id), b.done === true);
         break;
       case "forgetTask":
         db.write("DELETE FROM tasks WHERE id=?", clean(b.id));
@@ -1268,7 +1263,7 @@ if (accountId.test(owner)) {
   rmSync(socket, { force: true });
   createServer(async (req, res) => {
     try {
-      const paths = ["/turn", "/file", "/frequency", "/meeting"];
+      const paths = ["/turn", "/file", "/frequency", "/meeting", "/plan"];
       if (req.method !== "POST" || !paths.includes(req.url!))
         return respond(res, {}, 404);
       const request = await body(req);
@@ -1287,9 +1282,13 @@ if (accountId.test(owner)) {
         space.emit();
         return respond(res, moved);
       }
-      if (req.url === "/meeting") {
+      if (req.url === "/meeting" || req.url === "/plan") {
         try {
-          return respond(res, await space.meeting(request));
+          if (req.url === "/meeting")
+            return respond(res, await space.meeting(request));
+          const changed = changePlan(space.db, request);
+          if (request.action !== "list") space.emit();
+          return respond(res, changed);
         } catch (e) {
           if (!(e instanceof Problem)) throw e;
           return respond(res, { problem: e.message }, 422);
@@ -1298,6 +1297,7 @@ if (accountId.test(owner)) {
       const ctx = chiefContext(space.db);
       const combined = {
         ...ctx,
+        settings: assistantSettings(space.db),
         conversations: allowed.messages.slice(0, 16),
         botMemory: allowed.memory,
         work: allowed.runs.slice(0, 12),

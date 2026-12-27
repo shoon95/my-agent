@@ -18,6 +18,7 @@ import { personalLocationTools } from "../personal-location/personal-location.to
 import { personalMailTools } from "../personal-mail/personal-mail.tool-definition.js";
 import { personalNotesTools } from "../personal-notes/personal-notes.tool-definition.js";
 import { routineItemsTool } from "../routines/items/routine-items.tool-definition.js";
+import { personalPlanTool } from "../tasks/personal-plan.tool-definition.js";
 import { transitTools } from "../transit/transit.tool-definition.js";
 import { weatherTools } from "../weather/weather.tool-definition.js";
 import { FIND_TOOL, USE_TOOL } from "./bridge-tool-names.js";
@@ -69,6 +70,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   openMailAttachmentTool,
   proactiveFrequencyTool,
   attendMeetingTool,
+  personalPlanTool,
   ...transitTools,
   ...weatherTools,
   ...directionsTools,
