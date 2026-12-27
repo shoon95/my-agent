@@ -35,6 +35,8 @@ const { element } = vi.hoisted(() => ({
       createElement(tag, null, children),
 }));
 
+const personal = vi.hoisted(() => ({ on: false }));
+vi.mock("./personal-server", () => ({ personalServer: () => personal.on }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
@@ -215,6 +217,7 @@ const pinnedTo = (spaceId: string) => ({
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   queryClient.clear();
+  personal.on = false;
   state.spaceId = undefined;
   state.selectedSpace = "space-selected";
   state.settings = { mode: "ask", enabled: false, skipApprovals: false, checkerAvailable: false };
@@ -259,6 +262,16 @@ it("lists only the rules, grouped by what they do; the mode is a row in settings
     "approvalRules/list",
     "autoReview/get",
   ]);
+});
+
+it("개인용은 규칙이 없으면 규칙이 어디서 생기는지 알려 준다", async () => {
+  personal.on = true;
+  await render();
+  expect(container.textContent).toContain("아직 정해 둔 규칙이 없어요");
+  state.rules = [rule({ id: "tool", matchValue: "send_email" })];
+  await act(async () => queryClient.invalidateQueries());
+  await act(flush);
+  expect(container.textContent).not.toContain("아직 정해 둔 규칙이 없어요");
 });
 
 it("moves and removes rules, keeping legacy category rules removable only", async () => {

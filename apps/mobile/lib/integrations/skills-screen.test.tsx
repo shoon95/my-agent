@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   t: (text: string, values?: Record<string, unknown>) =>
     text.replace(/\{(\w+)\}/g, (_, key: string) => String(values?.[key] ?? "")),
 }));
+const personal = vi.hoisted(() => ({ on: false }));
+vi.mock("../settings/personal-server", () => ({ personalServer: () => personal.on }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
@@ -62,7 +64,11 @@ vi.mock("react-native", () => {
     View,
     ScrollView: View,
     Text: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
-    Pressable: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+    Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => (
+      <button type="button" onClick={onPress}>
+        {children}
+      </button>
+    ),
     ActivityIndicator: () => <span role="status" />,
     TextInput: () => null,
     Platform: {
@@ -80,6 +86,7 @@ let root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   queryClient.clear();
+  personal.on = false;
   mocks.rpc.mockReset().mockImplementation(async (method: string) => {
     if (method === "marketplace/catalog") return catalog;
     if (method === "agentSkills/list")
@@ -115,6 +122,16 @@ it("shows your own skills and settles the browse list", async () => {
   expect(container.textContent).not.toContain("Plugin skill");
   expect(spinner()).toBeNull();
   expect(retry()).toBeUndefined();
+});
+
+it("개인용은 GitHub 주소로 가져오기를 맨 아래 고급 설정에 둔다", async () => {
+  personal.on = true;
+  await render();
+  const advanced = [...container.querySelectorAll("button")].at(-1)!;
+  expect(advanced.textContent).toContain("Advanced");
+  expect(container.textContent).not.toContain("Plugin format");
+  await act(async () => advanced.click());
+  expect(container.textContent).toContain("Plugin format");
 });
 
 it("offers Retry when a browse read fails and loads again from it", async () => {

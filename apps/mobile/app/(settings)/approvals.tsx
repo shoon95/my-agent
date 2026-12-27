@@ -14,6 +14,7 @@ import { useCallback, useMemo } from "react";
 import { StyleSheet, Text } from "react-native";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { SettingsScreen } from "../../components/settings/settings-screen";
+import { EmptyState } from "../../components/ui/empty-state";
 import { FullWidthMenu } from "../../components/ui/full-width-menu";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { errorText } from "../../lib/api/user-error";
@@ -22,6 +23,7 @@ import { useResolvedAppearance, useThemedStyles } from "../../lib/native/native"
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import { settingsTarget } from "../../lib/query/settings-target";
+import { personalServer } from "../../lib/settings/personal-server";
 
 type RuleAction = ActionApprovalRule["effect"] | "remove";
 
@@ -132,6 +134,12 @@ export default function ApprovalRules() {
         <Text accessibilityRole="alert" style={styles.error}>
           {shownError}
         </Text>
+      ) : null}
+      {personalServer() && rules?.length === 0 && !failure ? (
+        <EmptyState
+          title={t`아직 정해 둔 규칙이 없어요`}
+          message={t`비서가 허락을 물어볼 때 “항상 허용”을 고르면 여기에 모여요. 위쪽 규칙 추가에서 미리 정할 수도 있어요.`}
+        />
       ) : null}
       {groups.map(({ effect, title: groupTitle }) => (
         <SettingsGroup key={effect} label={groupTitle}>

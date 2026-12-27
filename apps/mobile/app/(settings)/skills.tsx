@@ -37,6 +37,7 @@ import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { personalServer } from "../../lib/settings/personal-server";
 
 const LOGO_SIZE = 32;
 
@@ -50,6 +51,8 @@ export default function SkillsScreen() {
   const capabilities = useScreenQuery(rpcQuery("capabilities/list"));
   const [query, setQuery] = useState("");
   const [directoryTerm, setDirectoryTerm] = useState("");
+  // 개인용에서는 GitHub 주소로 가져오기를 맨 아래에 둔다.
+  const [personal] = useState(personalServer);
   const [importing, setImporting] = useState(false);
   const [gitUrl, setGitUrl] = useState("");
   const directorySearch = skillDirectoryQuery(query, directoryTerm);
@@ -78,11 +81,13 @@ export default function SkillsScreen() {
         : "ready";
 
   useScreenHeader({
-    action: {
-      label: t`From GitHub`,
-      prominence: "secondary",
-      onPress: () => setImporting((open) => !open),
-    },
+    action: personal
+      ? null
+      : {
+          label: t`From GitHub`,
+          prominence: "secondary",
+          onPress: () => setImporting((open) => !open),
+        },
   });
 
   const packs = skillPacks(entries, query);
@@ -102,40 +107,42 @@ export default function SkillsScreen() {
     return installedPluginParams(install, entries);
   }
 
+  const importCard = importing ? (
+    <View testID="plugin-git-import" style={styles.card}>
+      <TextInput
+        value={gitUrl}
+        onChangeText={setGitUrl}
+        accessibilityLabel={t`Plugin GitHub URL`}
+        placeholder="https://github.com/owner/plugin"
+        placeholderTextColor={native.tertiaryLabel}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoFocus
+        keyboardType="url"
+        maxLength={2048}
+        style={styles.input}
+      />
+      <Text style={styles.secondary}>
+        {t`Public GitHub repository or subfolder with a plugin.json (Agent Plugins, Claude, or Cursor) or SKILL.md files.`}
+      </Text>
+      <NativeActionButton
+        fill={false}
+        label={t`Plugin format`}
+        prominence="secondary"
+        onPress={() => void openExternalUrl(BUILD_A_PLUGIN_DOCS_URL)}
+      />
+      <NativeActionButton
+        disabled={!gitUrl.trim()}
+        label={t`Preview`}
+        onPress={() => openSkills(gitImportParams(gitUrl))}
+        prominence="secondary"
+      />
+    </View>
+  ) : null;
+
   return (
     <SettingsScreen contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {importing ? (
-        <View testID="plugin-git-import" style={styles.card}>
-          <TextInput
-            value={gitUrl}
-            onChangeText={setGitUrl}
-            accessibilityLabel={t`Plugin GitHub URL`}
-            placeholder="https://github.com/owner/plugin"
-            placeholderTextColor={native.tertiaryLabel}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoFocus
-            keyboardType="url"
-            maxLength={2048}
-            style={styles.input}
-          />
-          <Text style={styles.secondary}>
-            {t`Public GitHub repository or subfolder with a plugin.json (Agent Plugins, Claude, or Cursor) or SKILL.md files.`}
-          </Text>
-          <NativeActionButton
-            fill={false}
-            label={t`Plugin format`}
-            prominence="secondary"
-            onPress={() => void openExternalUrl(BUILD_A_PLUGIN_DOCS_URL)}
-          />
-          <NativeActionButton
-            disabled={!gitUrl.trim()}
-            label={t`Preview`}
-            onPress={() => openSkills(gitImportParams(gitUrl))}
-            prominence="secondary"
-          />
-        </View>
-      ) : null}
+      {personal ? null : importCard}
       <View testID="your-skills" style={styles.list}>
         <Text style={styles.section}>{t`Your skills`}</Text>
         {skills.data ? null : skills.isFetching ? (
@@ -338,6 +345,23 @@ export default function SkillsScreen() {
         </View>
       ) : null}
       {waitingForDirectory ? <LoadingIndicator accessibilityLabel={t`Searching…`} /> : null}
+      {personal ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: importing }}
+            onPress={() => setImporting((open) => !open)}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.grow}>
+              <Text style={styles.title}>{t`Advanced`}</Text>
+              <Text style={styles.secondary}>{t`GitHub 주소로 스킬 가져오기`}</Text>
+            </View>
+            <Chevron expanded={importing} />
+          </Pressable>
+          {importCard}
+        </>
+      ) : null}
     </SettingsScreen>
   );
 }
