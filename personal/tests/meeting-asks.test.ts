@@ -635,3 +635,27 @@ test("a Google meeting without a title, or with its link in the place or the mem
     "오전 10:02 메모에 들어갈까요?",
   ]);
 });
+
+test("a Google meeting seen moved or relinked is asked again, though another account cannot be read", async (t) => {
+  for (const [changed, start] of [
+    [google("24T10:10", { meeting: other }), "24T10:10"],
+    [google("24T10:12"), "24T10:12"],
+  ] as const) {
+    const { state, cards, at, answer } = asks(t);
+    state.google.events = [google("24T10:10")];
+    await at("24T09:55");
+    await at("24T10:00");
+    answer("join");
+    state.google = { events: [changed], missed: true };
+    const asked = await at("24T10:05");
+    assert.deepEqual(
+      asked.map(({ ask }) => ask),
+      ["asked"],
+    );
+    answer("join");
+    await at(start);
+    assert.deepEqual(state.joined, [changed.meeting]);
+    assert.equal(cards().length, 1);
+    t.mock.timers.reset();
+  }
+});

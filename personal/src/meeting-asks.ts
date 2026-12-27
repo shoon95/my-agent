@@ -61,11 +61,16 @@ export function eventLink({ values, placeIsText }: Upcoming) {
 
 const isGoogle = ({ event }: Pick<Ask, "event">) =>
   event.startsWith(fromGoogle);
-/** 구글 일정이면 앞에 연결("google/연결 id/revision/")을 적어, 연결이 바뀌었는지 볼 수 있게 한다. */
+/**
+ * 어느 일정인지 적는 번호. 구글 일정이면 앞에 연결("google/연결 id/revision/")을 적어 연결이 바뀌었는지 보고, 시각은
+ * 넣지 않아 옮긴 일정도 알아본다.
+ */
 const numbered = (event: Upcoming) =>
-  (event.id.startsWith(fromGoogle)
-    ? event.id.split("/").slice(0, 3).join("/") + "/"
-    : "") + eventId(event);
+  event.id.startsWith(fromGoogle)
+    ? event.id.split("/").slice(0, 3).join("/") +
+      "/" +
+      eventId({ ...event, at: 0 })
+    : eventId(event);
 
 /** 주소와 시각이 같으면 같은 회의다. 두 일정에 함께 적혀 있어도 한 번만 묻고, 어느 쪽이든 바뀌면 새로 묻는다. */
 const askable = (event: Upcoming) => {
@@ -87,9 +92,12 @@ function kept(ask: Ask, own: Upcoming[], google?: Meetings) {
   const same = (e: { key: string; event: string }) =>
     e.key === ask.key && e.event === ask.event;
   if (events.flatMap(askable).some(same)) return true;
-  const sealed = events.filter(({ values }) => values === null).map(numbered);
-  const unsure = isGoogle(ask) && (google?.unsure ?? true);
-  return unsure || sealed.includes(ask.event) ? undefined : false;
+  // 그 일정을 읽었는데 시각이나 주소가 다르면, 구글의 나머지를 읽지 못했어도 바뀐 것이다.
+  const seen = events.filter((e) => numbered(e) === ask.event);
+  const unsure = !seen.length && isGoogle(ask) && (google?.unsure ?? true);
+  return unsure || seen.some(({ values }) => values === null)
+    ? undefined
+    : false;
 }
 
 function finish(db: Store, id: string, from: State, to: State) {
