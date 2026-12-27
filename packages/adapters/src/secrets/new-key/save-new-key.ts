@@ -40,6 +40,8 @@ const StoredPage = z.object({
  */
 const LATE_READS = { intervalMs: 700, timeoutMs: 12_000 };
 const READ_AT_LEAST_MS = 3_500;
+/** 도우미는 10초 넘게 답이 없는 요청을 기다리지 않고 다 불러왔다고 한다. 다 읽은 화면 사이가 이만큼 벌어지면 믿지 않는다. */
+const LOADING_GIVES_UP_MS = 10_000;
 const LEAVE_MS = 20_000;
 
 const NOT_READY =
@@ -192,6 +194,8 @@ export const newKeyTools: ToolHandlers = {
     let readToEnd = false;
     // 누르기 전에 잠가, 누른 직후 서버가 멈춰도 다음 실행이 키를 보지 못한다.
     await setKeyPage(ctx, pageKey(before.url));
+    let settledAt = Date.now();
+    let stalled = false;
     try {
       const result = await browser.act(
         computer,
@@ -208,6 +212,10 @@ export const newKeyTools: ToolHandlers = {
         fresh = false;
         // 도우미는 못 읽은 화면을 예외가 아니라 오류가 담긴 결과로 돌려주기도 한다.
         lastReadOk = !page.error && !page.fallback && !page.loading;
+        if (lastReadOk) {
+          stalled ||= Date.now() - settledAt >= LOADING_GIVES_UP_MS;
+          settledAt = Date.now();
+        }
         // 다른 사이트로 옮겨 갔으면 거기 보이는 값은 이 사이트의 키가 아니다.
         if (URL.parse(page.url)?.origin === now.origin)
           for (const key of newKeys(known, page, input.data.starts_with)) found.add(key);
@@ -219,7 +227,7 @@ export const newKeyTools: ToolHandlers = {
           signal: context.signal,
           onTimeout: () => undefined,
         });
-      readToEnd = lastReadOk;
+      readToEnd = lastReadOk && !stalled;
     } catch {
       // 오류에는 화면 글자가 담길 수 있어 기록하지도 넘기지도 않는다.
     } finally {

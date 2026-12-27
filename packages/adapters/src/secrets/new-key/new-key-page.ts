@@ -20,21 +20,23 @@ const CHECKABLE = new Set(["checkbox", "radio", "switch", "menuitemcheckbox", "m
 /** 만들거나 보여 준다는 말. 여기 없는 말이면 누르지 않고 사용자에게 받는 길로 간다. */
 const MAKES =
   /\b(?:create|generate|issue|make|reveal|show|view|crear|generar|mostrar|criar|gerar|créer|générer|afficher|erstellen|generieren|erzeugen|anzeigen)\b|만들기|만들|생성하기|생성|발급받기|발급|보기|표시|作成|生成|発行|表示|创建|新建|显示|建立|顯示/gi;
-/** 만드는 것이 키라는 말. */
+/** 만드는 것이 키라는 말. 비밀번호는 계정의 것이 아니라 앱 비밀번호일 때만 친다. */
 const KEY_WORD =
-  /\b(?:keys?|tokens?|secrets?|credentials?|passwords?|claves?|chaves?|clés?|jetons?|schlüssel)\b|키|토큰|암호|비밀번호|시크릿|キー|トークン|シークレット|パスワード|密钥|令牌|密码|金鑰|密鑰|權杖|密碼/i;
+  /\b(?:keys?|tokens?|secrets?|credentials?|app(?:lication)?[\s-]passwords?|claves?|chaves?|clés?|jetons?|schlüssel)\b|키|토큰|시크릿|앱\s*(?:비밀번호|암호)|キー|トークン|シークレット|アプリ\s*パスワード|密钥|令牌|应用(?:专用)?密码|金鑰|密鑰|權杖|應用程式密碼/i;
+/** 이름의 맨 앞에 있을 때만 만든다는 뜻인 말. "Save new token"과 "토큰 새로고침"은 아니다. */
+const STARTS_NEW = /^[^\p{L}\p{N}]*(?:new\b|새(?=\s|[^\p{L}]))/iu;
 const FILLER = /\b(?:a|an|the|new|now|it|my)\b|새로|새|[^\p{L}\p{N}]/giu;
 
 /** "Create key"나 "만들기"처럼 키를 만들거나 보여 주는 단추. "Create project"는 아니다. */
 function makesKey(name: string): boolean {
   const rest = name.replace(MAKES, "");
-  if (KEY_WORD.test(name)) return rest !== name || /\bnew\b|새/i.test(name);
+  if (KEY_WORD.test(name)) return rest !== name || STARTS_NEW.test(name);
   return rest !== name && !rest.replace(FILLER, "");
 }
 
-/** 만든다는 말이 함께 있어도 이미 쓰는 키를 없애거나, 가진 키를 등록하거나, 돈이 드는 단추. */
+/** 만든다는 말이 함께 있어도 이미 쓰는 키를 없애거나 바꾸거나, 가진 키나 로그인 수단을 등록하거나, 돈이 드는 단추. */
 const UNSAFE_BUTTON =
-  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|reset|replace|ssh|gpg|public|existing|import|upload|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|교체|초기화|공개\s*키|기존|가져오기|등록|결제|구매|구독|업그레이드|削除|再生成|再発行|删除|重新|刪除/i;
+  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|change|update|register|save|security|passkeys?|replace|ssh|gpg|public|existing|import|upload|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|새로\s*고침|갱신|변경|저장|보안\s*키|패스\s*키|교체|초기화|공개\s*키|기존|가져오기|등록|결제|구매|구독|업그레이드|削除|再生成|再発行|更新|登録|セキュリティ|パスキー|删除|重新|刷新|安全密钥|通行密钥|刪除|安全金鑰|通行金鑰/i;
 const PRESSABLE = new Set(["button", "link", "menuitem"]);
 // 단어 전체가 키 모양일 때만 읽는다. 줄여 보여 준 값("sk-ab…", "sk-ab...yz")과 주소는 맞지 않는다.
 const KEY = /^(?:\d+:)?(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])(?!.*\.\.)[A-Za-z0-9_\-.~+/=|]{16,512}$/;

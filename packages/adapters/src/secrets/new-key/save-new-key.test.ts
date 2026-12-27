@@ -188,6 +188,24 @@ describe("save_new_key", () => {
     expect(db.rows()).toEqual([]);
   });
 
+  it("오래 불러오다 끝났다고만 하면, 먼저 보인 ID를 키로 저장하지 않는다", async () => {
+    const { approve, run, db, browser } = setup([`id_${"9z8Y".repeat(6)}`]);
+    const { args } = await approve();
+    const act = browser.act.getMockImplementation()!;
+    browser.act.mockImplementation(async () => {
+      const pressedAt = Date.now();
+      const read = browser.snapshot.getMockImplementation()!;
+      // 도우미가 10초 동안 답이 없는 요청을 더 기다리지 않는 것과 같다.
+      browser.snapshot.mockImplementation(async () => ({
+        ...(await read()),
+        loading: Date.now() - pressedAt < 10_000,
+      }));
+      return { ...(await act()), loading: true };
+    });
+    expect((await run(args)).error).toContain("nothing was saved");
+    expect(db.rows()).toEqual([]);
+  });
+
   it("누르기 전에 잠그고, 잠그지 못하면 누르지 않는다", async () => {
     const { approve, run, browser, row } = setup();
     const { args } = await approve();
