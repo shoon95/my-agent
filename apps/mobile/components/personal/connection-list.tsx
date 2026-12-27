@@ -140,7 +140,8 @@ export function ServiceList() {
 
 /** 서비스 하나의 상세. */
 export function Service({ id, asks }: { id: ConnectionId; asks: readonly string[] }) {
-  const chat = useAssistantChat();
+  // 구글은 연결한 공간의 비서가 읽는다. 네이버는 내 자료라 혼자 쓰는 공간의 비서만 읽는다.
+  const chat = useAssistantChat(id === "naver");
   const body = {
     naver: () => <DeviceSources part="naver" />,
     alerts: () => <DeviceSources part="alerts" />,
