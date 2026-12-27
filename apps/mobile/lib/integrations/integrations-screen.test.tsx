@@ -433,6 +433,10 @@ it("shows one retry when servers and plugins fail after apps load, and it reads 
     [...container.querySelectorAll("button")].filter((entry) => entry.textContent === "Retry");
   expect(container.textContent).toContain("Example app");
   expect(retries()).toHaveLength(1);
+  await searchFor("anything");
+  expect(retries()).toHaveLength(1);
+  await searchFor("");
+  expect(retries()).toHaveLength(1);
   state.rpc.mockClear();
   state.marketplace.mockClear();
   await act(async () => retries()[0]?.click());

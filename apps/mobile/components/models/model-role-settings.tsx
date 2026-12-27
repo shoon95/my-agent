@@ -98,6 +98,7 @@ export function ModelRoleSettings({
   onSettingsChange,
   screenFailed = false,
   attempt = 0,
+  onLoadFailure,
 }: {
   userId: string;
   /** The Space the calls go to; a Space scope edits its override. */
@@ -128,6 +129,8 @@ export function ModelRoleSettings({
   screenFailed?: boolean;
   /** 화면의 다시 시도를 누를 때마다 늘어나고, 그때 이 칸도 다시 읽는다. */
   attempt?: number;
+  /** 이 칸을 읽지 못했을 때 알린다. 여러 칸이 함께 실패하면 화면이 한 번만 말한다. */
+  onLoadFailure?: (role: ModelRole, message: string | null) => void;
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -153,6 +156,11 @@ export function ModelRoleSettings({
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
   const repeated = screenFailed && (state.stale || !state.settings);
   const error = repeated ? null : state.error;
+  const loadFailure = state.stale ? state.error : null;
+  useEffect(() => {
+    onLoadFailure?.(role, loadFailure);
+    return () => onLoadFailure?.(role, null);
+  }, [onLoadFailure, role, loadFailure]);
   useEffect(() => {
     if (error) AccessibilityInfo.announceForAccessibility(error);
   }, [error]);

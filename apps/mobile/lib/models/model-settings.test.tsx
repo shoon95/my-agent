@@ -1289,6 +1289,24 @@ it("keeps the shown models when Retry fails again", async () => {
   }
 });
 
+it("shows one error and one retry when only the model rows fail together", async () => {
+  await openModels();
+  saved.failing = ["models/role"];
+  try {
+    await openModels();
+    expect(container.textContent).toContain("Providers");
+    expect(retries()).toHaveLength(1);
+    expect(container.textContent?.split("offline")).toHaveLength(2);
+    saved.failing = [];
+    await act(async () => retries()[0]!.click());
+    expect(retries()).toHaveLength(0);
+    expect(container.textContent).toContain("Main model");
+    expect(container.textContent).toContain("Approval model");
+  } finally {
+    saved.failing = [];
+  }
+});
+
 it("says a failed organization model list once, under the main model", async () => {
   saved.failing = ["models/organizationConnections/available"];
   try {

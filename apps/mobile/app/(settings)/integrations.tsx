@@ -693,7 +693,8 @@ export default function Integrations() {
                 <PluginSection
                   pluginsState={pluginsState}
                   catalogReady={catalogReady}
-                  onRetry={catalogError || serversQuery.error ? undefined : refresh}
+                  // 찾거나 분류를 고르면 서버 오류를 보여 주는 자리가 없으므로 여기서 다시 시도한다.
+                  onRetry={catalogError || (serversQuery.error && !filtering) ? undefined : refresh}
                   filtering={filtering}
                   pluginMatches={pluginMatches}
                   brandMatches={brandMatches}
