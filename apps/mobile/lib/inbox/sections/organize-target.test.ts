@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rpc } from "../../api/api";
 import type { MobileSpace } from "../../api/mobile-types";
-import { unreadOverrideKey } from "../inbox-swipe";
-import { findOrganizeTarget, organizedChat } from "./organize-target";
+import { shownChats, unreadOverrideKey } from "../inbox-swipe";
+import { findOrganizeTarget, openChatSettings, organizedChat } from "./organize-target";
 
 vi.mock("../../api/api", () => ({
   captureApiRequestContext: vi.fn(async () => ({ headers: { authorization: "Bearer fake" } })),
@@ -129,4 +129,26 @@ it("저장이 끝나기 전에도 메뉴는 목록에 보이는 읽음 표시를
     organizedChat(target, listed, new Map([[unreadOverrideKey("bot", "a"), true]]))?.unread,
   ).toBe(true);
   expect(organizedChat(target, undefined, new Map())?.id).toBe("a");
+});
+
+it("다른 공간에서도 저장 전 읽음 표시가 목록과 메뉴에서 같다", () => {
+  const other = { bots: [{ id: "b", unread: false }], groups: [] } as never as MobileSpace;
+  const overrides = new Map([[unreadOverrideKey("bot", "b"), true]]);
+  const target = { kind: "bot", id: "b", spaceId: "space-other", chat: other.bots[0] } as never;
+  const [row] = shownChats("bot", other.bots, overrides, new Set());
+  expect(row?.unread).toBe(true);
+  expect(organizedChat(target, other, overrides)?.unread).toBe(row?.unread);
+});
+
+it("다른 공간의 설정은 쌓인 대화를 모두 닫고 연다", () => {
+  const stack = ["/", "/thread", "/thread?side"];
+  const router = {
+    canDismiss: () => stack.length > 1,
+    dismissAll: () => void stack.splice(1),
+    push: (href: unknown) => void stack.push(href as string),
+  };
+  openChatSettings(router, "/bot-settings", false);
+  expect(stack).toEqual(["/", "/thread", "/thread?side", "/bot-settings"]);
+  openChatSettings(router, "/bot-settings", true);
+  expect(stack).toEqual(["/", "/bot-settings"]);
 });

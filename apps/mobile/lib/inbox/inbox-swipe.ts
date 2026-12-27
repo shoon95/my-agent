@@ -69,3 +69,13 @@ export function applyUnreadOverrides<T extends { id: string; unread?: boolean }>
     return unread === undefined || unread === chat.unread ? chat : { ...chat, unread };
   });
 }
+
+/** 목록에 보이는 대화들. 저장 중인 읽음 표시와 보관을 어느 공간에서나 똑같이 미리 반영한다. */
+export function shownChats<T extends { id: string; unread?: boolean }>(
+  kind: InboxChatKind,
+  chats: T[],
+  unreadOverrides: ReadonlyMap<string, boolean>,
+  archiving: ReadonlySet<string>,
+): T[] {
+  return withoutArchiving(kind, applyUnreadOverrides(kind, chats, unreadOverrides), archiving);
+}

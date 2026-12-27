@@ -1,4 +1,5 @@
 import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
+import type { Href } from "expo-router";
 import { captureApiRequestContext, rpc } from "../../api/api";
 import type { MobileBot, MobileBotSection, MobileGroup, MobileSpace } from "../../api/mobile-types";
 import { applyUnreadOverrides } from "../inbox-swipe";
@@ -54,4 +55,17 @@ export function organizedChat(
   const chats = target.kind === "bot" ? space?.bots : space?.groups;
   const chat = chats?.find(({ id }) => id === target.id) ?? target.chat;
   return applyUnreadOverrides(target.kind, [chat], unreadOverrides)[0];
+}
+
+/**
+ * 대화의 설정을 연다. 목록 옆에 쌓인 화면들은 지금 공간의 것이라, 다른 공간의 설정을 열 때는 곁가지
+ * 대화 아래의 본 대화까지 모두 닫는다. 남겨 두면 돌아왔을 때 엉뚱한 공간으로 요청한다.
+ */
+export function openChatSettings(
+  router: { canDismiss: () => boolean; dismissAll: () => void; push: (href: Href) => void },
+  href: Href,
+  leavesOpenChats: boolean,
+) {
+  if (leavesOpenChats && router.canDismiss()) router.dismissAll();
+  router.push(href);
 }

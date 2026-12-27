@@ -83,11 +83,15 @@ import {
   retryInboxSpaceFallback,
   selectInboxSpace,
 } from "../lib/inbox/inbox-spaces";
-import { applyUnreadOverrides, withoutArchiving } from "../lib/inbox/inbox-swipe";
+import { shownChats } from "../lib/inbox/inbox-swipe";
 import { inboxChats, preloadChats } from "../lib/inbox/preload-chats";
 import { loadSavedInbox } from "../lib/inbox/saved-chats";
 import type { OrganizeTarget } from "../lib/inbox/sections/organize-target";
-import { findOrganizeTarget, organizedChat } from "../lib/inbox/sections/organize-target";
+import {
+  findOrganizeTarget,
+  openChatSettings,
+  organizedChat,
+} from "../lib/inbox/sections/organize-target";
 import { useCollapsedSections } from "../lib/inbox/sections/use-collapsed-sections";
 import { useBotReorder } from "../lib/inbox/use-bot-reorder";
 import { useInbox, useInboxPrompts } from "../lib/inbox/use-inbox";
@@ -326,24 +330,23 @@ function Home({
     });
 
   const visible = useMemo(
-    () => withoutArchiving("bot", applyUnreadOverrides("bot", bots, unreadOverrides), archiving),
+    () => shownChats("bot", bots, unreadOverrides, archiving),
     [bots, unreadOverrides, archiving],
   );
   const visibleGroups = useMemo(
-    () =>
-      withoutArchiving("group", applyUnreadOverrides("group", groups, unreadOverrides), archiving),
+    () => shownChats("group", groups, unreadOverrides, archiving),
     [groups, unreadOverrides, archiving],
   );
   const shownSpaces = useMemo(
     () =>
-      archiving.size === 0
+      archiving.size === 0 && unreadOverrides.size === 0
         ? spaces
         : spaces.map((space) => ({
             ...space,
-            bots: withoutArchiving("bot", space.bots, archiving),
-            groups: withoutArchiving("group", space.groups, archiving),
+            bots: shownChats("bot", space.bots, unreadOverrides, archiving),
+            groups: shownChats("group", space.groups, unreadOverrides, archiving),
           })),
-    [spaces, archiving],
+    [spaces, unreadOverrides, archiving],
   );
   const inboxSpaces = useMemo(
     () =>
@@ -1011,9 +1014,8 @@ function Home({
               organizeTarget.kind === "bot"
                 ? { pathname: "/bot-settings", params: { botId: organizeChat.id } }
                 : { pathname: "/group-settings", params: { groupId: organizeChat.id } };
-            // 다른 공간의 설정 뒤에 지금 공간의 대화를 남기면, 돌아왔을 때 엉뚱한 공간으로 요청한다.
             void openMobileSpace(spaceId, () =>
-              spaceId === me?.spaceId ? router.push(href) : openChat(href),
+              openChatSettings(router, href, Boolean(embedded) && spaceId !== me?.spaceId),
             );
           }}
         />
