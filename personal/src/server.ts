@@ -26,7 +26,8 @@ import { naverPages } from "./naver-page";
 import { dashboard, planAction, reviewWithMail } from "./planner";
 import { phoneSignals, settleCore } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
-import { moveFrequency } from "./frequency";
+import { mayTell, moveFrequency } from "./frequency";
+import { googleSoon, readGoogle, wholeDay } from "./google-calendar";
 import { assistantSettings, changePlan } from "./talk/plan-by-talk";
 import { prepareMeetings } from "./meeting-prep";
 import { readCalendar, readCore } from "./activity";
@@ -972,6 +973,8 @@ function workspace(data: string, account: string, primary: boolean) {
   let refreshing = false,
     lastCore = 0,
     lastPrune = 0;
+  const google = readGoogle(root, code, account);
+  const soon = googleSoon(google);
   async function syncCore(now: number) {
     if (!accountId.test(account) || refreshing || now - lastCore < 55000)
       return;
@@ -979,7 +982,10 @@ function workspace(data: string, account: string, primary: boolean) {
     try {
       const core = await readCore(root, code, account);
       if (settleCore(db, core)) emit();
-      if (prepareMeetings(db, mailbox.status(), core?.upcoming)) emit();
+      const events = mayTell(db, "meeting", now)
+        ? soon(now, core?.google ?? [])
+        : [];
+      if (prepareMeetings(db, mailbox.status(), core?.upcoming, events)) emit();
     } catch {
       console.warn("private activity sync unavailable");
     } finally {
@@ -1001,7 +1007,7 @@ function workspace(data: string, account: string, primary: boolean) {
     await syncCore(now);
     // 방해 금지가 끝나면 미뤄 둔 알림을 보낸다.
     for (const phone of mailListeners.keys()) signal(phone);
-    const calendar = readCalendar(root, code, account);
+    const calendar = wholeDay(readCalendar(root, code, account), google);
     if (await reviewWithMail(db, mailbox, now, calendar)) emit();
     for (const [k] of workers)
       if (!live(k)) {

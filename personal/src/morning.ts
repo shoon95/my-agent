@@ -42,12 +42,13 @@ const shown = 3;
 /**
  * 가장 최근에 시작한 브리핑. at은 그때까지의 메일을 읽었다는 뜻이다. id는 보낸 카드의 번호이고, 보낼 것이
  * 없던 날은 null, 아직 보내지 않았으면 없다. told는 할 일을 빠짐없이 보였을 때 정기 확인의 표시로 적은 것이다.
- * before는 그 앞의 확인이 메일을 읽은 때다.
+ * before는 그 앞의 확인이 메일을 읽은 때다. missed는 읽지 못한 구글 캘린더가 있다는 뜻이다.
  */
 type Morning = {
   date: string;
   at: number;
   entries: CalendarEntry[];
+  missed?: boolean;
   before: number;
   id?: string | null;
   told?: string;
@@ -91,7 +92,7 @@ export function morningDue(db: Store, now: number) {
 export function startMorning(
   db: Store,
   date: string,
-  entries: CalendarEntry[],
+  { entries, missed }: { entries: CalendarEntry[]; missed?: boolean },
   now: number,
   mails: SentRow[] = [],
 ) {
@@ -103,7 +104,8 @@ export function startMorning(
     );
     const at = Math.max(now, ...updates.map((mail) => mail.at));
     const before = Number(setting(db, "lastWake"));
-    storeSetting(db, "morning", JSON.stringify({ date, at, entries, before }));
+    const started = { date, at, entries, missed, before };
+    storeSetting(db, "morning", JSON.stringify(started));
     storeSetting(db, "lastWake", String(at));
     const waiting = mails.filter((mail) => "excerpt" in mail);
     const written = mails.filter((mail) => "text" in mail);
@@ -198,6 +200,7 @@ export function section(title: string, lines: string[]) {
   if (rest > 0) list.push(`- 그 밖에 ${rest}개`);
   return [[title, ...list].join("\n")];
 }
+const partial = "구글 캘린더를 다 읽지 못해 빠진 일정이 있을 수 있어요.";
 /** mails가 null이면 모델이 메일을 살피지 못한 것이다. */
 function send(
   db: Store,
@@ -207,7 +210,7 @@ function send(
 ) {
   const day = open(db, now);
   if (!day) return false;
-  const { date, at, before, entries = [] } = latest(db);
+  const { date, at, before, entries = [], missed } = latest(db);
   const midnight = day.at(0);
   const { format: clock } = new Intl.DateTimeFormat("ko-KR", {
     timeZone: day.zone,
@@ -263,6 +266,8 @@ function send(
       payments.map(({ line }) => line),
     ),
   ];
+  // 이 말만 하려고 브리핑을 보내지는 않는다.
+  if (missed && sections.length) sections.push(partial);
   const id = sections.length ? randomUUID() : null;
   const korea = koreanDate.format(now);
   const said = todo.slice(0, shown).map(([, , task]) => task);
@@ -288,9 +293,10 @@ function send(
   countTalk(db, now);
   settlePayments(db, payments.slice(0, shown));
   settleBirthdays(db, birthdays);
-  // 대화는 모델이 읽는다. 생일과 정기 결제는 카드에만 적는다.
+  // 대화는 모델이 읽는다. 생일과 정기 결제는 카드에만 적고, 그것뿐인 날은 대화에 남기지 않는다.
   const chat = without(text);
-  if (chat.includes("\n")) db.add("home", "assistant", chat, "morning/" + id);
+  if (chat.replace(partial, "").trim().includes("\n"))
+    db.add("home", "assistant", chat, "morning/" + id);
   return true;
 }
 

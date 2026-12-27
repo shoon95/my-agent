@@ -176,3 +176,15 @@ test("no model reads a birthday, and none is told while the briefing is off", as
   assert.deepEqual(await told("12-28"), []);
   assert.equal(cards().length, 1);
 });
+
+test("a day with only a birthday stays out of the chat, also when Google could not be read", async (t) => {
+  const { state, send, told } = birthdays(t);
+  state.missed = true;
+  send(people("가나 12-24"));
+  assert.deepEqual(await told("12-24"), ["- 오늘: 가나"]);
+  const said = "SELECT text FROM messages WHERE source LIKE 'morning/%'";
+  assert.deepEqual(state.db.all(said), []);
+  state.db.saveTask("발표 자료", "");
+  await told("12-25");
+  assert.equal(state.db.all(said).length, 1);
+});

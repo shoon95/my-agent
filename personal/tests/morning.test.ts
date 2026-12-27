@@ -45,6 +45,8 @@ export function mornings(t: TestContext) {
     written: [] as Written[],
     asks: [] as (SentAsk | undefined)[],
     entries: [] as CalendarEntry[],
+    /** 읽지 못한 구글 캘린더가 있다. */
+    missed: false,
     asked: [] as { at: number; reason: string }[],
     input: {} as any,
     /** null이면 모델이 답하지 않는다. */
@@ -82,7 +84,7 @@ export function mornings(t: TestContext) {
   };
   const calendar = async () => {
     state.reads++;
-    return state.entries;
+    return { entries: state.entries, missed: state.missed };
   };
   const review = () => reviewWithMail(state.db, mailbox, Date.now(), calendar);
   const work = () => {
@@ -430,7 +432,9 @@ test("a check that starts while the calendar is read waits for it", async (t) =>
     status: () => ({ connected: false }) as any,
     check: async () => [],
   };
-  const first = reviewWithMail(state.db, mailbox, Date.now(), () => slow);
+  const first = reviewWithMail(state.db, mailbox, Date.now(), async () => ({
+    entries: await slow,
+  }));
   wake(state.db, korea("23T07:00"));
   t.mock.timers.setTime(korea("23T08:01"));
   assert.equal(await review(), false);
@@ -603,7 +607,7 @@ test("sent mail is read in the same borrowed connection and leaves only its numb
   t.mock.timers.setTime(korea("23T08:00"));
   for (const keep of ["phone", undefined]) {
     const { mailbox, lent } = await connect(keep);
-    await reviewWithMail(state.db, mailbox, Date.now(), async () => []);
+    await reviewWithMail(state.db, mailbox, Date.now(), async () => ({ entries: [] }));
     // 다시 연결해도 이미 알린 메일과 거른 메일은 다시 묻지 않는다.
     assert.deepEqual(asks.at(-1)!.done.sort(), keep ? [] : ["a", "b"]);
     assert.equal(lent.length, keep ? 1 : 0);
@@ -648,7 +652,7 @@ test("turning suggestions off while the calendar is read stops the briefing", as
   const off = { action: "preferences", enabled: false, text: "" };
   await reviewWithMail(state.db, mailbox, Date.now(), async () => {
     planAction(state.db, off);
-    return [event("팀 회의", "23T10:00")];
+    return { entries: [event("팀 회의", "23T10:00")] };
   });
   assert.deepEqual(state.db.all("SELECT * FROM jobs"), []);
   assert.deepEqual(dashboard(state.db).feed, []);
@@ -674,7 +678,7 @@ test("disconnecting the mail while the calendar is read drops the sent mail just
     // 그사이 다시 연결해도 앞서 읽은 것은 쓰지 않는다.
     t.mock.timers.setTime(korea("23T08:02"));
     await attach();
-    return [event("팀 회의", "23T10:00")];
+    return { entries: [event("팀 회의", "23T10:00")] };
   });
   assert.deepEqual(state.db.all("SELECT * FROM jobs"), []);
   assert.match(cards()[0].text, /브리핑\n\n오늘 일정\n- 오전 10:00 팀 회의$/);
@@ -733,7 +737,7 @@ test("the time spent reading counts: what ended meanwhile is left out, and noon 
     wait(1);
     return reviewWithMail(state.db, mailbox, began, async () => {
       wait(1);
-      return entries;
+      return { entries };
     });
   };
   await read("23T11:58");
