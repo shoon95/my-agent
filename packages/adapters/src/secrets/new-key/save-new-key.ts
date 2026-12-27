@@ -12,12 +12,14 @@ import { screenBlocked } from "../../runs/tools/run-tools-computer.js";
 import {
   botSecretToolView,
   findBotSecret,
+  findCommandVariableConflict,
   HIDDEN_ITEM,
   resolveRequestSecretDestination,
   storeBotSecret,
 } from "../bot-secrets.js";
 import { passwordRedactionForms } from "../vault/vault-redaction.js";
 import { SAVE_NEW_KEY } from "./new-key.tool-definition.js";
+import { pageKey, setKeyPage } from "./new-key-lock.js";
 import type { NewKeyPage } from "./new-key-page.js";
 import { keyButton, keysOn, newKeyPage, newKeys, sameKeyPage } from "./new-key-page.js";
 
@@ -28,17 +30,19 @@ const Input = z.object({
 });
 const StoredPage = z.object({
   origin: z.string(),
+  mark: z.string(),
   button: z.string(),
   selected: z.array(z.string()),
-  partial: z.boolean(),
 });
 
-/** 새 키가 늦게 그려질 수 있어 누른 뒤 이만큼 더 읽는다. */
+/**
+ * 누른 뒤 이만큼 더 읽는다. 키가 늦게 그려지거나 ID가 먼저 보일 수 있어, 하나를 찾아도 끝까지 본다.
+ */
 const LATE_READS = { intervalMs: 700, timeoutMs: 3_500 };
 const LEAVE_MS = 20_000;
 
 const NOT_READY =
-  "Open the site's page for creating a key, choose its name and permissions, take a browser_snapshot, then pass the ref of the button that creates or reveals the key.";
+  "This page can't be used: it must be an HTTPS page whose settings all fit in one browser_snapshot, and the button must create or reveal a key. Open the site's page for creating a key, choose its name and permissions, take a browser_snapshot, then pass the ref of the button that creates or reveals the key.";
 const NOT_PRESSED =
   "The page changed since it was read, so nothing was pressed. Take a browser_snapshot, check the permissions and call save_new_key again.";
 const NOT_FOUND =
@@ -56,6 +60,8 @@ function destinationOf(args: Record<string, unknown>) {
 }
 
 async function nameTaken(ctx: RunContext, destination: BotSecretDestination) {
+  const conflict = await findCommandVariableConflict(ctx.deps.prisma, ctx.run, destination);
+  if (conflict) return `${conflict} is already exported as the same variable. Choose another name.`;
   const found = await findBotSecret(ctx.deps.prisma, ctx.run, destination.name);
   if (!found) return undefined;
   return "hidden" in found
@@ -72,12 +78,12 @@ function summaryOf(
     onceOnly: true,
     title: say("newKey", new URL(page.origin).host, cardTitleText(destination.name)),
     lines: [
-      say("keyPermissions", permissions),
-      ...(page.selected.length ? [say("keySelected", page.selected.join(", "))] : []),
-      ...(page.partial ? [say("keyPagePartial")] : []),
       destination.origin
         ? say("keySentTo", new URL(destination.origin).host)
         : say("keyForCommands"),
+      say("keyButton", page.button),
+      say("keyPermissions", permissions),
+      ...(page.selected.length ? [say("keySelected", page.selected.join(", "))] : []),
     ],
   };
 }
@@ -120,14 +126,14 @@ export async function prepareNewKey(
 
 /**
  * 키가 보일 수 있는 화면에서 떠난다. 멈춘 실행에서도 떠나야 하므로 실행의 신호를 쓰지 않는다.
- * 끝내 못 떠나면 봇이 다른 화면을 열 때까지 화면 도구를 막는다.
+ * 끝내 못 떠나면 봇이 다른 화면을 열 때까지 이 컴퓨터의 화면 도구가 막혀 있다.
  */
 async function leaveKeyPage(
   ctx: RunContext,
   computer: Awaited<ReturnType<RunContext["computer"]["get"]>>,
   origin: string,
+  shown: ReadonlySet<string>,
 ) {
-  ctx.state.screen.keyShown = true;
   const leave = async () => {
     const signal = AbortSignal.timeout(LEAVE_MS);
     const page = await ctx.providers.browser.navigate(
@@ -136,11 +142,12 @@ async function leaveKeyPage(
       { ...ctx.context, signal },
     );
     if (page.error || page.fallback) throw new Error("The page did not open");
+    if ([...keysOn(page)].some((key) => shown.has(key))) throw new Error("The key is still shown");
     return page;
   };
   try {
     const left = await retry(leave, { attempts: 2, delayMs: 0, retryable: () => true });
-    ctx.state.screen.keyShown = false;
+    await setKeyPage(ctx, null);
     ctx.state.pageUrl = left.url;
     ctx.state.pageUrlUncertain = false;
   } catch (error) {
@@ -172,15 +179,17 @@ export const newKeyTools: ToolHandlers = {
     } catch {
       context.signal.throwIfAborted();
     }
-    const button = before && keyButton(before, input.data.ref, approved.data.button);
+    const button = before && keyButton(before, input.data.ref);
     const read = before && button && newKeyPage(before, button);
     const now = read && (redactBrowserResult(read, [...ctx.secrets]) as NewKeyPage);
     if (!before || !button || !now || !sameKeyPage(now, approved.data))
       return call.finish({ error: NOT_PRESSED });
 
     const known = keysOn(before);
-    let found: string[] = [];
+    const found = new Set<string>();
     let pressed = true;
+    // 누르기 전에 잠가, 누른 직후 서버가 멈춰도 다음 실행이 키를 보지 못한다.
+    await setKeyPage(ctx, pageKey(before.url));
     try {
       const result = await browser.act(
         computer,
@@ -195,8 +204,8 @@ export const newKeyTools: ToolHandlers = {
         fresh = false;
         // 다른 사이트로 옮겨 갔으면 거기 보이는 값은 이 사이트의 키가 아니다.
         if (URL.parse(page.url)?.origin === now.origin)
-          found = newKeys(known, page, input.data.starts_with);
-        return found.length > 0;
+          for (const key of newKeys(known, page, input.data.starts_with)) found.add(key);
+        return false;
       };
       if (pressed)
         await pollUntil(look, {
@@ -207,12 +216,13 @@ export const newKeyTools: ToolHandlers = {
     } catch {
       // 오류에는 화면 글자가 담길 수 있어 기록하지도 넘기지도 않는다.
     } finally {
-      if (pressed) await leaveKeyPage(ctx, computer, now.origin);
+      for (const key of found) addRunSecrets(ctx, passwordRedactionForms(key));
+      if (pressed) await leaveKeyPage(ctx, computer, now.origin, found);
+      else await setKeyPage(ctx, null);
     }
     if (!pressed) return call.finish({ error: NOT_PRESSED });
-    for (const key of found) addRunSecrets(ctx, passwordRedactionForms(key));
     const [key] = found;
-    if (!key || found.length > 1) return call.finish({ error: NOT_FOUND });
+    if (!key || found.size > 1) return call.finish({ error: NOT_FOUND });
     try {
       await storeBotSecret({
         prisma: deps.prisma,

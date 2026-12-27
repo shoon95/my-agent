@@ -18844,9 +18844,10 @@ msgstr "अनुमतियाँ: {0}"
 msgid "Selected on the page: {0}"
 msgstr "पेज पर चुना गया: {0}"
 
+#. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
-msgid "The page has more settings than this card can show."
-msgstr "पेज पर इस कार्ड में दिखाई जा सकने वाली सेटिंग से ज़्यादा सेटिंग हैं।"
+msgid "Button to press: {0}"
+msgstr "दबाया जाने वाला बटन: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { BrowserSnapshotNode } from "@rakazo/adapter-kit";
 
 /** 키를 읽는 데 쓰는 화면의 일부. 이 글자는 서버 안에서만 쓰고 모델에 넘기지 않는다. */
@@ -6,18 +7,24 @@ type Page = { url: string; tree?: string; elements?: BrowserSnapshotNode[] };
 /** 승인 카드가 보여 주고, 누르기 직전에 다시 견줄 화면의 상태. */
 export type NewKeyPage = {
   origin: string;
+  /** 주소와 화면의 모든 칸을 견줄 값. 다른 프로젝트나 바뀐 권한이면 달라진다. */
+  mark: string;
   button: string;
   /** 화면에서 지금 켜져 있는 칸과 고른 값. */
   selected: string[];
-  /** 화면이 길어 `selected`가 전부가 아닐 수 있다. */
-  partial: boolean;
 };
 
-const MAX_SELECTED = 40;
+/** 카드에 다 보일 수 있는 만큼. 넘으면 승인을 받지 않는다. */
+const MAX_SELECTED_TEXT = 2_000;
 const CHECKABLE = new Set(["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"]);
+/** 키를 만들거나 보여 주는 단추가 아니다. 카드에도 이름이 나오지만 여기서 먼저 거른다. */
+const UNSAFE_BUTTON =
+  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|결제|구매|구독|업그레이드/i;
 const PRESSABLE = new Set(["button", "link", "menuitem"]);
 // 단어 전체가 키 모양일 때만 읽는다. 줄여 보여 준 값("sk-ab…", "sk-ab...yz")과 주소는 맞지 않는다.
 const KEY = /^(?:\d+:)?(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])(?!.*\.\.)[A-Za-z0-9_\-.~+/=|]{16,512}$/;
+/** 도우미가 본문 뒤에 붙이는 단추와 칸의 줄. 값을 100자에서 자르므로 읽지 않는다. */
+const CONTROL_LINE = /^\s*- \S.*\[[^\]]*\bref=e\d+/;
 const TEXT_CUT = /^\[page text: showing first (\d+) of \d+ characters\]$/;
 
 /** 화면에 보이는 키 모양의 값들. */
@@ -30,7 +37,9 @@ export function keysOn(page: Page): Set<string> {
     if (found) cut = Number(found[1]);
     head += 1;
   }
-  const rest = [...lines.slice(head).join("\n")];
+  const shown = lines.slice(head);
+  const body = cut === undefined ? shown.filter((line) => !CONTROL_LINE.test(line)) : shown;
+  const rest = [...body.join("\n")];
   const text = rest.slice(0, cut).join("");
   // 잘린 본문의 마지막 단어는 키의 앞부분일 수 있어 버린다.
   const words = (cut === undefined ? text : text.replace(/\S*$/, "")).split(/[\s"'`<>()[\]{},;]+/);
@@ -43,37 +52,44 @@ export function newKeys(before: Set<string>, page: Page, startsWith = ""): strin
   return [...keysOn(page)].filter((key) => !before.has(key) && key.startsWith(startsWith));
 }
 
-/** 누를 단추. ref가 바뀌었으면 같은 이름이 하나뿐일 때만 그것으로 본다. */
-export function keyButton(page: Page, ref: string, name?: string): BrowserSnapshotNode | undefined {
-  const buttons = (page.elements ?? []).filter((item) => PRESSABLE.has(item.role));
-  const same = buttons.find((item) => item.ref === ref && (name ?? item.name) === item.name);
-  if (same || name === undefined) return same;
-  const named = buttons.filter((item) => item.name === name);
-  return named.length === 1 ? named[0] : undefined;
+/** 누를 단추. */
+export function keyButton(page: Page, ref: string): BrowserSnapshotNode | undefined {
+  return (page.elements ?? []).find((item) => item.ref === ref && PRESSABLE.has(item.role));
 }
 
-/** 화면을 승인 카드에 쓸 모양으로 줄인다. HTTPS 화면이 아니면 없다. */
+/** 화면을 승인 카드에 쓸 모양으로 줄인다. HTTPS가 아니거나 카드에 다 못 담는 화면이면 없다. */
 export function newKeyPage(page: Page, button: BrowserSnapshotNode): NewKeyPage | undefined {
   const url = URL.parse(page.url);
-  if (url?.protocol !== "https:") return undefined;
-  const selected = (page.elements ?? []).flatMap((item) => {
-    if (CHECKABLE.has(item.role) && item.value === "checked") return [item.name || "?"];
-    const chosen = (item.options ?? []).filter((option) => option.selected);
-    return chosen.map((option) => (item.name ? `${item.name}: ${option.label}` : option.label));
-  });
+  const name = button.name.replace(/\s+/g, " ").trim();
+  if (url?.protocol !== "https:" || !name || UNSAFE_BUTTON.test(name)) return undefined;
+  // 도우미가 칸을 다 읽지 못했으면 무엇이 켜져 있는지 알 수 없다.
+  if (/^\[controls: showing /m.test(page.tree ?? "")) return undefined;
+  const elements = page.elements ?? [];
+  const selected = elements
+    .flatMap((item) => {
+      if (CHECKABLE.has(item.role) && item.value === "checked") return [item.name || "?"];
+      const chosen = (item.options ?? []).filter((option) => option.selected);
+      return chosen.map((option) => (item.name ? `${item.name}: ${option.label}` : option.label));
+    })
+    .map((text) => text.replace(/\s+/g, " ").trim());
+  if (selected.join(", ").length > MAX_SELECTED_TEXT) return undefined;
+  const controls = elements.map(({ ref, role, name, value, options }) => [
+    ref,
+    role,
+    name,
+    value,
+    options?.filter((option) => option.selected).map((option) => option.label),
+  ]);
   return {
     origin: url.origin,
-    button: button.name,
-    selected: selected.slice(0, MAX_SELECTED).map((text) => text.replace(/\s+/g, " ").trim()),
-    partial: selected.length > MAX_SELECTED || /^\[controls: showing /m.test(page.tree ?? ""),
+    mark: createHash("sha256")
+      .update(JSON.stringify([url.href, controls]))
+      .digest("hex"),
+    button: name,
+    selected,
   };
 }
 
 export function sameKeyPage(left: NewKeyPage, right: NewKeyPage): boolean {
-  return (
-    left.origin === right.origin &&
-    left.button === right.button &&
-    left.partial === right.partial &&
-    JSON.stringify(left.selected) === JSON.stringify(right.selected)
-  );
+  return left.mark === right.mark && left.button === right.button;
 }

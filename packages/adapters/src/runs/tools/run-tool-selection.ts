@@ -488,6 +488,8 @@ export function selectBuiltinToolsForRun(options: {
       // code, in a chat they are in: a routine's narration is not shown while it waits.
       ((Boolean(options.credentialProxy) && ownChatRun && options.trigger !== "routine") ||
         tool.name !== CONNECT_CREDENTIAL_PROXY) &&
+      // 키는 주인이 직접 말한 대화에서만 만든다. 그룹, 자동 실행, 다른 봇의 부탁에서는 못 만든다.
+      (ownWrittenTurn || tool.name !== SAVE_NEW_KEY) &&
       // Alone in its Space a bot has nobody to message. A bot it creates gets its first task
       // from spawn_bot, and its reply starts a run that offers message_bot.
       (options.hasTeammates !== false || tool.name !== "message_bot") &&

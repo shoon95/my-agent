@@ -65,6 +65,7 @@ import {
   resolveVaultCardFill,
   shellCommandEnvironment,
 } from "../../secrets/bot-secrets.js";
+import { KEY_ON_SCREEN, navigateAwayFromKey } from "../../secrets/new-key/new-key-lock.js";
 import {
   LOGIN_CODE_FIELD,
   vaultCardUseOf,
@@ -158,9 +159,6 @@ function formatObservation(
   return result;
 }
 
-const KEY_ON_SCREEN =
-  "A new key may still be on the screen, so it can't be read. Open another page with browser_navigate first.";
-
 /**
  * Wait for this bot's turn on its screen, or say why it may not use it now. A person's lease
  * counts until it is cleared, which happens only after the provider has stopped their input, even
@@ -172,7 +170,6 @@ export async function screenBlocked(
   look = false,
   opensPage = false,
 ): Promise<string | undefined> {
-  if (ctx.state.screen.keyShown && !opensPage) return KEY_ON_SCREEN;
   if (ctx.computer.heldForTakeover) return DESKTOP_HELD_FOR_TAKEOVER_MESSAGE;
   // A member's own computer is held only by that member's lesson.
   const { stored } = ctx.computer;
@@ -181,7 +178,7 @@ export async function screenBlocked(
     return "Teaching is in progress. Stop teaching before using the computer.";
   }
   const { signal } = ctx.context;
-  return awaitScreenTurn({
+  const blocked = await awaitScreenTurn({
     turn: ctx.state.screen.turn,
     look,
     readControl: async () => {
@@ -192,9 +189,11 @@ export async function screenBlocked(
           controlLeaseId: true,
           controlBotId: true,
           controlFence: true,
+          newKeyPage: true,
         },
       });
       if (!computer) return null;
+      ctx.state.screen.keyPage = computer.newKeyPage;
       return {
         held:
           computer.controlHolder === "user" &&
@@ -205,6 +204,7 @@ export async function screenBlocked(
     },
     sleep: (ms) => sleep(ms, undefined, { signal }),
   });
+  return blocked ?? (ctx.state.screen.keyPage && !opensPage ? KEY_ON_SCREEN : undefined);
 }
 
 /**
@@ -287,11 +287,8 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   };
   const pageUrlTrackingBrowser: BrowserProvider = {
     describe: () => raw.describe(),
-    navigate: async (...args) => {
-      const result = seen(await raw.navigate(...args));
-      if (!ctx.state.pageUrlUncertain) ctx.state.screen.keyShown = false;
-      return result;
-    },
+    navigate: async (...args) =>
+      seen(await navigateAwayFromKey(ctx, args[1].url, () => raw.navigate(...args))),
     snapshot: async (...args) => seen(await raw.snapshot(...args)),
     act: async (...args) => seen(await raw.act(...args)),
     ...(raw.purchaseCheck && { purchaseCheck: (...args) => raw.purchaseCheck!(...args) }),

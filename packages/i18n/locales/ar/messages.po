@@ -18844,9 +18844,10 @@ msgstr "الأذونات: {0}"
 msgid "Selected on the page: {0}"
 msgstr "المحدد في الصفحة: {0}"
 
+#. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
-msgid "The page has more settings than this card can show."
-msgstr "تحتوي الصفحة على إعدادات أكثر مما يمكن لهذه البطاقة عرضه."
+msgid "Button to press: {0}"
+msgstr "الزر الذي سيُضغط: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

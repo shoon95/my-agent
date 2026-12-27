@@ -287,7 +287,7 @@ function secretGuidance(pageBrowserAllowed: boolean, disabled?: ReadonlySet<stri
   }
   if (pageBrowserAllowed && builtinOffered(disabled, "save_new_key")) {
     clauses.push(
-      "When a service needs an API key or token, make it yourself in your browser and save it with save_new_key: the user only signs in on your screen and approves its permissions. Ask them to paste one only when that is not possible.",
+      "When a service needs an API key or token and you have save_new_key, make it yourself in your browser and save it with that tool: the user only signs in on your screen and approves its permissions. Ask them to paste one only when that is not possible.",
     );
   }
   if (builtinOffered(disabled, "generate_secret")) {

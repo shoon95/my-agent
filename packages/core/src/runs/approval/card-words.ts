@@ -47,7 +47,7 @@ export const CARD_PHRASES = {
   newKey: "Create a key on {0} and save it as {1}?",
   keyPermissions: "Permissions: {0}",
   keySelected: "Selected on the page: {0}",
-  keyPagePartial: "The page has more settings than this card can show.",
+  keyButton: "Button to press: {0}",
   keySentTo: "Used only at {0}",
   keyForCommands: "Used by commands this bot runs",
   codeFor: "Code for {0}",

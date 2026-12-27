@@ -18844,9 +18844,10 @@ msgstr "Разрешения: {0}"
 msgid "Selected on the page: {0}"
 msgstr "Выбрано на странице: {0}"
 
+#. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
-msgid "The page has more settings than this card can show."
-msgstr "На странице больше настроек, чем может показать эта карточка."
+msgid "Button to press: {0}"
+msgstr "Будет нажата кнопка: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

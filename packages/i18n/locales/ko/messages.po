@@ -18865,9 +18865,10 @@ msgstr "권한: {0}"
 msgid "Selected on the page: {0}"
 msgstr "화면에서 고른 항목: {0}"
 
+#. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
-msgid "The page has more settings than this card can show."
-msgstr "화면에 이 카드에 다 담지 못한 설정이 더 있어요."
+msgid "Button to press: {0}"
+msgstr "누를 단추: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

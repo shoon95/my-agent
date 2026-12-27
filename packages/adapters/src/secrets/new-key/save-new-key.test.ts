@@ -1,7 +1,8 @@
 import type { ComputerRef } from "@rakazo/adapter-kit";
 import { toolAllowsStandingApproval, toolAsksInEveryMode } from "@rakazo/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { computerTools } from "../../runs/tools/run-tools-computer.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { selectBuiltinToolsForRun } from "../../runs/tools/run-tool-selection.js";
+import { computerTools, pageBrowserTool } from "../../runs/tools/run-tools-computer.js";
 import { fakeDatabase } from "../bot-secrets.test-support.js";
 import { EncryptedSecretStore } from "../secrets.js";
 import { SAVE_NEW_KEY } from "./new-key.tool-definition.js";
@@ -17,6 +18,7 @@ const credential = {
 };
 const input = { ref: "e2", credential, permissions: "읽기만, 30일 뒤 만료" };
 
+beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 function setup(shown: string[] = [`Copy it now ${key}`]) {
@@ -44,11 +46,19 @@ function setup(shown: string[] = [`Copy it now ${key}`]) {
   };
   const db = fakeDatabase();
   const secrets: string[] = [];
+  // 실행이 끝나도 남는 컴퓨터 기록.
+  const row = { newKeyPage: null as string | null };
   const ctx = {
     deps: {
       prisma: Object.assign(db.prisma, {
         taughtSkill: { findFirst: async () => null },
-        computer: { findUnique: async () => null },
+        computer: {
+          findUnique: async () => ({ ...row, controlHolder: null, controlFence: 0 }),
+          updateMany: async ({ data }: { data: typeof row }) => {
+            Object.assign(row, data);
+            return { count: 1 };
+          },
+        },
       }),
       secretStore: new EncryptedSecretStore("test-key".repeat(8)),
     },
@@ -61,30 +71,62 @@ function setup(shown: string[] = [`Copy it now ${key}`]) {
       get: async () => computer,
     },
     providers: { browser },
+    tools: {},
     secrets,
     state: {
       reply: { pendingProgress: "", redactor: { finish: () => "" } },
       screen: {
         unchangedVisualStreak: { count: 0 },
         turn: { controlFence: undefined, mustLook: false },
-        keyShown: undefined as boolean | undefined,
+        keyPage: undefined as string | null | undefined,
       },
     },
   };
-  const run = async (args: Record<string, unknown>) =>
-    newKeyTools[SAVE_NEW_KEY]!(
+  const run = async (args: Record<string, unknown>) => {
+    const result = newKeyTools[SAVE_NEW_KEY]!(
       ctx as never,
       { name: SAVE_NEW_KEY, args, finish: async (result: unknown) => result } as never,
     ) as Promise<Record<string, unknown>>;
+    await vi.runAllTimersAsync();
+    return result;
+  };
   const approve = async () => {
     const prepared = await prepareNewKey(ctx as never, input);
     if ("error" in prepared) throw new Error(prepared.error);
     return prepared;
   };
-  return { browser, ctx, db, elements, run, approve, secrets };
+  return { browser, ctx, db, elements, row, run, approve, secrets };
 }
 
 describe("save_new_key", () => {
+  it("주인이 직접 쓴 대화에서만 쓸 수 있다", () => {
+    const offered = (trigger: string, extra: object = {}) =>
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: true,
+        groupId: null,
+        trigger,
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        ...extra,
+      }).some(({ name }) => name === SAVE_NEW_KEY);
+    expect(offered("user")).toBe(true);
+    expect(offered("user", { groupId: "g" })).toBe(false);
+    expect(offered("user", { messagingChannelRun: true })).toBe(false);
+    for (const trigger of ["routine", "webhook", "peer"]) expect(offered(trigger)).toBe(false);
+  });
+
+  it("셸에서 같은 이름으로 보일 키가 있으면 누르기 전에 알린다", async () => {
+    const { ctx, approve, browser } = setup();
+    const command = { ...credential, origin: undefined, auth: { type: "command" } };
+    vi.spyOn(ctx.deps.prisma.vaultCredential, "findMany").mockResolvedValue([
+      { name: "example_api", auth: { type: "command" } },
+    ] as never);
+    const prepared = await prepareNewKey(ctx as never, { ...input, credential: command });
+    expect(prepared).toEqual({ error: expect.stringContaining("same variable") });
+    expect(browser.snapshot).not.toHaveBeenCalled();
+    await approve();
+  });
+
   it("어떤 승인 설정에서도 매번 묻고 카드에 사이트와 권한을 보인다", async () => {
     expect(toolAsksInEveryMode(SAVE_NEW_KEY)).toBe(true);
     expect(toolAllowsStandingApproval(SAVE_NEW_KEY)).toBe(false);
@@ -95,9 +137,10 @@ describe("save_new_key", () => {
     );
     expect(words).toEqual([
       "Create a key on console.example.test and save it as example-api?",
+      "Used only at api.example.test",
+      "Button to press: Create",
       "Permissions: 읽기만, 30일 뒤 만료",
       "Selected on the page: Read",
-      "Used only at api.example.test",
     ]);
     expect(browser.act).not.toHaveBeenCalled();
   });
@@ -115,12 +158,43 @@ describe("save_new_key", () => {
   });
 
   it("늦게 나타난 키도 읽는다", async () => {
-    vi.useFakeTimers();
     const { approve, run } = setup(["Working", `Copy ${key}`]);
     const { args } = await approve();
-    const result = run(args);
-    await vi.runAllTimersAsync();
-    expect(await result).toMatchObject({ saved: true });
+    expect(await run(args)).toMatchObject({ saved: true });
+  });
+
+  it("ID가 키보다 먼저 보여도 ID를 키로 저장하지 않는다", async () => {
+    const id = `id_${"9z8Y".repeat(6)}`;
+    const { approve, run, db } = setup([id, `${id} ${key}`]);
+    const { args } = await approve();
+    expect((await run(args)).error).toContain("nothing was saved");
+    expect(db.rows()).toEqual([]);
+  });
+
+  it("누르기 전에 잠그고, 잠그지 못하면 누르지 않는다", async () => {
+    const { approve, run, browser, ctx, row } = setup();
+    const { args } = await approve();
+    const act = browser.act.getMockImplementation()!;
+    browser.act.mockImplementation(async () => {
+      expect(row.newKeyPage).toBe(`${site}/keys`);
+      return act();
+    });
+    expect(await run(args)).toMatchObject({ saved: true });
+    expect(row.newKeyPage).toBeNull();
+
+    const again = setup();
+    const { args: next } = await again.approve();
+    vi.spyOn(again.ctx.deps.prisma.computer, "updateMany").mockRejectedValue(
+      new Error("database is down"),
+    );
+    await expect(
+      newKeyTools[SAVE_NEW_KEY]!(
+        again.ctx as never,
+        { name: SAVE_NEW_KEY, args: next, finish: async (result: unknown) => result } as never,
+      ),
+    ).rejects.toThrow("database is down");
+    expect(again.browser.act).not.toHaveBeenCalled();
+    expect(ctx.state.screen.keyPage).toBeNull();
   });
 
   it("값이 둘이면 저장하지 않고, 둘 다 가린다", async () => {
@@ -154,5 +228,28 @@ describe("save_new_key", () => {
       { name: "computer_observe", finish: async (result: unknown) => result } as never,
     );
     expect(look).toEqual({ error: expect.stringContaining("may still be on the screen") });
+  });
+
+  it("다음 실행도 막고, 같은 화면이나 #만 바꾼 주소로는 풀리지 않는다", async () => {
+    const { browser, ctx, row } = setup();
+    row.newKeyPage = `${site}/keys`;
+    const go = (url: string) =>
+      pageBrowserTool(
+        ctx as never,
+        {
+          name: "browser_navigate",
+          args: { url },
+          finish: async (result: unknown) => result,
+        } as never,
+      );
+    for (const url of [`${site}/keys#top`, `${site}/keys?again=1`, `${site}/#home`])
+      expect(JSON.stringify(await go(url))).toContain("may still be on the screen");
+    expect(browser.navigate).not.toHaveBeenCalled();
+    // 다른 주소를 열었는데 키 화면으로 되돌아오면 내용을 넘기지 않는다.
+    browser.navigate.mockResolvedValueOnce({ url: `${site}/keys`, title: `Key ${key}` });
+    expect(JSON.stringify(await go(`${site}/home`))).not.toContain(key);
+    expect(row.newKeyPage).toBe(`${site}/keys`);
+    expect(JSON.stringify(await go(`${site}/home`))).toContain("Home");
+    expect(row.newKeyPage).toBeNull();
   });
 });
