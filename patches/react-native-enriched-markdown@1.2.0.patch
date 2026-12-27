@@ -277,7 +277,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
    }
  
    private fun showContextMenu(anchor: View): Boolean {
-@@ -454,10 +449,13 @@ class TableContainerView(
+@@ -454,10 +449,12 @@ class TableContainerView(
        texts: List<List<CharSequence>>,
        config: StyleConfig,
        context: Context,
@@ -287,12 +287,11 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
        val density = context.resources.displayMetrics.density
 -      val (minColumnWidth, maxColumnWidth) = 60f * density to 300f * density
 +      val (minColumnWidth, maxColumnWidth) = 40f * density to 300f * density
-+      val minimumWrappedWidth = 76f * density
 +      val scrollingColumnWidth = 144f * density
        val (horizontalPadding, verticalPadding) = style.cellPaddingHorizontal * 2 to style.cellPaddingVertical * 2
        val paint =
          TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-@@ -483,6 +481,25 @@ class TableContainerView(
+@@ -483,6 +480,25 @@ class TableContainerView(
          }
        }
  
@@ -302,7 +301,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
 +        for (width in columnWidths.sorted()) {
 +          val share = kotlin.math.floor(remaining / count)
 +          if (width > share) {
-+            val cap = if (share < minimumWrappedWidth) scrollingColumnWidth else share
++            val cap = max(share, scrollingColumnWidth)
 +            for (i in columnWidths.indices) columnWidths[i] = min(columnWidths[i], cap)
 +            break
 +          }
@@ -318,7 +317,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
        val rowHeights =
          texts.map { row ->
            row
-@@ -510,6 +527,7 @@ class TableContainerView(
+@@ -510,6 +526,7 @@ class TableContainerView(
        node: MarkdownASTNode,
        config: StyleConfig,
        context: Context,
@@ -326,7 +325,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
      ): Float {
        val tableStyle = config.tableStyle
        val headerTypeface = config.tableHeaderTypeface ?: Typeface.DEFAULT_BOLD
-@@ -535,7 +553,7 @@ class TableContainerView(
+@@ -535,7 +552,7 @@ class TableContainerView(
            }
          }
        if (texts.isEmpty()) return 0f
@@ -335,7 +334,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
        return heights.sum() + tableStyle.borderWidth
      }
    }
-@@ -578,7 +596,6 @@ class TableContainerView(
+@@ -578,7 +595,6 @@ class TableContainerView(
          canvas.drawRoundRect(rect, radius, radius, paint)
        } else {
          super.dispatchDraw(canvas)
@@ -343,7 +342,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
        }
      }
    }
-@@ -588,22 +605,29 @@ class TableContainerView(
+@@ -588,22 +604,29 @@ class TableContainerView(
    ) : FrameLayout(context) {
      private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
      private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -459,7 +458,7 @@ diff --git a/ios/segments/TableContainerView.m b/ios/segments/TableContainerView
 index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932815c5401 100644
 --- a/ios/segments/TableContainerView.m
 +++ b/ios/segments/TableContainerView.m
-@@ -183,13 +183,15 @@ static void ENRMTableWireImageRedraw(NSArray<NSArray<TableCellData *> *> *rows,
+@@ -183,13 +183,14 @@ static void ENRMTableWireImageRedraw(NSArray<NSArray<TableCellData *> *> *rows,
  }
  
  static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NSUInteger colCount, StyleConfig *config,
@@ -473,12 +472,11 @@ index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932
 +  const CGFloat borderWidth = config.tableBorderWidth;
 +  const CGFloat minimumColumnWidth = 40.0;
    const CGFloat maximumColumnWidth = 300.0;
-+  const CGFloat minimumWrappedWidth = 76.0;
 +  const CGFloat scrollingColumnWidth = 144.0;
    const CGFloat horizontalPadding = config.tableCellPaddingHorizontal * 2;
    const CGFloat verticalPadding = config.tableCellPaddingVertical * 2;
  
-@@ -210,6 +212,25 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
+@@ -210,6 +211,24 @@ static void ENRMTableComputeLayout(NSArray<NSArray<TableCellData *> *> *rows, NS
      }
    }
  
@@ -489,8 +487,7 @@ index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932
 +    for (NSNumber *width in [colWidths sortedArrayUsingSelector:@selector(compare:)]) {
 +      cap = floor(remaining / count);
 +      if (width.doubleValue > cap) {
-+        if (cap < minimumWrappedWidth)
-+          cap = scrollingColumnWidth;
++        cap = MAX(cap, scrollingColumnWidth);
 +        break;
 +      }
 +      remaining -= width.doubleValue;
@@ -504,7 +501,7 @@ index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932
    NSMutableArray<NSNumber *> *rowHeights = [NSMutableArray arrayWithCapacity:rows.count];
    for (NSArray<TableCellData *> *row in rows) {
      CGFloat maxHeight = 0;
-@@ -250,6 +271,7 @@ @implementation TableContainerView {
+@@ -250,6 +269,7 @@ @implementation TableContainerView {
  
    NSMutableArray<NSNumber *> *_colWidths;
    NSMutableArray<NSNumber *> *_rowHeights;
@@ -512,7 +509,7 @@ index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932
    CGFloat _totalTableWidth;
    CGFloat _totalTableHeight;
  
-@@ -369,8 +391,10 @@ - (void)applyTableNode:(MarkdownASTNode *)tableNode
+@@ -369,8 +389,10 @@ - (void)applyTableNode:(MarkdownASTNode *)tableNode
    _colCount = colCount;
    _cachedMarkdown = [self buildMarkdownFromRows];
    _cachedAccessibilityElements = nil;
@@ -525,7 +522,7 @@ index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932
  }
  
  - (void)computeLayout
-@@ -379,7 +403,7 @@ - (void)computeLayout
+@@ -379,7 +401,7 @@ - (void)computeLayout
    NSMutableArray<NSNumber *> *rowHeights = nil;
    CGFloat totalWidth = 0;
    CGFloat totalHeight = 0;
@@ -534,7 +531,7 @@ index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932
                           &totalWidth, &totalHeight);
    _colWidths = colWidths;
    _rowHeights = rowHeights;
-@@ -388,6 +412,7 @@ - (void)computeLayout
+@@ -388,6 +410,7 @@ - (void)computeLayout
  }
  
  + (CGFloat)measureHeightForTableNode:(MarkdownASTNode *)tableNode
@@ -542,7 +539,7 @@ index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932
                                config:(StyleConfig *)config
                      allowFontScaling:(BOOL)allowFontScaling
                 maxFontSizeMultiplier:(CGFloat)maxFontSizeMultiplier
-@@ -402,7 +427,7 @@ + (CGFloat)measureHeightForTableNode:(MarkdownASTNode *)tableNode
+@@ -402,7 +425,7 @@ + (CGFloat)measureHeightForTableNode:(MarkdownASTNode *)tableNode
      return 0;
  
    CGFloat totalHeight = 0;
@@ -551,7 +548,7 @@ index 1499704f398705c842e7cc8397048857738d0a29..4fcae4ad24e3cd7b5cdca32063f5d932
    return totalHeight;
  }
  
-@@ -770,8 +795,13 @@ - (CGFloat)measureHeight:(CGFloat)maxWidth
+@@ -770,8 +793,13 @@ - (CGFloat)measureHeight:(CGFloat)maxWidth
  {
    if (_rows.count == 0)
      return 0;
