@@ -651,3 +651,27 @@ it("looks over a chat the user wrote in today, once it is quiet and only by day"
   // Noon UTC is 21:00 in Seoul.
   expect(await queued(hoursAgo(3), "Asia/Seoul")).toBe(0);
 });
+
+it("counts what the user wrote while the bot was busy, but not another bot's hand-off", async () => {
+  const { prisma } = strategicPrisma({ bots: [] });
+  await reconcileStrategicInitiatives({ prisma, jobs: publisher().jobs, now: NOON, pageSize: 10 });
+  const wrote = (since: string) => ({
+    OR: [{ trigger: "user" }, { trigger: "follow_up", sourceMessage: { role: "user" } }],
+    thread: { botId: { not: null } },
+    createdAt: { gt: new Date(since) },
+  });
+  expect(prisma.bot.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          {
+            AND: [
+              { runs: { some: wrote("2026-11-01T12:00:00.000Z") } },
+              { runs: { none: wrote("2026-11-02T10:00:00.000Z") } },
+            ],
+          },
+        ]),
+      }),
+    }),
+  );
+});

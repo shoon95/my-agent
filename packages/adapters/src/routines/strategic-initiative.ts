@@ -114,10 +114,13 @@ export async function parkForgottenOpenWork(deps: {
   }
 }
 
-/** Turns the user started in a bot's own chat within the last `ms`. */
+/**
+ * Turns the user started in a bot's own chat within the last `ms`. What they send while the bot
+ * is busy runs as a follow_up, as do hand-offs from other bots, so those count by who wrote them.
+ */
 function ownChatTurns(now: Date, ms: number): Prisma.RunWhereInput {
   return {
-    trigger: "user",
+    OR: [{ trigger: "user" }, { trigger: "follow_up", sourceMessage: { role: "user" } }],
     thread: { botId: { not: null } },
     createdAt: { gt: new Date(now.getTime() - ms) },
   };
