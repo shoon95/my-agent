@@ -785,7 +785,7 @@ function LayoutContent() {
                       />
                       <Stack.Screen name="bot-profile" options={glassHeaderOptions(t`Profile`)} />
                       <Stack.Screen name="today" options={glassHeaderOptions("오늘")} />
-                      <Stack.Screen name="moa" options={glassHeaderOptions("회의 비서")} />
+                      <Stack.Screen name="moa" options={glassHeaderOptions("회의")} />
                       <Stack.Screen name="meetings" options={glassHeaderOptions(t`Meetings`)} />
                       <Stack.Screen
                         name="meeting-calendar"

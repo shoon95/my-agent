@@ -250,26 +250,43 @@ export function createRunTrustLoaders(
   // The owner's own earlier messages in the chat their message started this run from, oldest
   // first. Only their own chat messages count: never a bot's, a channel member's or a tool's.
   let earlierOwnerMessagesPromise: Promise<string[]> | undefined;
+  const loadStartingMessage = async () => {
+    // A chat-app run's message is not loaded with the run, so it is read here by the same checks.
+    const sourceId =
+      sourceMessage?.id ?? (run.trigger === "messaging" ? run.sourceMessageId : undefined);
+    if (!run.threadId || !ownerStartedRun || messagingChannelRun || !sourceId || delegated) return;
+    const source = await deps.prisma.message.findUnique({
+      where: { id: sourceId },
+      select: { seq: true, threadId: true, authorUserId: true, role: true, createdAt: true },
+    });
+    if (
+      source?.role === "user" &&
+      source.threadId === run.threadId &&
+      source.authorUserId === run.userId
+    )
+      return { ...source, threadId: run.threadId };
+  };
+  // What the assistant said right before the owner's message, which a bare "yes" answers.
+  const loadAnsweredReply = async () => {
+    const source = await loadStartingMessage();
+    if (!source) return "";
+    const before = await deps.prisma.message.findFirst({
+      where: { threadId: source.threadId, seq: { lt: source.seq } },
+      orderBy: { seq: "desc" },
+      select: { id: true, role: true, blocks: true },
+    });
+    if (before?.role !== "bot") return "";
+    return readMessageBlocks(before)
+      .blocks.flatMap((block) => (block.kind === "text" ? [block.text] : []))
+      .join("\n");
+  };
   const loadEarlierOwnerMessages = () => {
     earlierOwnerMessagesPromise ??= (async () => {
-      // A chat-app run's message is not loaded with the run, so it is read here by the same checks.
-      const sourceId =
-        sourceMessage?.id ?? (run.trigger === "messaging" ? run.sourceMessageId : undefined);
-      if (!run.threadId || !ownerStartedRun || messagingChannelRun || !sourceId || delegated)
-        return [];
-      const source = await deps.prisma.message.findUnique({
-        where: { id: sourceId },
-        select: { seq: true, threadId: true, authorUserId: true, role: true, createdAt: true },
-      });
-      if (
-        source?.role !== "user" ||
-        source.threadId !== run.threadId ||
-        source.authorUserId !== run.userId
-      )
-        return [];
+      const source = await loadStartingMessage();
+      if (!source) return [];
       const rows = await deps.prisma.message.findMany({
         where: {
-          threadId: run.threadId,
+          threadId: source.threadId,
           role: "user",
           authorUserId: run.userId,
           seq: { lt: source.seq },
@@ -392,6 +409,7 @@ export function createRunTrustLoaders(
       (await loadSharedTexts())
         .flatMap(extractLinksFromText)
         .flatMap((url) => normalizedHttpUrl(url) ?? []),
+    loadAnsweredReply,
     loadEarlierOwnerMessages,
     loadTrustedSites,
     routineNamesNewSite,

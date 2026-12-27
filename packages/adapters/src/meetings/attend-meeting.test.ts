@@ -61,6 +61,9 @@ describe("attend_meeting", () => {
       [`3시 회의야 ${link}`, "지금 들어가"],
       [`회의 링크는 ${link}.`],
       [`${link}로 들어와 줘`],
+      [`회의야 ${link}`, "아까 보낸 회의에 들어가서 녹화해 줄래?"],
+      [`회의야 ${link}`, "거기 들어가서 회의 내용 정리해 줄 수 있어?"],
+      [`회의야 ${link}`, "지금 회의에 들어가 줄 수 있냐?"],
     ]) {
       const { result, asked } = await attend(words, {
         action: "join",
@@ -90,6 +93,11 @@ describe("attend_meeting", () => {
       "들어온 메일 정리해 줘",
       "들어가지 마",
       "누가 참가해?",
+      "누가 들어와 있는지 알려 줄래?",
+      "누가 들어와서 발표했는지 알려 줄래?",
+      "민수가 들어와서 녹화해 줄 수 있다고 했어?",
+      "민수가 들어와서 녹화해 줄 수 있을지 물어봤어?",
+      "민수가 들어와서 녹화해 줄 수 있냐는 질문에 뭐라고 답했어?",
     ])
       expect(await attend([`일정에 넣어 줘 ${link}`, now], args)).toEqual(refused);
     const helper = JSON.stringify(["pi-tool", "subagent:1", "call-1"]);
@@ -106,7 +114,18 @@ describe("attend_meeting", () => {
   });
 
   it("stays in the meeting unless this message asks to leave", async () => {
-    for (const now of ["메일 요약해 줘", "아직 나가지 마", "회의 끝났어?", "소리 잘 나와?"])
+    for (const now of [
+      "메일 요약해 줘",
+      "아직 나가지 마",
+      "회의 끝났어?",
+      "소리 잘 나와?",
+      "원래 소리가 작게 나와?",
+      "빠져나가지 마",
+      "발표해 주시는 분 목소리 잘 나와?",
+      "화면 공유해 주시면 소리도 나와?",
+      "발표자님이 들어와 주시면 소리도 나와?",
+      "나와 주시는 분 있어?",
+    ])
       expect(await attend([now], { action: "leave" })).toEqual({
         result: { error: expect.stringMatching(/Still in the meeting/) },
         asked: [],
@@ -127,7 +146,12 @@ describe("attend_meeting", () => {
       expect((await attend(["나가"], { action })).asked).toEqual([
         ["/meeting", { account: "user-1", run: "run-1", action }],
       ]);
-    for (const now of ["회의에서 나가 줘. 채팅에는 아무 말도 하지 마", "이제 나와 줄래?"])
+    for (const now of [
+      "회의에서 나가 줘. 채팅에는 아무 말도 하지 마",
+      "이제 나와 줄래?",
+      "이제 나가 주시겠어요?",
+      "나가 주시면 안 될까요?",
+    ])
       expect((await attend([now], { action: "leave" })).asked).toHaveLength(1);
     const problem = "지금 참가 중인 회의가 없어요.";
     const { result } = await attend(["나가"], { action: "leave" }, (_, res) =>

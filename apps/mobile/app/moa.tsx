@@ -79,7 +79,7 @@ function AccountMeetings({ room }: { room: string }) {
   const home = room === "home",
     tasks = room === "tasks";
   useScreenHeader({
-    title: home ? t`개인 대화` : tasks ? t`할 일` : room ? t`회의 상세` : t`회의 비서`,
+    title: home ? t`개인 대화` : tasks ? t`할 일` : room ? t`회의 상세` : t`회의`,
   });
   const styles = useThemedStyles(createStyles);
   const side = useSideInsets();
@@ -175,7 +175,7 @@ function AccountMeetings({ room }: { room: string }) {
     data && !data.server
       ? data.mac
         ? t`Mac에서 분석 중이에요. 자막 제안에는 서버 연결이 필요해요.`
-        : t`분석기 연결 대기 중이에요.`
+        : t`회의를 정리하는 서버에 아직 연결되지 않았어요.`
       : undefined;
   const current = data && data.selected === room;
   const answering = data?.jobs.some((j) => j.kind === "chat");

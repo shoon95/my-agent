@@ -135,7 +135,13 @@ function AccountMeetings() {
     >
       {process.env.EXPO_PUBLIC_MOA === "1" ? (
         <SettingsGroup>
-          <SettingsRow accessibilityRole="button" title="회의 비서" detail="Google Meet 참가 · 녹화 종료 · 회의록" chevron="right" onPress={() => router.push("/moa")} />
+          <SettingsRow
+            accessibilityRole="button"
+            title="회의"
+            detail="회의에 들어가 녹화하고 회의록을 써요"
+            chevron="right"
+            onPress={() => router.push("/moa")}
+          />
         </SettingsGroup>
       ) : null}
       {list.data?.enabled ? (

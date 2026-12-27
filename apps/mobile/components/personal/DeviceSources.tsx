@@ -204,7 +204,8 @@ export function DeviceSources({ part }: { part: DevicePart }) {
     const proactive = result.enabled ?? automatic;
     let next = "메일 읽기를 연결했어요. 중요 메일 알림을 켤 수 있어요.";
     if (!proactive)
-      next = "메일을 연결했어요. 오늘에서 자동 제안을 켜면 중요한 메일을 알려드릴 수 있어요.";
+      next =
+        "메일을 연결했어요. 설정의 알림에서 비서 알림을 다시 켜면 중요한 메일을 알려드릴 수 있어요.";
     else if (keeper)
       await setAlerts(true).then(
         () => {
@@ -252,7 +253,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
     "하루 네 번 확인한 메일 중 회신이나 마감이 중요할 때 알려드려요. 제목과 발신자는 알림에 표시하지 않아요.";
   if (!mailbox) alertHint = "서버에 연결할 수 없어도 이 기기의 알림을 끌 수 있어요.";
   else if (!mailbox.connected) alertHint = "메일 연결이 끊겨 알림이 멈췄어요.";
-  else if (!automatic) alertHint = "오늘에서 자동 제안을 켜 주세요.";
+  else if (!automatic) alertHint = "설정의 알림에서 비서 알림을 다시 켜 주세요.";
   const mail = part === "naver";
   // 고른 것에 없던 글을 넣으면 문자로 보낸다. 연락처에는 인증과 금융 문자 검사가 없다.
   const kind = onlyRemoved(body, picked.text) ? picked.kind : "sms";

@@ -807,3 +807,27 @@ test("the core's calendar is asked with fixed code, an id and two times, and a f
   const logged = warned.mock.calls.flatMap((call) => call.arguments);
   assert.deepEqual(logged, Array(4).fill("private calendar unavailable"));
 });
+
+test("비서 알림과 관심사는 하나씩 바꿔도 다른 하나를 덮지 않는다", () => {
+  const db = new Store(":memory:");
+  const change = (part: object) =>
+    planAction(db, { action: "preferences", ...part });
+  const now = () => {
+    const { enabled, interests } = dashboard(db);
+    return { enabled, interests };
+  };
+  const searches = () => db.all("SELECT 1 FROM jobs WHERE kind='news'").length;
+  change({ enabled: false });
+  // 꺼 둔 채 직접 시작한 소식 검색은 관심사를 저장해도 이어지고, 다시 끄면 멈춘다.
+  db.enqueue("home", "news", "로봇");
+  change({ text: " 운동 " });
+  assert.deepEqual(now(), { enabled: false, interests: "운동" });
+  assert.equal(searches(), 1);
+  change({ enabled: false });
+  assert.equal(searches(), 0);
+  change({ enabled: true });
+  assert.deepEqual(now(), { enabled: true, interests: "운동" });
+  assert.throws(() => change({}), /다시 선택/);
+  assert.throws(() => change({ enabled: "off" }), /다시 선택/);
+  db.db.close();
+});

@@ -59,7 +59,7 @@ function routerOpens(link: string) {
   });
 }
 
-/** '오늘' 아래의 탭을 누른다. 화면은 그대로 두고 값만 바꾼다(PersonalTabs.tsx). */
+/** '오늘' 화면은 그대로 두고 보이는 것만 바꾼다. */
 const pressTab = (section: string) => dispatch(setParams({ section }));
 
 const screens = () => stack.routes.map((route) => route.name);
@@ -225,14 +225,15 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     expect(keys()).toEqual(["index-0", writing]);
   });
 
-  it("목표를 적다가 대화를 거쳐 '오늘' 알림을 누르면 적던 화면으로 돌아간다", () => {
+  it("목표를 적다가 대화를 거쳐 '오늘' 알림을 눌러도 적던 화면이 밑에 남는다", () => {
     arrive(today);
     pressTab("goals");
     pinnedScreens.add(top()?.key ?? "");
     const opened = keys();
     arrive(bot("bot-1"));
     arrive(today);
-    expect(keys()).toEqual(opened);
+    expect(keys().slice(0, 2)).toEqual(opened);
+    expect(screens()).toEqual(["index", "today", "today"]);
   });
 
   it("대화 위에서 '오늘'에 글을 적다가 다른 대화 알림을 눌러도 '오늘'은 닫지 않는다", () => {

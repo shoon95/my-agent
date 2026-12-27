@@ -35,12 +35,12 @@ export type Save = (action: object, done?: () => void) => Promise<void>;
 
 /** '오늘'의 "더 보기"에서 하나씩 여는 화면. 주소의 section 값과 제목이다. */
 export const todayDetails = {
+  goals: "목표",
   library: "자료",
   ideas: "아이디어",
   work: "작업",
   memory: "기억",
   meetings: "최근 회의",
-  notice: "비서가 알리는 방법",
 };
 export type TodayDetail = keyof typeof todayDetails;
 export const isTodayDetail = (section: string | undefined): section is TodayDetail =>

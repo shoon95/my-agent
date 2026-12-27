@@ -43,6 +43,7 @@ import {
 } from "../../routines/items/routine-items.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import { strategicInitiativeToolAllowed } from "../../routines/strategic-initiative.js";
+import { personalPlanTools } from "../../tasks/personal-plan.js";
 import { macAppTools } from "../../tools/builtin.tool-definition.js";
 import { EMAIL_ADDRESS_SETUP } from "../../tools/builtin-memory.tool-definition.js";
 import { OPEN_MAIL_ATTACHMENT } from "../../tools/open-mail-attachment.tool-definition.js";
@@ -144,6 +145,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(purchaseTools),
   ...Object.entries(preferenceTools),
   ...Object.entries(meetingAttendanceTools),
+  ...Object.entries(personalPlanTools),
   ...Object.entries(feedbackTools),
   ...Object.entries(approvalRuleTools),
   ...Object.entries(emailTools),

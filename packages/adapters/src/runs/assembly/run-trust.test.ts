@@ -159,13 +159,15 @@ describe("the owner's earlier messages", () => {
     } | null;
     sourceMessageId?: string;
     rows?: Array<{ id: string; blocks: unknown }>;
+    before?: { id: string; role: string; blocks: unknown };
   }) {
     const findMany = vi.fn(async () => input.rows ?? []);
+    const findFirst = vi.fn(async () => input.before ?? null);
     const findUnique = vi.fn(async () =>
       input.sourceRow ? { createdAt: SENT, ...input.sourceRow } : null,
     );
     const trust = createRunTrustLoaders(
-      { prisma: { message: { findMany, findUnique } } } as unknown as ExecutorDeps,
+      { prisma: { message: { findMany, findUnique, findFirst } } } as unknown as ExecutorDeps,
       {
         run: {
           userId: "owner",
@@ -186,7 +188,7 @@ describe("the owner's earlier messages", () => {
         connectedPlugins: [],
       },
     );
-    return { trust, findMany, findUnique };
+    return { trust, findMany, findUnique, findFirst };
   }
 
   it("reads the owner's own messages before this one, oldest first", async () => {
@@ -217,6 +219,22 @@ describe("the owner's earlier messages", () => {
         take: 12,
       }),
     );
+  });
+
+  it("reads what the assistant said right before the owner's message, and nothing further back", async () => {
+    const sourceRow = { seq: 9, threadId: "chat", authorUserId: "owner", role: "user" };
+    const said = { id: "m8", role: "bot", blocks: blocks("Shall I turn it off?") };
+    const { trust, findFirst } = loaders({ sourceRow, before: said });
+    expect(await trust.loadAnsweredReply()).toBe("Shall I turn it off?");
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { threadId: "chat", seq: { lt: 9 } } }),
+    );
+    for (const input of [
+      { sourceRow, before: { ...said, role: "user" } },
+      { sourceRow },
+      { sourceRow, before: said, ownerStartedRun: false },
+    ])
+      expect(await loaders(input).trust.loadAnsweredReply()).toBe("");
   });
 
   it("reads nothing for a run the owner's own chat message did not start", async () => {

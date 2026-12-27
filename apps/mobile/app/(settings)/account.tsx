@@ -83,6 +83,7 @@ import {
   openFromSettings,
   useRestoreSpaces,
 } from "../../lib/settings/back-to-settings";
+import { personalServer } from "../../lib/settings/personal-server";
 import { createSettingsPageStyles } from "../../lib/settings/settings-page-styles";
 import { isSettingsLink, openFromSettingsSheet } from "../../lib/settings/settings-sheet";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
@@ -127,6 +128,9 @@ export default function Account() {
   const [media, setMedia] = useState<BillingStatus["media"]>();
   // Messaging appears only on servers that have a chat app connected, as on web.
   const [messagingEnabled, setMessagingEnabled] = useState(false);
+  // 혼자 쓰는 비서에서는 자주 쓰는 설정만 먼저 보이고, 나머지는 한 번 눌러 펼친다.
+  const personal = personalServer();
+  const [more, showMore] = useState(!personal);
   const stacked = useStackedSettings();
   const styles = useThemedStyles(createAccountStyles);
   const versionInfo = getAppVersionInfo();
@@ -353,6 +357,31 @@ export default function Account() {
     }
   }
 
+  const models: SettingsLink = {
+    title: t`Models`,
+    href: "/models",
+    icon: { ios: "cpu", android: "hardware-chip-outline" },
+  };
+  const computers: SettingsLink = {
+    title: t`Computers`,
+    href: "/computers",
+    icon: { ios: "desktopcomputer", android: "desktop-outline" },
+  };
+  const memory: SettingsLink = {
+    title: t`Memory`,
+    href: "/memory",
+    icon: { ios: "brain", android: { material: "brain" } },
+  };
+  const voice: SettingsLink = {
+    title: t`Voice`,
+    href: "/voice",
+    icon: { ios: "speaker.wave.2", android: "volume-high-outline" },
+  };
+  const connections: SettingsLink = {
+    title: "연결",
+    href: "/today?section=connections",
+    icon: { ios: "square.grid.2x2", android: "grid-outline" },
+  };
   const shortcuts: SettingsLink[] = [
     {
       title: t`Integrations`,
@@ -460,10 +489,11 @@ export default function Account() {
               icon: { ios: "gearshape", android: "settings-outline" },
             } as const,
             {
-              title: t`Models`,
-              href: "/models",
-              icon: { ios: "cpu", android: "hardware-chip-outline" },
+              title: t`Notifications`,
+              href: "/notifications",
+              icon: { ios: "bell", android: "notifications-outline" },
             } as const,
+            ...(personal ? [connections, memory, voice] : [models]),
           ].map(settingsLink)}
           <ApprovalModeRow
             key="approvals"
@@ -500,11 +530,7 @@ export default function Account() {
               leading={icon({ ios: "dollarsign.circle", android: "cash-outline" })}
             />
           ) : null}
-          {settingsLink({
-            title: t`Computers`,
-            href: "/computers",
-            icon: { ios: "desktopcomputer", android: "desktop-outline" },
-          })}
+          {personal ? null : settingsLink(computers)}
           {appUsageSupported
             ? settingsLink({
                 title: t`This phone`,
@@ -514,174 +540,184 @@ export default function Account() {
             : null}
         </SettingsGroup>
 
-        <SettingsGroup>
-          {organizations ? (
-            <OrganizationRowMenu
-              key="organization"
-              list={organizations}
-              onCreate={() => openFromSettingsSheet(router, "/new-organization")}
-              onSettings={() => router.push("/organization")}
-            >
-              <SettingsRow
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={t`Organization`}
-                accessibilityValue={{ text: activeOrganization(organizations)?.name }}
-                chevron="down"
-                leading={icon({ ios: "building.2", android: "business-outline" })}
-                title={t`Organization`}
-                value={activeOrganization(organizations)?.name}
-              />
-            </OrganizationRowMenu>
-          ) : null}
-          {settingsLink({
-            title: t`Spaces`,
-            href: "/spaces",
-            icon: { ios: "square.stack", android: "layers-outline" },
-          })}
-          {showsServerRow(current, servers) ? (
-            <ServerRowMenu
-              key="server"
-              current={current}
-              servers={servers}
-              switchLock={accountSwitching}
-              disabled={signingOut}
-              onAddServer={() =>
-                openFromSettingsSheet(router, { pathname: "/server", params: { mode: "add" } })
-              }
-              onSwitched={() => router.dismissTo("/")}
-            >
-              <SettingsRow
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={t`Server`}
-                accessibilityValue={{ text: displaySavedServer(current) }}
-                chevron="down"
-                dimmed={accountSwitching.switching}
-                disabled={signingOut}
-                leading={icon({ ios: "server.rack", android: "server-outline" })}
-                title={t`Server`}
-                value={displaySavedServer(current)}
-              />
-            </ServerRowMenu>
-          ) : null}
-        </SettingsGroup>
-
-        <SettingsGroup>
-          {[
-            {
-              title: t`Memory`,
-              href: "/memory",
-              icon: { ios: "brain", android: { material: "brain" } },
-            } as const,
-            {
-              title: t`Voice`,
-              href: "/voice",
-              icon: { ios: "speaker.wave.2", android: "volume-high-outline" },
-            } as const,
-            ...(messagingEnabled
-              ? [
-                  {
-                    title: t`Messaging`,
-                    href: "/messaging",
-                    icon: { ios: "message", android: "chatbubble-outline" },
-                  } as const,
-                ]
-              : []),
-          ].map(settingsLink)}
-        </SettingsGroup>
-
-        <SettingsGroup>{shortcuts.map(settingsLink)}</SettingsGroup>
-
-        {focus !== "usage" ? (
+        {more ? null : (
+          <SettingsGroup>
+            <SettingsRow
+              accessibilityRole="button"
+              leading={icon({ ios: "ellipsis.circle", android: "ellipsis-horizontal-outline" })}
+              title="더 많은 설정"
+              chevron="down"
+              onPress={() => showMore(true)}
+            />
+          </SettingsGroup>
+        )}
+        {more ? (
           <>
-            <SettingsGroup footer={usageFooter}>
-              {usageBlock}
-              {creditsRow}
+            <SettingsGroup>
+              {organizations ? (
+                <OrganizationRowMenu
+                  key="organization"
+                  list={organizations}
+                  onCreate={() => openFromSettingsSheet(router, "/new-organization")}
+                  onSettings={() => router.push("/organization")}
+                >
+                  <SettingsRow
+                    accessible
+                    accessibilityRole="button"
+                    accessibilityLabel={t`Organization`}
+                    accessibilityValue={{ text: activeOrganization(organizations)?.name }}
+                    chevron="down"
+                    leading={icon({ ios: "building.2", android: "business-outline" })}
+                    title={t`Organization`}
+                    value={activeOrganization(organizations)?.name}
+                  />
+                </OrganizationRowMenu>
+              ) : null}
+              {settingsLink({
+                title: t`Spaces`,
+                href: "/spaces",
+                icon: { ios: "square.stack", android: "layers-outline" },
+              })}
+              {showsServerRow(current, servers) ? (
+                <ServerRowMenu
+                  key="server"
+                  current={current}
+                  servers={servers}
+                  switchLock={accountSwitching}
+                  disabled={signingOut}
+                  onAddServer={() =>
+                    openFromSettingsSheet(router, { pathname: "/server", params: { mode: "add" } })
+                  }
+                  onSwitched={() => router.dismissTo("/")}
+                >
+                  <SettingsRow
+                    accessible
+                    accessibilityRole="button"
+                    accessibilityLabel={t`Server`}
+                    accessibilityValue={{ text: displaySavedServer(current) }}
+                    chevron="down"
+                    dimmed={accountSwitching.switching}
+                    disabled={signingOut}
+                    leading={icon({ ios: "server.rack", android: "server-outline" })}
+                    title={t`Server`}
+                    value={displaySavedServer(current)}
+                  />
+                </ServerRowMenu>
+              ) : null}
             </SettingsGroup>
-            {planGroups}
+
+            <SettingsGroup>
+              {[
+                ...(personal ? [models, computers] : [memory, voice]),
+                ...(messagingEnabled
+                  ? [
+                      {
+                        title: t`Messaging`,
+                        href: "/messaging",
+                        icon: { ios: "message", android: "chatbubble-outline" },
+                      } as const,
+                    ]
+                  : []),
+              ].map(settingsLink)}
+            </SettingsGroup>
+
+            <SettingsGroup>{shortcuts.map(settingsLink)}</SettingsGroup>
+
+            {focus !== "usage" ? (
+              <>
+                <SettingsGroup footer={usageFooter}>
+                  {usageBlock}
+                  {creditsRow}
+                </SettingsGroup>
+                {planGroups}
+              </>
+            ) : null}
+
+            {me?.billingEnabled || parseLabs(me?.labsAvailable).length ? (
+              <SettingsGroup>
+                {me?.billingEnabled
+                  ? settingsLink({
+                      title: t`Billing`,
+                      href: "/billing",
+                      icon: { ios: "creditcard", android: "card-outline" },
+                    })
+                  : null}
+                {parseLabs(me?.labsAvailable).length
+                  ? settingsLink({
+                      title: t`Labs`,
+                      href: "/labs",
+                      icon: { ios: "flask", android: "flask-outline" },
+                    })
+                  : null}
+              </SettingsGroup>
+            ) : null}
+
+            <SettingsGroup>
+              <SettingsRow
+                accessibilityRole="button"
+                leading={icon({ ios: "clock.arrow.circlepath", android: "time-outline" })}
+                title={t`Changelog`}
+                onPress={() => void openExternalUrl(CHANGELOG_URL)}
+              />
+              {me ? (
+                <SettingsRow
+                  accessibilityRole="button"
+                  chevron={me.billingEnabled ? "right" : undefined}
+                  leading={icon({ ios: "bubble.left", android: "chatbubble-ellipses-outline" })}
+                  title={t`Send feedback`}
+                  onPress={() => {
+                    if (me.billingEnabled) {
+                      router.push("/feedback");
+                      return;
+                    }
+                    Alert.alert(
+                      t`Send feedback`,
+                      t`Open a GitHub issue or email ${SUPPORT_EMAIL}.`,
+                      [
+                        {
+                          text: t`Open a GitHub issue`,
+                          onPress: () => void openExternalUrl(FEEDBACK_ISSUE_URL),
+                        },
+                        {
+                          text: t`Email us`,
+                          onPress: () => {
+                            void openMailto(SUPPORT_EMAIL).then((opened) => {
+                              if (!opened) Alert.alert(t`Email us`, SUPPORT_EMAIL);
+                            });
+                          },
+                        },
+                        { text: t`Cancel`, style: "cancel" },
+                      ],
+                    );
+                  }}
+                />
+              ) : null}
+              {selfHosted() ? (
+                <>
+                  <SettingsRow
+                    accessibilityRole="link"
+                    title={t`Self-hosting guide`}
+                    onPress={() => void openExternalUrl(`${SELF_HOST_URL}/#configure-and-operate`)}
+                  />
+                  <SettingsRow
+                    accessibilityRole="button"
+                    leading={icon({ ios: "heart", android: "heart-outline" })}
+                    title={t`Support Rakazo`}
+                    onPress={showSelfHostedSupport}
+                  />
+                </>
+              ) : null}
+              {writeReviewUrl() ? (
+                <SettingsRow
+                  accessibilityRole="button"
+                  leading={icon({ ios: "star", android: "star-outline" })}
+                  title={t`Rate Rakazo`}
+                  onPress={openWriteReview}
+                />
+              ) : null}
+            </SettingsGroup>
           </>
         ) : null}
-
-        {me?.billingEnabled || parseLabs(me?.labsAvailable).length ? (
-          <SettingsGroup>
-            {me?.billingEnabled
-              ? settingsLink({
-                  title: t`Billing`,
-                  href: "/billing",
-                  icon: { ios: "creditcard", android: "card-outline" },
-                })
-              : null}
-            {parseLabs(me?.labsAvailable).length
-              ? settingsLink({
-                  title: t`Labs`,
-                  href: "/labs",
-                  icon: { ios: "flask", android: "flask-outline" },
-                })
-              : null}
-          </SettingsGroup>
-        ) : null}
-
-        <SettingsGroup>
-          <SettingsRow
-            accessibilityRole="button"
-            leading={icon({ ios: "clock.arrow.circlepath", android: "time-outline" })}
-            title={t`Changelog`}
-            onPress={() => void openExternalUrl(CHANGELOG_URL)}
-          />
-          {me ? (
-            <SettingsRow
-              accessibilityRole="button"
-              chevron={me.billingEnabled ? "right" : undefined}
-              leading={icon({ ios: "bubble.left", android: "chatbubble-ellipses-outline" })}
-              title={t`Send feedback`}
-              onPress={() => {
-                if (me.billingEnabled) {
-                  router.push("/feedback");
-                  return;
-                }
-                Alert.alert(t`Send feedback`, t`Open a GitHub issue or email ${SUPPORT_EMAIL}.`, [
-                  {
-                    text: t`Open a GitHub issue`,
-                    onPress: () => void openExternalUrl(FEEDBACK_ISSUE_URL),
-                  },
-                  {
-                    text: t`Email us`,
-                    onPress: () => {
-                      void openMailto(SUPPORT_EMAIL).then((opened) => {
-                        if (!opened) Alert.alert(t`Email us`, SUPPORT_EMAIL);
-                      });
-                    },
-                  },
-                  { text: t`Cancel`, style: "cancel" },
-                ]);
-              }}
-            />
-          ) : null}
-          {selfHosted() ? (
-            <>
-              <SettingsRow
-                accessibilityRole="link"
-                title={t`Self-hosting guide`}
-                onPress={() => void openExternalUrl(`${SELF_HOST_URL}/#configure-and-operate`)}
-              />
-              <SettingsRow
-                accessibilityRole="button"
-                leading={icon({ ios: "heart", android: "heart-outline" })}
-                title={t`Support Rakazo`}
-                onPress={showSelfHostedSupport}
-              />
-            </>
-          ) : null}
-          {writeReviewUrl() ? (
-            <SettingsRow
-              accessibilityRole="button"
-              leading={icon({ ios: "star", android: "star-outline" })}
-              title={t`Rate Rakazo`}
-              onPress={openWriteReview}
-            />
-          ) : null}
-        </SettingsGroup>
 
         <View style={styles.section}>
           <NativeActionButton

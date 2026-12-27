@@ -1,11 +1,17 @@
 import { mobileRadius, typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { NativeActionButton as Button } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import {
+  SettingsGroup,
+  SettingsInputRow,
+  SettingsRow,
+  SettingsSwitch,
+} from "../settings/settings-group";
 import type { Save, TodayDetail } from "./today-data";
 
 export type WorkspaceData = {
@@ -34,7 +40,7 @@ export type WorkspaceData = {
   }[];
 };
 type Props = {
-  section: Exclude<TodayDetail, "meetings" | "notice">;
+  section: Exclude<TodayDetail, "goals" | "meetings">;
   data: WorkspaceData;
   busy: boolean;
   save: Save;
@@ -121,34 +127,33 @@ export function Workspace({ section, data, busy, save }: Props) {
         </>
       ) : section === "memory" ? (
         <>
-          <View style={styles.row}>
-            <Text style={[styles.title, fg]}>내 비서와 개인 기록 연결</Text>
-            <Switch
-              accessibilityLabel="내 비서와 개인 기록 연결"
+          <SettingsGroup>
+            <SettingsInputRow
+              value={text}
+              onChangeText={edit}
+              maxLength={500}
+              multiline
+              editable={!busy}
+              placeholder="기억할 선호나 약속"
+              accessibilityLabel="기억할 내용"
+            />
+            {text.trim() ? (
+              <SettingsRow
+                tinted
+                title="기억하기"
+                disabled={busy}
+                onPress={() => void save({ action: "memory", text }, () => edit(""))}
+              />
+            ) : null}
+          </SettingsGroup>
+          <SettingsGroup footer="나 혼자 있는 공간에서만 회의, 대화, 목표와 연결 자료를 참고해요. 연락처와 알림 등 최근 자료는 3일간 참고해요.">
+            <SettingsSwitch
+              label="내 비서가 참고하기"
               value={data.linkChief}
               disabled={busy}
-              onValueChange={(enabled) => void save({ action: "linkChief", enabled })}
+              onChange={(enabled) => void save({ action: "linkChief", enabled })}
             />
-          </View>
-          <Text style={dim}>
-            나 혼자 있는 공간에서 내 비서가 회의, 대화, 목표와 연결 자료를 참고해요. 연락처와 알림
-            등 최근 자료는 3일간 참고해요.
-          </Text>
-          <TextInput
-            value={text}
-            onChangeText={edit}
-            maxLength={500}
-            multiline
-            style={field}
-            placeholder="기억할 선호나 약속"
-            placeholderTextColor={c.mutedForeground}
-            accessibilityLabel="기억할 내용"
-          />
-          <Button
-            label="기억하기"
-            disabled={busy || !text.trim()}
-            onPress={() => void save({ action: "memory", text }, () => edit(""))}
-          />
+          </SettingsGroup>
           {data.inputs.map((r) => (
             <View key={r.id} style={styles.block}>
               <View style={styles.row}>

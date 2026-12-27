@@ -83,6 +83,7 @@ export function TodayHome({ data, busy, save, finishTask }: Props) {
       <TodayMatches phone={phone} />
       <ToCheck data={data} busy={busy} save={save} />
       <SettingsGroup label="더 보기">
+        {detail("goals", count(data.goals.filter(({ progress }) => progress < 100).length))}
         {detail("library", count(data.items.length - ideas))}
         {detail("ideas", count(ideas))}
         {detail("work", count(working.length + data.attention.length))}
@@ -95,7 +96,12 @@ export function TodayHome({ data, busy, save, finishTask }: Props) {
         <SettingsRow title="결과물" chevron="right" onPress={() => router.push("/artifacts")} />
         {data.meetings.length ? detail("meetings") : null}
         <SettingsRow title="지난 개인 대화" chevron="right" onPress={() => record("home")} />
-        {detail("notice", data.enabled ? undefined : "꺼짐")}
+        <SettingsRow
+          title="비서 알림"
+          value={data.enabled ? undefined : "꺼짐"}
+          chevron="right"
+          onPress={() => router.push("/notifications")}
+        />
       </SettingsGroup>
     </>
   );

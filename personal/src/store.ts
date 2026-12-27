@@ -152,16 +152,21 @@ export class Store {
   }
   saveTask(text: string, date: string, id?: string, room?: string) {
     if (date && !isDate(date)) throw new Problem("기한을 확인해 주세요.");
-    this.atomic(() => {
+    return this.atomic(() => {
       if (
         id &&
         !this.write("DELETE FROM suggestions WHERE id=? AND room=?", id, room)
           .changes
       )
         throw new Problem("이미 확인한 할 일이에요.");
-      this.addTask(text, date);
+      const task = this.addTask(text, date);
       wake(this);
+      return task;
     });
+  }
+  finishTask(id: string, done: boolean) {
+    this.write("UPDATE tasks SET done=? WHERE id=?", done ? 1 : 0, id);
+    wake(this);
   }
   addTask(text: string, date: string) {
     const id = uuid();

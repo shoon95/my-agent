@@ -84,6 +84,13 @@ export default function SettingsLayout() {
         }}
       />
       <Stack.Screen
+        name="notifications/index"
+        options={{
+          ...glassHeaderOptions(t`Notifications`),
+          contentStyle: { backgroundColor: native.groupedPage },
+        }}
+      />
+      <Stack.Screen
         name="profile"
         options={{
           ...glassHeaderOptions(t`Account`),

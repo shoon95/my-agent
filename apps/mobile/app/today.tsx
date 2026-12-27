@@ -13,9 +13,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PersonalTabs } from "../components/personal/PersonalTabs";
+import { Goals } from "../components/personal/Goals";
 import { MiniApps } from "../components/personal/MiniApps";
 import { Connections, connectionTitle } from "../components/personal/Connections";
-import { ProactiveSettings } from "../components/personal/ProactiveSettings";
 import { TalkBar } from "../components/personal/TalkBar";
 import { TodayHome } from "../components/personal/TodayHome";
 import type { Day, TodayDetail } from "../components/personal/today-data";
@@ -44,15 +44,13 @@ export default function TodayScreen() {
   const { section, service } = useLocalSearchParams<{ section?: string; service?: string }>();
   const { key } = useRoute();
   useEffect(() => () => void pinnedScreens.delete(key), [key]);
-  const tab =
-    section === "connections" || section === "goals" || section === "miniapps" ? section : "today";
+  const tab = section === "connections" || section === "miniapps" ? section : "today";
   const detail = isTodayDetail(section) ? section : undefined;
   useScreenHeader({
     title: detail
       ? todayDetails[detail]
       : {
           connections: connectionTitle(service),
-          goals: "목표",
           miniapps: "미니앱",
           today: "오늘",
         }[tab],
@@ -80,18 +78,17 @@ export default function TodayScreen() {
         ) : tab === "connections" ? (
           <Connections service={service} />
         ) : (
-          <Planner section={tab === "goals" ? tab : (detail ?? "home")} />
+          <Planner section={detail ?? "home"} />
         )}
-        {tab === "today" && !detail ? <TalkBar /> : null}
+        {tab === "today" && (!detail || detail === "goals") ? <TalkBar /> : null}
       </View>
       {detail || service ? null : <PersonalTabs current={tab === "miniapps" ? "today" : tab} />}
     </View>
   );
 }
 
-function Planner({ section }: { section: "home" | "goals" | TodayDetail }) {
-  const goals = section === "goals",
-    home = section === "home";
+function Planner({ section }: { section: "home" | TodayDetail }) {
+  const home = section === "home";
   const gen = currentSessionGeneration();
   const read = accountQuery("personal-today", () => requestPersonal<Day>(gen, "today"));
   const { data, isError, refetch } = useScreenQuery(read);
@@ -101,10 +98,7 @@ function Planner({ section }: { section: "home" | "goals" | TodayDetail }) {
     router = useRouter();
   const [busy, setBusy] = useState(false),
     locked = useRef(false);
-  const [goal, setGoal] = useState(""),
-    [topic, setTopic] = useState("");
   const [refreshing, showRefresh] = useState(false);
-  const [delay, setDelay] = useState(60);
   const top = useRef<import("react").ComponentRef<typeof ScrollView>>(null);
   useEffect(() => top.current?.scrollTo({ y: 0, animated: false }), [section]);
   useEffect(() => {
@@ -184,140 +178,10 @@ function Planner({ section }: { section: "home" | "goals" | TodayDetail }) {
       {isError ? (
         <Text style={dim}>마지막으로 확인한 내용이에요. 아래로 당겨 새로고침하세요.</Text>
       ) : null}
-      {goals ? (
-        <>
-          <Text style={[s.title, fg]}>이루고 싶은 일</Text>
-          <View style={panel}>
-            <TextInput
-              style={field}
-              placeholder="예) 주 3회 30분씩 운동하기"
-              placeholderTextColor={c.mutedForeground}
-              maxLength={120}
-              value={goal}
-              editable={!busy}
-              onChangeText={setGoal}
-              accessibilityLabel="새 목표"
-            />
-            <NativeActionButton
-              label="목표 추가"
-              disabled={busy || !goal.trim()}
-              onPress={() => void save({ action: "goal", text: goal }, () => setGoal(""))}
-            />
-          </View>
-          {data.goals.map((row) => (
-            <View key={row.id} style={panel}>
-              <View style={s.row}>
-                <Text style={[s.head, fg, { flex: 1 }]}>{row.title}</Text>
-                <Text style={[s.head, { color: row.progress === 100 ? c.success : c.link }]}>
-                  {row.progress}%
-                </Text>
-              </View>
-              <View style={{ height: 7, backgroundColor: c.border, borderRadius: 4 }}>
-                <View
-                  style={{
-                    backgroundColor: row.progress === 100 ? c.success : c.link,
-                    height: 7,
-                    borderRadius: 4,
-                    width: (row.progress + "%") as `${number}%`,
-                  }}
-                />
-              </View>
-              <View style={s.row}>
-                {[-10, 10, 100].map((n) => (
-                  <NativeActionButton
-                    key={n}
-                    fill={false}
-                    label={n === 100 ? "완료" : n === 10 ? "+10%" : "−10%"}
-                    prominence="secondary"
-                    disabled={busy || (n < 0 ? row.progress === 0 : row.progress === 100)}
-                    onPress={() =>
-                      void save({
-                        action: "progress",
-                        id: row.id,
-                        value: Math.max(0, Math.min(100, n === 100 ? 100 : row.progress + n)),
-                      })
-                    }
-                  />
-                ))}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="목표 삭제"
-                  hitSlop={10}
-                  onPress={() =>
-                    Alert.alert("목표를 지울까요?", row.title, [
-                      { text: "취소", style: "cancel" },
-                      {
-                        text: "삭제",
-                        style: "destructive",
-                        onPress: () => void save({ action: "removeGoal", id: row.id }),
-                      },
-                    ])
-                  }
-                >
-                  <NativeSymbol android="trash-outline" ios="trash" color={c.mutedForeground} />
-                </Pressable>
-              </View>
-            </View>
-          ))}
-          <Text style={[s.title, fg]}>다시 확인할 일</Text>
-          {data.followups.map((r) => (
-            <View key={r.id} style={s.row}>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.body, fg]}>{r.title}</Text>
-                <Text style={dim}>
-                  {when(r.at)}
-                  {r.automatic ? " · 비서가 예약" : ""}
-                </Text>
-              </View>
-              <NativeActionButton
-                fill={false}
-                prominence="plain"
-                label="취소"
-                disabled={busy}
-                onPress={() => void save({ action: "cancelLater", id: r.id })}
-              />
-            </View>
-          ))}
-          <View style={panel}>
-            <TextInput
-              value={topic}
-              onChangeText={setTopic}
-              style={field}
-              editable={!busy}
-              placeholderTextColor={c.mutedForeground}
-              maxLength={150}
-              placeholder="예) 회의 자료 준비 상황 확인"
-              accessibilityLabel="다시 확인할 주제"
-            />
-            <View style={s.row}>
-              {[60, 180, 1440].map((n) => (
-                <NativeActionButton
-                  fill={false}
-                  key={n}
-                  label={n === 1440 ? "하루 뒤" : n / 60 + "시간 뒤"}
-                  prominence={n === delay ? "primary" : "secondary"}
-                  onPress={() => setDelay(n)}
-                />
-              ))}
-            </View>
-            <NativeActionButton
-              label="다시 확인 예약"
-              disabled={busy || !topic.trim() || data.followups.length >= 10}
-              onPress={() =>
-                void save({ action: "later", text: topic, at: Date.now() + delay * 60000 }, () =>
-                  setTopic(""),
-                )
-              }
-            />
-            <Text style={dim}>
-              등록한 주제는 오늘과 개인 대화에 표시돼요. 최대 10개까지 등록할 수 있어요.
-            </Text>
-          </View>
-        </>
+      {section === "goals" ? (
+        <Goals data={day} busy={busy} save={save} />
       ) : section === "home" ? (
         <TodayHome data={day} busy={busy} save={save} finishTask={finishTask} />
-      ) : section === "notice" ? (
-        <ProactiveSettings data={day} busy={busy} save={save} />
       ) : section === "meetings" ? (
         <SettingsGroup>
           {data.meetings.map((row) => (
