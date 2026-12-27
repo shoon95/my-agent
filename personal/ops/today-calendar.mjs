@@ -54,6 +54,7 @@ async function read() {
           at: Date.parse(startsAt),
           end: endsAt && Date.parse(endsAt),
           allDay,
+          ...(source !== "collection" && { unnamed: true }),
         });
   }
   return found.sort((a, b) => a.at - b.at).slice(0, 200);

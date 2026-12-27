@@ -13,12 +13,13 @@ import {
 } from "./continuity";
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
-import { activity, type Calendar } from "./activity";
+import { activity } from "./activity";
 import { birthdays, birthdaySchema, saveBirthdays } from "./birthdays";
 import { without } from "./card-only";
 import { meetingMail, triedMeetingMail } from "./meeting-prep";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
+import type { WholeDay } from "./google-calendar";
 import { holidaysAhead } from "./holidays";
 import {
   countTalk,
@@ -324,7 +325,7 @@ export async function reviewWithMail(
   db: Store,
   mailbox: Pick<Mailbox, "status" | "check" | "version">,
   now = Date.now(),
-  calendar?: Calendar,
+  calendar?: WholeDay,
 ) {
   if (readingCalendar.has(db)) return false;
   const recovering = recoverFailed(db, now);
@@ -347,14 +348,16 @@ export async function reviewWithMail(
   }
   if (morning) {
     readingCalendar.add(db);
-    const entries = await calendar(morning.at(0), morning.at(24)).finally(() =>
-      readingCalendar.delete(db),
-    );
+    const day = await calendar(
+      morning.at(0),
+      morning.at(24),
+      morning.zone,
+    ).finally(() => readingCalendar.delete(db));
     // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑이나 메일 연결을 껐을 수 있다.
     now = Date.now();
     if (version !== mailbox.version) mails = [];
     if (morningDue(db, now))
-      startMorning(db, morning.date, entries, now, mails);
+      startMorning(db, morning.date, day, now, mails);
   }
   const briefed = !!morning || finishMorning(db, now);
   // 브리핑에 실을 할 일을 먼저 말하지 않도록 정기 확인은 브리핑이 나간 뒤에 한다. 정해 둔 알림은 제때 보낸다.
