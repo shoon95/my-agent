@@ -43,7 +43,7 @@ import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import type { RpcArgs } from "../../lib/api/api";
 import { captureApiRequestContext, currentApiBase, rpc } from "../../lib/api/api";
@@ -96,6 +96,9 @@ export function ModelRoleSettings({
   onManageModel,
   onChanged,
   onSettingsChange,
+  screenFailed = false,
+  attempt = 0,
+  onLoadFailure,
 }: {
   userId: string;
   /** The Space the calls go to; a Space scope edits its override. */
@@ -122,6 +125,12 @@ export function ModelRoleSettings({
   onChanged?: () => void;
   /** Lets the parent screen react to the loaded role view (e.g. whether the main model sees images). */
   onSettingsChange?: (settings: ModelRoleView | null) => void;
+  /** 화면이 불러오기 오류와 다시 시도를 이미 보여 주면 같은 말을 되풀이하지 않는다. */
+  screenFailed?: boolean;
+  /** 화면의 다시 시도를 누를 때마다 늘어나고, 그때 이 칸도 다시 읽는다. */
+  attempt?: number;
+  /** 이 칸을 읽지 못했을 때 알린다. 여러 칸이 함께 실패하면 화면이 한 번만 말한다. */
+  onLoadFailure?: (role: ModelRole, message: string | null) => void;
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -145,7 +154,8 @@ export function ModelRoleSettings({
     };
   }, [apiBase, userId, spaceId, scope, role]);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
-  const error = state.error;
+  const repeated = screenFailed && (state.stale || !state.settings);
+  const error = repeated ? null : state.error;
   useEffect(() => {
     if (error) AccessibilityInfo.announceForAccessibility(error);
   }, [error]);
@@ -215,7 +225,28 @@ export function ModelRoleSettings({
   } = organizationModelRoleState(role, scope, overridesQuery.data, organizationQuery.data);
   useEffect(() => {
     void controller.load();
-  }, [controller, credentials, organizationId]);
+  }, [controller, credentials, organizationId, attempt]);
+  // 조회 결과는 모든 칸이 함께 쓰므로, 실제로 쓰는 기본 모델 칸만 오류를 말한다.
+  const organizationFailure = role === "main" ? organizationQuery.error : null;
+  const overridesFailure = role === "main" && scope === "account" ? overridesQuery.error : null;
+  const sharedFailure = organizationFailure ?? overridesFailure;
+  const sharedMessage = sharedFailure
+    ? errorText(sharedFailure, t`Could not load organization models`)
+    : null;
+  // 이 칸이 보여 줄 불러오기 오류는 어느 조회에서 났든 화면이 함께 센다.
+  const loadFailure = state.stale ? (state.error ?? sharedMessage) : sharedMessage;
+  useEffect(() => {
+    onLoadFailure?.(role, loadFailure);
+    return () => onLoadFailure?.(role, null);
+  }, [onLoadFailure, role, loadFailure]);
+  const retryShared = () => {
+    if (organizationFailure) void organizationQuery.refetch();
+    if (overridesFailure) void overridesQuery.refetch();
+  };
+  const retrySharedEvent = useEffectEvent(retryShared);
+  useEffect(() => {
+    if (attempt) retrySharedEvent();
+  }, [attempt]);
   const selectOrganization = useSave({
     target: { scope: "space", spaceId },
     save: (id: string | null, sendSave) =>
@@ -451,7 +482,7 @@ export function ModelRoleSettings({
     }
   }
 
-  if (!settings && !state.error) return null;
+  if (!settings && (repeated || !state.error)) return null;
   const offset = primary ? 0 : 1;
   const organizationName = organizationChoice?.label ?? t`Unavailable organization model`;
   // Order only means something once there is more than one row.
@@ -612,20 +643,12 @@ export function ModelRoleSettings({
           onPress={() => pick("add")}
         />
       ) : null}
-      {organizationQuery.error || overridesQuery.error ? (
+      {!screenFailed && !state.error && sharedMessage ? (
         <SettingsRow
           key="organization-retry"
           title={t`Retry`}
-          detail={errorText(
-            organizationQuery.error ?? overridesQuery.error,
-            t`Could not load organization models`,
-          )}
-          onPress={() =>
-            void Promise.all([
-              organizationQuery.error && organizationQuery.refetch(),
-              overridesQuery.error && overridesQuery.refetch(),
-            ])
-          }
+          detail={sharedMessage}
+          onPress={retryShared}
         />
       ) : null}
       {selectOrganization.error && !state.error ? (
@@ -638,12 +661,15 @@ export function ModelRoleSettings({
           {error}
         </Text>
       ) : null}
-      {state.error ? (
+      {error ? (
         <SettingsRow
           key="retry"
           title={t`Retry`}
           disabled={state.busy}
-          onPress={() => void controller.load()}
+          onPress={() => {
+            void controller.load();
+            retryShared();
+          }}
         />
       ) : null}
     </SettingsGroup>

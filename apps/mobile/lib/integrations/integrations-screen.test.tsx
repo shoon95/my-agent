@@ -413,6 +413,39 @@ it("offers Retry on a cold failure without leaving a loading placeholder", async
   expect(container.textContent).toContain("Retry");
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
 });
+it("shows one error and one retry when apps and servers both fail", async () => {
+  state.rpc.mockRejectedValue(new Error("Unavailable"));
+  await render();
+  await settle();
+  const retries = [...container.querySelectorAll("button")].filter(
+    (item) => item.textContent === "Retry",
+  );
+  expect(retries).toHaveLength(1);
+});
+it("shows one retry when servers and plugins fail after apps load, and it reads both", async () => {
+  const fallback = state.rpc.getMockImplementation();
+  state.rpc.mockImplementation((proc: string, args: unknown) =>
+    proc === "mcp/servers/list" ? Promise.reject(new Error("Unavailable")) : fallback?.(proc, args),
+  );
+  state.marketplace.mockRejectedValue(new Error("Unavailable"));
+  await render();
+  await act(async () => catalog.resolve([item]));
+  await settle();
+  const retries = () =>
+    [...container.querySelectorAll("button")].filter((entry) => entry.textContent === "Retry");
+  expect(container.textContent).toContain("Example app");
+  expect(retries()).toHaveLength(1);
+  await searchFor("anything");
+  expect(retries()).toHaveLength(1);
+  await searchFor("");
+  expect(retries()).toHaveLength(1);
+  state.rpc.mockClear();
+  state.marketplace.mockClear();
+  await act(async () => retries()[0]?.click());
+  await settle();
+  expect(state.rpc.mock.calls.some(([proc]) => proc === "mcp/servers/list")).toBe(true);
+  expect(state.marketplace).toHaveBeenCalled();
+});
 it("never shows an answer for a Space that is no longer selected", async () => {
   await render();
   state.space = "space-b";

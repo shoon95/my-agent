@@ -37,7 +37,8 @@ export function PluginSection({
 }: {
   pluginsState: "loading" | "ready" | "partial";
   catalogReady: boolean;
-  onRetry: () => void;
+  /** 화면이 다시 시도를 이미 보여 주면 비운다. */
+  onRetry?: () => void;
   filtering: boolean;
   pluginMatches: PluginMarketplaceEntry[];
   brandMatches: { item: ConnectionCatalogItem; entry: PluginMarketplaceEntry }[];
@@ -59,7 +60,7 @@ export function PluginSection({
     return catalogReady ? <LoadingIndicator accessibilityLabel={t`Loading…`} /> : null;
   }
   const failed =
-    pluginsState === "partial" ? (
+    pluginsState === "partial" && onRetry ? (
       <LoadFailure message={t`Some plugins could not be loaded.`} onRetry={onRetry} />
     ) : null;
   if (filtering) {

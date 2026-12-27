@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ModelRoleView } from "@rakazo/contracts";
+import type { ModelRole, ModelRoleView } from "@rakazo/contracts";
 import {
   canonicalPiProviderId,
   compatibleEndpointPresets,
@@ -94,6 +94,18 @@ export default function Models() {
   const organizationModels =
     useQuery({ ...organizationModelsRead, enabled: false }, queryClient).data ?? null;
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [roleFailures, setRoleFailures] = useState<Partial<Record<ModelRole, string | null>>>({});
+  const onLoadFailure = useCallback(
+    (role: ModelRole, message: string | null) =>
+      setRoleFailures((current) =>
+        (current[role] ?? null) === message ? current : { ...current, [role]: message },
+      ),
+    [],
+  );
+  const failedRoles = Object.values(roleFailures).filter((message) => message);
+  // 모델 칸이 둘 이상 함께 실패하면 칸마다 되풀이하지 않고 위에서 한 번만 말한다.
+  const screenError = loadError ?? (failedRoles.length > 1 ? failedRoles[0] : null);
   const [moreModelsOpen, setMoreModelsOpen] = useState(false);
   const [mainRole, setMainRole] = useState<ModelRoleView | null>(null);
   const openedRef = useRef(false);
@@ -358,8 +370,13 @@ export default function Models() {
     );
   }
 
-  const failure = error ?? loadError;
-  const shownError = error ?? (me ? loadError : null);
+  function retry() {
+    connectionChange.reset();
+    setLoadError(null);
+    // 모델 칸은 따로 읽으므로 함께 다시 읽게 알린다. 보이던 설정은 그대로 둔다.
+    setAttempt((count) => count + 1);
+    void load();
+  }
   const firstConnection = isFirstModelConnection(
     target.scope,
     me?.needsModel || me?.starterCredits,
@@ -392,6 +409,9 @@ export default function Models() {
     userId: me?.userId ?? "",
     spaceId: target.scope === "space" ? target.spaceId : (me?.spaceId ?? ""),
     scope: target.scope,
+    screenFailed: Boolean(screenError),
+    attempt,
+    onLoadFailure,
   };
   const computerModelSection = (
     <ModelRoleSettings
@@ -410,18 +430,11 @@ export default function Models() {
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {failure && !me ? (
-          <LoadFailure
-            message={failure}
-            onRetry={() => {
-              connectionChange.reset();
-              setLoadError(null);
-              void load();
-            }}
-          />
-        ) : shownError ? (
+        {screenError ? (
+          <LoadFailure message={error ?? screenError} onRetry={retry} />
+        ) : error ? (
           <Text accessibilityRole="alert" style={styles.error}>
-            {shownError}
+            {error}
           </Text>
         ) : null}
         {me ? (

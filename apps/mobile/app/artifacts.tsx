@@ -384,7 +384,17 @@ export default function ArtifactsScreen() {
         ListEmptyComponent={
           items === null ? (
             <View style={styles.centered}>
-              {loadError ? <EmptyState message={loadError} /> : <LoadingIndicator />}
+              {loadError ? (
+                <EmptyState
+                  message={loadError}
+                  action={{
+                    label: t`Retry`,
+                    onPress: () => void load(activeBotId, madeByBots, "replace"),
+                  }}
+                />
+              ) : (
+                <LoadingIndicator />
+              )}
             </View>
           ) : queryActive && filtered?.length === 0 && nextCursor && searchPageFailed ? (
             <Pressable

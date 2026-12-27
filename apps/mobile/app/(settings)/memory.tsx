@@ -8,7 +8,6 @@ import { SettingsScreen } from "../../components/settings/settings-screen";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { LoadingIndicator } from "../../components/ui/loading-indicator";
 import { errorText } from "../../lib/api/user-error";
-import { mobileTokens } from "../../lib/appearance/appearance";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 
@@ -58,16 +57,14 @@ export default function MemoryScreen() {
           ))}
         </SettingsGroup>
       ) : null}
-      {error && !notes ? (
+      {error ? (
         <LoadFailure
           message={error}
-          // Back to the spinner while it reads again.
-          onRetry={() => void queryClient.resetQueries({ queryKey: read.queryKey })}
+          // Back to the spinner while it reads again; notes already shown stay.
+          onRetry={() =>
+            void (notes ? refetch() : queryClient.resetQueries({ queryKey: read.queryKey }))
+          }
         />
-      ) : error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
       ) : null}
     </SettingsScreen>
   );
@@ -77,6 +74,5 @@ function createStyles() {
   return StyleSheet.create({
     content: { padding: 20, gap: 16 },
     secondary: { color: native.secondaryLabel, fontSize: 15 },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
   });
 }

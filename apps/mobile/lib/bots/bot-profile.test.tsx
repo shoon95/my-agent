@@ -1981,6 +1981,18 @@ describe("artifacts opened for one bot", () => {
     expect(container.textContent).toContain("Could not load artifacts.");
   });
 
+  it("loads the same bot's list again from Retry after the first read fails", async () => {
+    listSpaceArtifacts.mockRejectedValueOnce(new Error("Could not load artifacts."));
+    await render(createElement(ArtifactsScreen));
+    expect(container.textContent).toContain("Could not load artifacts.");
+    const first = listSpaceArtifacts.mock.calls[0];
+    await act(async () => button("Retry").click());
+    expect(listSpaceArtifacts).toHaveBeenCalledTimes(2);
+    expect(listSpaceArtifacts.mock.calls[1]).toEqual(first);
+    expect(container.textContent).toContain("No artifacts yet");
+    expect(container.textContent).not.toContain("Could not load artifacts.");
+  });
+
   it("loads only the profile bot's artifacts initially", async () => {
     await render(createElement(ArtifactsScreen));
     expect(listSpaceArtifacts).toHaveBeenCalledTimes(1);

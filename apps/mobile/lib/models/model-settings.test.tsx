@@ -106,7 +106,9 @@ vi.mock("../api/api", () => ({
   ) => {
     rpcCalls.push([procedure, input, options]);
     if (saved.held) await saved.held;
-    if (saved.failing.includes(procedure)) throw new Error("offline");
+    const role = (input as { role?: string } | undefined)?.role;
+    if (saved.failing.includes(procedure) || saved.failing.includes(`${procedure}:${role}`))
+      throw new Error("offline");
     if (saved.failMe && procedure === "me") throw new Error("offline");
     if (procedure === "me")
       return {
@@ -1231,6 +1233,108 @@ it("offers a retry when the first load fails, then shows the model lists", async
     expect(container.textContent).not.toContain("Could not load model settings");
   } finally {
     saved.failMe = false;
+  }
+});
+
+const retries = () =>
+  [...container.querySelectorAll("button")].filter((button) =>
+    button.textContent?.includes("Retry"),
+  );
+const openModels = () =>
+  remount(async () => {
+    await act(async () => root.render(createElement(Models)));
+  });
+
+it("shows one error and one retry when the opened screen cannot be read again", async () => {
+  // 사용자 정보가 남아 있어야 모델 칸까지 그려진다.
+  await openModels();
+  expect(container.textContent).toContain("Choose a model");
+  saved.failing = ["me", "models/role"];
+  try {
+    rpcCalls.length = 0;
+    await openModels();
+    expect(rpcCalls.some(([procedure]) => procedure === "models/role")).toBe(true);
+    expect(container.textContent).toContain("Providers");
+    expect(retries()).toHaveLength(1);
+    expect(container.textContent).not.toContain("offline");
+    saved.failing = [];
+    await act(async () => retries()[0]!.click());
+    expect(retries()).toHaveLength(0);
+    expect(container.textContent).toContain("Choose a model");
+  } finally {
+    saved.failing = [];
+  }
+});
+
+it("keeps the shown models when Retry fails again", async () => {
+  saved.roleSettings = {
+    primary: { provider: "openai-compatible", modelId: "model-fixture", credentialId: "key" },
+    backups: [],
+  };
+  await openModels();
+  expect(container.textContent).toContain("model-fixture");
+  saved.failing = ["me", "models/role"];
+  try {
+    focus.on = false;
+    await act(async () => root.render(createElement(Models)));
+    focus.on = true;
+    await act(async () => root.render(createElement(Models)));
+    expect(retries()).toHaveLength(1);
+    rpcCalls.length = 0;
+    await act(async () => retries()[0]!.click());
+    expect(rpcCalls.some(([procedure]) => procedure === "models/role")).toBe(true);
+    expect(container.textContent).toContain("model-fixture");
+    expect(retries()).toHaveLength(1);
+  } finally {
+    focus.on = true;
+    saved.failing = [];
+  }
+});
+
+it("shows one error and one retry when only the model rows fail together", async () => {
+  await openModels();
+  saved.failing = ["models/role"];
+  try {
+    await openModels();
+    expect(container.textContent).toContain("Providers");
+    expect(retries()).toHaveLength(1);
+    expect(container.textContent?.split("offline")).toHaveLength(2);
+    saved.failing = [];
+    await act(async () => retries()[0]!.click());
+    expect(retries()).toHaveLength(0);
+    expect(container.textContent).toContain("Main model");
+    expect(container.textContent).toContain("Approval model");
+  } finally {
+    saved.failing = [];
+  }
+});
+
+it("counts a failed organization model list with a failed model row", async () => {
+  await openModels();
+  saved.failing = ["models/organizationConnections/available", "models/role:approval"];
+  try {
+    await openModels();
+    expect(retries()).toHaveLength(1);
+    saved.failing = [];
+    await act(async () => retries()[0]!.click());
+    expect(retries()).toHaveLength(0);
+    expect(container.textContent).toContain("Approval model");
+  } finally {
+    saved.failing = [];
+  }
+});
+
+it("says a failed organization model list once, under the main model", async () => {
+  saved.failing = ["models/organizationConnections/available"];
+  try {
+    await openModels();
+    expect(container.textContent).toContain("Approval model");
+    expect(retries()).toHaveLength(1);
+    saved.failing = [];
+    await act(async () => retries()[0]!.click());
+    expect(retries()).toHaveLength(0);
+  } finally {
+    saved.failing = [];
   }
 });
 
