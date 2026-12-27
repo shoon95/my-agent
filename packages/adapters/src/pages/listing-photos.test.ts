@@ -19,7 +19,7 @@ const page = (image: string) => ({
   body: `<html><head><meta property="og:image" content="${image}"></head></html>`,
 });
 
-function show(options: { opened?: boolean; tools?: string[] } = {}) {
+function show(options: { opened?: boolean; tools?: string[]; blocked?: string } = {}) {
   const { opened = true, tools = ["web_fetch"] } = options;
   const ctx = {
     run: { id: "run-1", spaceId: "space-1", userId: "user-1" },
@@ -33,7 +33,8 @@ function show(options: { opened?: boolean; tools?: string[] } = {}) {
       searchResultUrls: new Set<string>(),
       loadSharedUrls: async () => [],
       loadTrustedSites: async () => new Set<string>(),
-      loadApprovalRules: async () => [],
+      loadApprovalRules: async () =>
+        options.blocked ? [{ effect: "deny", matchKind: "site", matchValue: options.blocked }] : [],
     },
     deps: {
       artifacts: {},
@@ -78,4 +79,17 @@ it("shows the card as given when the page or its photo cannot be used", async ()
   readPhoto.mockResolvedValueOnce("too large");
   expect(await show()).toEqual([jacket]);
   expect(store).not.toHaveBeenCalled();
+});
+
+it("goes to no site the user blocked, for the photo or by a redirect", async () => {
+  const blocked = "blocked.test";
+  readPage.mockResolvedValueOnce(page(`https://cdn.${blocked}/1.jpg`));
+  expect(await show({ blocked })).toEqual([jacket]);
+  expect(readPhoto).not.toHaveBeenCalled();
+  await show({ blocked });
+  for (const read of [readPage, readPhoto]) {
+    const { allowRedirect } = read.mock.lastCall![1];
+    expect(allowRedirect(new URL(`https://cdn.${blocked}/1.jpg`))).toBe(false);
+    expect(allowRedirect(new URL("https://cdn.example.com/1.jpg"))).toBe(true);
+  }
 });

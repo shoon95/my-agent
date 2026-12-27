@@ -1,5 +1,5 @@
 import type { ProductItem } from "@rakazo/contracts";
-import { productPhotoUrl } from "@rakazo/core";
+import { productPhotoUrl, resolveActionApprovalDetail } from "@rakazo/core";
 import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
 import { getLogger } from "@rakazo/logging";
 import { pagePhotoUrl } from "../routines/routine-restock-page.js";
@@ -35,6 +35,15 @@ async function listingPhoto(
   const site = url ? urlSite(url) : undefined;
   if (!url || !site || !(await addressGiven(ctx, url, site))) return undefined;
   const { signal } = ctx.context;
+  // The page and its photo may sit on, or redirect to, a site the user blocked or wants asked about.
+  const rules = await ctx.trust.loadApprovalRules();
+  const siteAllowed = (next: URL) => {
+    const site = urlSite(next.href);
+    return (
+      Boolean(site) &&
+      resolveActionApprovalDetail({ toolName: "web_fetch", site, rules }).decision === "allow"
+    );
+  };
   const page = await io.readPage(url, {
     signal,
     timeoutMs: PAGE_TIMEOUT_MS,
@@ -42,10 +51,11 @@ async function listingPhoto(
     truncate: true,
     allowedPorts: [80, 443],
     headers: { accept: "text/html" },
+    allowRedirect: siteAllowed,
   });
   const photo = pagePhotoUrl(page.body, page.url);
-  if (!photo || !productPhotoUrl(photo)) return undefined;
-  const bytes = await io.readPhoto(photo, { signal });
+  if (!photo || !productPhotoUrl(photo) || !siteAllowed(new URL(photo))) return undefined;
+  const bytes = await io.readPhoto(photo, { signal, allowRedirect: siteAllowed });
   if (typeof bytes === "string") return undefined;
   const image = await io.encode(bytes);
   return typeof image === "string" ? undefined : image.bytes;

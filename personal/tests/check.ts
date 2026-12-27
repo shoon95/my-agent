@@ -13,6 +13,7 @@ import "./payments.test";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import {
+  forgetResearchOffer,
   setPublicOffers,
   publicGrant,
   prepareQuestion,
@@ -372,6 +373,10 @@ test("회의록이 나오면 결론이 안 난 안건을 조사할지 한 번만
   for (const other of [write("sample", ["주제"]), write("upload", undefined)])
     assert.equal(rows(other, "offer").length, 0);
   assert.equal(rows("home", "assistant").length, 1);
+  // 회의를 지우면 옮겨 적은 제목과 안건도 남지 않는다.
+  forgetResearchOffer(s, room);
+  assert.equal(rows("home", "assistant").length, 0);
+  assert.equal(s.one("SELECT count(*) n FROM briefings").n, 0);
 });
 test("four daily checks KST, due only and no repeats", () => {
   const s = new Store(":memory:");

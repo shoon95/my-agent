@@ -6,7 +6,12 @@ import type {
   ComputerRef,
   SandboxProvider,
 } from "@rakazo/adapter-kit";
-import type { AttachmentImageMimeType, ComputerMode, MessageBlock } from "@rakazo/contracts";
+import type {
+  AttachmentImageMimeType,
+  ComputerMode,
+  MessageBlock,
+  RunStatus,
+} from "@rakazo/contracts";
 import {
   ARTIFACT_DESCRIPTION_MAX_LENGTH,
   ARTIFACT_NAME_MAX_LENGTH,
@@ -22,6 +27,7 @@ import {
   attachmentComputerPath,
   attachmentStoredName,
   inferAttachmentMimeType,
+  isActive,
   messageBlockForArtifact,
   validateAttachmentMimeType,
 } from "@rakazo/core";
@@ -481,6 +487,8 @@ async function storeHiddenArtifact(
   deps: { prisma: PrismaClient; artifacts: ArtifactStore },
   input: HiddenArtifactOwner,
   file: { name: string; mimeType: string; bytes: Uint8Array },
+  create: (data: Prisma.ArtifactUncheckedCreateInput) => Promise<{ id: string }> = (data) =>
+    deps.prisma.artifact.create({ data }),
 ): Promise<string> {
   const hash = createHash("sha256").update(file.bytes).digest("hex");
   const owner = {
@@ -509,25 +517,21 @@ async function storeHiddenArtifact(
     context,
   );
   // Its own one-version family: a file of the same name never versions it, nor it the file.
-  const row = await deps.prisma.artifact
-    .create({
-      data: {
-        ...owner,
-        runId: input.runId,
-        name,
-        mimeType: file.mimeType,
-        size: file.bytes.byteLength,
-        hash,
-        storageKey: stored.id,
-      },
-    })
-    .catch(async (error) => {
-      await bestEffort(
-        "remove a hidden artifact after its row could not be saved",
-        deps.artifacts.remove(stored.id, context),
-      );
-      throw error;
-    });
+  const row = await create({
+    ...owner,
+    runId: input.runId,
+    name,
+    mimeType: file.mimeType,
+    size: file.bytes.byteLength,
+    hash,
+    storageKey: stored.id,
+  }).catch(async (error) => {
+    await bestEffort(
+      "remove a hidden artifact after its row could not be saved",
+      deps.artifacts.remove(stored.id, context),
+    );
+    throw error;
+  });
   return row.id;
 }
 
@@ -543,16 +547,31 @@ export function storeMcpAppHtml(
   });
 }
 
-/** Keeps a listing's photo for its product card. It is deleted with the chat's messages. */
+/**
+ * Keeps a listing's photo for its product card. It is deleted with the chat's messages, and none is
+ * kept once the run was stopped: clearing the chat cancels its runs, so a photo saved after that
+ * would outlive it. The run's row lock makes the two wait for each other.
+ */
 export function storeProductPhoto(
   deps: { prisma: PrismaClient; artifacts: ArtifactStore },
   input: HiddenArtifactOwner & { bytes: Uint8Array },
 ): Promise<string> {
-  return storeHiddenArtifact(deps, input, {
-    name: "product photo",
-    mimeType: PRODUCT_PHOTO_MIME_TYPE,
-    bytes: input.bytes,
-  });
+  return storeHiddenArtifact(
+    deps,
+    input,
+    {
+      name: "product photo",
+      mimeType: PRODUCT_PHOTO_MIME_TYPE,
+      bytes: input.bytes,
+    },
+    (data) =>
+      deps.prisma.$transaction(async (tx) => {
+        const [run] = await tx.$queryRaw<Array<{ status: RunStatus }>>`
+        SELECT status FROM runs WHERE id = ${input.runId} FOR SHARE`;
+        if (!run || !isActive(run.status)) throw new Error("the run has ended");
+        return tx.artifact.create({ data });
+      }),
+  );
 }
 
 /**

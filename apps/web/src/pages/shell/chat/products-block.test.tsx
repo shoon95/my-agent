@@ -132,7 +132,10 @@ it("shows the photo our server kept, and the web's own only once that one is los
   keptPhoto.src = "blob:kept";
   draw(false);
   expect(sources()).toEqual(["blob:kept"]);
-  expect(container.textContent).not.toContain("Show photos");
+  // Its other photos follow the kept one, which stands in for the first.
+  draw(true);
+  expect(sources()).toEqual(["blob:kept", photo("side"), photo("lid")]);
+  draw(false);
   act(() => keptPhoto.fail());
   expect(sources()).toEqual([]);
   expect(container.textContent).toContain("Show photos");

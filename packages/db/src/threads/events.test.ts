@@ -627,7 +627,12 @@ describe("thread lock transaction budget", () => {
           })
           .mockResolvedValue({ nextEventSeq: 1 }),
       },
-      run: { findMany: vi.fn().mockResolvedValue([]) },
+      run: {
+        // One stopped after it kept a photo and before it posted the card.
+        findMany: vi.fn(async (query: { where: { status: { in: string[] } } }) =>
+          query.where.status.in.includes("failed") ? [{ id: "run-stopped" }] : [],
+        ),
+      },
       computerExecutionLease: { updateMany: vi.fn() },
       message: {
         deleteMany: vi.fn(),
@@ -659,7 +664,7 @@ describe("thread lock transaction budget", () => {
         where: expect.objectContaining({
           spaceId: "workspace-1",
           mimeType: { in: REPLY_IMAGE_MIME_TYPES },
-          runId: { in: ["run-1"] },
+          runId: { in: ["run-1", "run-stopped"] },
         }),
       }),
     );

@@ -78,7 +78,7 @@ export function ProductsBlockView({
   const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
   const keeps = (item: ProductItem) => Boolean(target && item.photoId && !lost.has(item.photoId));
   const held = items
-    .flatMap((item) => (keeps(item) ? [] : productPhotos(item)))
+    .flatMap((item) => (keeps(item) ? productPhotos(item).slice(1) : productPhotos(item)))
     .filter((src) => !loads(src));
   const measure = useCallback(() => {
     const element = row.current;
@@ -250,8 +250,13 @@ function ProductCard({
   const [active, setActive] = useState(0);
   // The listing's photo comes from our server, so it needs no choice about web images.
   const kept = useArtifactImage(target, item.photoId ?? "", Boolean(target), undefined, onLost);
-  const webPhotos = target ? [] : productPhotos(item).filter(loads);
-  const photos = (kept ? [kept] : webPhotos).filter((src) => !failed.has(src));
+  // It stands in for the first of the item's own, and the others follow once it is here.
+  const webPhotos = productPhotos(item)
+    .slice(target ? 1 : 0)
+    .filter(loads);
+  const photos = (target ? (kept ? [kept, ...webPhotos] : []) : webPhotos).filter(
+    (src) => !failed.has(src),
+  );
   const current = Math.min(active, photos.length - 1);
   const show = (index: number) => {
     setActive(index);
@@ -298,7 +303,7 @@ function ProductCard({
                 }
                 className={cn(
                   "size-full shrink-0 snap-center",
-                  item.isHotel || kept ? "object-cover" : "object-contain p-5",
+                  item.isHotel || src === kept ? "object-cover" : "object-contain p-5",
                 )}
               />
             ))}

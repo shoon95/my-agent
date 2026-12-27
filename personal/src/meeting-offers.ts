@@ -248,6 +248,15 @@ export function mayOffer(db: Store, room: string, topic: string) {
   );
 }
 
+/** 회의를 지우면 오늘 화면과 비서 대화에 옮겨 적은 제목과 안건도 지운다. */
+export function forgetResearchOffer(db: Store, room: string) {
+  db.write("DELETE FROM briefings WHERE id=?", "research/" + room);
+  db.write(
+    "DELETE FROM messages WHERE room='home' AND source=?",
+    "research/" + room,
+  );
+}
+
 /**
  * 회의록이 나오면 결론이 안 난 안건을 조사할지 묻는다. 버튼은 회의 화면에 있고, 오늘 화면과 비서 대화에는
  * 회의마다 한 번만 알린다. 사용자가 누르기 전에는 검색하지 않는다.

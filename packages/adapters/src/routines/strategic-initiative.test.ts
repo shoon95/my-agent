@@ -49,8 +49,8 @@ function strategicPrisma(options: {
   eligible?: boolean;
   member?: boolean;
   timezone?: string;
-  /** When the owner last wrote to the bot in the last day. */
-  wrote?: Date;
+  /** The owner wrote to the bot in the last day. */
+  chatted?: boolean;
   routinesPaused?: boolean;
 }) {
   const tasks: Array<{ prompt: string }> = [];
@@ -59,7 +59,7 @@ function strategicPrisma(options: {
     runs.push({ id: "run-existing", clientNonce: options.existingNonce, trigger: "routine" });
   }
   const run = {
-    findFirst: vi.fn(async () => (options.wrote ? { createdAt: options.wrote } : null)),
+    findFirst: vi.fn(async () => (options.chatted ? { id: "run-chat" } : null)),
     findUnique: vi.fn(
       async ({ where }: { where: { spaceId_clientNonce: { clientNonce: string } } }) => {
         const nonce = where.spaceId_clientNonce.clientNonce;
@@ -629,11 +629,11 @@ it("reads the worker model-credit billing flag from deployment settings", async 
   expect(enqueue).not.toHaveBeenCalled();
 });
 
-it("looks over a chat its owner wrote in today, once it is quiet and only by day", async () => {
-  const queued = async (hoursAgo?: number, timezone?: string) => {
+it("looks over a chat its owner wrote in today, only by day", async () => {
+  const queued = async (chatted: boolean, timezone?: string) => {
     const { prisma, tasks } = strategicPrisma({
       timezone,
-      wrote: hoursAgo ? new Date(NOON.getTime() - hoursAgo * 60 * 60 * 1000) : undefined,
+      chatted,
       bots: [{ ...candidate, scratchpadItems: [] }],
     });
     await reconcileStrategicInitiatives({
@@ -649,11 +649,10 @@ it("looks over a chat its owner wrote in today, once it is quiet and only by day
     );
     return tasks.length;
   };
-  expect(await queued(3)).toBe(1);
-  expect(await queued(1)).toBe(0);
-  expect(await queued()).toBe(0);
+  expect(await queued(true)).toBe(1);
+  expect(await queued(false)).toBe(0);
   // Noon UTC is 21:00 in Seoul.
-  expect(await queued(3, "Asia/Seoul")).toBe(0);
+  expect(await queued(true, "Asia/Seoul")).toBe(0);
 });
 
 it("counts what the user wrote while the bot was busy, but not another bot's hand-off", async () => {
@@ -667,14 +666,9 @@ it("counts what the user wrote while the bot was busy, but not another bot's han
   expect(prisma.bot.findMany).toHaveBeenCalledWith(
     expect.objectContaining({
       where: expect.objectContaining({
-        OR: expect.arrayContaining([
-          {
-            AND: [
-              { runs: { some: wrote("2026-11-01T12:00:00.000Z") } },
-              { runs: { none: wrote("2026-11-02T10:00:00.000Z") } },
-            ],
-          },
-        ]),
+        OR: expect.arrayContaining([{ runs: { some: wrote("2026-11-01T12:00:00.000Z") } }]),
+        // Whatever it would look at, it waits until the chat has been quiet for two hours.
+        NOT: { runs: { some: wrote("2026-11-02T10:00:00.000Z") } },
       }),
     }),
   );

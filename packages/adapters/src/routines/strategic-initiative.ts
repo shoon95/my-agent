@@ -150,13 +150,10 @@ function strategicBotEligibility(now: Date): Prisma.BotWhereInput {
           },
         },
       },
-      {
-        AND: [
-          { runs: { some: ownChatTurns(now, STRATEGIC_INITIATIVE_INTERVAL_MS) } },
-          { runs: { none: ownChatTurns(now, CHAT_QUIET_MS) } },
-        ],
-      },
+      { runs: { some: ownChatTurns(now, STRATEGIC_INITIATIVE_INTERVAL_MS) } },
     ],
+    // It reads the chat whatever set it off, so it never cuts into one still going.
+    NOT: { runs: { some: ownChatTurns(now, CHAT_QUIET_MS) } },
     runs: {
       none: {
         OR: [
@@ -269,16 +266,15 @@ export async function reconcileStrategicInitiatives(deps: {
         .slice(0, MAX_ITEMS_IN_PROMPT);
       // In a shared chat others write too: this run is the owner's and reads only their messages.
       if (scratchpadItems.length === 0) {
-        const last = await deps.prisma.run.findFirst({
+        const wrote = await deps.prisma.run.findFirst({
           where: {
             ...ownChatTurns(deps.now, STRATEGIC_INITIATIVE_INTERVAL_MS),
             botId: bot.id,
             userId: bot.userId,
           },
-          select: { createdAt: true },
-          orderBy: { createdAt: "desc" },
+          select: { id: true },
         });
-        if (!last || last.createdAt.getTime() > deps.now.getTime() - CHAT_QUIET_MS) continue;
+        if (!wrote) continue;
       }
       const membership = await deps.prisma.spaceMember.findUnique({
         where: { spaceId_userId: { spaceId: bot.spaceId, userId: bot.userId } },
