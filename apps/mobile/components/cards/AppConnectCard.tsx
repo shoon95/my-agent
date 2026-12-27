@@ -10,47 +10,30 @@ import {
   mcpPresetForBlock,
   mcpPresetFormState,
   mcpPresetInstallInput,
-  waitForDeviceFlow,
   waitForSignIn,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
-import * as Clipboard from "expo-clipboard";
 import { useEffect, useRef, useState } from "react";
 import type { ViewProps } from "react-native";
 import { AppState, Linking, StyleSheet, Text, TextInput, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { appConnectPresentation } from "../../lib/cards/app-connect";
-import { personalServer } from "../../lib/settings/personal-server";
-import { googleService } from "../../lib/integrations/personal-google";
 import { finishMcpSignIn } from "../../lib/integrations/mcp-oauth";
+import { googleService } from "../../lib/integrations/personal-google";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { refreshRpcQueries, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { personalServer } from "../../lib/settings/personal-server";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
+import { useDeviceSignIn } from "../integrations/device-sign-in";
 import { McpOAuthClientSetup } from "../integrations/mcp-oauth-client-setup";
 import { PluginIcon } from "../integrations/plugin-icon";
 import { NativeActionButton } from "../native/native-action-button";
 import { ThreadCard } from "./ThreadCard";
 
 const styles = StyleSheet.create({
-  deviceActions: { alignItems: "center", flexDirection: "row", gap: 8 },
-  deviceCode: {
-    fontVariant: ["tabular-nums"],
-    letterSpacing: 1.5,
-    ...typeScale.cardTitle,
-  },
-  deviceRow: {
-    alignItems: "center",
-    borderRadius: 10,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
   tokenActions: {
     alignItems: "center",
     flexDirection: "row",
@@ -102,10 +85,7 @@ export function AppConnectCard({
     token: trimmedToken,
     canSubmit,
   } = mcpPresetFormState(preset, { endpointUrl, token });
-  const [devicePrompt, setDevicePrompt] = useState<{
-    userCode: string;
-    verificationUri: string;
-  } | null>(null);
+  const deviceSignIn = useDeviceSignIn();
   const accountServers = useScreenQuery(rpcQuery("mcp/servers/list"), {
     enabled: Boolean(block.accountServerId || block.accountParentId),
   });
@@ -128,7 +108,6 @@ export function AppConnectCard({
     setOauthSetupServer,
     accountRequest,
   } = useAppConnectAccount(block, endpoint, threadId, messageId, accountServers, botId);
-  const [copiedCode, setCopiedCode] = useState(false);
   const [slowWaiting, setSlowWaiting] = useState(false);
   const connectionAttempt = useRef<AbortController | null>(null);
   const connections = useScreenQuery(rpcQuery("connections/list"), {
@@ -165,42 +144,8 @@ export function AppConnectCard({
       try {
         if (preset) {
           if (hasDeviceFlow) {
-            const started = await send("capabilities/deviceFlow/begin", { presetId: preset.id });
-            if (controller.signal.aborted) return false;
-            setDevicePrompt({
-              userCode: started.userCode,
-              verificationUri: started.verificationUri,
-            });
-            setCopiedCode(false);
-            void bestEffort("copy device code", Clipboard.setStringAsync(started.userCode));
-            void openExternalUrl(started.verificationUri);
-            const result = await waitForDeviceFlow(
-              started.sessionToken,
-              (input) => send("capabilities/deviceFlow/poll", input),
-              {
-                signal: controller.signal,
-                intervalSeconds: started.interval,
-                expiresInSeconds: started.expiresIn,
-                whenBack: (read) => {
-                  const subscription = AppState.addEventListener("change", (state) => {
-                    if (state === "active") read();
-                  });
-                  return () => subscription.remove();
-                },
-              },
-            );
-            if (controller.signal.aborted) return false;
-            setDevicePrompt(null);
-            if (result.status === "connected") {
-              return await completeCard();
-            }
-            if (result.status === "expired") {
-              throw new Error(t`Sign-in expired. Try again.`);
-            }
-            if (result.status === "denied") {
-              throw new Error(t`Sign-in cancelled. Try again.`);
-            }
-            return false;
+            const connected = await deviceSignIn.signIn(send, preset.id, controller.signal);
+            return connected ? await completeCard() : false;
           }
           if (presetAuthMode === "oauth") {
             const { onServer, ...request } = accountRequest(
@@ -442,33 +387,7 @@ export function AppConnectCard({
           ) : null}
         </View>
       ) : null}
-      {view.showAuthorize && devicePrompt ? (
-        <View style={[styles.deviceRow, { backgroundColor: native.fillPressed }]}>
-          <Text selectable style={[styles.deviceCode, { color: tokens.foreground }]}>
-            {devicePrompt.userCode}
-          </Text>
-          <View style={styles.deviceActions}>
-            <NativeActionButton
-              fill={false}
-              prominence="secondary"
-              label={copiedCode ? t`Copied` : t`Copy`}
-              onPress={() => {
-                void bestEffort(
-                  "copy device code",
-                  Clipboard.setStringAsync(devicePrompt.userCode),
-                );
-                setCopiedCode(true);
-              }}
-            />
-            <NativeActionButton
-              fill={false}
-              prominence="secondary"
-              label={t`Open`}
-              onPress={() => void openExternalUrl(devicePrompt.verificationUri)}
-            />
-          </View>
-        </View>
-      ) : null}
+      {view.showAuthorize ? deviceSignIn.codePanel : null}
       {view.showAuthorize && oauthSetupServer && !readOnly && threadId && canAuthorize ? (
         <McpOAuthClientSetup
           server={oauthSetupServer}

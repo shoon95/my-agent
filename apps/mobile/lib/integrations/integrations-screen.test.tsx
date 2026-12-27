@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   search: null as { onChangeText: (event: { nativeEvent: { text: string } }) => void } | null,
   organization: null as { name: string; role: string; memberCount: number } | null,
 }));
+vi.mock("expo-clipboard", () => ({ setStringAsync: async () => true }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("../api/roster-signals", () => ({ useLiveStream: () => {} }));
@@ -1364,6 +1365,56 @@ it("saves a sign-in preset at its default address and signs in through the in-ap
     "https://gateway.example.test/authorize",
     "rakazo://mcp-oauth",
   );
+});
+
+it("connects an app with a code sign-in and stops waiting when the form closes", async () => {
+  const fallback = state.rpc.getMockImplementation();
+  state.rpc.mockImplementation((proc: string, args: unknown) => {
+    if (proc === "capabilities/sourcePresets")
+      return Promise.resolve([
+        {
+          id: "github",
+          name: "GitHub",
+          url: "https://git.example.test/mcp",
+          credentialHelpUrl: "https://git.example.test/tokens",
+          deviceFlow: {
+            authorizationEndpoint: "https://git.example.test/device/code",
+            tokenEndpoint: "https://git.example.test/token",
+            clientId: "client",
+          },
+        },
+      ]);
+    if (proc === "capabilities/deviceFlow/begin")
+      return Promise.resolve({
+        sessionToken: "session",
+        userCode: "ABCD-1234",
+        verificationUri: "https://git.example.test/device",
+        expiresIn: 900,
+        interval: 5,
+      });
+    return fallback?.(proc, args);
+  });
+  await render();
+  await act(async () => catalog.resolve([]));
+  await settle();
+  await press("Connect");
+  expect(container.querySelector('input[placeholder="Personal access token"]')).toBeNull();
+  expect(container.textContent).not.toContain("Create a personal access token");
+
+  await press("Sign in to GitHub");
+  expect(state.rpc).toHaveBeenCalledWith(
+    "capabilities/deviceFlow/begin",
+    { presetId: "github" },
+    expect.anything(),
+  );
+  expect(container.textContent).toContain("ABCD-1234");
+
+  await press("Cancel");
+  expect(container.textContent).not.toContain("ABCD-1234");
+  await press("Connect");
+  expect(container.textContent).toContain("Sign in to GitHub");
+  await press("Enter a token instead");
+  expect(container.querySelector('input[placeholder="Personal access token"]')).not.toBeNull();
 });
 
 const expiredServer = {
