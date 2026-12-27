@@ -97,6 +97,7 @@ export const BUILTIN_TOOL_NAMES = [
   "open_mail_attachment",
   "set_proactive_frequency",
   "attend_meeting",
+  "update_personal_plan",
   "set_phone_alarm",
   "start_phone_timer",
   "open_phone_clock",

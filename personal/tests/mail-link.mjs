@@ -136,6 +136,36 @@ try {
   const other = { action: "join", link: link1, run: "x".repeat(25) };
   assert.equal((await link("/meeting", other)).status, 403);
 
+  // 대화에서 부탁한 할 일과 설정은 화면의 것과 같은 자료를 바꾼다.
+  const plan = async (body, status = 200) => {
+    const answer = await link("/plan", body);
+    assert.equal(answer.status, status, String(answer.data));
+    return JSON.parse(answer.data);
+  };
+  const milk = { action: "add_task", text: "우유 사기", due: "2026-12-30" };
+  const { task } = await plan(milk);
+  assert.equal((await plan(milk)).already, true);
+  await plan({ action: "add_goal", text: "책 쓰기" });
+  await plan({ action: "set_morning_briefing", hour: "7" });
+  assert.match(
+    (await plan({ action: "finish_task", id: "-" }, 422)).problem,
+    /할 일/,
+  );
+  const turn = JSON.parse((await link("/turn")).data).data;
+  assert.equal(turn.tasks[0].id, task.id);
+  assert.equal(turn.settings.morningBriefingHour, "7");
+  const [{ id }] = turn.goals;
+  await plan({ action: "set_goal_progress", id, progress: 40 });
+  await plan({ action: "finish_task", id: task.id });
+  const screen = JSON.parse((await today({ action: "hide", id: "-" })).data);
+  assert.deepEqual(
+    [screen.tasks.map((t) => [t.title, t.done]), screen.goals[0].progress],
+    [[["우유 사기", 1]], 40],
+  );
+  assert.equal(screen.morning, "7");
+  const stranger = { ...milk, run: "x".repeat(25) };
+  assert.equal((await link("/plan", stranger)).status, 403);
+
   let card;
   for (let i = 0; !card; i++) {
     assert.ok(i < 50, log);

@@ -80,6 +80,15 @@ describe("prepareToolRequest: update_bot owner settings after outside content", 
     expect(prepared.settingsChange).toBe(true);
   });
 
+  it("marks a change to the owner's plan, but not a look at it", async () => {
+    for (const action of ["add_task", "list"]) {
+      const { ctx, request } = ownBotUpdateCall();
+      const prepared = { ...request(), name: "update_personal_plan", args: { action } };
+      await expect(prepareToolRequest(ctx as never, prepared)).resolves.toBeUndefined();
+      expect(prepared.settingsChange).toBe(action === "add_task");
+    }
+  });
+
   it("keeps preparing the change while the run is untainted", async () => {
     const { ctx, request } = ownBotUpdateCall();
     ctx.state.tainted = false;

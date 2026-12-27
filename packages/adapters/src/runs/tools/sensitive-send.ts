@@ -11,6 +11,7 @@ import { stableJsonValue } from "@rakazo/core/node/approval-effect-key";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { hidePrivate } from "../../approvals/approval-ask.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
+import { UPDATE_PERSONAL_PLAN } from "../../tasks/personal-plan.tool-definition.js";
 import { cardName } from "../../tools/fleet/fleet-fields.js";
 import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
 import { WEATHER_FORECAST } from "../../weather/weather.tool-definition.js";
@@ -70,6 +71,8 @@ function sentOut(
   if (name === "save_page") return request.fleetSummary?.pageDetails?.added ?? [];
   const says =
     connectorWrite ||
+    // The private assistant looks the news topic up in a public web search.
+    (name === UPDATE_PERSONAL_PLAN && args.action === "set_news_topic") ||
     (SAYS_TO_OTHERS.has(name) && (name !== "browser_act" || whatCouldSend(name, args)));
   if (!says && !REQUESTS.has(name) && !whatCouldSend(name, args)) return [];
   if (COMMANDS.has(name) && !REACHES_NETWORK.test(JSON.stringify(args))) return [];
