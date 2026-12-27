@@ -92,6 +92,8 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
 const settingsRouter = { push, back, replace };
 
 vi.mock("../../components/models/model-mark", () => ({ ModelMarkIcon: () => null }));
+const personal = vi.hoisted(() => ({ on: false }));
+vi.mock("../settings/personal-server", () => ({ personalServer: () => personal.on }));
 vi.mock("../platform/app-version", () => ({ analyticsAppVersion: () => undefined }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
@@ -431,6 +433,7 @@ beforeEach(async () => {
   saved.overrides = [];
   saved.media = { image: { options: [], selected: null }, video: { options: [], selected: null } };
   delete params.spaceId;
+  personal.on = false;
   back.mockClear();
   delete headerOptions.headerRight;
   header = document.createElement("div");
@@ -1213,6 +1216,28 @@ it("promotes the computer-use model when the main model cannot see images", asyn
   const text = container.textContent ?? "";
   expect(text.indexOf("Computer-use model")).toBeLessThan(text.indexOf("Providers"));
   expect(text).not.toContain("More models");
+});
+
+it("개인용은 쓸 AI 하나만 보이고, 나머지는 고급 설정을 펼쳐야 보인다", async () => {
+  personal.on = true;
+  saved.roleSettings = {
+    primary: { provider: "openai-compatible", modelId: "model-fixture", credentialId: "key" },
+    backups: [],
+    seesImages: false,
+  };
+  await remount(async () => {
+    await act(async () => root.render(createElement(Models)));
+  });
+  const more = ["Add fallback", "Approval model", "Computer-use model", "Providers"];
+  await vi.waitFor(() => expect(container.textContent).toContain("Main model"));
+  for (const label of more) expect(container.textContent).not.toContain(label);
+  const advanced = [...container.querySelectorAll("button")].find((button) =>
+    button.textContent?.startsWith("Advanced"),
+  );
+  await act(async () => advanced!.click());
+  await vi.waitFor(() => {
+    for (const label of more) expect(container.textContent).toContain(label);
+  });
 });
 
 it("offers a retry when the first load fails, then shows the model lists", async () => {

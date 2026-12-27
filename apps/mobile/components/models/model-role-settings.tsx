@@ -88,6 +88,7 @@ export function ModelRoleSettings({
   title,
   hideHeading,
   defaultLabel,
+  offerFallback = true,
   providers,
   openPicker,
   pickerRoute,
@@ -110,6 +111,8 @@ export function ModelRoleSettings({
   hideHeading?: boolean;
   /** What runs when the first slot is empty. */
   defaultLabel: string;
+  /** Offers a first fallback. A list that already has one can always take more. */
+  offerFallback?: boolean;
   /** Providers without a connection, offered at the end of the picker. */
   providers: ConnectableProvider[];
   openPicker: (request: ModelPickerRequest) => string;
@@ -635,7 +638,9 @@ export function ModelRoleSettings({
           </View>
         );
       })}
-      {(primary || deployment || organizationId) && backups.length < MAX_MODEL_BACKUPS ? (
+      {(offerFallback || backups.length > 0) &&
+      (primary || deployment || organizationId) &&
+      backups.length < MAX_MODEL_BACKUPS ? (
         <SettingsRow
           key="add"
           title={t`Add fallback`}

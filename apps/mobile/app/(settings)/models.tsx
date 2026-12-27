@@ -31,6 +31,7 @@ import type {
   ModelConnectIntent,
 } from "../../components/models/model-role-settings";
 import { ModelRoleSettings } from "../../components/models/model-role-settings";
+import { AdvancedRow } from "../../components/settings/advanced-row";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { SpaceBotsModel } from "../../components/settings/space-bots-model";
 import { LoadFailure } from "../../components/ui/load-failure";
@@ -50,6 +51,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import type { SaveSend } from "../../lib/query/query";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { ACCOUNT_SETTINGS, settingsTarget } from "../../lib/query/settings-target";
+import { personalServer } from "../../lib/settings/personal-server";
 
 const noModels: MobileModel[] = [];
 const noCredentials: MobileModelCredential[] = [];
@@ -107,6 +109,10 @@ export default function Models() {
   // 모델 칸이 둘 이상 함께 실패하면 칸마다 되풀이하지 않고 위에서 한 번만 말한다.
   const screenError = loadError ?? (failedRoles.length > 1 ? failedRoles[0] : null);
   const [moreModelsOpen, setMoreModelsOpen] = useState(false);
+  // 개인용에서는 쓸 AI 하나만 고르게 하고, 나머지는 고급 설정을 펼쳐야 보인다.
+  const [personal] = useState(personalServer);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const advanced = !personal || advancedOpen;
   const [mainRole, setMainRole] = useState<ModelRoleView | null>(null);
   const openedRef = useRef(false);
   const pickerRequestRef = useRef<string | null>(null);
@@ -488,14 +494,22 @@ export default function Models() {
                 title={firstConnection ? t`Connect a model` : t`Main model`}
                 hideHeading={firstConnection}
                 defaultLabel={firstConnection ? t`Connect a model` : t`Choose a model`}
+                offerFallback={advanced}
                 onChanged={() => void load()}
                 onSettingsChange={setMainRole}
               />
             )}
-            {me.needsModel ? null : (
+            {personal && !firstConnection ? (
+              <AdvancedRow
+                detail={t`일마다 다른 AI를 쓰거나 연결한 AI를 관리해요`}
+                open={advancedOpen}
+                onToggle={() => setAdvancedOpen((open) => !open)}
+              />
+            ) : null}
+            {me.needsModel || !advanced ? null : (
               <SpaceBotsModel bots={bots} spaceId={spaceId} onSwitched={() => load()} />
             )}
-            {firstConnection ? null : (
+            {firstConnection || !advanced ? null : (
               <ModelRoleSettings
                 {...shared}
                 modelRole="approval"
@@ -503,9 +517,9 @@ export default function Models() {
                 defaultLabel={t`Choose a model`}
               />
             )}
-            {!firstConnection && !mainSeesImages ? computerModelSection : null}
+            {!firstConnection && !mainSeesImages && advanced ? computerModelSection : null}
             {/* Connections are the account's in every Space, so a Space's override lists only its models. */}
-            {target.scope === "account" && !firstConnection ? (
+            {target.scope === "account" && !firstConnection && advanced ? (
               <ModelProviders
                 catalog={catalog}
                 credentials={credentials}
@@ -529,7 +543,7 @@ export default function Models() {
                 }
               />
             ) : null}
-            {!firstConnection && hasMoreModels ? (
+            {!firstConnection && hasMoreModels && advanced ? (
               <>
                 <SettingsGroup accessibilityLabel={t`More models`}>
                   <SettingsRow
