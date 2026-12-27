@@ -52,10 +52,16 @@ vi.mock("react-native-svg", () => {
       d?: string;
       fill?: string;
       stopColor?: string;
+      stroke?: string;
     }) =>
       createElement(
         tag,
-        { "data-d": props.d, "data-fill": props.fill, "data-stop-color": props.stopColor },
+        {
+          "data-d": props.d,
+          "data-fill": props.fill,
+          "data-stroke": props.stroke,
+          "data-stop-color": props.stopColor,
+        },
         children,
       );
   return {

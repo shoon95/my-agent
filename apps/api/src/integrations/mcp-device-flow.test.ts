@@ -1,3 +1,4 @@
+import { mcpPresetForEndpoint } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { DeviceFlowPreset } from "./mcp-device-flow.js";
 import {
@@ -18,7 +19,7 @@ const githubPreset: DeviceFlowPreset = {
     authorizationEndpoint: "https://github.com/login/device/code",
     tokenEndpoint: "https://github.com/login/oauth/access_token",
     clientId: "Ov23liTestClient",
-    scope: "repo read:org",
+    scope: "repo",
   },
 };
 
@@ -43,6 +44,22 @@ describe("mcp-device-flow", () => {
     });
     expect(openDeviceFlowSession(token, { userId: "user-2", spaceId: "space-1" }, key)).toBeNull();
     expect(openDeviceFlowSession(token, { userId: "user-1", spaceId: "space-2" }, key)).toBeNull();
+  });
+
+  it("GitHub 기본 연결은 저장소 권한만 요청한다", async () => {
+    const preset = mcpPresetForEndpoint(githubPreset.url) as DeviceFlowPreset;
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      jsonResponse({
+        device_code: "dc-abc",
+        user_code: "ABCD-1234",
+        verification_uri: "https://github.com/login/device",
+        expires_in: 900,
+        interval: 5,
+      }),
+    );
+    await beginMcpDeviceFlow(preset, actor, key, { fetch: fetchMock });
+    const body = new URLSearchParams(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.get("scope")).toBe("repo");
   });
 
   it("starts and polls an RFC 8628 device flow through pending, slow_down, and authorized", async () => {

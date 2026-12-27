@@ -37,7 +37,8 @@ vi.mock("expo-router", () => ({
   useFocusEffect: (effect: () => () => void) =>
     useEffect(() => (session.focused ? effect() : undefined), [effect]),
 }));
-vi.mock("react-native", () => ({ Alert: { alert: session.alert } }));
+const platform = vi.hoisted(() => ({ OS: "ios" }));
+vi.mock("react-native", () => ({ Alert: { alert: session.alert }, Platform: platform }));
 vi.mock("../api/api", () => ({
   captureApiRequestContext: vi.fn(async (spaceId = session.space) => ({
     apiBase: "",
@@ -62,7 +63,10 @@ vi.mock("../notifications/live-notifications", () => ({
   dismissThreadNotifications: vi.fn(async () => {}),
 }));
 vi.mock("../search/search-inbox", () => ({ removeFromSearchInbox: vi.fn() }));
-vi.mock("./sections/section-name-prompt", () => ({ promptSectionName: vi.fn() }));
+vi.mock("./sections/section-name-prompt", async (original) => ({
+  ...(await original<typeof import("./sections/section-name-prompt")>()),
+  promptSectionName: vi.fn(),
+}));
 vi.mock("../api/session", () => ({
   loadSessionToken: async () => null,
   currentSessionGeneration: () => session.generation,
@@ -147,6 +151,7 @@ async function handlers(
       current().runRowAction(kind, chat as MobileBot, action),
     editSectionFromMenu: (...args: Parameters<Actions["editSectionFromMenu"]>) =>
       current().editSectionFromMenu(...args),
+    sectionRename: () => current().sectionRename,
     promptRenameSection: (...args: Parameters<Actions["promptRenameSection"]>) =>
       current().promptRenameSection(...args),
     updateChat: (
@@ -437,6 +442,33 @@ it("renames a section from its heading with the name prompt and reloads the inbo
     "botSections/update",
     { sectionId: "s1", name: "Home" },
   ]);
+});
+
+it("안드로이드에서는 시스템 창 대신 앱의 이름 창으로 섹션 이름을 바꾼다", async () => {
+  platform.OS = "android";
+  try {
+    const h = await handlers(async () => ({ ok: true }));
+    const prompted = vi.mocked(promptSectionName).mock.calls.length;
+    h.promptRenameSection({ id: "s1", name: "Work" });
+    await vi.waitFor(() => expect(h.sectionRename()?.name).toBe("Work"));
+    expect(vi.mocked(promptSectionName).mock.calls).toHaveLength(prompted);
+
+    // 그대로 저장하면 닫기만 한다.
+    h.sectionRename()!.submit(" Work ");
+    await vi.waitFor(() => expect(h.sectionRename()).toBeNull());
+    expect(rpc).not.toHaveBeenCalled();
+
+    h.promptRenameSection({ id: "s1", name: "Work" });
+    await vi.waitFor(() => expect(h.sectionRename()).not.toBeNull());
+    h.sectionRename()!.submit(" Home ");
+    await vi.waitFor(() => expect(h.loadBots).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(rpc).mock.calls.at(-1)!.slice(0, 2)).toEqual([
+      "botSections/update",
+      { sectionId: "s1", name: "Home" },
+    ]);
+  } finally {
+    platform.OS = "ios";
+  }
 });
 
 it("tells the user when a heading rename is refused", async () => {

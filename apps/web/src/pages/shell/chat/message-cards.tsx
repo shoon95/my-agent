@@ -12,7 +12,6 @@ import {
   mcpPresetInstallInput,
   mcpPresetLogo,
   mcpPresetSite,
-  waitForDeviceFlow,
   waitForSignIn,
 } from "@rakazo/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle, Input } from "@rakazo/ui-web";
@@ -23,8 +22,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { BuiCard, SuccessPop } from "../../../components/ai/primitives";
 import { ErrorNotice } from "../../../components/ErrorNotice";
 import { AppLogo } from "../../../components/integrations/AppLogo";
+import { useDeviceSignIn } from "../../../components/integrations/device-sign-in";
 import { OptionRow } from "../../../components/messages/OptionRow";
-import { useCopyText } from "../../../lib/copy-text";
 import { connectMcpEndpoint, connectMcpOauth } from "../../../lib/integrations/mcp-connect";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { chartViewport } from "../../../lib/pages/chart-viewport";
@@ -227,10 +226,7 @@ export function AppConnectCard({
     endpoint,
     canSubmit,
   } = mcpPresetFormState(preset, { endpointUrl, token });
-  const [devicePrompt, setDevicePrompt] = useState<{
-    userCode: string;
-    verificationUri: string;
-  } | null>(null);
+  const deviceSignIn = useDeviceSignIn();
   const queries = useSpaceQueries();
   const accountServers = useQuery(
     queries.mcp.servers.list.queryOptions({
@@ -257,7 +253,6 @@ export function AppConnectCard({
     setOauthSetupServer,
     accountRequest,
   } = useAppConnectAccount(block, endpoint, threadId, messageId, accountServers, botId);
-  const [copiedCode, copyCode] = useCopyText();
   const [error, setError] = useState<string | null>(null);
   const connectionAttempt = useRef<AbortController | null>(null);
   const readOnReturn = useRef<(() => void) | null>(null);
@@ -274,7 +269,6 @@ export function AppConnectCard({
   async function finishConnect() {
     setLocalStatus("connected");
     setToken("");
-    setDevicePrompt(null);
     setOauthSetupServer(null);
     if (appCard) return;
     await rpc.onboarding
@@ -293,40 +287,7 @@ export function AppConnectCard({
     try {
       if (preset) {
         if (hasDeviceFlow) {
-          const started = await rpc.capabilities.deviceFlow.begin(
-            { presetId: preset.id },
-            { signal: controller.signal },
-          );
-          if (controller.signal.aborted) return;
-          setDevicePrompt({
-            userCode: started.userCode,
-            verificationUri: started.verificationUri,
-          });
-          copyCode(started.userCode);
-          window.open(started.verificationUri, "_blank", "noopener,noreferrer");
-          const result = await waitForDeviceFlow(
-            started.sessionToken,
-            (input) => rpc.capabilities.deviceFlow.poll(input, { signal: controller.signal }),
-            {
-              signal: controller.signal,
-              intervalSeconds: started.interval,
-              expiresInSeconds: started.expiresIn,
-              whenBack: (read) => {
-                readOnReturn.current = read;
-                return () => {
-                  if (readOnReturn.current === read) readOnReturn.current = null;
-                };
-              },
-            },
-          );
-          if (controller.signal.aborted) return;
-          if (result.status === "connected") {
-            await finishConnect();
-          } else {
-            setDevicePrompt(null);
-            if (result.status === "expired") setError(t`Sign-in expired. Try again.`);
-            else if (result.status === "denied") setError(t`Sign-in cancelled. Try again.`);
-          }
+          if (await deviceSignIn.signIn(preset.id, controller.signal)) await finishConnect();
           return;
         }
         if (presetAuthMode === "oauth") {
@@ -490,33 +451,7 @@ export function AppConnectCard({
           ) : null}
         </div>
       ) : null}
-      {status !== "connected" && devicePrompt ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2">
-          <code className="font-mono text-body-lg font-medium tracking-wider text-foreground">
-            {devicePrompt.userCode}
-          </code>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => copyCode(devicePrompt.userCode)}
-            >
-              {copiedCode ? t`Copied` : t`Copy`}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                window.open(devicePrompt.verificationUri, "_blank", "noopener,noreferrer")
-              }
-            >
-              <Trans>Open</Trans>
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      {status !== "connected" ? deviceSignIn.codePanel : null}
       {status !== "connected" && oauthSetupServer && canAuthorize ? (
         <Suspense fallback={null}>
           <LazyMcpOAuthClientSetup

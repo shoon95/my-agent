@@ -250,6 +250,16 @@ describe("BotAvatar", () => {
     expect(view.querySelector("ellipse")).toBeNull();
   });
 
+  it("흰 봇은 밝은 바탕에서 테두리를 두르고 색 있는 봇은 두르지 않는다", () => {
+    const stroke = (color: string) =>
+      render(color).querySelector("path")?.getAttribute("data-stroke") ?? null;
+    mobileTokens.current = tokensForAppearance("light");
+    expect(stroke("#FFFFFF")).toBe(tokensForAppearance("light").ring);
+    expect(stroke("#2A92FE")).toBeNull();
+    mobileTokens.current = tokensForAppearance("dark");
+    expect(stroke("#FFFFFF")).toBeNull();
+  });
+
   it("keeps a picture", () => {
     const view = render("data:image/png;base64,abc");
     expect(view.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,abc");

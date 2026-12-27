@@ -137,6 +137,7 @@ export default function BoardScreen() {
           >
             {scope === "board" ? (
               <AskBotButton
+                centered
                 conversationMode="shared"
                 prompt={t`Create a task on the Tasks board for `}
               />
@@ -145,6 +146,7 @@ export default function BoardScreen() {
               label={t`Refresh`}
               busy={refreshingEmpty}
               fill={false}
+              style={{ alignSelf: "center" }}
               prominence="secondary"
               onPress={() => void refreshEmpty()}
             />

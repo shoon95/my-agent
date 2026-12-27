@@ -3368,6 +3368,11 @@ msgstr "बॉट्स जो आपकी गैरमौजूदगी म�
 msgid "Bots use the accounts of whoever messages them"
 msgstr "बॉट उसी व्यक्ति के खाते उपयोग करते हैं जो उन्हें संदेश भेजता है"
 
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "बॉट उन रिपॉज़िटरी, इश्यू और पुल रिक्वेस्ट को पढ़ और बदल सकेंगे जिन तक आपके खाते की पहुँच है।"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
 msgstr "अपने कंप्यूटर वाले बॉट"
@@ -8717,6 +8722,11 @@ msgstr "पासवर्ड दर्ज करें"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Enter a server URL"
 msgstr "सर्वर URL दर्ज करें"
+
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Enter a token instead"
+msgstr "इसके बजाय टोकन डालें"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx

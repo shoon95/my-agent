@@ -106,8 +106,10 @@ also asks to let Rakazo control Messages; if you declined, allow it under **Auto
 ## Add your own tools
 
 GitHub, Linear and Notion can connect directly from Integrations without a managed app catalog.
-GitHub uses a personal access token and starts with read-only tools. Linear and Notion use browser
-sign-in. To look beyond the built-in entries, search for an app and choose **Search public MCP directory**
+All three use browser sign-in. For GitHub, choose **Sign in to GitHub**, enter the code the app shows
+(it is already copied) and approve. Its bots can then read and change the repositories, issues and
+pull requests your account can access. To limit them to some repositories or to reading, choose
+**Enter a token instead** and paste a personal access token with only that access. To look beyond the built-in entries, search for an app and choose **Search public MCP directory**
 to see public directory results alongside the other matches.
 
 The **+** in **Integrations** adds tools that aren't in the catalog:

@@ -1,6 +1,7 @@
 import type { Connection, ConnectionCatalogItem } from "@rakazo/contracts";
 import { CONNECTION_LABEL_MAX_LENGTH } from "@rakazo/contracts";
 import { abortableDelay } from "../primitives/async.js";
+import { isRetryableError } from "../primitives/retry-policy.js";
 import { sliceWellFormed } from "../primitives/utf8.js";
 
 export type ConnectionOwnerChoice = "me" | "organization";
@@ -284,7 +285,8 @@ type DeviceFlowPollResult =
 /**
  * Poll an RFC 8628 device authorization session until it connects, expires, is denied, or is
  * aborted. Respects the server's polling interval (and `slow_down` back-off) and checks once
- * when `whenBack` signals the user returned from the browser.
+ * when `whenBack` signals the user returned from the browser. Rejects when the server refuses the
+ * sign-in; a failure that asking again can get past is not one.
  */
 export async function waitForDeviceFlow<Result extends DeviceFlowPollResult>(
   sessionToken: string,
@@ -324,7 +326,9 @@ export async function waitForDeviceFlow<Result extends DeviceFlowPollResult>(
       let res: Result;
       try {
         res = await poll({ sessionToken });
-      } catch {
+      } catch (error) {
+        // A sign-in the server refused will not finish by asking again.
+        if (!options.signal.aborted && !isRetryableError(error)) throw error;
         continue;
       }
       if (options.signal.aborted) return { status: "aborted" };

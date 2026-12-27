@@ -3,16 +3,17 @@ import type { McpSourcePreset } from "@rakazo/contracts";
 import type { CatalogMcpServer } from "@rakazo/core";
 import { addMenuPresets, customMcpServerInput, presetAuth } from "@rakazo/core";
 import type { QueryKey } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorText } from "../../lib/api/user-error";
 import { captureSessionScope } from "../../lib/api/verified-scope";
-import { useSave } from "../../lib/query/query";
+import { queryClient, useSave } from "../../lib/query/query";
 import type {
   AddCustomOption,
   SourceAuth,
   SourceKind,
   SourceOwner,
 } from "./add-custom-integration";
+import { useDeviceSignIn } from "./device-sign-in";
 
 /**
  * The Integrations screen's Add custom flow: what it offers, the GitHub or source form's fields,
@@ -54,6 +55,9 @@ export function useCustomSourceForm({
   const [owner, setOwner] = useState<SourceOwner>("me");
   // Bumped whenever the form opens or closes, so an add only closes the form it was sent from.
   const formOpened = useRef(0);
+  const deviceSignIn = useDeviceSignIn();
+  const deviceAttempt = useRef<AbortController | null>(null);
+  useEffect(() => () => deviceAttempt.current?.abort(), []);
 
   const add = useSave({
     save: async (kind: SourceKind, send) => {
@@ -127,7 +131,23 @@ export function useCustomSourceForm({
       if (created.focused()) authorizeMcp(created.serverId);
     },
   });
-  const sourceError = add.error ? errorText(add.error, t`Could not add source`) : null;
+  // 목록은 연결됐을 때만 다시 읽는다. 멈춘 로그인이 새로 연 폼을 붙잡지 않는다.
+  const connect = useSave({
+    save: async (press: { presetId: string; opened: number; focused: () => boolean }, send) => {
+      // 여기는 받아들인 저장만 온다. 연달아 누른 두 번째가 멈출 대상을 바꾸지 못한다.
+      if (formOpened.current !== press.opened) return false;
+      const attempt = new AbortController();
+      deviceAttempt.current = attempt;
+      return deviceSignIn.signIn(send, press.presetId, attempt.signal, press.focused);
+    },
+    onSaved: (connected) => {
+      if (!connected) return;
+      closeAdding();
+      for (const queryKey of stale) void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  const failure = add.error ?? connect.error;
+  const sourceError = failure ? errorText(failure, t`Could not add source`) : null;
 
   const addOptions: AddCustomOption[] = [
     { id: "mcp", label: t`MCP server`, kind: "mcp" },
@@ -142,7 +162,13 @@ export function useCustomSourceForm({
     { id: "github", label: t`From GitHub`, kind: "github" },
   ];
 
+  function stopSignIn() {
+    deviceAttempt.current?.abort();
+    connect.reset();
+  }
+
   function closeAdding() {
+    stopSignIn();
     formOpened.current += 1;
     setAdding(null);
     setSourceKind(null);
@@ -153,6 +179,7 @@ export function useCustomSourceForm({
   }
 
   function beginSource(kind: SourceKind, preset: McpSourcePreset | null = null) {
+    stopSignIn();
     formOpened.current += 1;
     setAdding("source");
     setSourceKind(kind);
@@ -161,7 +188,7 @@ export function useCustomSourceForm({
     setName(preset?.name ?? "");
     setUrl(preset?.url ?? preset?.defaultUrl ?? "");
     setCredential("");
-    setSourceAuth(presetAuth(preset));
+    setSourceAuth(preset?.deviceFlow ? "device" : presetAuth(preset));
     setAuthHeader("x-api-key");
     setOwner("me");
     setSpaceIds(undefined);
@@ -170,6 +197,7 @@ export function useCustomSourceForm({
 
   function startAdding(option: AddCustomOption | undefined) {
     if (!option) return;
+    stopSignIn();
     onStart();
     add.reset();
     if (option.kind === "github") {
@@ -192,7 +220,7 @@ export function useCustomSourceForm({
       setAuthHeader(auth?.headerName ?? "x-api-key");
     },
     /** "source" while an add is pending. */
-    pending: add.pending ? "source" : null,
+    pending: add.pending || connect.pending ? "source" : null,
     /** The open form's fields and handlers, as AddCustomForm takes them. */
     formProps: {
       spaceIds,
@@ -217,10 +245,18 @@ export function useCustomSourceForm({
       organizationName: sourceKind === "mcp" ? organizationName : null,
       owner,
       setOwner,
+      codePanel: deviceSignIn.codePanel,
       onAdd: () => {
         if (!sourceKind) return;
         add.reset();
-        add.run(sourceKind);
+        connect.reset();
+        if (sourceAuth === "device" && sourcePreset) {
+          connect.run({
+            presetId: sourcePreset.id,
+            opened: formOpened.current,
+            focused: captureFocus(),
+          });
+        } else add.run(sourceKind);
       },
       onClose: closeAdding,
     },

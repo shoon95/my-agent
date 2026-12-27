@@ -111,7 +111,10 @@ export default function NewGroup() {
           headerBackVisible: false,
           headerLeft: () =>
             step === "bots" ? (
-              <SheetCloseButton onPress={close} />
+              // 안드로이드는 제목을 왼쪽 버튼에 바로 붙여 그린다.
+              <View style={Platform.OS === "android" ? { marginRight: 16 } : undefined}>
+                <SheetCloseButton onPress={close} />
+              </View>
             ) : (
               <GlassIconButton
                 accessibilityLabel={t`Back`}

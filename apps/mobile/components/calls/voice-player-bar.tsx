@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { botNameColor } from "@rakazo/core";
 import { useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -38,7 +39,7 @@ export function VoicePlayerBar({
   const playback = useSyncExternalStore(subscribeVoicePlayback, getVoicePlaybackState);
   if (!showsVoicePlayerBar(playback)) return null;
 
-  const speakerColor = playback.speaker?.color ?? tokens.foreground;
+  const speakerColor = botNameColor(playback.speaker?.color, tokens);
   const paused = playback.status === "paused";
 
   return (

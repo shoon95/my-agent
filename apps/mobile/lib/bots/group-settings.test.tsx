@@ -13,6 +13,10 @@ import { headerButton } from "../navigation/screen-header.test-support";
 import { queryClient } from "../query/query";
 
 const { announce } = vi.hoisted(() => ({ announce: vi.fn() }));
+const leaving = vi.hoisted(() => ({
+  prevented: false,
+  attempt: (_: { repeat: () => void }) => {},
+}));
 const { rpc, router, alert, selection, archivedListeners, params } = vi.hoisted(() => ({
   params: { groupId: "group-1" },
   rpc: vi.fn(),
@@ -49,12 +53,17 @@ vi.mock("../navigation/screen-header", () => import("../navigation/screen-header
 vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useLocalSearchParams: () => params,
+  usePreventRemove: (prevented: boolean, callback: typeof leaving.attempt) => {
+    leaving.prevented = prevented;
+    leaving.attempt = callback;
+  },
   useRouter: () => router,
 }));
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Alert: { alert },
+    Platform: { OS: "android" },
     View,
     ScrollView: View,
     Text: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
@@ -69,8 +78,21 @@ vi.mock("react-native", () => {
 });
 vi.mock("../../components/native/glass-title", () => ({ glassHeaderOptions: () => ({}) }));
 vi.mock("../../components/bots/bot-member-picker", () => ({
-  BotMemberPicker: ({ selected, disabled }: { selected: string[]; disabled?: boolean }) => (
-    <output data-disabled={String(Boolean(disabled))}>{selected.join(",")}</output>
+  BotMemberPicker: ({
+    selected,
+    disabled,
+    onChange,
+  }: {
+    selected: string[];
+    disabled?: boolean;
+    onChange: (next: string[]) => void;
+  }) => (
+    <>
+      <output data-disabled={String(Boolean(disabled))}>{selected.join(",")}</output>
+      <button type="button" onClick={() => onChange([...selected].reverse())}>
+        Reverse members
+      </button>
+    </>
   ),
 }));
 vi.mock("../../components/native/native-action-button", () => ({
@@ -196,6 +218,42 @@ it("starts from the new group's own values when another group opens in place", a
   expect(container.querySelector("output")!.textContent).toBe("bot-1,bot-3");
   await act(async () => headerButton("Save")!.click());
   expect(writes("groups/update")).toHaveLength(0);
+});
+
+it("바꾼 것이 있을 때만 저장할 수 있고, 저장하지 않고 나가면 먼저 묻는다", async () => {
+  await act(async () => root.render(<GroupSettingsScreen />));
+  expect(headerButton("Save")!.disabled).toBe(true);
+  expect(leaving.prevented).toBe(false);
+
+  await rename("Crew");
+  expect(headerButton("Save")!.disabled).toBe(false);
+  expect(leaving.prevented).toBe(true);
+  const repeat = vi.fn();
+  act(() => leaving.attempt({ repeat }));
+  expect(alert).toHaveBeenLastCalledWith("Discard changes?", undefined, expect.anything());
+  expect(repeat).not.toHaveBeenCalled();
+  await act(async () => (alert.mock.lastCall![2][1] as { onPress: () => void }).onPress());
+  expect(repeat).toHaveBeenCalledOnce();
+  expect(leaving.prevented).toBe(false);
+});
+
+it("멤버 순서만 바꿔도 새 순서를 저장한다", async () => {
+  await act(async () => root.render(<GroupSettingsScreen />));
+  await act(async () => button("Reverse members")!.click());
+  expect(headerButton("Save")!.disabled).toBe(false);
+  expect(leaving.prevented).toBe(true);
+  await act(async () => headerButton("Save")!.click());
+  expect(writes("groups/update")[0]![1]).toMatchObject({ botIds: ["bot-2", "bot-1"] });
+});
+
+it("저장하고 닫힐 때는 나갈지 묻지 않는다", async () => {
+  router.back.mockImplementationOnce(() => expect(leaving.prevented).toBe(false));
+  await act(async () => root.render(<GroupSettingsScreen />));
+  await rename("Crew");
+  await act(async () => headerButton("Save")!.click());
+  await act(async () => write.resolve({}));
+  expect(router.back).toHaveBeenCalledOnce();
+  expect(alert).not.toHaveBeenCalled();
 });
 
 it("deletes after confirming and leaves for the inbox, or alerts why not", async () => {
