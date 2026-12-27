@@ -17267,12 +17267,12 @@ msgstr "위로 밀어 잠그기"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Snooze"
-msgstr "스누즈"
+msgstr "나중에 다시 알림"
 
 #: apps/mobile/lib/inbox/inbox-spaces.ts
 #: apps/web/src/pages/shell/sidebar/snoozed-chats.tsx
 msgid "Snoozed"
-msgstr "스누즈됨"
+msgstr "다시 알림 예약됨"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
@@ -19425,12 +19425,12 @@ msgstr "보내지 않은 메시지"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/sidebar/snoozed-chats.tsx
 msgid "Unsnooze"
-msgstr "스누즈 해제"
+msgstr "다시 알림 취소"
 
 #. placeholder {0}: chat.name
 #: apps/web/src/pages/shell/sidebar/snoozed-chats.tsx
 msgid "Unsnooze {0}"
-msgstr "{0} 스누즈 해제"
+msgstr "{0} 다시 알림 취소"
 
 #. placeholder {0}: pending.file.name
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts

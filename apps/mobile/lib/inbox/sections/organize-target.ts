@@ -1,6 +1,8 @@
 import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
-import { captureApiRequestContext, rpc } from "../../api/api";
+import type { Href } from "expo-router";
+import { captureApiRequestContext, rpc, selectedSpaceId } from "../../api/api";
 import type { MobileBot, MobileBotSection, MobileGroup, MobileSpace } from "../../api/mobile-types";
+import { applyUnreadOverrides } from "../inbox-swipe";
 
 export type OrganizeChat = MobileBot | MobileGroup | SpaceBot | SpaceGroup;
 export type OrganizeTarget = {
@@ -42,4 +44,36 @@ export async function findOrganizeTarget(
   }
   if (!space || !target || !isCurrent()) return null;
   return { kind, id: chat.id, spaceId, chat: target, sections: space.botSections };
+}
+
+/** 메뉴에 보일 대화. 저장이 끝나기 전에도 목록에 보이는 읽음 표시를 따른다. */
+export function organizedChat(
+  target: OrganizeTarget,
+  space: { bots: OrganizeTarget["chat"][]; groups: OrganizeTarget["chat"][] } | undefined,
+  unreadOverrides: ReadonlyMap<string, boolean>,
+) {
+  const chats = target.kind === "bot" ? space?.bots : space?.groups;
+  const chat = chats?.find(({ id }) => id === target.id) ?? target.chat;
+  return applyUnreadOverrides(target.kind, [chat], unreadOverrides)[0];
+}
+
+/**
+ * 대화의 설정을 연다. 목록 옆에 쌓인 화면들은 지금 공간의 것이라, 다른 공간의 설정을 열 때는 곁가지
+ * 대화 아래의 본 대화까지 모두 닫는다. 남겨 두면 돌아왔을 때 엉뚱한 공간으로 요청한다.
+ */
+export function openChatSettings(
+  router: { canDismiss: () => boolean; dismissAll: () => void; push: (href: Href) => void },
+  href: Href,
+  leavesOpenChats: boolean,
+) {
+  if (leavesOpenChats && router.canDismiss()) router.dismissAll();
+  router.push(href);
+}
+
+/**
+ * `spaceId`로 옮기면 옆에 열린 대화의 공간을 떠나는지. 열린 대화의 공간은 목록보다 먼저 바뀌므로 실제로
+ * 고른 공간을 본다. 공간을 옮기기 전에 불러야 한다.
+ */
+export function leavesOpenChats(spaceId: string | undefined, listSpaceId: string | undefined) {
+  return spaceId !== (selectedSpaceId() ?? listSpaceId);
 }

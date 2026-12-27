@@ -165,7 +165,8 @@ vi.mock("react-native", () => ({
     mocks.styles.push(props.style);
     return createElement("div", null, props.children);
   },
-  ScrollView: (props: { children: ReactNode }) => createElement("div", null, props.children),
+  ScrollView: (props: { children: ReactNode }) =>
+    createElement("div", { "data-scroll": true }, props.children),
 }));
 
 const roots: ReturnType<typeof createRoot>[] = [];
@@ -401,12 +402,19 @@ describe("inbox organization actions", () => {
       onDeleteSection: vi.fn().mockResolvedValue(undefined),
       onSnooze: snoozed === undefined ? undefined : vi.fn().mockResolvedValue(undefined),
       snoozed,
+      onAction: vi.fn(),
+      onSettings: vi.fn(),
     };
     const root = await mount(<BotOrganizeModal {...props} />);
-    const click = async (label: string) => {
-      const button = Array.from(root.element.querySelectorAll("button")).find(
-        (button) => button.textContent === label,
+    const find = (matches: (text: string) => boolean) =>
+      Array.from(root.element.querySelectorAll("button")).find((button) =>
+        matches(button.textContent ?? ""),
       );
+    const click = async (label: string) => {
+      // 섹션 항목은 접혀 있어 사람이 하듯 먼저 펼친다.
+      if (!find((text) => text === label))
+        await act(async () => find((text) => text.startsWith("Move to"))?.click());
+      const button = find((text) => text === label);
       expect(button, label).toBeDefined();
       await act(async () => button?.click());
     };
@@ -435,15 +443,24 @@ describe("inbox organization actions", () => {
     expect(mocks.modal).not.toHaveBeenCalled();
   });
   it("falls back on import failure with Cancel and request-close intact", async () => {
+    (await import("@lingui/core")).i18n.loadAndActivate({ locale: "en", messages: {} });
     const held = deferred();
     await loadComponents(held.promise);
-    const { click, props } = await organize();
+    const { root, click, props } = await organize({}, false);
     expect(mocks.modal).not.toHaveBeenCalled();
     await act(async () => held.reject(new Error("Unavailable")));
     expect(mocks.modal.mock.lastCall?.[0]).toMatchObject({
       transparent: true,
       onRequestClose: props.onClose,
     });
+    // 펼친 항목이 작은 창을 넘어도 마지막 단추까지 밀어서 닿는다.
+    await click("Snooze");
+    for (const label of ["Next week", "Delete", "Cancel"]) {
+      const button = [...root.element.querySelectorAll("button")].find((item) =>
+        item.textContent?.includes(label),
+      );
+      expect(button?.closest("[data-scroll]"), label).toBeTruthy();
+    }
     await click("Cancel");
     expect(props.onClose).toHaveBeenCalledOnce();
   });
@@ -479,6 +496,33 @@ describe("inbox organization actions", () => {
     expect(root.element.textContent).toContain("Could not update chat");
     expect(announce).toHaveBeenCalledExactlyOnceWith("Could not update chat");
     expect(props.onClose).not.toHaveBeenCalled();
+  });
+  it("folds snooze and section choices into one row each and opens one at a time", async () => {
+    (await import("@lingui/core")).i18n.loadAndActivate({ locale: "en", messages: {} });
+    const { props, root, click } = await organize({}, false);
+    expect(root.element.textContent).not.toContain("3 hours");
+    expect(root.element.textContent).not.toContain("Second");
+    await click("Snooze");
+    expect(root.element.textContent).toContain("3 hours");
+    await click("Second");
+    expect(root.element.textContent).not.toContain("3 hours");
+    expect(props.onUpdate).toHaveBeenCalledWith({ sectionId: "two" });
+  });
+  it.each([
+    ["Mark as Unread", "unread"],
+    ["Archive", "archive"],
+    ["Delete", "delete"],
+  ])("closes, then hands %s to the inbox", async (label, action) => {
+    const { props, click } = await organize();
+    await click(label);
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(props.onAction).toHaveBeenCalledExactlyOnceWith(action);
+  });
+  it("opens the chat's settings", async () => {
+    const { props, click } = await organize();
+    await click("Settings");
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(props.onSettings).toHaveBeenCalledOnce();
   });
   it("announces a failed section delete with its displayed fallback", async () => {
     const { props, root, click } = await organize();
