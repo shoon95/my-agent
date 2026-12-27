@@ -46,7 +46,7 @@ import { InboxOrganizationFilter } from "../components/inbox/organization-menu";
 import { PickChatPane } from "../components/inbox/pick-chat-pane";
 import { useUnreadJumpPills } from "../components/inbox/unread-jump-overlay";
 import { PersonalTabs } from "../components/personal/PersonalTabs";
-import { currentApiBase } from "../lib/api/api";
+import { currentApiBase, selectedSpaceId } from "../lib/api/api";
 import type { MobileBot, MobileGroup } from "../lib/api/mobile-types";
 import { useRosterSignals, useSpaceChanges } from "../lib/api/roster-signals";
 import {
@@ -1014,8 +1014,10 @@ function Home({
               organizeTarget.kind === "bot"
                 ? { pathname: "/bot-settings", params: { botId: organizeChat.id } }
                 : { pathname: "/group-settings", params: { groupId: organizeChat.id } };
+            // 옆에 열린 대화의 공간은 목록보다 먼저 바뀌므로, 옮기기 전에 실제로 고른 공간을 본다.
+            const openedIn = selectedSpaceId() ?? me?.spaceId;
             void openMobileSpace(spaceId, () =>
-              openChatSettings(router, href, Boolean(embedded) && spaceId !== me?.spaceId),
+              openChatSettings(router, href, Boolean(embedded) && spaceId !== openedIn),
             );
           }}
         />
