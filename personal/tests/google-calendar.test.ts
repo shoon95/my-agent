@@ -209,12 +209,12 @@ test("coming events are read behind the caller, every ten minutes", async () => 
   const settle = () => new Promise((done) => setImmediate(done));
   const now = korea("23T09:30");
   const both = ["home/1", "work/1"];
-  assert.deepEqual(soon(now, []), []);
+  assert.deepEqual(soon(now, []).prep, []);
   assert.equal(asked.length, 0);
-  assert.deepEqual(soon(now, both), []);
+  assert.deepEqual(soon(now, both).prep, []);
   await settle();
   const titles = (connections: string[]) =>
-    soon(now + 9 * minute, connections).map(({ title }) => title);
+    soon(now + 9 * minute, connections).prep.map(({ title }) => title);
   assert.deepEqual(titles(both), ["알파", "베타"]);
   // 연결을 해제하거나 그 자리에 다른 계정으로 로그인하면 먼저 읽어 둔 일정도 쓰지 않는다.
   assert.deepEqual(titles(["home/1"]), ["알파"]);
@@ -222,13 +222,16 @@ test("coming events are read behind the caller, every ten minutes", async () => 
   assert.equal(asked.length, 1);
   // 다음에 읽기 전까지 30분 앞으로 다가올 일정을 모두 덮는다.
   assert.ok(asked[0][1] >= now + 40 * minute);
+  // 물을 것이 없으면 때가 되어도 읽지 않는다.
+  soon(now + 10 * minute, both, false);
+  assert.equal(asked.length, 1);
   soon(now + 10 * minute, both);
   await settle();
-  assert.deepEqual(soon(now + 11 * minute, both), []);
+  assert.deepEqual(soon(now + 11 * minute, both).prep, []);
   assert.equal(asked.length, 2);
 });
 
-test("the core is asked with fixed code, and a failure or an unknown answer reads as no Google", async (t) => {
+test("the core is asked with fixed code, and a failure or an unknown answer reads as unread", async (t) => {
   const dir = fs.mkdtempSync("/tmp/google-");
   const { PATH } = process.env;
   const warned = t.mock.method(console, "warn", () => {});
@@ -267,7 +270,7 @@ test("the core is asked with fixed code, and a failure or an unknown answer read
     ["알파", 0],
   ] as const) {
     reply(output, status);
-    assert.deepEqual(await read(), none);
+    assert.deepEqual(await read(), { ...none, unread: true });
   }
   const logged = warned.mock.calls.flatMap((call) => call.arguments);
   assert.deepEqual(logged, Array(3).fill("google calendar unavailable"));

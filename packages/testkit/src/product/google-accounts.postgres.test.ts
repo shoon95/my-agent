@@ -63,8 +63,11 @@ const CALENDARS: Record<string, object> = {
   "home@example.test": {
     accessRole: "owner",
     events: [
-      event("회의", ten!, eleven!, { description: "견적", attendees: guests }),
-      event("휴가", today!, tomorrow!),
+      event("회의", ten!, eleven!, {
+        ...{ description: "견적", attendees: guests, location: "3층" },
+        conferenceData: { videoEntryPoint: { uri: "https://meet.google.com/abc-defg-hij" } },
+      }),
+      event("휴가", today!, tomorrow!, { location: "제주" }),
       event("거절", ten!, eleven!, { attendees: [{ ...me, responseStatus: "declined" }] }),
       event("취소", ten!, eleven!, { status: "cancelled" }),
     ],
@@ -506,8 +509,12 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
       {
         ...{ id: "회의", title: "회의", start: ten!.dateTime, end: eleven!.dateTime },
         ...{ ...plain, notes: "견적", people: ["kim@example.test"] },
+        place: "https://meet.google.com/abc-defg-hij",
       },
-      { id: "휴가", title: "휴가", start: "2026-12-23", end: "2026-12-24", ...plain, allDay: true },
+      {
+        ...{ id: "휴가", title: "휴가", start: "2026-12-23", end: "2026-12-24" },
+        ...{ ...plain, allDay: true, place: "제주" },
+      },
     ];
     const { id } = home.server;
     const known = async () => {

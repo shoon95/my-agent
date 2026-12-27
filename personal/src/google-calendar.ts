@@ -1,7 +1,14 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { instantOfWallTime } from "../../packages/core/src/primitives/time";
-import { type Calendar, type CalendarEntry, prepLead, uuid } from "./activity";
+import {
+  type Calendar,
+  type CalendarEntry,
+  joinGrace,
+  prepLead,
+  type Upcoming,
+  uuid,
+} from "./activity";
 import { runInCore } from "./core-text";
 import { added, type Event, eventId, oneLine } from "./meeting-prep";
 
@@ -14,10 +21,16 @@ export type GoogleEvent = {
   end: string;
   allDay: boolean;
   notes: string;
+  /** 화상 회의 주소나 장소. 옛 본체는 주지 않는다. */
+  place?: string;
   people: string[];
 };
-/** missed는 연결했지만 읽지 못한 것이 있다는 뜻이다. */
-export type Google = { events: GoogleEvent[]; missed: boolean };
+/** missed는 연결했지만 읽지 못한 것이 있다는 뜻이다. unread면 본체를 부르지 못해 연결했는지도 모른다. */
+export type Google = {
+  events: GoogleEvent[];
+  missed: boolean;
+  unread?: true;
+};
 export type GoogleCalendar = (from: number, to: number) => Promise<Google>;
 
 const none: Google = { events: [], missed: false };
@@ -30,7 +43,7 @@ const isEvent = (value: Partial<GoogleEvent> | null) =>
 
 /**
  * 혼자 쓰는 공간에 연결한 구글 캘린더. 로그인은 본체에 있어 본체 api 컨테이너의 고정 코드로 읽는다. 본체를 부르지
- * 못했거나 읽는 함수가 없는 옛 본체면 연결했는지도 모르므로 없는 것으로 본다.
+ * 못했거나 읽는 함수가 없는 옛 본체면 일정이 없고 unread다.
  */
 export function readGoogle(
   root: string,
@@ -54,7 +67,7 @@ export function readGoogle(
     } catch {
       // 오류에 일정 제목이 섞일 수 있어 내용은 남기지 않는다.
       console.warn("google calendar unavailable");
-      return none;
+      return { ...none, unread: true };
     }
   };
 }
@@ -118,22 +131,60 @@ export function readGoogleEvent(event: GoogleEvent): Event[] {
   ];
 }
 
+/** 구글 일정의 id와 질문에 적는 번호는 이렇게 시작한다. 본체 일정의 id에는 "/"가 없다. */
+export const fromGoogle = "google/";
+/** 구글에서 읽은 회의. unsure면 다 읽지 못해, 없는 일정이 취소됐는지 모른다. */
+export type Meetings = { events: Upcoming[]; unsure: boolean };
+/** 참가할지 물을 일정으로 읽는다. 같은 일정이라도 연결이 달라지면 다른 일정이다. 종일이면 뺀다. */
+function readGoogleMeeting(event: GoogleEvent): Upcoming[] {
+  const { connection, id, title, start, end, allDay, notes, place } = event;
+  if (allDay) return [];
+  return [
+    {
+      id: `${fromGoogle}${connection}/${id}`,
+      at: Math.floor(Date.parse(start)),
+      end: Math.floor(Date.parse(end)),
+      titleFields: ["title"],
+      placeIsText: true,
+      values: JSON.stringify({ title, location: place, notes }),
+    },
+  ];
+}
+/** connections에 있는 연결에서 읽은 회의만 남긴다. 다 읽지 못했으면 없는 일정이 취소된 것인지 모른다. */
+function meetings(google: Google, connections: string[]): Meetings {
+  const mine = google.events.filter((e) => connections.includes(e.connection));
+  return {
+    events: mine.flatMap(readGoogleMeeting),
+    unsure: connections.length > 0 && (google.missed || !!google.unread),
+  };
+}
+/** 막 시작한 회의를 바로 읽는다. 승인한 회의에 들어가기 직전에 그대로 있는지 본다. */
+export async function googleStarted(read: GoogleCalendar, now: number) {
+  const google = await read(now - joinGrace - 60_000, now + 60_000);
+  return (connections: string[]) => meetings(google, connections);
+}
+
 const reread = 10 * 60_000;
 /**
  * 곧 시작하는 구글 일정. 부를 때마다 지난번에 읽은 것을 바로 주고, 10분이 지났으면 뒤에서 다시 읽는다. 구글이 늦어도
  * 부른 쪽은 기다리지 않는다. 다음에 읽을 때까지 다가올 일정도 있도록 그만큼 앞까지 읽는다. connections는 지금 있는
- * 연결이고, 그새 해제한 연결에서 읽은 일정은 주지 않는다.
+ * 연결이고, 그새 해제한 연결에서 읽은 일정은 주지 않는다. wanted가 false면 새로 읽지 않는다.
  */
 export function googleSoon(read: GoogleCalendar) {
   let last = -Infinity;
-  let events: Event[] = [];
-  return (now: number, connections: string[]) => {
-    if (connections.length && now - last >= reread) {
+  let google: Google = { ...none, unread: true };
+  return (now: number, connections: string[], wanted = true) => {
+    if (wanted && connections.length && now - last >= reread) {
       last = now;
-      void read(now, now + prepLead + 2 * reread).then((google) => {
-        events = google.events.flatMap(readGoogleEvent);
+      void read(now, now + prepLead + 2 * reread).then((found) => {
+        google = found;
       });
     }
-    return events.filter((event) => connections.includes(event.connection!));
+    return {
+      prep: google.events
+        .flatMap(readGoogleEvent)
+        .filter((event) => connections.includes(event.connection!)),
+      meetings: meetings(google, connections),
+    };
   };
 }
