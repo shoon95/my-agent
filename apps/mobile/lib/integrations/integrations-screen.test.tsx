@@ -62,6 +62,8 @@ vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: state.authSession }))
 vi.mock("../../components/integrations/plugin-icon", () => ({
   PluginIcon: ({ name }: { name: string }) => <span>{name[0]}</span>,
 }));
+const personal = vi.hoisted(() => ({ server: vi.fn(() => false) }));
+vi.mock("../settings/personal-server", () => ({ personalServer: personal.server }));
 vi.mock("../inbox/last-bot", () => ({ loadLastBotId: () => state.lastBot() }));
 vi.mock("../appearance/appearance", () => ({
   mobileTokens: () => ({ destructive: "red", success: "green", warning: "orange" }),
@@ -1311,6 +1313,38 @@ it("registers an OAuth MCP server and starts the existing browser callback flow"
     expect.anything(),
   );
   expect(row()?.textContent).toBe("TTestConnected");
+});
+
+it("leaves apps the assistant's own connections screen lists to that screen", async () => {
+  const fallback = state.rpc.getMockImplementation();
+  state.rpc.mockImplementation((proc: string, args: unknown) =>
+    proc === "capabilities/sourcePresets"
+      ? Promise.resolve(
+          [
+            ["gmail", "Gmail"],
+            ["notion", "Notion"],
+          ].map(([id, name]) => ({
+            id,
+            name,
+            url: `https://${id}.example.test/mcp`,
+            signIn: true,
+          })),
+        )
+      : fallback?.(proc, args),
+  );
+  const names = async () => {
+    await render();
+    await act(async () => catalog.resolve([]));
+    await settle();
+    return ["Gmail", "Notion"].filter((name) => container.textContent?.includes(name));
+  };
+  expect(await names()).toEqual(["Gmail", "Notion"]);
+  personal.server.mockReturnValue(true);
+  try {
+    expect(await names()).toEqual(["Notion"]);
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
 });
 
 it("saves a sign-in preset at its default address and signs in through the in-app session", async () => {
