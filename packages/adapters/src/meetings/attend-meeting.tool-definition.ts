@@ -14,7 +14,9 @@ export const attendMeetingArgs = z.discriminatedUnion("action", [
 export const ATTEND_MEETING_ARGS_ERROR =
   'Pass action, "join" with the Google Meet link, "leave" or "status". Zoom and Teams meetings cannot be joined.';
 export const ATTEND_MEETING_NOT_SENT =
-  "Not joined. The user did not send this link in this chat. Ask them to send the Google Meet link here.";
+  "Not joined. The user's message neither has this link nor asks to join the one they sent before. Ask them to send the Google Meet link here.";
+export const ATTEND_MEETING_NOT_ASKED =
+  "Still in the meeting. The user's message does not ask to leave it. Ask them whether to leave.";
 export const ATTEND_MEETING_FAILED =
   "The meeting assistant did not answer, so it is not known whether this was done. Check with status once before you try again.";
 

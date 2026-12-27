@@ -10,6 +10,7 @@ import {
   ATTEND_MEETING,
   ATTEND_MEETING_ARGS_ERROR,
   ATTEND_MEETING_FAILED,
+  ATTEND_MEETING_NOT_ASKED,
   ATTEND_MEETING_NOT_SENT,
   attendMeetingArgs,
 } from "./attend-meeting.tool-definition.js";
@@ -24,36 +25,47 @@ const MeetingAnswer = z.object({
   already: z.boolean().optional(),
 });
 
-/** The Meet address of a link the owner sent in this chat, as they may have typed it. */
-async function sentMeetLink(ctx: RunContext, link: string) {
-  const url = URL.parse(`https://${link.trim().replace(/^https?:\/\//i, "")}`);
-  const meeting = url && googleMeetLink(url);
-  if (!meeting) return undefined;
-  const sent = [await ctx.trust.loadOwnerWords(), ...(await ctx.trust.loadEarlierOwnerMessages())];
-  const said = sent.some((text) => text.toLowerCase().includes(`meet.google.com${meeting.key}`));
-  return { url: meeting.url, said };
+const JOIN_WORDS = /들어|드가|참가|참여|참석|입장|\bjoin\b|\benter\b/i;
+const LEAVE_WORDS =
+  /나가|나와|나오|나갈|빠져|퇴장|그만|멈춰|중지|종료|끝났|끝내|\bleave\b|\bstop\b|\bend\b/i;
+
+function meetLink(text: string) {
+  const url = URL.parse(`https://${text.replace(/^https?:\/\//i, "")}`);
+  return url ? googleMeetLink(url)?.url : undefined;
 }
+const meetLinks = (text: string) =>
+  (text.match(/[\w./:?=&%#@+~-]+/g) ?? []).flatMap((word) => meetLink(word) ?? []);
 
 /**
- * Sends the private assistant's recorder into a meeting. A main bot's turn holds other people's
- * mail and chats, so it only enters a meeting whose link the owner sent themselves.
+ * Whether the owner asked for this themselves. A main bot's turn holds other people's mail and
+ * chats, so a link has to be in what the owner just wrote, or in an earlier message of theirs
+ * that they now ask to join, and leaving has to be asked for in this turn's words.
  */
+async function ownerAsked(ctx: RunContext, link: string | undefined) {
+  const now = `${await ctx.trust.loadOwnerWords()}\n${await ctx.trust.loadJoinedOwnerWords()}`;
+  if (!link) return LEAVE_WORDS.test(now);
+  if (meetLinks(now).includes(link)) return true;
+  if (!JOIN_WORDS.test(now)) return false;
+  return (await ctx.trust.loadEarlierOwnerMessages()).flatMap(meetLinks).includes(link);
+}
+
+/** Sends the private assistant's recorder into a meeting, or takes it out. */
 async function attendMeeting(ctx: RunContext, call: ToolCall) {
   const input = attendMeetingArgs.safeParse(call.args);
   if (!input.success) return call.finish({ error: ATTEND_MEETING_ARGS_ERROR });
-  let link: string | undefined;
-  if (input.data.action === "join") {
-    const meeting = await sentMeetLink(ctx, input.data.link);
-    if (!meeting) return call.finish({ error: ATTEND_MEETING_ARGS_ERROR });
-    if (!meeting.said || isSubagentToolExecution(call.executionId))
-      return call.finish({ error: ATTEND_MEETING_NOT_SENT });
-    link = meeting.url;
-  }
+  const { action } = input.data;
+  const link = input.data.action === "join" ? meetLink(input.data.link.trim()) : undefined;
+  if (action === "join" && !link) return call.finish({ error: ATTEND_MEETING_ARGS_ERROR });
+  if (
+    action !== "status" &&
+    (isSubagentToolExecution(call.executionId) || !(await ownerAsked(ctx, link)))
+  )
+    return call.finish({ error: link ? ATTEND_MEETING_NOT_SENT : ATTEND_MEETING_NOT_ASKED });
   try {
     const { status, content } = await askPrivateAssistant(
       ctx.deps.personalAssistantSocket!,
       "/meeting",
-      { account: ctx.run.userId, run: ctx.runId, action: input.data.action, link },
+      { account: ctx.run.userId, run: ctx.runId, action, link },
       deadlineSignal(MEETING_TIMEOUT_MS, ctx.context.signal),
     );
     const answer = JSON.parse(String(content));

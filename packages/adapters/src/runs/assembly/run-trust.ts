@@ -179,13 +179,20 @@ export function createRunTrustLoaders(
     })();
     return sentBlocksPromise;
   };
-  // What they shared with this run: in its message, and in any that waited for it or joined it.
-  const loadSharedTexts = async () => {
+  // The owner's messages that waited for this run or joined it while it worked.
+  const loadJoinedBlocks = async () => {
     const joined = await deps.prisma.steeringMessage.findMany({
       where: { runId, claimedAt: { not: null }, message: { authorUserId: run.userId } },
       select: { message: { select: { id: true, blocks: true } } },
     });
-    const blocks = joined.flatMap(({ message }) => storedMessageBlocks(message));
+    return joined.flatMap(({ message }) => storedMessageBlocks(message));
+  };
+  // Read anew each time, as another message can join between two tool calls.
+  const loadJoinedOwnerWords = async () =>
+    delegated || messagingChannelRun ? "" : ownerText(await loadJoinedBlocks());
+  // What they shared with this run: in its message, and in any that waited for it or joined it.
+  const loadSharedTexts = async () => {
+    const blocks = await loadJoinedBlocks();
     return [...((await loadSentBlocks()) ?? []), ...blocks].flatMap((block) =>
       block.kind === "text" && block.shared ? [block.text] : [],
     );
@@ -378,6 +385,7 @@ export function createRunTrustLoaders(
     loadApprovalModel,
     loadAutoReviewPreference,
     loadOwnerWords,
+    loadJoinedOwnerWords,
     loadSharedTexts,
     /** Links the person shared: theirs to open, though the rest of each site is not. */
     loadSharedUrls: async () =>

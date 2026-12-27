@@ -122,9 +122,16 @@ try {
   assert.equal(joined.length, 1);
   assert.equal(joined[0].meeting_url, link1);
   assert.match(joined[0].bot_name, /녹화 중/);
+  // 다른 회의의 링크에는 들어간 척하지 않는다.
+  const link2 = "https://meet.google.com/xyz-defg-hij";
+  const busy = await meet({ action: "join", link: link2 }, 422);
+  assert.match(busy.problem, /다른 회의에 참가 중/);
   await meet({ action: "leave" });
   const after = await meet({ action: "status" });
   assert.equal(after.meeting.status, "leaving");
+  const leaving = await meet({ action: "join", link: link1 }, 422);
+  assert.match(leaving.problem, /나오는 중/);
+  assert.equal(joined.length, 1);
   const other = { action: "join", link: link1, run: "x".repeat(25) };
   assert.equal((await link("/meeting", other)).status, 403);
 

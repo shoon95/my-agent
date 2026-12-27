@@ -32,6 +32,7 @@ export function attendance({
     if (activeMeetings().length)
       throw new Problem("이미 참가 중인 회의가 있어요.");
     const id = db.createMeeting(title, host, replies, proactive, publicOffers);
+    db.write("INSERT INTO meeting_links VALUES(?,?)", id, url);
     active.add(id);
     emit();
     try {
@@ -65,7 +66,20 @@ export function attendance({
   async function meeting(asked: { action?: unknown; link?: unknown }) {
     let [current] = activeMeetings();
     const already = asked.action === "join" && !!current;
-    if (asked.action === "join" && !current) {
+    if (already) {
+      const joined = db.one(
+        "SELECT link FROM meeting_links WHERE room=?",
+        current.id,
+      );
+      if (current.status === "leaving")
+        throw new Problem(
+          "앞 회의에서 나오는 중이에요. 잠시 뒤에 다시 부탁해 주세요.",
+        );
+      if (joined?.link !== meetLink(asked.link))
+        throw new Problem(
+          "지금 다른 회의에 참가 중이라 이 회의에는 들어가지 않았어요. 먼저 나가 달라고 해 주세요.",
+        );
+    } else if (asked.action === "join") {
       const link = meetLink(asked.link);
       const id = await joinMeeting(
         link,

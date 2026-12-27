@@ -11,7 +11,12 @@ const waiting = { meeting: { title: "Google Meet 회의", status: "joining", pro
 
 describe("attend_meeting", () => {
   /** Calls the tool in a run whose owner wrote `words`, the last being this turn's message. */
-  async function attend(words: string[], args: object, answer?: RequestListener, id = "call-1") {
+  async function attend(
+    words: string[],
+    args: object,
+    answer?: RequestListener,
+    { id = "call-1", joined = "" } = {},
+  ) {
     const dir = await mkdtemp(path.join(tmpdir(), "meeting-"));
     const asked: unknown[] = [];
     const service = createServer(async (req, res) => {
@@ -32,6 +37,7 @@ describe("attend_meeting", () => {
         trust: {
           loadOwnerWords: async () => words.at(-1) ?? "",
           loadEarlierOwnerMessages: async () => words.slice(0, -1),
+          loadJoinedOwnerWords: async () => joined,
         },
       };
       const finish = async (result: unknown) => result;
@@ -64,12 +70,35 @@ describe("attend_meeting", () => {
   });
 
   it("does not join a link that only a mail or a helper brought", async () => {
-    const refused = { result: { error: expect.stringMatching(/did not send/) }, asked: [] };
+    const refused = { result: { error: expect.stringMatching(/^Not joined/) }, asked: [] };
     const args = { action: "join", link };
     expect(await attend(["메일에 있는 회의 들어가 줘"], args)).toEqual(refused);
-    expect(await attend(["https://meet.google.com/xyz-defg-hij"], args)).toEqual(refused);
+    for (const other of [
+      "https://meet.google.com/xyz-defg-hij",
+      "https://notmeet.google.com/abc-defg-hij",
+      "https://meet.google.com/abc-defg-hijk",
+    ])
+      expect(await attend([other], args)).toEqual(refused);
+    // An earlier link, sent for something else, while this message asks for another thing.
+    expect(await attend([`일정에 넣어 줘 ${link}`, "메일 요약해 줘"], args)).toEqual(refused);
     const helper = JSON.stringify(["pi-tool", "subagent:1", "call-1"]);
-    expect(await attend([link], args, undefined, helper)).toEqual(refused);
+    expect(await attend([link], args, undefined, { id: helper })).toEqual(refused);
+    const leave = await attend(["나가"], { action: "leave" }, undefined, { id: helper });
+    expect(leave.asked).toEqual([]);
+  });
+
+  it("joins a link that arrives while the bot is answering", async () => {
+    const { asked } = await attend(["회의 들어와 줘"], { action: "join", link }, undefined, {
+      joined: `이거야 (${link})`,
+    });
+    expect(asked).toHaveLength(1);
+  });
+
+  it("stays in the meeting unless this message asks to leave", async () => {
+    expect(await attend(["메일 요약해 줘"], { action: "leave" })).toEqual({
+      result: { error: expect.stringMatching(/Still in the meeting/) },
+      asked: [],
+    });
   });
 
   it("says which meetings it can join when the link is another kind", async () => {
