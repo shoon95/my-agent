@@ -36,7 +36,7 @@ function makesKey(name: string): boolean {
 
 /** 만든다는 말이 함께 있어도 이미 쓰는 키를 없애거나 바꾸거나, 가진 키나 로그인 수단을 등록하거나, 돈이 드는 단추. */
 const UNSAFE_BUTTON =
-  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|change|update|register|save|security|passkeys?|replace|ssh|gpg|public|existing|import|upload|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|새로\s*고침|갱신|변경|저장|보안\s*키|패스\s*키|교체|초기화|공개\s*키|기존|가져오기|등록|결제|구매|구독|업그레이드|削除|再生成|再発行|更新|登録|セキュリティ|パスキー|删除|重新|刷新|安全密钥|通行密钥|刪除|安全金鑰|通行金鑰/i;
+  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|change|update|register|save|security|recovery|backup|passkeys?|replace|ssh|gpg|public|existing|import|upload|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|새로\s*고침|갱신|변경|저장|보안\s*키|복구|백업|패스\s*키|교체|초기화|공개\s*키|기존|가져오기|등록|결제|구매|구독|업그레이드|削除|再生成|再発行|更新|登録|セキュリティ|復旧|リカバリー|バックアップ|パスキー|删除|重新|刷新|恢复|备份|安全密钥|通行密钥|刪除|安全金鑰|通行金鑰|復原|備份/i;
 const PRESSABLE = new Set(["button", "link", "menuitem"]);
 // 단어 전체가 키 모양일 때만 읽는다. 줄여 보여 준 값("sk-ab…", "sk-ab...yz")과 주소는 맞지 않는다.
 const KEY = /^(?:\d+:)?(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])(?!.*\.\.)[A-Za-z0-9_\-.~+/=|]{16,512}$/;

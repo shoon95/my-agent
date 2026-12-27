@@ -36,10 +36,11 @@ const StoredPage = z.object({
 });
 
 /**
- * 누른 뒤 적어도 3.5초, 화면이 아직 불러오는 중이면 12초까지 읽는다. 키가 늦게 그려지거나 ID가 먼저 보일 수 있어, 하나를 찾아도 끝까지 본다.
+ * 누른 뒤 12초는 읽고, 화면이 아직 불러오는 중이면 16초까지 읽는다. 키가 늦게 그려지거나 ID가 먼저 보일 수 있고,
+ * 도우미는 전에 답을 받은 주소로 다시 보낸 요청을 기다리지 않으므로, 하나를 찾아도 끝까지 본다.
  */
-const LATE_READS = { intervalMs: 700, timeoutMs: 12_000 };
-const READ_AT_LEAST_MS = 3_500;
+const LATE_READS = { intervalMs: 700, timeoutMs: 16_000 };
+const READ_AT_LEAST_MS = 12_000;
 /** 도우미는 10초 넘게 답이 없는 요청을 기다리지 않고 다 불러왔다고 한다. 다 읽은 화면 사이가 이만큼 벌어지면 믿지 않는다. */
 const LOADING_GIVES_UP_MS = 10_000;
 const LEAVE_MS = 20_000;

@@ -164,6 +164,14 @@ describe("save_new_key", () => {
     expect(await run(args)).toMatchObject({ saved: true });
   });
 
+  it("ID가 먼저 보이고 10초쯤 뒤 키가 나와도 ID를 키로 저장하지 않는다", async () => {
+    const id = `id_${"9z8Y".repeat(6)}`;
+    const { approve, run, db } = setup([...Array(13).fill(id), `${id} ${key}`]);
+    const { args } = await approve();
+    expect((await run(args)).error).toContain("nothing was saved");
+    expect(db.rows()).toEqual([]);
+  });
+
   it("ID가 키보다 먼저 보여도 ID를 키로 저장하지 않는다", async () => {
     const id = `id_${"9z8Y".repeat(6)}`;
     const { approve, run, db } = setup([id, `${id} ${key}`]);

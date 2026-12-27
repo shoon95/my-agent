@@ -101,6 +101,8 @@ it.each([
   ["Register new security key", false],
   ["Save new password", false],
   ["New password", false],
+  ["Generate new recovery key", false],
+  ["복구 키 만들기", false],
   ["Show password", false],
   ["보안 키 만들기", false],
   ["New project", false],
