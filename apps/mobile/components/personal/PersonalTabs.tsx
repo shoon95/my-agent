@@ -10,7 +10,6 @@ const tabs = [
   ["chats", "대화", "chatbubbles-outline", "bubble.left.and.bubble.right"],
   ["today", "오늘", "sunny-outline", "sun.max"],
   ["meetings", "회의", "videocam-outline", "video"],
-  ["goals", "목표", "flag-outline", "flag"],
   ["connections", "연결", "grid-outline", "square.grid.2x2"],
 ] as const;
 

@@ -83,6 +83,7 @@ export function TodayHome({ data, busy, save, finishTask }: Props) {
       <TodayMatches phone={phone} />
       <ToCheck data={data} busy={busy} save={save} />
       <SettingsGroup label="더 보기">
+        {detail("goals", count(data.goals.filter(({ progress }) => progress < 100).length))}
         {detail("library", count(data.items.length - ideas))}
         {detail("ideas", count(ideas))}
         {detail("work", count(working.length + data.attention.length))}

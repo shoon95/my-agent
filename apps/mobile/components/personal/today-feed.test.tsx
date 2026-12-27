@@ -496,7 +496,7 @@ it("생일을 켜 두었으면 오늘 화면을 열 때만 연락처를 다시 �
     }
     const ask = [1, "a", day.today];
     expect(vi.mocked(refreshBirthdays).mock.calls).toEqual([ask]);
-    // 목표 탭도 같은 자료를 읽지만 연락처는 보지 않는다.
+    // 목표 화면도 같은 자료를 읽지만 연락처는 보지 않는다.
     vi.mocked(useLocalSearchParams).mockReturnValue({ section: "goals" });
     await act(async () => root.render(<TodayScreen key="goals" />));
     expect(refreshBirthdays).toHaveBeenCalledTimes(1);
@@ -509,25 +509,77 @@ it("생일을 켜 두었으면 오늘 화면을 열 때만 연락처를 다시 �
   }
 });
 
-it("적던 목표는 화면이 '오늘'로 바뀌었다가 돌아와도 남는다", async () => {
+it("목표는 줄을 눌러 펼친 뒤 고치고, 지우기와 다시 확인 취소는 한 번 더 묻는다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(useLocalSearchParams).mockReturnValue({ section: "goals" });
+  const goals = [{ id: "g", title: "운동하기", progress: 95 }];
+  const followups = [{ id: "f", title: "항공권 값", at: 0, automatic: 1 }];
+  Object.assign(day, { goals, followups, linkChief: true });
   const host = document.createElement("div");
   const root = createRoot(host);
-  const show = async (section?: string) => {
-    vi.mocked(useLocalSearchParams).mockReturnValue(section ? { section } : {});
-    await act(async () => root.render(<TodayScreen />));
-  };
-  const goal = () => host.querySelector<HTMLInputElement>('[aria-label="새 목표"]');
+  const button = (label: string) =>
+    [...host.querySelectorAll("button")].find((node) =>
+      (node.getAttribute("aria-label") ?? node.textContent)?.startsWith(label),
+    );
+  const press = (label: string) => act(async () => button(label)!.click());
+  const sent = () => vi.mocked(requestPersonal).mock.lastCall?.[2];
+  const agree = () => act(async () => vi.mocked(Alert.alert).mock.lastCall?.[2]?.[1]?.onPress?.());
   try {
-    await show("goals");
-    act(() => goal()!.click());
-    await show();
-    expect(goal()).toBeNull();
-    await show("goals");
-    expect(goal()?.value).toBe("적던 글");
+    await act(async () => root.render(<TodayScreen />));
+    expect(button("운동하기 +10%")).toBeUndefined();
+    await press("운동하기");
+    await press("운동하기 +10%");
+    expect(sent()).toEqual({ action: "progress", id: "g", value: 100 });
+    vi.mocked(requestPersonal).mockClear();
+    await press("운동하기 삭제");
+    expect(requestPersonal).not.toHaveBeenCalled();
+    await agree();
+    expect(sent()).toEqual({ action: "removeGoal", id: "g" });
+    vi.mocked(requestPersonal).mockClear();
+    await press("항공권 값");
+    expect(requestPersonal).not.toHaveBeenCalled();
+    await agree();
+    expect(sent()).toEqual({ action: "cancelLater", id: "f" });
+    writeComposerDraft.mockClear();
+    await press("비서에게 부탁하기");
+    expect(writeComposerDraft.mock.lastCall?.[1]).toContain("다시 봐 줘");
+    // 빈 칸에는 더하기 단추가 없다.
+    expect(button("목표 추가")).toBeUndefined();
+    act(() => host.querySelector<HTMLElement>('[aria-label="새 목표"]')!.click());
+    await press("목표 추가");
+    expect(sent()).toEqual({ action: "goal", text: "고친 글" });
   } finally {
+    Object.assign(day, { goals: [], followups: [], linkChief: false });
     act(() => root.unmount());
     vi.unstubAllGlobals();
+  }
+});
+
+it("다시 확인할 일이 없어도, 비서가 내 자료를 볼 수 있을 때만 부탁하는 줄을 보인다", async () => {
+  const row = "비서에게 부탁하기";
+  const goals = (check: (text: string | null, press: (label: string) => unknown) => unknown) =>
+    visit("goals", async ({ host, press }) => void (await check(host.textContent, press)));
+  Object.assign(day, { linkChief: true });
+  try {
+    await goals(async (text, press) => {
+      expect(text).toContain("다시 확인할 일");
+      await press(row);
+      expect(writeComposerDraft.mock.lastCall?.[1]).toContain("다시 봐 줘");
+    });
+    home.shared = true;
+    await goals((text) => {
+      expect(text).not.toContain(row);
+      expect(text).toContain("혼자 쓰는 공간의 비서에게");
+    });
+    home.shared = false;
+    Object.assign(day, { linkChief: false });
+    await goals((text) => {
+      expect(text).not.toContain(row);
+      expect(text).toContain("내 비서가 참고하기");
+    });
+  } finally {
+    home.shared = false;
+    Object.assign(day, { linkChief: false });
   }
 });
 

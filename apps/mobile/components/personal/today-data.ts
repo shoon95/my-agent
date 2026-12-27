@@ -27,6 +27,7 @@ export type Save = (action: object, done?: () => void) => Promise<void>;
 
 /** '오늘'의 "더 보기"에서 하나씩 여는 화면. 주소의 section 값과 제목이다. */
 export const todayDetails = {
+  goals: "목표",
   library: "자료",
   ideas: "아이디어",
   work: "작업",

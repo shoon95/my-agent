@@ -218,7 +218,7 @@ export default function General() {
         </View>
       ) : null}
 
-      {admin ? (
+      {admin && !personalServer() ? (
         <SettingsGroup>
           <SettingsRow
             title={admin.title}
@@ -245,22 +245,13 @@ export default function General() {
           />
         </SettingsGroup>
       ) : null}
-      {process.env.EXPO_PUBLIC_MOA === "1" ? (
+      {process.env.EXPO_PUBLIC_MOA === "1" && personalServer() ? (
         <SettingsGroup>
-          {personalServer() ? (
-            <SettingsRow
-              accessibilityRole="button"
-              title={t`이메일 및 비밀번호`}
-              chevron="right"
-              onPress={() => router.push("/change-password")}
-            />
-          ) : null}
           <SettingsRow
             accessibilityRole="button"
-            title="회의 비서"
-            detail="Google Meet 참가 · 녹화 종료 · 회의록"
+            title={t`이메일 및 비밀번호`}
             chevron="right"
-            onPress={() => router.push("/moa")}
+            onPress={() => router.push("/change-password")}
           />
         </SettingsGroup>
       ) : null}

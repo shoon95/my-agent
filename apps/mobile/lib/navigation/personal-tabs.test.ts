@@ -56,12 +56,12 @@ describe("비서 화면의 아래 탭", () => {
     expect(screens()).toEqual(["index", "today"]);
   });
 
-  it("목표를 적다가 회의에 갔다 와도 적던 화면 그대로다", () => {
-    press("today", "goals");
-    expect(current()).toBe("goals");
-    const writing = stack.routes[1];
-    press("meetings", "goals");
-    expect(stack.routes.slice(1)).toEqual([writing]);
+  it("연결을 보다가 회의에 갔다 와도 보던 화면 그대로다", () => {
+    press("today", "connections");
+    expect(current()).toBe("connections");
+    const watching = stack.routes[1];
+    press("meetings", "connections");
+    expect(stack.routes.slice(1)).toEqual([watching]);
   });
 
   it("회의에서 다른 탭을 눌러도 밑의 화면을 다시 쓴다", () => {
@@ -71,9 +71,9 @@ describe("비서 화면의 아래 탭", () => {
   });
 
   it("밑에 '오늘'이 없으면 회의 자리에 연다", () => {
-    press("meetings", "goals");
+    press("meetings", "connections");
     expect(screens()).toEqual(["index", "today"]);
-    expect(current()).toBe("goals");
+    expect(current()).toBe("connections");
   });
 
   it("대화 탭은 어디서든 목록으로 돌아간다", () => {
@@ -82,7 +82,7 @@ describe("비서 화면의 아래 탭", () => {
   });
 
   it("보고 있는 탭을 다시 누르면 그대로다", () => {
-    press("meetings", "meetings", "goals", "goals");
+    press("meetings", "meetings", "connections", "connections");
     expect(screens()).toEqual(["index", "today"]);
   });
 });
