@@ -401,12 +401,19 @@ describe("inbox organization actions", () => {
       onDeleteSection: vi.fn().mockResolvedValue(undefined),
       onSnooze: snoozed === undefined ? undefined : vi.fn().mockResolvedValue(undefined),
       snoozed,
+      onAction: vi.fn(),
+      onSettings: vi.fn(),
     };
     const root = await mount(<BotOrganizeModal {...props} />);
-    const click = async (label: string) => {
-      const button = Array.from(root.element.querySelectorAll("button")).find(
-        (button) => button.textContent === label,
+    const find = (matches: (text: string) => boolean) =>
+      Array.from(root.element.querySelectorAll("button")).find((button) =>
+        matches(button.textContent ?? ""),
       );
+    const click = async (label: string) => {
+      // 섹션 항목은 접혀 있어 사람이 하듯 먼저 펼친다.
+      if (!find((text) => text === label))
+        await act(async () => find((text) => text.startsWith("Move to"))?.click());
+      const button = find((text) => text === label);
       expect(button, label).toBeDefined();
       await act(async () => button?.click());
     };
@@ -479,6 +486,33 @@ describe("inbox organization actions", () => {
     expect(root.element.textContent).toContain("Could not update chat");
     expect(announce).toHaveBeenCalledExactlyOnceWith("Could not update chat");
     expect(props.onClose).not.toHaveBeenCalled();
+  });
+  it("folds snooze and section choices into one row each and opens one at a time", async () => {
+    (await import("@lingui/core")).i18n.loadAndActivate({ locale: "en", messages: {} });
+    const { props, root, click } = await organize({}, false);
+    expect(root.element.textContent).not.toContain("3 hours");
+    expect(root.element.textContent).not.toContain("Second");
+    await click("Snooze");
+    expect(root.element.textContent).toContain("3 hours");
+    await click("Second");
+    expect(root.element.textContent).not.toContain("3 hours");
+    expect(props.onUpdate).toHaveBeenCalledWith({ sectionId: "two" });
+  });
+  it.each([
+    ["Mark as Unread", "unread"],
+    ["Archive", "archive"],
+    ["Delete", "delete"],
+  ])("closes, then hands %s to the inbox", async (label, action) => {
+    const { props, click } = await organize();
+    await click(label);
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(props.onAction).toHaveBeenCalledExactlyOnceWith(action);
+  });
+  it("opens the chat's settings", async () => {
+    const { props, click } = await organize();
+    await click("Settings");
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(props.onSettings).toHaveBeenCalledOnce();
   });
   it("announces a failed section delete with its displayed fallback", async () => {
     const { props, root, click } = await organize();
