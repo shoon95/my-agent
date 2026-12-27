@@ -6,7 +6,7 @@ import type { ApiRequestContext } from "../api/api";
 import { captureApiRequestContext, rpc, selectedSpaceId } from "../api/api";
 import { currentSessionAccountGeneration, currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
-import { announceArchived, dismissArchiveNotice } from "../inbox/archived/archive-notice";
+import { announceArchived, holdArchiveNotice } from "../inbox/archived/archive-notice";
 import { notifyArchivedChatsChanged } from "../inbox/archived/archived-chats";
 import type { SaveSend } from "../query/query";
 import { removeFromSearchInbox } from "../search/search-inbox";
@@ -60,10 +60,13 @@ export async function confirmDeleteBot(
   // False once the screen that asked has gone, so a late failure doesn't alert elsewhere.
   current: () => boolean = () => true,
   requestContext?: ApiRequestContext,
-  onConfirmationClosed: () => void = () => {},
+  onClosed: () => void = () => {},
 ) {
-  // 되돌린 봇이 있으면 함께 지워질 그룹이 달라진다. 지우기를 묻는 동안에는 실행 취소를 거둔다.
-  dismissArchiveNotice();
+  const releaseNotice = holdArchiveNotice();
+  const onConfirmationClosed = () => {
+    releaseNotice();
+    onClosed();
+  };
   try {
     requestContext ??= await captureApiRequestContext();
   } catch (error) {
@@ -144,8 +147,8 @@ export async function confirmDeleteBot(
     history.latest += 1;
     history.startedBySpace.set(spaceId, history.latest);
     // The dialog has closed. The request is now guarded by the bot ID.
-    onConfirmationClosed();
     for (const listener of deletionListeners) listener();
+    onConfirmationClosed();
     try {
       const result = await rpc(
         "bots/remove",

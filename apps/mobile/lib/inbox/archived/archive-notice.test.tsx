@@ -9,6 +9,7 @@ import {
   ARCHIVE_NOTICE_MS,
   announceArchived,
   dismissArchiveNotice,
+  holdArchiveNotice,
   useArchiveNotice,
 } from "./archive-notice";
 import { loadArchivedChats, notifyArchivedChatsChanged } from "./archived-chats";
@@ -137,4 +138,35 @@ it("still offers the second undo when the first is used while the second is bein
     await second;
   });
   expect(notice?.name).toBe("나중");
+});
+
+it("keeps the current account's notice when the previous account's archive answers late", async () => {
+  session.generation = 2;
+  let finish = (_: never) => {};
+  vi.mocked(loadArchivedChats).mockReturnValueOnce(
+    new Promise<never>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const current = announceArchived("bot", { id: "a", name: "지금" }, { session: 2 });
+  await announce("group", { id: "g", name: "이전" }, { session: 1 });
+  await act(async () => {
+    finish({ bots: [], groups: [], error: undefined } as never);
+    await current;
+  });
+  expect(notice?.name).toBe("지금");
+});
+
+it("hides a notice that arrives while a deletion is being asked about", async () => {
+  let release = () => {};
+  act(() => {
+    release = holdArchiveNotice();
+  });
+  await announce("group", { id: "g", name: "가족" }, { session: 1 });
+  expect(notice).toBeNull();
+  act(() => {
+    release();
+    release();
+  });
+  expect(notice?.name).toBe("가족");
 });

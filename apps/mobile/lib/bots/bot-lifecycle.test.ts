@@ -19,6 +19,17 @@ vi.mock("../search/search-inbox", () => ({ removeFromSearchInbox }));
 vi.mock("react-native", () => ({ Alert: { alert } }));
 vi.mock("../api/user-error", () => ({ errorText: () => "Try again." }));
 
+const holds = vi.hoisted(() => ({ open: 0 }));
+vi.mock("../inbox/archived/archive-notice", () => ({
+  announceArchived: vi.fn(),
+  holdArchiveNotice: () => {
+    holds.open += 1;
+    return () => {
+      holds.open -= 1;
+    };
+  },
+}));
+
 import {
   confirmDeleteBot,
   confirmDeleteGroup,
@@ -33,6 +44,7 @@ beforeEach(() => {
   i18n.activate("en");
   session.generation = 2;
   session.account = undefined;
+  holds.open = 0;
   vi.resetAllMocks();
   rpc.mockResolvedValue([]);
   captureApiRequestContext.mockResolvedValue({
@@ -441,6 +453,7 @@ it.each(["cancel", "dismiss", "success", "failure", "stale"] as const)(
       undefined,
       finished,
     );
+    expect(holds.open).toBe(outcome === "stale" ? 0 : 1);
     if (outcome === "cancel") alert.mock.calls[0]![2][0].onPress();
     else if (outcome === "dismiss") alert.mock.calls[0]![3].onDismiss();
     else if (outcome === "success" || outcome === "failure") {
@@ -448,6 +461,7 @@ it.each(["cancel", "dismiss", "success", "failure", "stale"] as const)(
       alert.mock.calls[0]![2][1].onPress();
     }
     await vi.waitFor(() => expect(finished).toHaveBeenCalledOnce());
+    expect(holds.open).toBe(0);
     expect(hasPendingBotDeletion()).toBe(false);
   },
 );

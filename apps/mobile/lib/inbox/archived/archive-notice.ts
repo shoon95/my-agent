@@ -22,6 +22,7 @@ export type ArchiveNotice = {
 let shown: ArchiveNotice | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let latest = 0;
+let holds = 0;
 const listeners = new Set<() => void>();
 
 function show(notice: ArchiveNotice | null) {
@@ -36,6 +37,20 @@ export function dismissArchiveNotice() {
   show(null);
 }
 
+/** 봇 지우기를 묻는 동안 안내를 감춘다. 그사이 되돌리면 함께 지워진다고 알린 그룹이 달라진다. */
+export function holdArchiveNotice(): () => void {
+  const change = (by: number) => {
+    holds += by;
+    for (const listener of listeners) listener();
+  };
+  let held = true;
+  change(1);
+  return () => {
+    if (held) change(-1);
+    held = false;
+  };
+}
+
 /**
  * 방금 보관한 대화를 대화 목록 아래에 알린다. 보관은 이미 끝났으므로 여기서 실패해도 조용히 넘긴다.
  * `archivedIn`은 보관을 요청하기 전에 읽은 로그인과 공간이다. 그 뒤에 계정이 바뀌면 알리지 않는다.
@@ -45,6 +60,8 @@ export async function announceArchived(
   chat: { id: string; name: string },
   { session, spaceId }: { session: number; spaceId?: string },
 ): Promise<void> {
+  // 이전 계정의 늦은 응답이 지금 계정의 안내를 버리지 않게 먼저 거른다.
+  if (session !== currentSessionGeneration()) return;
   latest += 1;
   const request = latest;
   try {
@@ -93,6 +110,6 @@ export function useArchiveNotice(): ArchiveNotice | null {
       };
     },
     // 계정이 바뀌면 이전 계정의 대화 이름을 보여 주지 않는다.
-    () => (shown?.session === currentSessionGeneration() ? shown : null),
+    () => (!holds && shown?.session === currentSessionGeneration() ? shown : null),
   );
 }
