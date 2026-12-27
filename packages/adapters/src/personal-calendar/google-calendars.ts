@@ -57,6 +57,8 @@ const Events = z.object({
 type GoogleEvent = {
   /** 어느 연결에서 읽었는지. 연결을 해제하거나 다른 계정으로 바꾸면 달라진다. */
   connection: string;
+  /** 어느 달력에서 읽었는지. */
+  calendar: string;
   id: string;
   title: string;
   start: string;
@@ -79,7 +81,11 @@ function answer<T>(schema: z.ZodType<T>, result: CallToolResult): T {
   return schema.parse(result.structuredContent ?? JSON.parse(written));
 }
 
-function readEvent(connection: string, event: z.infer<typeof Event>): GoogleEvent[] {
+function readEvent(
+  connection: string,
+  calendar: string,
+  event: z.infer<typeof Event>,
+): GoogleEvent[] {
   const { attendees, organizer } = event;
   const declined = attendees.some((one) => one.self && one.responseStatus === "declined");
   if (event.status === "cancelled" || declined) return [];
@@ -90,6 +96,7 @@ function readEvent(connection: string, event: z.infer<typeof Event>): GoogleEven
   return [
     {
       connection,
+      calendar,
       id: event.id,
       title: event.summary.slice(0, 100),
       start: at(event.start),
@@ -114,8 +121,9 @@ async function readAccount(
     await session.callTool("list_calendars", { pageSize: MAX_CALENDARS }, { signal }),
   );
   const read = await Promise.allSettled(
-    list.calendars.map(async ({ id }) =>
-      answer(
+    list.calendars.map(async ({ id }) => ({
+      calendar: id,
+      ...answer(
         Events,
         await session.callTool(
           "list_events",
@@ -129,13 +137,15 @@ async function readAccount(
           { signal },
         ),
       ),
-    ),
+    })),
   );
   const mine = read.flatMap((one) =>
     one.status === "fulfilled" && MINE.includes(one.value.accessRole) ? one.value : [],
   );
   return {
-    events: mine.flatMap(({ events }) => events.flatMap((event) => readEvent(connection, event))),
+    events: mine.flatMap(({ calendar, events }) =>
+      events.flatMap((event) => readEvent(connection, calendar, event)),
+    ),
     missed:
       !!list.nextPageToken ||
       mine.some(({ nextPageToken }) => nextPageToken) ||

@@ -519,7 +519,10 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     const { id } = home.server;
     const known = async () => {
       const { revision } = await system.mcpServer.findUniqueOrThrow({ where: { id } });
-      return events.map((event) => ({ connection: `${id}/${revision}`, ...event }));
+      return events.map((event) => ({
+        ...{ connection: `${id}/${revision}`, calendar: "home@example.test" },
+        ...event,
+      }));
     };
     const first = await known();
     expect(await read()).toEqual({ events: first, missed: false });

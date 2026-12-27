@@ -659,3 +659,24 @@ test("a Google meeting seen moved or relinked is asked again, though another acc
     t.mock.timers.reset();
   }
 });
+
+test("a copy in another calendar keeps the approval, but a different time there says nothing", async (t) => {
+  for (const [start, ask, joined] of [
+    ["24T10:10", "done", [link]],
+    ["24T10:40", "approved", []],
+  ] as const) {
+    const { state, cards, at, answer } = asks(t);
+    state.google.events = [google("24T10:10", { calendar: "a" })];
+    await at("24T09:55");
+    await at("24T10:00");
+    answer("join");
+    // 승인한 일정이 있는 달력만 읽지 못한다.
+    const events = [google(start, { calendar: "b" })];
+    state.google = { events, missed: true };
+    await at("24T10:05");
+    assert.equal(cards()[0].ask, "approved");
+    await at("24T10:10");
+    assert.deepEqual([cards()[0].ask, state.joined], [ask, joined]);
+    t.mock.timers.reset();
+  }
+});

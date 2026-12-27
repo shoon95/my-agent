@@ -15,6 +15,8 @@ import { added, type Event, eventId, oneLine } from "./meeting-prep";
 /** 본체가 준 일정(packages/adapters의 GoogleEvent). 종일 일정의 시각은 날짜다. */
 export type GoogleEvent = {
   connection: string;
+  /** 어느 달력에서 읽었는지. 옛 본체는 주지 않는다. */
+  calendar?: string;
   id: string;
   title: string;
   start: string;
@@ -150,11 +152,12 @@ export type Meetings = {
 function readGoogleMeeting(event: GoogleEvent): Upcoming[] {
   const { connection, id, start, end, allDay, meeting } = event;
   const title = event.title.trim() || untitled;
+  const where = [event.calendar ?? "", id].map(encodeURIComponent).join("/");
   const written = { location: event.place, notes: event.notes };
   if (allDay) return [];
   return [
     {
-      id: `${fromGoogle}${connection}/${id}`,
+      id: `${fromGoogle}${connection}/${where}`,
       at: Math.floor(Date.parse(start)),
       end: Math.floor(Date.parse(end)),
       titleFields: ["title"],
