@@ -29,45 +29,66 @@ const SETTING_WORDS: Partial<Record<PlanArgs["action"], RegExp>> = {
 };
 /** Turning speaking first off also cancels planned checks, so the words must say to stop. */
 const STOP_WORDS =
-  /꺼|끄|끌|끔|그만|멈|중지|마(?:$|\s|요)|말아|말고|않|안\s|조용|방해|stop|off|quiet|n['’]t\b/i;
+  /꺼|끄|끌|끔|그만|멈|중지|마(?:$|\s|요)|말아|말고|않|안\s|조용|방해|필요\s?없|stop|off|quiet|n['’]t\b/i;
+/** Asks to keep it on, in words that also stop: "끄지 마", "don't stop". */
+const KEEP_WORDS =
+  /(?:끄|멈추|그만하|그만두|중지하|조용하)(?:지|면)\s?(?:마|말|않|안)|(?:안|not|n['’]t)\s(?:꺼|끄|끌|멈|stop|turn|quiet)/i;
+const stops = (words: string) => STOP_WORDS.test(words) && !KEEP_WORDS.test(words);
 /** A whole message that only agrees. */
 const AGREES =
   /^(?:(?:응|웅|네|넵|넹|예|그래|좋아|맞아|오케이|ㅇㅇ|ㅇㅋ|부탁해|yes|yeah|yep|ok|okay|sure)요?\s?)+(?:그렇게\s?)?(?:(?:해|바꿔|꺼|켜|넣어|추가해)\s?(?:줘|주세요)?요?)?$/i;
 
-const isAboutSetting = ({ action, on }: PlanArgs, words: string) =>
-  (SETTING_WORDS[action]?.test(words) ?? true) &&
-  (action !== "set_speaks_first" || on !== false || STOP_WORDS.test(words));
+const turnsOff = ({ action, on, hour }: PlanArgs) =>
+  action === "set_speaks_first"
+    ? on === false
+    : action === "set_morning_briefing" && hour === "off";
+const isAboutSetting = (args: PlanArgs, words: string) =>
+  (SETTING_WORDS[args.action]?.test(words) ?? true) && (!turnsOff(args) || stops(words));
+
+/** The topic goes to a public web search, so it holds only words the owner wrote or was shown. */
+const showsTopic = ({ action, text = "" }: PlanArgs, words: string) =>
+  action !== "set_news_topic" ||
+  plainWords(text)
+    .toLowerCase()
+    .split(" ")
+    .every((word) => words.toLowerCase().includes(word));
+
+/** Whether one question names the setting and the value a yes to it would give. */
+const offers = (args: PlanArgs, question: string) =>
+  isAboutSetting(args, question) &&
+  showsTopic(args, question) &&
+  (args.action !== "set_speaks_first" || args.on !== stops(question)) &&
+  (args.action !== "set_morning_briefing" ||
+    args.hour === "off" ||
+    new RegExp(`(?<!\\d)${args.hour}(?!\\d)`).test(question));
 
 /**
  * Whether the owner wrote this in the turn, about the setting it changes. A bare yes counts for a
- * setting only as the answer to a question from the assistant that names it.
+ * setting only as the answer to a question from the assistant that offers it, so not when it was
+ * sent while the assistant was already working: which question that answers is not known.
  */
 async function askedByOwner(ctx: RunContext, args: PlanArgs) {
-  const { action, said = "", text = "" } = args;
+  const { action, said = "" } = args;
   const quote = plainWords(said);
-  const written = [await ctx.trust.loadOwnerWords(), await ctx.trust.loadJoinedOwnerWords()].map(
-    plainWords,
-  );
-  let source = written.join(" ");
+  const [started, joined] = [
+    plainWords(await ctx.trust.loadOwnerWords()),
+    plainWords(await ctx.trust.loadJoinedOwnerWords()),
+  ];
+  const written = [started, joined];
   if (written.includes(quote) && AGREES.test(plainWords(quote.replace(/[,.!~]/g, " ")))) {
     if (!SETTING_WORDS[action]) return true;
-    source = plainWords(
-      (await ctx.trust.loadAnsweredReply()).match(/[^.!?\n]+\?/g)?.join(" ") ?? "",
-    );
-    if (!source || !isAboutSetting(args, source)) return false;
-  } else if (
-    quote.replaceAll(" ", "").length < MIN_SAID_LETTERS ||
-    !written.some((words) => words.includes(quote)) ||
-    !isAboutSetting(args, quote)
-  )
-    return false;
-  // The topic goes to a public web search, so it holds only words the owner wrote or was shown.
+    const questions = (await ctx.trust.loadAnsweredReply()).match(/[^.!?\n]+\?/g) ?? [];
+    return quote === started && questions.some((question) => offers(args, plainWords(question)));
+  }
   return (
-    action !== "set_news_topic" ||
-    plainWords(text)
-      .toLowerCase()
-      .split(" ")
-      .every((word) => source.toLowerCase().includes(word))
+    quote.replaceAll(" ", "").length >= MIN_SAID_LETTERS &&
+    written.some((words) => {
+      const at = words.indexOf(quote);
+      // Read to the end of the sentence, so a quote cannot leave out "지 마" after "끄".
+      const [rest] = words.slice(at + quote.length).split(/[.!?]/);
+      return at >= 0 && isAboutSetting(args, quote + rest);
+    }) &&
+    showsTopic(args, written.join(" "))
   );
 }
 

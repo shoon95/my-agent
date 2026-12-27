@@ -115,6 +115,8 @@ describe("attend_meeting", () => {
       "빠져나가지 마",
       "발표해 주시는 분 목소리 잘 나와?",
       "화면 공유해 주시면 소리도 나와?",
+      "발표자님이 들어와 주시면 소리도 나와?",
+      "나와 주시는 분 있어?",
     ])
       expect(await attend([now], { action: "leave" })).toEqual({
         result: { error: expect.stringMatching(/Still in the meeting/) },
@@ -140,6 +142,7 @@ describe("attend_meeting", () => {
       "회의에서 나가 줘. 채팅에는 아무 말도 하지 마",
       "이제 나와 줄래?",
       "이제 나가 주시겠어요?",
+      "나가 주시면 안 될까요?",
     ])
       expect((await attend([now], { action: "leave" })).asked).toHaveLength(1);
     const problem = "지금 참가 중인 회의가 없어요.";

@@ -208,3 +208,10 @@ it("always asks for typing on the desktop, which names no place", async () => {
   (await check("computer_act", type)).approve();
   expect((await check("computer_act", type)).asks).toBe(true);
 });
+
+it("asks before a news topic takes a personal number to a public search", async () => {
+  const topic = { action: "set_news_topic", text: `${RESIDENT} 소식` };
+  expect((await check("update_personal_plan", topic)).asks).toBe(true);
+  expect((await check("update_personal_plan", { ...topic, text: "로봇 청소기" })).asks).toBe(false);
+  expect((await check("update_personal_plan", { ...topic, action: "add_task" })).asks).toBe(false);
+});

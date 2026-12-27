@@ -92,6 +92,12 @@ describe("update_personal_plan", () => {
     expect(await asked(news, topic("로봇 청소기"))).toBe(1);
     expect(await asked("메일 먼저 요약해 줘", off)).toBe(0);
     expect(await asked("비서 알림이 뭐야?", off)).toBe(0);
+    for (const keep of ["알림을 끄지 마", "비서 알림 안 꺼도 돼", "Don't turn off notifications"])
+      expect(await asked(keep, off)).toBe(0);
+    expect(await asked("비서 알림을 끄지 마", { ...off, said: "비서 알림을 끄" })).toBe(0);
+    const noBriefing = { action: "set_morning_briefing", hour: "off" };
+    expect(await asked("아침 브리핑 7시로 해 줘", noBriefing)).toBe(0);
+    expect(await asked("아침 브리핑은 이제 필요 없어", noBriefing)).toBe(1);
   });
 
   it("takes a bare yes for a setting only as the answer to a question that names it", async () => {
@@ -107,6 +113,20 @@ describe("update_personal_plan", () => {
     expect(await answered("응", "한빛상사 메일이에요. 소식을 모아 드릴까요?", topic)).toBe(0);
     expect(await answered("응", question, off)).toBe(0);
     expect(await answered("응", "먼저 말 걸기를 끌까요?", off)).toBe(1);
+    expect(await answered("응", "먼저 말 걸기를 끌까요?", { ...off, on: true })).toBe(0);
+    // Each question stands alone, and the yes gives only the value it offered.
+    const two = "한빛상사 계약서를 요약할까요? 소식 주제는 로봇으로 바꿀까요?";
+    expect(await answered("응", two, topic)).toBe(0);
+    expect(await answered("응", two, { ...topic, text: "로봇" })).toBe(1);
+    const briefing = (hour: string) =>
+      answered("응", "아침 브리핑을 7시로 바꿀까요?", { action: "set_morning_briefing", hour });
+    expect([await briefing("7"), await briefing("8"), await briefing("off")]).toEqual([1, 0, 0]);
+    // A yes sent while the assistant was working answers something else.
+    const late = await update("아니, 일정부터 보여 줘", { ...off, said: "응" }, undefined, {
+      joined: "응",
+      reply: "먼저 말 걸기를 끌까요?",
+    });
+    expect(late.asked).toEqual([]);
   });
 
   it("looks at the plan without being asked to change it", async () => {
