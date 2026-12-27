@@ -10,6 +10,7 @@ import { Service, ServiceList } from "./connection-list";
 const fake = vi.hoisted(() => ({
   ask: vi.fn(),
   run: vi.fn(),
+  shared: false,
   accounts: [] as { enabled: boolean; oauthStatus: string }[],
   reviews: { ready: true, running: [] as object[] },
   day: {} as { mailbox?: { connected: boolean }; birthdays?: object | null },
@@ -40,7 +41,16 @@ vi.mock("../../lib/query/screen-query", () => ({
 vi.mock("../../lib/integrations/mail-reviews", () => ({
   useRunningMailReviews: () => fake.reviews,
 }));
-vi.mock("./assistant-chat", () => ({ useAssistantChat: () => fake.ask }));
+vi.mock("../../lib/bots/main-bot", () => ({
+  useMainBot: () => ({
+    me: { userId: "me" },
+    main: { id: "mine", spaceId: "home", name: "비서" },
+    spaces: { data: { spaces: [{ id: "home", shared: fake.shared }] } },
+  }),
+}));
+vi.mock("../../lib/composer/chat-prompt", () => ({
+  leaveChatPrompt: (_: string, __: object, prompt: string) => fake.ask(prompt),
+}));
 vi.mock("./Birthdays", () => ({ Birthdays: () => null }));
 vi.mock("./PeopleConnections", () => ({ PeopleConnections: () => null }));
 vi.mock("./DeviceSources", () => ({
@@ -138,4 +148,19 @@ it("상세에서 할 말을 누르면 비서의 대화에 그 말을 채운다",
   expect(host.querySelector("i")!.textContent).toBe("naver");
   await tap("네이버 메일에 온 중요한 소식 알려 줘");
   expect(fake.ask.mock.lastCall![0]).toBe("네이버 메일에 온 중요한 소식 알려 줘");
+});
+
+it("여럿이 쓰는 공간의 비서에게는 읽지 못하는 네이버 메일을 부탁하라고 하지 않는다", async () => {
+  fake.shared = true;
+  try {
+    for (const [id, shown] of [
+      ["naver", false],
+      ["gmail", true],
+    ] as const) {
+      await act(async () => root.render(<Service id={id} asks={["메일 알려 줘"]} />));
+      expect(names().includes("메일 알려 줘"), id).toBe(shown);
+    }
+  } finally {
+    fake.shared = false;
+  }
 });
