@@ -3368,6 +3368,11 @@ msgstr "あなたが離れている間も、専用のコンピューターで働
 msgid "Bots use the accounts of whoever messages them"
 msgstr "ボットはメッセージを送った人のアカウントを使用します"
 
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "ボットは、あなたのアカウントがアクセスできるリポジトリ、Issue、プルリクエストを読み取り、変更できるようになります。"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
 msgstr "専用のコンピューターを持つボット"
@@ -8717,6 +8722,11 @@ msgstr "パスワードを入力してください"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Enter a server URL"
 msgstr "サーバーのURLを入力してください"
+
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Enter a token instead"
+msgstr "代わりにトークンを入力"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx

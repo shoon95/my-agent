@@ -3368,6 +3368,11 @@ msgstr "Trợ lý làm việc trên máy tính riêng khi bạn vắng mặt."
 msgid "Bots use the accounts of whoever messages them"
 msgstr "Trợ lý dùng tài khoản của người nhắn tin cho chúng"
 
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "Bot sẽ có thể đọc và thay đổi các kho lưu trữ, issue và pull request mà tài khoản của bạn truy cập được."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
 msgstr "Trợ lý có máy tính riêng"
@@ -8717,6 +8722,11 @@ msgstr "Nhập mật khẩu"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Enter a server URL"
 msgstr "Nhập URL máy chủ"
+
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Enter a token instead"
+msgstr "Nhập mã thông báo thay thế"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx

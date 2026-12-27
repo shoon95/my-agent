@@ -3362,6 +3362,11 @@ msgstr "Bot yang bekerja di komputernya sendiri saat Anda tidak ada."
 msgid "Bots use the accounts of whoever messages them"
 msgstr "Bot menggunakan akun siapa pun yang mengiriminya pesan"
 
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "Bot akan dapat membaca dan mengubah repositori, issue, dan pull request yang dapat diakses akun Anda."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
 msgstr "Bot dengan komputer sendiri"
@@ -8711,6 +8716,11 @@ msgstr "Masukkan kata sandi"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Enter a server URL"
 msgstr "Masukkan URL server"
+
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Enter a token instead"
+msgstr "Masukkan token saja"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx

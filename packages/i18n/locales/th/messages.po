@@ -3362,6 +3362,11 @@ msgstr "บอทที่ทำงานบนคอมพิวเตอร์
 msgid "Bots use the accounts of whoever messages them"
 msgstr "บอทจะใช้บัญชีของผู้ที่ส่งข้อความถึงบอท"
 
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "บอทจะอ่านและแก้ไขที่เก็บโค้ด อิชชู และพูลรีเควสต์ที่บัญชีของคุณเข้าถึงได้"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
 msgstr "บอทที่มีคอมพิวเตอร์ของตัวเอง"
@@ -8711,6 +8716,11 @@ msgstr "ป้อนรหัสผ่าน"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Enter a server URL"
 msgstr "ป้อน URL ของเซิร์ฟเวอร์"
+
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Enter a token instead"
+msgstr "ป้อนโทเค็นแทน"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
