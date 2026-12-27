@@ -161,8 +161,13 @@ export async function readCore(
  from runs r join private p on p.id=r."spaceId" where r.status in ('queued','leased','running','waiting_input','waiting_takeover')
  or r.id=(select f.id from runs f join private p on p.id=f."spaceId" where f.status in ('completed','failed')
  order by f."completedAt" desc nulls last,f.id limit 1))`;
+  // 본체의 usableMcpServerIn처럼 조직과 공간이 막은 연결은 뺀다. 먼저 읽어 둔 일정도 막은 때부터 쓰지 않는다.
   const google = `coalesce((select json_agg(c.id||'/'||c.revision) from mcp_servers c join private p on p.id=c."spaceId"
- where c."userId"=p.uid and c.enabled and c.endpoint like 'https://calendarmcp.googleapis.com/%'),'[]')`;
+ where c."userId"=p.uid and c.enabled and c.endpoint like 'https://calendarmcp.googleapis.com/%'
+ and exists(select 1 from spaces s join organization o on o.id=s."organizationId" join member m on m."organizationId"=o.id
+ where s.id=p.id and m."userId"=p.uid and o."allowPersonalMcp" and (c."installId" is null or o."allowPersonalPlugins"))
+ and not exists(select 1 from space_policies y where y."spaceId"=p.id and y."restrictTools"
+ and not y."allowedTools" && array['mcp:'||c.id,'capability:'||c."installId"])),'[]')`;
   const soon =
     run === undefined
       ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},'runsMark',${mark},'google',${google},`

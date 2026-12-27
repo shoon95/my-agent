@@ -101,15 +101,16 @@ export function readGoogleEvent(event: GoogleEvent): Event[] {
   const { connection, title, start, end, allDay, notes, people } = event;
   if (allDay || !title.trim()) return [];
   const at = Math.floor(Date.parse(start));
+  const until = Math.floor(Date.parse(end));
   // 메모는 HTML일 수 있고, 회의 도구가 넣은 주소의 낱말은 일정의 내용이 아니다.
   const memo = notes.replace(/<[^>]*>/g, " ").replace(/https?:\/\/\S+/g, " ");
   return [
     {
-      // 같은 회의도 계정마다 번호가 다르다. 어느 계정에서 읽든 같은 카드가 되게 이름으로 만든다.
-      id: eventId({ id: "google/" + oneLine(title), at }),
+      // 같은 회의도 계정마다 번호가 다르다. 어느 계정에서 읽든 같은 카드가 되게 이름과 끝으로 만든다.
+      id: eventId({ id: `google/${until}/${oneLine(title)}`, at }),
       connection,
       at,
-      end: Math.floor(Date.parse(end)),
+      end: until,
       title,
       memo,
       people: people.length > fewPeople ? [] : people,

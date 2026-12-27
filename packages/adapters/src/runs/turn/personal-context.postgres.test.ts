@@ -599,7 +599,21 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     await expect(google()).resolves.toEqual([]);
     const data = { spaceId: own, userId: me, ...server };
     const { id, revision } = await system.mcpServer.create({ data });
-    await expect(google()).resolves.toEqual([`${id}/${revision}`]);
+    const known = [`${id}/${revision}`];
+    await expect(google()).resolves.toEqual(known);
+    // 연결은 그대로여도 조직이나 공간이 막으면 빠진다.
+    const { organizationId } = await system.space.findUniqueOrThrow({ where: { id: own } });
+    const organization = (allowPersonalMcp: boolean) =>
+      system.organization.update({ where: { id: organizationId }, data: { allowPersonalMcp } });
+    await organization(false);
+    await expect(google()).resolves.toEqual([]);
+    await organization(true);
+    await system.spacePolicy.create({ data: { spaceId: own, restrictTools: true } });
+    await expect(google()).resolves.toEqual([]);
+    const allowed = { allowedTools: [`mcp:${id}`] };
+    await system.spacePolicy.update({ where: { spaceId: own }, data: allowed });
+    await expect(google()).resolves.toEqual(known);
+    await system.spacePolicy.delete({ where: { spaceId: own } });
   }, 60_000);
 
   it("reads only the person's own events that start within half an hour, sealed or plain", async () => {

@@ -174,6 +174,9 @@ test("a meeting in two accounts is told once, also when the first account then f
     prepareMeetings(state.db, { connected: false } as any, [], events);
   assert.equal(prepare([home, work]), true);
   assert.equal(prepare([work]), false);
+  // 끝이 다르면 다른 회의다.
+  const longer = google("알파 견적", on("23T10:00"), on("23T11:30"));
+  assert.equal(prepare([work, ...readGoogleEvent(longer)]), true);
 });
 
 test("words of a video link or markup in the notes are not what the event is about", () => {
