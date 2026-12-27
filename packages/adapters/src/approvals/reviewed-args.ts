@@ -1,0 +1,9 @@
+import { preparePlaceCall } from "../runs/tools/run-tools-phone-calls.js";
+import { SAVE_NEW_KEY } from "../secrets/new-key/new-key.tool-definition.js";
+import { prepareNewKey } from "../secrets/new-key/save-new-key.js";
+
+/** 승인 카드가 여기서 정한 요청을 보여 주고, 승인 뒤에는 그 요청을 그대로 실행하는 도구. */
+export const REVIEWED_ARGS = new Map([
+  ["place_call", preparePlaceCall],
+  [SAVE_NEW_KEY, prepareNewKey],
+]);

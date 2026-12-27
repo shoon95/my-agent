@@ -18828,6 +18828,35 @@ msgstr "لم يعد هذا القالب متاحًا."
 msgid "This template was just updated. Check it again."
 msgstr "حُدّث هذا القالب للتو. تحقق منه مرة أخرى."
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create a key on {0} and save it as {1}?"
+msgstr "هل تريد إنشاء مفتاح على {0} وحفظه باسم {1}؟"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Permissions: {0}"
+msgstr "الأذونات: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Selected on the page: {0}"
+msgstr "المحدد في الصفحة: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The page has more settings than this card can show."
+msgstr "تحتوي الصفحة على إعدادات أكثر مما يمكن لهذه البطاقة عرضه."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used only at {0}"
+msgstr "يُستخدم فقط على {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used by commands this bot runs"
+msgstr "تستخدمه الأوامر التي يشغّلها هذا البوت"
+
 #: packages/i18n/src/chat/approval-card.ts
 msgid "This types the login's authenticator code."
 msgstr "يُدخل هذا رمز المصادقة الخاص ببيانات الدخول هذه."

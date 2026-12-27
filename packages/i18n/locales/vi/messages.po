@@ -18828,6 +18828,35 @@ msgstr "Mẫu này không còn khả dụng."
 msgid "This template was just updated. Check it again."
 msgstr "Mẫu này vừa được cập nhật. Hãy xem lại."
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create a key on {0} and save it as {1}?"
+msgstr "Tạo khóa trên {0} và lưu với tên {1}?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Permissions: {0}"
+msgstr "Quyền: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Selected on the page: {0}"
+msgstr "Đã chọn trên trang: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The page has more settings than this card can show."
+msgstr "Trang có nhiều cài đặt hơn mức thẻ này có thể hiển thị."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used only at {0}"
+msgstr "Chỉ dùng tại {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used by commands this bot runs"
+msgstr "Được dùng bởi các lệnh mà bot này chạy"
+
 #: packages/i18n/src/chat/approval-card.ts
 msgid "This types the login's authenticator code."
 msgstr "Thao tác này nhập mã xác thực của thông tin đăng nhập này."

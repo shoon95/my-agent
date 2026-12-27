@@ -158,13 +158,21 @@ function formatObservation(
   return result;
 }
 
+const KEY_ON_SCREEN =
+  "A new key may still be on the screen, so it can't be read. Open another page with browser_navigate first.";
+
 /**
  * Wait for this bot's turn on its screen, or say why it may not use it now. A person's lease
  * counts until it is cleared, which happens only after the provider has stopped their input, even
  * once it has lapsed. Looking (a screenshot or snapshot) is how the bot catches up after a person
  * used the screen.
  */
-async function screenBlocked(ctx: RunContext, look = false): Promise<string | undefined> {
+export async function screenBlocked(
+  ctx: RunContext,
+  look = false,
+  opensPage = false,
+): Promise<string | undefined> {
+  if (ctx.state.screen.keyShown && !opensPage) return KEY_ON_SCREEN;
   if (ctx.computer.heldForTakeover) return DESKTOP_HELD_FOR_TAKEOVER_MESSAGE;
   // A member's own computer is held only by that member's lesson.
   const { stored } = ctx.computer;
@@ -238,7 +246,11 @@ function releaseUnpressedPayment(ctx: RunContext, call: ToolCall): Promise<void>
 export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   const { deps, run, bot, context } = ctx;
   const { name, args } = call;
-  const blocked = await screenBlocked(ctx, name === "browser_snapshot");
+  const blocked = await screenBlocked(
+    ctx,
+    name === "browser_snapshot",
+    name === "browser_navigate",
+  );
   if (blocked) return call.finish({ error: blocked });
   if (name !== "browser_snapshot") ctx.computer.checkpoint.markDirty();
   // Pages can echo a filled login (e.g. a username field), so scrub every page result.
@@ -275,7 +287,11 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   };
   const pageUrlTrackingBrowser: BrowserProvider = {
     describe: () => raw.describe(),
-    navigate: async (...args) => seen(await raw.navigate(...args)),
+    navigate: async (...args) => {
+      const result = seen(await raw.navigate(...args));
+      if (!ctx.state.pageUrlUncertain) ctx.state.screen.keyShown = false;
+      return result;
+    },
     snapshot: async (...args) => seen(await raw.snapshot(...args)),
     act: async (...args) => seen(await raw.act(...args)),
     ...(raw.purchaseCheck && { purchaseCheck: (...args) => raw.purchaseCheck!(...args) }),

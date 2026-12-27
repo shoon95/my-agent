@@ -38,6 +38,7 @@ import { REQUEST_SHARED_TIME } from "../../people/shared-time.tool-definition.js
 import { READ_PHONE_HEALTH } from "../../personal-health/personal-health.tool-definition.js";
 import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
+import { SAVE_NEW_KEY } from "../../secrets/new-key/new-key.tool-definition.js";
 import { UPDATE_PERSONAL_PLAN } from "../../tasks/personal-plan.tool-definition.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
@@ -642,6 +643,7 @@ export const PAGE_BROWSER_TOOL_NAMES = new Set([
   "browser_navigate",
   "browser_snapshot",
   "browser_act",
+  SAVE_NEW_KEY,
 ]);
 
 /** Tools the private assistant service answers, in the owner's own chat with their main bot. */

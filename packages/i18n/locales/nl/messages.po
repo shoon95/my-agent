@@ -18828,6 +18828,35 @@ msgstr "Dit sjabloon is niet meer beschikbaar."
 msgid "This template was just updated. Check it again."
 msgstr "Dit sjabloon is net bijgewerkt. Bekijk het opnieuw."
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create a key on {0} and save it as {1}?"
+msgstr "Een sleutel maken op {0} en opslaan als {1}?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Permissions: {0}"
+msgstr "Rechten: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Selected on the page: {0}"
+msgstr "Geselecteerd op de pagina: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The page has more settings than this card can show."
+msgstr "De pagina heeft meer instellingen dan deze kaart kan tonen."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used only at {0}"
+msgstr "Alleen gebruikt op {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used by commands this bot runs"
+msgstr "Gebruikt door opdrachten die deze bot uitvoert"
+
 #: packages/i18n/src/chat/approval-card.ts
 msgid "This types the login's authenticator code."
 msgstr "Dit typt de authenticatorcode van deze login."

@@ -18822,6 +18822,35 @@ msgstr "Templat ini sudah tidak tersedia."
 msgid "This template was just updated. Check it again."
 msgstr "Templat ini baru saja diperbarui. Periksa lagi."
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create a key on {0} and save it as {1}?"
+msgstr "Buat kunci di {0} dan simpan sebagai {1}?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Permissions: {0}"
+msgstr "Izin: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Selected on the page: {0}"
+msgstr "Dipilih di halaman: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The page has more settings than this card can show."
+msgstr "Halaman ini memiliki lebih banyak setelan daripada yang dapat ditampilkan kartu ini."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used only at {0}"
+msgstr "Hanya digunakan di {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used by commands this bot runs"
+msgstr "Digunakan oleh perintah yang dijalankan bot ini"
+
 #: packages/i18n/src/chat/approval-card.ts
 msgid "This types the login's authenticator code."
 msgstr "Ini mengetikkan kode autentikator untuk info masuk ini."

@@ -271,7 +271,7 @@ function pageWorkClause(
   return `Use ${names} for page work. If an action fails, inspect the current state before continuing; do not replay completed or uncertain actions. When page tools cannot operate, use desktop tools if available${takeover}.${signIn}${purchase}`;
 }
 
-function secretGuidance(disabled?: ReadonlySet<string>): string[] {
+function secretGuidance(pageBrowserAllowed: boolean, disabled?: ReadonlySet<string>): string[] {
   const clauses: string[] = [];
   if (builtinOffered(disabled, "request_secret")) {
     clauses.push(
@@ -283,6 +283,11 @@ function secretGuidance(disabled?: ReadonlySet<string>): string[] {
   if (builtinOffered(disabled, "request_secret") && builtinOffered(disabled, "browser_act")) {
     clauses.push(
       "For a sign-in code, use browser_act fill_code with secret if list_secrets shows the login's authenticatorCode. If the site sent it to an inbox you can read, yours or the user's connected email, read it there and type it; otherwise use request_secret oneTimeCode and fill_code.",
+    );
+  }
+  if (pageBrowserAllowed && builtinOffered(disabled, "save_new_key")) {
+    clauses.push(
+      "When a service needs an API key or token, make it yourself in your browser and save it with save_new_key: the user only signs in on your screen and approves its permissions. Ask them to paste one only when that is not possible.",
     );
   }
   if (builtinOffered(disabled, "generate_secret")) {
@@ -406,7 +411,7 @@ function toolUsageLine(parts: {
   const clauses = [
     pageWorkClause(parts.pageBrowserAllowed, disabled),
     webLookupClause(disabled),
-    ...secretGuidance(disabled),
+    ...secretGuidance(parts.pageBrowserAllowed, disabled),
     builtinOffered(disabled, "ask_user")
       ? "Make a reasonable attempt before asking, even when details only the user knows are missing: give a first version with your assumptions stated or placeholders for those details, then ask for them. When you would end your reply asking the user to choose, call ask_user with the two to four best options instead of listing them in text; never use it for an optional offer to do more."
       : undefined,

@@ -18828,6 +18828,35 @@ msgstr "यह टेम्पलेट अब उपलब्ध नहीं �
 msgid "This template was just updated. Check it again."
 msgstr "यह टेम्पलेट अभी-अभी अपडेट हुआ है। इसे फिर से देखें।"
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create a key on {0} and save it as {1}?"
+msgstr "{0} पर कुंजी बनाकर उसे {1} नाम से सहेजें?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Permissions: {0}"
+msgstr "अनुमतियाँ: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Selected on the page: {0}"
+msgstr "पेज पर चुना गया: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The page has more settings than this card can show."
+msgstr "पेज पर इस कार्ड में दिखाई जा सकने वाली सेटिंग से ज़्यादा सेटिंग हैं।"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used only at {0}"
+msgstr "केवल {0} पर इस्तेमाल होती है"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used by commands this bot runs"
+msgstr "इस बॉट के चलाए कमांड इसका इस्तेमाल करते हैं"
+
 #: packages/i18n/src/chat/approval-card.ts
 msgid "This types the login's authenticator code."
 msgstr "यह इस लॉगिन का ऑथेंटिकेटर कोड दर्ज करता है।"

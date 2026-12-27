@@ -211,6 +211,8 @@ export interface ScreenState {
   lastFrameId: string | undefined;
   unchangedVisualStreak: UnchangedVisualStreak;
   turn: ScreenTurn;
+  /** 새 키가 아직 화면에 보일 수 있다. 다른 화면을 열 때까지 봇이 보지 못한다. */
+  keyShown?: boolean;
 }
 
 /** What one attempt changes while it runs. Every piece shares these objects by reference. */
