@@ -1,40 +1,29 @@
 import { t } from "@lingui/core/macro";
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { PersonalTabs } from "../components/personal/PersonalTabs";
-import { personalServer } from "../lib/settings/personal-server";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
-import { NativeActionButton } from "../components/native/native-action-button";
+import type { JoinAction } from "../components/meetings/meeting-home";
+import { MeetingHome } from "../components/meetings/meeting-home";
+import { PersonalTabs } from "../components/personal/PersonalTabs";
 import {
   SettingsGroup,
   SettingsInputRow,
   SettingsRow,
   SettingsSwitch,
 } from "../components/settings/settings-group";
-import { requestPersonal, ActionError, onPersonalChange } from "../lib/meetings/personal-api";
 import { currentSessionGeneration } from "../lib/api/session";
 import { useSideInsets } from "../lib/layout/side-insets";
+import type { Room } from "../lib/meetings/meeting-rooms";
+import { canLeave, roomDate, roomStates } from "../lib/meetings/meeting-rooms";
+import { ActionError, onPersonalChange, requestPersonal } from "../lib/meetings/personal-api";
 import { useRecordingAccount } from "../lib/meetings/recording-device";
 import { native, useThemedStyles } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { useAppForeground } from "../lib/platform/app-foreground";
 import { openExternalUrl } from "../lib/platform/open-url";
+import { personalServer } from "../lib/settings/personal-server";
 
-type Room = {
-  id: string;
-  title: string;
-  status: string;
-  created: number;
-  error?: string;
-  capturing: boolean;
-  captions?: "active" | "waiting" | "error";
-  paired: number;
-  publicReplies: number;
-  publicOffers: number;
-  hostMode: number;
-  retryable: boolean;
-  hasOffer: number;
-};
 type Task = { id: string; title: string; due: string; done?: number };
 type Notes = {
   server: boolean;
@@ -50,15 +39,7 @@ type Notes = {
   messages: { id: number; role: string; text: string }[];
 };
 type Action =
-  | {
-      action: "join";
-      url: string;
-      approved: true;
-      proactive: boolean;
-      publicOffers: boolean;
-      hostMode: boolean;
-      publicReplies: boolean;
-    }
+  | JoinAction
   | { action: "leave" | "retry" | "unpair" | "stopCaptions"; room: string }
   | { action: "offer"; room: string; id: number; accept: boolean }
   | { action: "decide"; choice: "ignore" | "pair" | "approve"; id: string; room: string }
@@ -67,16 +48,6 @@ type Action =
   | { action: "task"; text: string; date: string; room: string; suggestion?: string }
   | { action: "dismiss"; room: string; id: string }
   | { action: "done"; id: string; done: boolean };
-const status: Record<string, string> = {
-  joining: "입장 요청 중",
-  waiting: "입장 허용 대기",
-  joined: "회의 참가 중",
-  leaving: "녹화 정리 중",
-  processing: "녹화 처리 중",
-  ready: "회의록 완성",
-  failed: "확인 필요",
-  ended: "회의 종료",
-};
 const roles: Record<string, string> = {
   user: "내 요청",
   research: "조사 결과",
@@ -87,7 +58,6 @@ const roles: Record<string, string> = {
   meet_reply: "회의 채팅 답장",
   meet_uncertain: "전송 확인 필요",
 };
-const canLeave = (room: Room) => ["joining", "waiting", "joined"].includes(room.status);
 
 function requestMeeting<T>(generation: number, room: string, action?: Action) {
   const path = action ? "action" : "state?view=assistant&room=" + encodeURIComponent(room);
@@ -104,8 +74,6 @@ export default function MeetingAssistant() {
 function AccountMeetings({ room }: { room: string }) {
   const router = useRouter();
   const open = (record: string) => router.push({ pathname: "/moa", params: { record } });
-  const [proactive, setProactive] = useState(true);
-  const [publicOffers, setPublicOffers] = useState(true);
   const [question, ask] = useState("");
   const [edit, setEdit] = useState<Task>();
   const home = room === "home",
@@ -118,9 +86,6 @@ function AccountMeetings({ room }: { room: string }) {
   const foreground = useAppForeground();
   const focused = useIsFocused();
   const [url, setUrl] = useState("");
-  const [approved, setApproval] = useState(false);
-  const [hostMode, setHost] = useState(false);
-  const [publicReplies, setReplies] = useState(false);
   const [data, setData] = useState<Notes>();
   const [revision, reload] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -128,7 +93,6 @@ function AccountMeetings({ room }: { room: string }) {
   const locked = useRef(false);
   const generation = currentSessionGeneration();
   const selected = data?.rooms.find((r) => r.id === room);
-  const live = data?.rooms.find((r) => canLeave(r) || r.status === "leaving");
   useEffect(() => {
     if (!focused || !foreground || busy) return;
     let current = true;
@@ -180,9 +144,6 @@ function AccountMeetings({ room }: { room: string }) {
       if (generation !== currentSessionGeneration()) return;
       if (action.action === "join") {
         setUrl("");
-        setApproval(false);
-        setHost(false);
-        setReplies(false);
         open(result.room);
       }
       if (action.action === "chat" && action.text === question.trim()) ask("");
@@ -201,15 +162,21 @@ function AccountMeetings({ room }: { room: string }) {
       setBusy(false);
     }
   }
-  const detail = (r: Room) =>
-    [
-      r.hasOffer ? t`조사 제안` : "",
-      data?.pendingRooms.includes(r.id) ? t`승인 대기` : "",
-      r.capturing ? t`녹화 중` : status[r.status],
-      new Date(r.created).toLocaleString("ko-KR"),
-    ]
-      .filter(Boolean)
-      .join(" · ");
+  const leave = (r: Room) =>
+    Alert.alert(t`비서가 회의에서 나갈까요?`, r.title, [
+      { text: t`취소`, style: "cancel" },
+      {
+        text: t`퇴장`,
+        style: "destructive",
+        onPress: () => void run({ action: "leave", room: r.id }),
+      },
+    ]);
+  const notice =
+    data && !data.server
+      ? data.mac
+        ? t`Mac에서 분석 중이에요. 자막 제안에는 서버 연결이 필요해요.`
+        : t`분석기 연결 대기 중이에요.`
+      : undefined;
   const current = data && data.selected === room;
   const answering = data?.jobs.some((j) => j.kind === "chat");
   const review = (m: { id: number; text: string }) =>
@@ -241,129 +208,20 @@ function AccountMeetings({ room }: { room: string }) {
       ) : !data ? (
         <ActivityIndicator />
       ) : null}
-      {data && !data.server && (
-        <Text style={styles.note}>
-          {data.mac
-            ? t`Mac에서 분석 중이에요. 자막 제안에는 서버 연결이 필요해요.`
-            : t`분석기 연결 대기 중이에요.`}
-        </Text>
-      )}
+      {room && notice ? <Text style={styles.note}>{notice}</Text> : null}
       {!room && data && (
-        <>
-          {live ? (
-            <SettingsGroup label={t`진행 중`}>
-              <SettingsRow
-                title={live.title}
-                detail={detail(live)}
-                chevron="right"
-                onPress={() => open(live.id)}
-              />
-            </SettingsGroup>
-          ) : data.ready ? (
-            <>
-              <SettingsGroup
-                label="Google Meet"
-                footer="주최자 자동 처리와 전체 채팅 답장은 이 회의에만 적용돼요."
-              >
-                <SettingsInputRow
-                  accessibilityLabel="회의 링크"
-                  placeholder="https://meet.google.com/…"
-                  keyboardType="url"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={url}
-                  editable={!busy}
-                  onChangeText={(v) => {
-                    setUrl(v);
-                    setApproval(false);
-                    setReplies(false);
-                    setHost(false);
-                  }}
-                />
-                <SettingsSwitch
-                  label="참가자 동의를 받았어요"
-                  detail="음성, 화면과 채팅을 기록하고 OpenAI로 보내 분석해요."
-                  value={approved}
-                  disabled={busy}
-                  onChange={setApproval}
-                />
-                <SettingsSwitch
-                  label={t`조사할 내용 먼저 제안`}
-                  detail={t`한국어 자막을 OpenAI로 보내 확인할 주제를 찾아요.`}
-                  value={proactive}
-                  disabled={busy}
-                  onChange={setProactive}
-                />
-                {proactive && (
-                  <SettingsSwitch
-                    label={t`Meet 전체 채팅에 먼저 제안`}
-                    detail={t`제안 직후 내 채팅 답변을 OpenAI가 해석해요. “응, 찾아봐”라고 하면 웹에서 확인하고 짧게 공유해요.`}
-                    value={publicOffers}
-                    disabled={busy}
-                    onChange={setPublicOffers}
-                  />
-                )}
-                <SettingsSwitch
-                  label="내가 주최하는 회의"
-                  detail={
-                    publicOffers && proactive
-                      ? t`주최자로 확인되면 제안에 바로 답할 수 있고, 내 @비서 요청을 최대 8건 자동 처리해요.`
-                      : t`주최자가 보낸 @비서 요청을 최대 8건 자동 처리해요.`
-                  }
-                  value={hostMode}
-                  disabled={busy}
-                  onChange={(v) => {
-                    setHost(v);
-                    setReplies(false);
-                  }}
-                />
-                {hostMode ? (
-                  <SettingsSwitch
-                    label={t`일반 요청에도 전체 채팅 답장`}
-                    value={publicReplies}
-                    disabled={busy}
-                    onChange={setReplies}
-                  />
-                ) : null}
-              </SettingsGroup>
-              <NativeActionButton
-                label="비서 참가시키기"
-                busy={busy}
-                disabled={busy || !approved || !url.trim()}
-                onPress={() =>
-                  void run({
-                    action: "join",
-                    url: url.trim(),
-                    approved: true,
-                    proactive,
-                    publicOffers: proactive && publicOffers,
-                    hostMode,
-                    publicReplies,
-                  })
-                }
-              />
-            </>
-          ) : (
-            <Text style={styles.note}>{t`회의 참가 서비스가 준비 중이에요.`}</Text>
-          )}
-          <SettingsGroup>
-            <SettingsRow title={t`개인 대화`} chevron="right" onPress={() => open("home")} />
-            <SettingsRow title={t`할 일`} chevron="right" onPress={() => open("tasks")} />
-          </SettingsGroup>
-          <SettingsGroup label={t`회의 기록`}>
-            {data.rooms
-              .filter((r) => r.id !== live?.id)
-              .map((r) => (
-                <SettingsRow
-                  key={r.id}
-                  title={r.title}
-                  detail={detail(r)}
-                  chevron="right"
-                  onPress={() => open(r.id)}
-                />
-              ))}
-          </SettingsGroup>
-        </>
+        <MeetingHome
+          rooms={data.rooms}
+          pendingRooms={data.pendingRooms}
+          ready={data.ready}
+          notice={notice}
+          url={url}
+          busy={busy}
+          onUrl={setUrl}
+          onJoin={(action) => void run(action)}
+          onLeave={leave}
+          onOpen={open}
+        />
       )}
 
       {room && !tasks && data && !current && (
@@ -372,7 +230,10 @@ function AccountMeetings({ room }: { room: string }) {
         >{t`회의 기록이 없어요. 목록으로 돌아가서 다시 선택해 주세요.`}</Text>
       )}
       {selected && current && (
-        <SettingsGroup label={detail(selected)} footer={selected.error || undefined}>
+        <SettingsGroup
+          label={[...roomStates(selected, data?.pendingRooms ?? []), roomDate(selected)].join(", ")}
+          footer={selected.error || undefined}
+        >
           <SettingsRow title={selected.title} />
           {canLeave(selected) && selected.status === "joined" && (
             <>
@@ -436,16 +297,7 @@ function AccountMeetings({ room }: { room: string }) {
               destructive
               title={t`퇴장하고 녹화 마무리`}
               disabled={busy}
-              onPress={() =>
-                Alert.alert(t`비서가 회의에서 나갈까요?`, selected.title, [
-                  { text: t`취소`, style: "cancel" },
-                  {
-                    text: t`퇴장`,
-                    style: "destructive",
-                    onPress: () => void run({ action: "leave", room }),
-                  },
-                ])
-              }
+              onPress={() => leave(selected)}
             />
           )}
           {selected.retryable && (
@@ -689,9 +541,9 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { padding: 16, gap: 16 },
-    note: { color: native.secondaryLabel },
-    message: { color: native.label, fontSize: 16, lineHeight: 25 },
+    note: { ...typeScale.secondary, color: native.secondaryLabel },
+    message: { ...typeScale.body, color: native.label },
     link: { textDecorationLine: "underline" },
-    title: { fontWeight: "600" },
+    title: { fontWeight: fontWeight.semibold },
   });
 }
