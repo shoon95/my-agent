@@ -38,6 +38,7 @@ import { REQUEST_SHARED_TIME } from "../../people/shared-time.tool-definition.js
 import { READ_PHONE_HEALTH } from "../../personal-health/personal-health.tool-definition.js";
 import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
+import { UPDATE_PERSONAL_PLAN } from "../../tasks/personal-plan.tool-definition.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
   attachFileWithScreenshot,
@@ -648,6 +649,7 @@ export const PRIVATE_ASSISTANT_TOOLS: ReadonlySet<string> = new Set([
   OPEN_MAIL_ATTACHMENT,
   SET_PROACTIVE_FREQUENCY,
   ATTEND_MEETING,
+  UPDATE_PERSONAL_PLAN,
 ]);
 
 /** Built-in tools that run on, read from, or write to the bot's own computer. */

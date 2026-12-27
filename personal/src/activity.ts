@@ -8,7 +8,7 @@ import { type Cell, openCells, runInCore } from "./core-text";
 import { wake } from "./settings";
 
 const execute = promisify(execFile);
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+export const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 // The core names its runs with cuids, not UUIDs.
 const runId = /^[0-9a-z-]{20,40}$/i;
 export type Activity = {
@@ -47,6 +47,8 @@ type Core = Activity & {
   nearby?: Upcoming[];
   /** 봇의 일이 시작되거나 멈추거나 끝나면 달라지는 번호. 일이 없으면 null이다. */
   runsMark?: string | null;
+  /** 읽을 구글 캘린더 연결. 해제하거나 다른 계정으로 바꾸면 값이 달라진다. */
+  google?: string[];
 } & Quiet;
 // 본체는 이유를 문장으로만 남긴다.
 export const signedOutMessage = "MCP authorization expired.";
@@ -159,9 +161,16 @@ export async function readCore(
  from runs r join private p on p.id=r."spaceId" where r.status in ('queued','leased','running','waiting_input','waiting_takeover')
  or r.id=(select f.id from runs f join private p on p.id=f."spaceId" where f.status in ('completed','failed')
  order by f."completedAt" desc nulls last,f.id limit 1))`;
+  // 본체의 usableMcpServerIn처럼 조직과 공간이 막은 연결은 뺀다. 먼저 읽어 둔 일정도 막은 때부터 쓰지 않는다.
+  const google = `coalesce((select json_agg(c.id||'/'||c.revision) from mcp_servers c join private p on p.id=c."spaceId"
+ where c."userId"=p.uid and c.enabled and c.endpoint like 'https://calendarmcp.googleapis.com/%'
+ and exists(select 1 from spaces s join organization o on o.id=s."organizationId" join member m on m."organizationId"=o.id
+ where s.id=p.id and m."userId"=p.uid and o."allowPersonalMcp" and (c."installId" is null or o."allowPersonalPlugins"))
+ and not exists(select 1 from space_policies y where y."spaceId"=p.id and y."restrictTools"
+ and not y."allowedTools" && array['mcp:'||c.id,'capability:'||c."installId"])),'[]')`;
   const soon =
     run === undefined
-      ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},'runsMark',${mark},`
+      ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},'runsMark',${mark},'google',${google},`
       : "";
   const gap = `interval '${nearGap / 60_000} minutes'`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
@@ -284,6 +293,8 @@ export type CalendarEntry = {
   at: number;
   end: number | null;
   allDay: boolean;
+  /** 본체가 이름을 저장하지 않는 회의. 제목은 "회의"다. */
+  unnamed?: true;
 };
 // 본체의 시험도 이 파일을 부른다. 거기에는 개인 비서의 패키지(zod)가 없다.
 const isEntry = (value: Partial<CalendarEntry> | null) =>

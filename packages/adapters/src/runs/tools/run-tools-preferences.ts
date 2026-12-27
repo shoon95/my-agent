@@ -88,7 +88,8 @@ const ProactiveFrequency = z.object({
   after: z.string(),
   perDay: z.number(),
 });
-const words = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim();
+/** What was written, whatever its spacing or how its letters are stored. */
+export const plainWords = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim();
 
 /**
  * Moves how often the private assistant speaks first by one step. A main bot's turn always holds
@@ -100,7 +101,7 @@ async function setProactiveFrequency(ctx: RunContext, call: ToolCall) {
   const { change, said } = input.data;
   if (
     isSubagentToolExecution(call.executionId) ||
-    !words(await ctx.trust.loadOwnerWords()).includes(words(said))
+    !plainWords(await ctx.trust.loadOwnerWords()).includes(plainWords(said))
   )
     return call.finish({ error: PROACTIVE_FREQUENCY_NOT_ASKED });
   try {

@@ -1,0 +1,139 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { instantOfWallTime } from "../../packages/core/src/primitives/time";
+import { type Calendar, type CalendarEntry, prepLead, uuid } from "./activity";
+import { runInCore } from "./core-text";
+import { added, type Event, eventId, oneLine } from "./meeting-prep";
+
+/** 본체가 준 일정(packages/adapters의 GoogleEvent). 종일 일정의 시각은 날짜다. */
+export type GoogleEvent = {
+  connection: string;
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  notes: string;
+  people: string[];
+};
+/** missed는 연결했지만 읽지 못한 것이 있다는 뜻이다. */
+export type Google = { events: GoogleEvent[]; missed: boolean };
+export type GoogleCalendar = (from: number, to: number) => Promise<Google>;
+
+const none: Google = { events: [], missed: false };
+const texts = ["connection", "id", "title", "start", "end", "notes"] as const;
+const isEvent = (value: Partial<GoogleEvent> | null) =>
+  !!value &&
+  texts.every((key) => typeof value[key] === "string") &&
+  typeof value.allDay === "boolean" &&
+  Array.isArray(value.people);
+
+/**
+ * 혼자 쓰는 공간에 연결한 구글 캘린더. 로그인은 본체에 있어 본체 api 컨테이너의 고정 코드로 읽는다. 본체를 부르지
+ * 못했거나 읽는 함수가 없는 옛 본체면 연결했는지도 모르므로 없는 것으로 본다.
+ */
+export function readGoogle(
+  root: string,
+  code: string,
+  account: string,
+): GoogleCalendar {
+  return async (from, to) => {
+    const cwd = join(root, "..", "rakazo-core");
+    if (!uuid.test(account) || !existsSync(join(cwd, "compose.yaml")))
+      return none;
+    try {
+      const { stdout } = await runInCore(
+        cwd,
+        join(code, "ops/google-calendar.mjs"),
+        [account, String(from), String(to)],
+        { timeout: 45000, maxBuffer: 10_000_000 },
+      );
+      const google: Google = JSON.parse(stdout);
+      if (!google.events.every(isEvent)) throw new Error("unexpected calendar");
+      return google;
+    } catch {
+      // 오류에 일정 제목이 섞일 수 있어 내용은 남기지 않는다.
+      console.warn("google calendar unavailable");
+      return none;
+    }
+  };
+}
+
+export type WholeDay = (
+  from: number,
+  to: number,
+  zone: string,
+) => Promise<{ entries: CalendarEntry[]; missed?: boolean }>;
+/** 본체 달력과 구글 캘린더의 하루. zone은 종일 일정의 날짜를 세는 시간대다. */
+export function wholeDay(own: Calendar, google: GoogleCalendar): WholeDay {
+  return async (from, to, zone) => {
+    const [mine, { events, missed }] = await Promise.all([
+      own(from, to),
+      google(from, to),
+    ]);
+    const time = (text: string, allDay: boolean) =>
+      allDay
+        ? instantOfWallTime(Date.parse(text), zone)
+        : Math.floor(Date.parse(text));
+    const theirs = events
+      .map(({ title, start, end, allDay }) => ({
+        title: title.trim() || "제목 없는 일정",
+        at: time(start, allDay),
+        end: time(end, allDay),
+        allDay,
+      }))
+      // 구글은 종일 일정을 그 달력의 시간대로 골라, 옆 날의 것이 섞일 수 있다.
+      .filter(({ at, end }) => at < to && (end > from || at >= from));
+    // 봇이 들어가는 회의는 본체에 이름이 없다. 같은 때 시작하는 구글 일정이 있으면 그 일정이다.
+    const left = mine.filter(
+      ({ unnamed, at }) =>
+        !unnamed || !theirs.some((e) => !e.allDay && e.at === at),
+    );
+    const entries: CalendarEntry[] = [...left, ...added(left, theirs)];
+    return { entries: entries.sort((a, b) => a.at - b.at), missed };
+  };
+}
+
+/** 이보다 많은 사람이 모이는 일정은 참석자의 메일이라는 것만으로 관련이 있다고 보지 않는다. */
+const fewPeople = 3;
+/** 준비물을 찾을 일정으로 읽는다. 이름이 없거나 종일이면 뺀다. */
+export function readGoogleEvent(event: GoogleEvent): Event[] {
+  const { connection, title, start, end, allDay, notes, people } = event;
+  if (allDay || !title.trim()) return [];
+  const at = Math.floor(Date.parse(start));
+  const until = Math.floor(Date.parse(end));
+  // 메모는 HTML일 수 있고, 회의 도구가 넣은 주소의 낱말은 일정의 내용이 아니다.
+  const memo = notes.replace(/<[^>]*>/g, " ").replace(/https?:\/\/\S+/g, " ");
+  return [
+    {
+      // 같은 회의도 계정마다 번호가 다르다. 어느 계정에서 읽든 같은 카드가 되게 이름과 끝으로 만든다.
+      id: eventId({ id: `google/${until}/${oneLine(title)}`, at }),
+      connection,
+      at,
+      end: until,
+      title,
+      memo,
+      people: people.length > fewPeople ? [] : people,
+    },
+  ];
+}
+
+const reread = 10 * 60_000;
+/**
+ * 곧 시작하는 구글 일정. 부를 때마다 지난번에 읽은 것을 바로 주고, 10분이 지났으면 뒤에서 다시 읽는다. 구글이 늦어도
+ * 부른 쪽은 기다리지 않는다. 다음에 읽을 때까지 다가올 일정도 있도록 그만큼 앞까지 읽는다. connections는 지금 있는
+ * 연결이고, 그새 해제한 연결에서 읽은 일정은 주지 않는다.
+ */
+export function googleSoon(read: GoogleCalendar) {
+  let last = -Infinity;
+  let events: Event[] = [];
+  return (now: number, connections: string[]) => {
+    if (connections.length && now - last >= reread) {
+      last = now;
+      void read(now, now + prepLead + 2 * reread).then((google) => {
+        events = google.events.flatMap(readGoogleEvent);
+      });
+    }
+    return events.filter((event) => connections.includes(event.connection!));
+  };
+}

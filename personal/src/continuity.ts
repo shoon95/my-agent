@@ -186,7 +186,7 @@ export function privateInput(db: Store, unread = 0) {
 /** 본체의 글을 뺀 자료. 본체의 글은 쓰는 쪽이 방금 읽은 것으로 넣는다. */
 export function chiefContext(db: Store) {
   const open = db.all(
-    "SELECT title,progress FROM plans WHERE progress<100 ORDER BY created DESC LIMIT 10",
+    "SELECT id,title,progress FROM plans WHERE progress<100 ORDER BY created DESC LIMIT 10",
   );
   return {
     now: new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),

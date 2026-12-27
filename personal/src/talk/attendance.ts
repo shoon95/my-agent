@@ -1,6 +1,6 @@
-import type { Attendee } from "./attendee";
-import { canLeaveMeeting, meetLink, Problem } from "./domain";
-import type { Store } from "./store";
+import type { Attendee } from "../attendee";
+import { canLeaveMeeting, meetLink, Problem } from "../domain";
+import type { Store } from "../store";
 
 /** 회의에 들어가고 나오는 일. 화면과 대화가 함께 쓴다. */
 export function attendance({

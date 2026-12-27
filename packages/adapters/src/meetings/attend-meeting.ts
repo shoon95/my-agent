@@ -29,12 +29,24 @@ const MeetingAnswer = z.object({
 const JOIN_WORDS =
   /(?<!만)들어(?:가(?!지)|와|갈|올래|오세)|(?:참가|참여|참석|입장)\s?(?:해|하자|부탁|시켜)|(?<!(?:not|n't) )\b(?:join|enter)\b/i;
 const LEAVE_WORDS =
-  /나가(?!지)|나와|나오세|나올래|빠져|퇴장\s?(?:해|하자|부탁|시켜)|그만(?!두지)|멈춰|중지해|종료해|끝내(?!지)|(?<!(?:not|n't) )\b(?:leave|stop)\b/i;
-// A question about the meeting is not a request, unless it asks the bot to do it.
-const FAVOR = /줘|줄|주세|주실|래|\b(?:can|could|please)\b/i;
-const asks = (words: RegExp, text: string) =>
+  /나가(?!지)|나와|나오세|나올래|빠져(?!나)|퇴장\s?(?:해|하자|부탁|시켜)|그만(?!두지)|멈춰|중지해|종료해|끝내(?!지)|(?<!(?:not|n't) )\b(?:leave|stop)\b/i;
+// A question about the meeting is not a request, unless it asks the bot to do it. Between "들어가서"
+// and "줄래" only what the bot does there may come, not what others did, as in "들어와서 발표했는지".
+const THERE =
+  "(?:(?:회의|내용|대신|좀|같이|전부|다|잘)\\S*\\s)*(?:녹화|녹음|기록|정리|요약|메모|적어|받아\\s?적|들어)\\S*\\s?";
+const favor = (verbs: string, will: string) =>
+  new RegExp(
+    `(?:${verbs})(?:서\\s${THERE}|\\s?)(?:줘|줄래|줄\\s?수(?!\\s?있(?:다|냐|는지|었))|주세|주실\\s?[수래]|주시겠|주시면\\s?(?:안|좋|고맙|감사))|(?:${will})\\s?래|\\b(?:can|could|please)\\b`,
+    "i",
+  );
+const JOIN_FAVOR = favor("(?<!만)들어(?:가|와)|(?:참가|참여|참석|입장)\\s?해", "들어[갈올]");
+const LEAVE_FAVOR = favor(
+  "나가|나와|빠져|멈춰|끝내|(?:퇴장|중지|종료|그만)\\s?해",
+  "나[갈올]|빠질",
+);
+const asks = (words: RegExp, favors: RegExp, text: string) =>
   (text.match(/[^.!?\n]+\??/g) ?? []).some(
-    (sentence) => words.test(sentence) && (!sentence.endsWith("?") || FAVOR.test(sentence)),
+    (sentence) => words.test(sentence) && (!sentence.endsWith("?") || favors.test(sentence)),
   );
 
 function meetLink(text: string) {
@@ -57,9 +69,9 @@ const meetLinks = (text: string) =>
  */
 async function ownerAsked(ctx: RunContext, link: string | undefined) {
   const now = `${await ctx.trust.loadOwnerWords()}\n${await ctx.trust.loadJoinedOwnerWords()}`;
-  if (!link) return asks(LEAVE_WORDS, now);
+  if (!link) return asks(LEAVE_WORDS, LEAVE_FAVOR, now);
   if (meetLinks(now).includes(link)) return true;
-  if (!asks(JOIN_WORDS, now)) return false;
+  if (!asks(JOIN_WORDS, JOIN_FAVOR, now)) return false;
   return (await ctx.trust.loadEarlierOwnerMessages()).flatMap(meetLinks).includes(link);
 }
 
