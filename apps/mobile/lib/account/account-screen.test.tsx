@@ -1476,6 +1476,28 @@ it("shows the approval mode as the Approvals row's value, with Rules only once t
   expect(account.push).toHaveBeenCalledWith("/approvals");
 });
 
+it("혼자 쓰는 비서의 설정은 자주 쓰는 것만 보이고, 나머지는 한 번 눌러 펼친다", async () => {
+  personal.server.mockReturnValue(true);
+  try {
+    const view = await renderAccount();
+    const titles = () =>
+      Array.from(view.screen.querySelectorAll("[data-row]"), (row) => row.textContent);
+    for (const title of ["Notifications", "연결", "Memory", "Approvals", "Vault"])
+      expect(titles()).toContain(title);
+    const rest = ["Models", "Computers", "Spaces", "Skills", "Changelog"];
+    for (const title of rest) expect(titles()).not.toContain(title);
+    expect(view.button("Sign out")).toBeDefined();
+    await view.press("더 많은 설정");
+    for (const title of rest) expect(titles().filter((row) => row === title)).toHaveLength(1);
+    expect(titles().filter((row) => row === "Memory")).toHaveLength(1);
+    expect(view.button("더 많은 설정")).toBeUndefined();
+    await view.press("연결");
+    expect(account.push).toHaveBeenCalledWith("/today?section=connections");
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
+});
+
 it("hides Messaging when no chat app is connected to the server", async () => {
   account.messaging = { enabled: false };
   const view = await renderAccount();
