@@ -52,7 +52,7 @@ const isAboutSetting = (args: PlanArgs, words: string) =>
   (SETTING_WORDS[args.action]?.test(words) ?? true) && (!turnsOff(args) || stops(words));
 
 /** What the owner does not want: "한빛상사 말고", "한빛상사 대신", "한빛상사로 검색하지 말고". */
-const LEFT_OUT = /\S+(?:\s?(?:말고|대신)|로\s\S+지\s?말고)/g;
+const LEFT_OUT = /\S+(?:\s?(?:말고|대신(?=\s))|로\s\S+지\s?말고)/g;
 /** The topic goes to a public web search, so it holds only words the owner wrote or was shown. */
 const showsTopic = ({ action, text = "" }: PlanArgs, words: string) =>
   action !== "set_news_topic" ||
@@ -75,7 +75,7 @@ const changesTo = (question: string, value: string) =>
     );
 
 /** What a question offers, without what it leaves behind: "7시로 하지 말고 8시로" offers "8시로". */
-const offered = (question: string) => question.split(/말고|대신/).at(-1)!;
+const offered = (question: string) => question.split(/말고|대신(?=\s)/).at(-1)!;
 
 /** Whether one question names the setting and the value a yes to it would give. */
 function offers(args: PlanArgs, question: string) {
