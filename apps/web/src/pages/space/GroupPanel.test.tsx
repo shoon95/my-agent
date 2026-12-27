@@ -200,7 +200,7 @@ describe("GroupSettings", () => {
     };
     await render({ onSave, group: refreshed });
     expect(container.querySelector<HTMLInputElement>("input")!.value).toBe("My edit");
-    expect(button("Show all").getAttribute("aria-expanded")).toBe("false");
+    expect(button("Add bots").getAttribute("aria-expanded")).toBe("false");
     const selectedRunner = container.querySelector<HTMLElement>(
       '[role="checkbox"][aria-label="Remove Runner from the group"]',
     );
@@ -306,10 +306,10 @@ describe("GroupSettings", () => {
   const rowNames = () =>
     [...container.querySelectorAll('[role="checkbox"]')].map((el) => el.parentElement?.textContent);
 
-  it("shows only group members until Show all expands the roster", async () => {
+  it("shows only group members until Add bots expands the roster", async () => {
     await render();
     expect(rowNames()).toEqual(["Researcher", "Writer"]);
-    await click("Show all");
+    await click("Add bots");
     expect(rowNames()).toEqual(["Researcher", "Writer", "Runner"]);
     await click("Show selected");
     expect(rowNames()).toEqual(["Researcher", "Writer"]);
@@ -317,7 +317,7 @@ describe("GroupSettings", () => {
 
   it("filters the expanded roster by name", async () => {
     await render();
-    await click("Show all");
+    await click("Add bots");
     const filter = container.querySelector('input[aria-label="Filter bots"]');
     expect(filter).not.toBeNull();
     await act(async () => {

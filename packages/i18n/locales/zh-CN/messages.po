@@ -1568,6 +1568,11 @@ msgstr "操作者"
 msgid "Add"
 msgstr "添加"
 
+#: apps/mobile/components/bots/bot-member-picker.tsx
+#: apps/web/src/pages/space/GroupPanel.tsx
+msgid "Add bots"
+msgstr "添加机器人"
+
 #. placeholder {0}: server.name
 #: apps/mobile/components/integrations/mcp-server-account-screen.tsx
 #: apps/web/src/pages/integrations/McpServerAccountForm.tsx
@@ -16798,7 +16803,6 @@ msgstr "显示 {label}"
 
 #: apps/mobile/components/bots/bot-member-picker.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
-#: apps/web/src/pages/space/GroupPanel.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Show all"
 msgstr "显示全部"
