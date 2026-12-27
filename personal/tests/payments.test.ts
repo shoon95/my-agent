@@ -55,7 +55,7 @@ async function home(t: TestContext) {
   await attach();
   const at = async (day: string, time?: string) => {
     t.mock.timers.setTime(korea(day, time));
-    await reviewWithMail(db, mailbox, Date.now(), async () => []);
+    await reviewWithMail(db, mailbox, Date.now(), async () => ({ entries: [] }));
     return state.asks.at(-1);
   };
   const cards = (kind: string) =>
