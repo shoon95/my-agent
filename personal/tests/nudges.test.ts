@@ -243,7 +243,7 @@ test("an answer seen in the morning erases it, and so does disconnecting the mai
   await mailbox.check({ action: "attachMail", ...mail });
   assert.equal(count("nudges"), 2);
   t.mock.timers.setTime(korea("24T08:00"));
-  await reviewWithMail(db, mailbox, Date.now(), async () => []);
+  await reviewWithMail(db, mailbox, Date.now(), async () => ({ entries: [] }));
   // 오래전에 보낸 메일의 답도 알아보게, 목록에 남은 메일과 그 대화를 함께 묻는다.
   const at = korea("18T00:30");
   assert.deepEqual(
