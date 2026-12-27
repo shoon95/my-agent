@@ -1,6 +1,6 @@
 import { typeScale } from "@rakazo/ui-tokens";
 import { requireOptionalNativeModule } from "expo-modules-core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, AppState, Platform, Text } from "react-native";
 import { captureApiRequestContext, currentApiBase, selectedSpaceId } from "../../lib/api/api";
 import { currentSessionGeneration } from "../../lib/api/session";
@@ -49,11 +49,28 @@ type Result = { mailbox: Status; enabled?: boolean };
 export const readsAppAlerts = Boolean(device?.assistantApps);
 type DevicePart = "naver" | "alerts" | "phone" | "list";
 
-/** 메일 연결을 시작하고 끝낼 때마다 1씩 는다. 홀수면 연결하는 중이다. 뒤에 남은 목록 화면도 함께 본다. */
-const linking = { current: 0 };
+/**
+ * 메일 연결을 시작하고 끝낼 때마다 1씩 는다. 홀수면 연결하는 중이다. 뒤에 남은 목록 화면도 함께 본다.
+ * 연결하는 동안 읽은 상태를 버린 화면은 여기서 기다렸다가 끝나면 다시 읽는다.
+ */
+const linking = { current: 0, waiting: new Set<() => void>() };
+function markLinking() {
+  linking.current += 1;
+  if (linking.current % 2) return;
+  const waiting = [...linking.waiting];
+  linking.waiting.clear();
+  for (const read of waiting) read();
+}
 
-/** 견줄 때 띄어쓰기와 기호를 뺀다. */
-const lettersOnly = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "");
+/** 띄어쓰기와 기호를 빼면, 원래 글에서 글자를 지우기만 한 것인지. */
+function onlyRemoved(text: string, from: string) {
+  let at = 0;
+  for (const letter of text.match(/[\p{L}\p{N}]/gu) ?? []) {
+    at = from.indexOf(letter, at) + 1;
+    if (!at) return false;
+  }
+  return true;
+}
 
 /** 네이버 메일, 고른 앱의 알림, 휴대폰 자료 가운데 하나를 관리한다. "list"는 해제된 네이버 메일을 이 폰에서도 정리만 한다. */
 export function DeviceSources({ part }: { part: DevicePart }) {
@@ -108,7 +125,12 @@ export function DeviceSources({ part }: { part: DevicePart }) {
       try {
         const day = await requestPersonal<Result>(generation, "today");
         // 연결하는 동안 읽은 상태는 곧 달라지므로 쓰지 않는다.
-        if (!mounted || !current() || at % 2 || at !== linking.current) return;
+        if (!mounted || !current()) return;
+        if (at % 2 || at !== linking.current) {
+          if (linking.current % 2) linking.waiting.add(again);
+          else again();
+          return;
+        }
         status(day.mailbox);
         setAutomatic(!!day.enabled);
         // 연결에 실패했거나 다른 곳에서 해제했다. 끌 버튼이 없으니 남은 비밀번호를 지우고 알림을 끈다.
@@ -120,12 +142,14 @@ export function DeviceSources({ part }: { part: DevicePart }) {
         if (mounted && current()) show("계정 연결을 다시 확인해 주세요.");
       }
     };
+    const again = () => void (mounted && read());
     void read();
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") void read();
     });
     return () => {
       mounted = false;
+      linking.waiting.delete(again);
       sub.remove();
     };
   }, [part, generation]);
@@ -232,10 +256,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
   else if (!automatic) alertHint = "설정의 알림에서 비서 알림을 다시 켜 주세요.";
   const mail = part === "naver";
   // 고른 것에 없던 글을 넣으면 문자로 보낸다. 연락처에는 인증과 금융 문자 검사가 없다.
-  const source = lettersOnly(picked.text);
-  const kind = (body.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => source.includes(word))
-    ? picked.kind
-    : "sms";
+  const kind = onlyRemoved(body, picked.text) ? picked.kind : "sms";
   let mailState = mailbox?.last
     ? "최근 확인: " + new Date(mailbox.last).toLocaleString("ko-KR")
     : "연결됨";
@@ -299,7 +320,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
             generation={generation}
             keeper={mailbox.keeper === undefined ? undefined : keeper}
             onBusy={(value) => {
-              linking.current += 1;
+              markLinking();
               lock(value);
             }}
             onConnected={connected}
