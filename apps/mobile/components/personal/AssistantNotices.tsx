@@ -5,8 +5,9 @@ import { ProactiveFrequency, useDaySetting } from "./ProactiveFrequency";
 
 /** 비서가 언제 얼마나 먼저 말할지와, 무엇에 관심이 있는지. 개인 비서가 없으면 보이지 않는다. */
 export function AssistantNotices() {
-  const { data, save } = useDaySetting("비서 알림");
   const [draft, edit] = useState<string | null>(null);
+  const { data, save } = useDaySetting("비서 알림");
+  const care = useDaySetting("이런 걸 챙겨 주세요", () => edit(null)).save;
   const { enabled, interests } = data ?? {};
   const text = draft ?? interests ?? "";
   return (
@@ -18,7 +19,11 @@ export function AssistantNotices() {
             title="비서 알림 다시 켜기"
             disabled={save.pending}
             onPress={() =>
-              save.run({ action: "preferences", enabled: true, text: interests ?? "" })
+              save.run((now: { interests?: string }) => ({
+                action: "preferences",
+                enabled: true,
+                text: now.interests ?? "",
+              }))
             }
           />
         </SettingsGroup>
@@ -33,7 +38,7 @@ export function AssistantNotices() {
           <SettingsInputRow
             multiline
             maxLength={500}
-            editable={!save.pending}
+            editable={!care.pending}
             accessibilityLabel="이런 걸 챙겨 주세요"
             placeholder="예) 스터디 전에는 연습 문제를 준비해 줘"
             value={text}
@@ -43,8 +48,14 @@ export function AssistantNotices() {
             <SettingsRow
               tinted
               title="저장"
-              disabled={save.pending}
-              onPress={() => save.run({ action: "preferences", enabled: enabled !== false, text })}
+              disabled={care.pending}
+              onPress={() =>
+                care.run((now: { enabled?: boolean }) => ({
+                  action: "preferences",
+                  enabled: now.enabled !== false,
+                  text,
+                }))
+              }
             />
           )}
         </SettingsGroup>

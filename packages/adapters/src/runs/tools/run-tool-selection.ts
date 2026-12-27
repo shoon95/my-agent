@@ -25,6 +25,7 @@ import {
   connectCredentialProxyTool,
 } from "../../credential-proxy/credential-proxy.tool-definition.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
+import { ATTEND_MEETING } from "../../meetings/attend-meeting.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
 import {
@@ -646,6 +647,7 @@ export const PAGE_BROWSER_TOOL_NAMES = new Set([
 export const PRIVATE_ASSISTANT_TOOLS: ReadonlySet<string> = new Set([
   OPEN_MAIL_ATTACHMENT,
   SET_PROACTIVE_FREQUENCY,
+  ATTEND_MEETING,
 ]);
 
 /** Built-in tools that run on, read from, or write to the bot's own computer. */

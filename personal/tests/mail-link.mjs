@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
-import { request } from "node:http";
+import { createServer, request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const base = fs.mkdtempSync("/tmp/mail-link-");
@@ -30,6 +30,24 @@ mail = {"sender": "a@example.com", "title": "자료", "excerpt": "확인"}
 print(json.dumps({"data": "JVBERgD/"} if asked.get("whole") else [{**mail, "uid": "9", "validity": "7", "files": files}]))
 `,
 );
+// 회의 참가 서비스의 답만 정해 둔다.
+fs.writeFileSync(home + "/attendee.key", "fixture");
+const joined = [];
+const recorder = createServer(async (req, res) => {
+  const parts = [];
+  for await (const part of req) parts.push(part);
+  const path = req.url.replace("/api/v1/bots", "");
+  if (req.method === "POST" && !path)
+    joined.push(JSON.parse(Buffer.concat(parts)));
+  const bot = {
+    id: "bot_example",
+    state: path.endsWith("/leave") ? "leaving" : "waiting_room",
+    recording_state: "not_started",
+  };
+  res.setHeader("Content-Type", "application/json");
+  res.end(JSON.stringify(path.startsWith("?") ? { results: [] } : bot));
+});
+await new Promise((resolve) => recorder.listen(18492, "127.0.0.1", resolve));
 let log = "";
 const env = { AGENT_HOME: home, AGENT_APP: base + "/app", HOME: home };
 env.PATH = base + "/bin:" + process.env.PATH;
@@ -67,6 +85,7 @@ try {
   const attach = { action: "attachMail", mail, password, keep: "phone" };
   assert.equal((await today(attach)).status, 200);
   const { guidance, data } = JSON.parse((await link("/turn")).data);
+  assert.match(guidance, /^너는 이 사람을 오래 도운 개인 비서다/);
   assert.match(guidance, /open_mail_attachment/);
   const file = data.updates[0].files[0].id;
 
@@ -81,6 +100,41 @@ try {
   assert.equal((await move("more", { run: "x".repeat(25) })).status, 403);
   const chosen = JSON.parse((await today({ action: "hide", id: "-" })).data);
   assert.equal(chosen.frequency.value, "less");
+
+  // 보낸 링크로 바로 참가하고, 다시 불러도 한 번만 들어간다.
+  const meet = async (body, status = 200) => {
+    const answer = await link("/meeting", body);
+    assert.equal(answer.status, status, String(answer.data));
+    return JSON.parse(answer.data);
+  };
+  const link1 = "https://meet.google.com/abc-defg-hij";
+  assert.equal((await meet({ action: "status" })).meeting, null);
+  assert.match((await meet({ action: "leave" }, 422)).problem, /참가 중인/);
+  for (let i = 0; ; i++) {
+    const first = await link("/meeting", { action: "join", link: link1 });
+    if (first.status === 200) {
+      assert.equal(JSON.parse(first.data).already, false);
+      break;
+    }
+    assert.ok(i < 50, String(first.data));
+    await sleep(100);
+  }
+  assert.equal((await meet({ action: "join", link: link1 })).already, true);
+  assert.equal(joined.length, 1);
+  assert.equal(joined[0].meeting_url, link1);
+  assert.match(joined[0].bot_name, /녹화 중/);
+  // 다른 회의의 링크에는 들어간 척하지 않는다.
+  const link2 = "https://meet.google.com/xyz-defg-hij";
+  const busy = await meet({ action: "join", link: link2 }, 422);
+  assert.match(busy.problem, /이 링크로는 들어가지 않았어요/);
+  await meet({ action: "leave" });
+  const after = await meet({ action: "status" });
+  assert.equal(after.meeting.status, "leaving");
+  const leaving = await meet({ action: "join", link: link1 }, 422);
+  assert.match(leaving.problem, /나오는 중/);
+  assert.equal(joined.length, 1);
+  const other = { action: "join", link: link1, run: "x".repeat(25) };
+  assert.equal((await link("/meeting", other)).status, 403);
 
   let card;
   for (let i = 0; !card; i++) {
@@ -147,5 +201,7 @@ try {
   console.log("PASS attachments reach a running main-bot turn, none kept here");
 } finally {
   child.kill();
+  recorder.closeAllConnections();
+  recorder.close();
   fs.rmSync(base, { recursive: true, force: true });
 }
