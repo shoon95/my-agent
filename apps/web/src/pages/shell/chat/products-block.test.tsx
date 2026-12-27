@@ -8,10 +8,18 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProductsBlockView } from "./products-block";
 
-const keptPhoto = vi.hoisted(() => ({ src: null as string | null }));
+const keptPhoto = vi.hoisted(() => ({ src: null as string | null, fail: () => {} }));
 vi.mock("../../../lib/pages/use-artifact-image", () => ({
-  useArtifactImage: (target: unknown, _id: string, enabled: boolean) =>
-    target && enabled ? keptPhoto.src : null,
+  useArtifactImage: (
+    _target: unknown,
+    _id: string,
+    enabled: boolean,
+    _keeper: unknown,
+    onFail: () => void,
+  ) => {
+    keptPhoto.fail = onFail;
+    return enabled ? keptPhoto.src : null;
+  },
 }));
 
 const photo = (name: string) => `https://images.example.test/${name}.png`;
@@ -107,12 +115,27 @@ it("holds photos from other hosts until Show photos, which loads the whole row",
   expect(container.textContent).not.toContain("Show photos");
 });
 
-it("shows the photo our server kept at once, while web images are off", () => {
-  keptPhoto.src = "blob:kept";
+it("shows the photo our server kept, and the web's own only once that one is lost", () => {
   const items = [{ ...tumbler, photoId: "photo-1" }];
-  act(() => root.render(<ProductsBlockView items={items} target={{ botId: "bot-1" }} />));
-  expect([...container.querySelectorAll("img")].map((image) => image.src)).toEqual(["blob:kept"]);
+  const sources = () => [...container.querySelectorAll("img")].map((image) => image.src);
+  const draw = (loadRemote: boolean) =>
+    act(() =>
+      root.render(
+        <RemoteImagesContext.Provider value={loadRemote}>
+          <ProductsBlockView items={items} target={{ botId: "bot-1" }} />
+        </RemoteImagesContext.Provider>,
+      ),
+    );
+  // While it loads, no request goes to the address the bot wrote.
+  draw(true);
+  expect(sources()).toEqual([]);
+  keptPhoto.src = "blob:kept";
+  draw(false);
+  expect(sources()).toEqual(["blob:kept"]);
   expect(container.textContent).not.toContain("Show photos");
+  act(() => keptPhoto.fail());
+  expect(sources()).toEqual([]);
+  expect(container.textContent).toContain("Show photos");
   keptPhoto.src = null;
 });
 

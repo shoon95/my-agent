@@ -117,9 +117,9 @@ export async function loadRunHistoryMessages(
    * A routine run acts with its owner's accounts and nobody is there to vouch for anyone else's
    * words, so it reads only what its owner wrote and this bot replied in turns they started, plus
    * the latest replies of the routine's earlier runs. Both reads start after the thread's
-   * compaction cursor.
+   * compaction cursor. A daily check-in reads by the same rule, without a routine.
    */
-  routine?: { routineId: string; earlierResults: number; ownerMessages?: number },
+  routine?: { routineId?: string; earlierResults?: number; ownerMessages?: number },
   options?: {
     throughSeq?: number;
     /**
@@ -175,12 +175,13 @@ export async function loadRunHistoryMessages(
     take: recentLimit,
     select: HISTORY_MESSAGE_SELECT(run.botId),
   });
-  const earlier = routine?.earlierResults
-    ? await earlierRoutineResults(prisma, run, {
-        routineId: routine.routineId,
-        limit: routine.earlierResults,
-      })
-    : [];
+  const earlier =
+    routine?.routineId && routine.earlierResults
+      ? await earlierRoutineResults(prisma, run, {
+          routineId: routine.routineId,
+          limit: routine.earlierResults,
+        })
+      : [];
   const recentIds = new Set(recent.map((message) => message.id));
   const messages = [...recent, ...earlier.filter((message) => !recentIds.has(message.id))]
     .sort((left, right) => right.seq - left.seq)

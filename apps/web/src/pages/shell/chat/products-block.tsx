@@ -74,8 +74,11 @@ export function ProductsBlockView({
   const loadRemote = useContext(RemoteImagesContext);
   const [, setRevision] = useState(0);
   const loads = (src: string) => remoteImageRenders(src, loadRemote, false);
+  // Kept photos the server could not give: those cards go back to the bot's own addresses.
+  const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
+  const keeps = (item: ProductItem) => Boolean(target && item.photoId && !lost.has(item.photoId));
   const held = items
-    .flatMap((item) => (target && item.photoId ? [] : productPhotos(item)))
+    .flatMap((item) => (keeps(item) ? [] : productPhotos(item)))
     .filter((src) => !loads(src));
   const measure = useCallback(() => {
     const element = row.current;
@@ -126,7 +129,8 @@ export function ProductsBlockView({
             <ProductCard
               key={`${item.title}-${index}`}
               item={item}
-              target={target}
+              target={keeps(item) ? target : undefined}
+              onLost={() => setLost((lost) => new Set(lost).add(item.photoId!))}
               index={index}
               loads={loads}
               onBuy={onBuy}
@@ -208,6 +212,7 @@ function ArrowButton({
 function ProductCard({
   item,
   target,
+  onLost,
   index,
   loads,
   onBuy,
@@ -220,7 +225,9 @@ function ProductCard({
 }: {
   index: number;
   item: ProductItem;
+  /** Set while the card shows the photo the server kept. */
   target?: ArtifactTarget;
+  onLost: () => void;
   loads: (src: string) => boolean;
   onBuy?: (item: ProductItem) => void;
   onBuyFromCart?: () => void;
@@ -242,10 +249,9 @@ function ProductCard({
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [active, setActive] = useState(0);
   // The listing's photo comes from our server, so it needs no choice about web images.
-  const kept = useArtifactImage(target, item.photoId ?? "", Boolean(item.photoId));
-  const photos = (kept ? [kept] : productPhotos(item).filter(loads)).filter(
-    (src) => !failed.has(src),
-  );
+  const kept = useArtifactImage(target, item.photoId ?? "", Boolean(target), undefined, onLost);
+  const webPhotos = target ? [] : productPhotos(item).filter(loads);
+  const photos = (kept ? [kept] : webPhotos).filter((src) => !failed.has(src));
   const current = Math.min(active, photos.length - 1);
   const show = (index: number) => {
     setActive(index);
@@ -287,7 +293,9 @@ function ProductCard({
                 decoding="async"
                 referrerPolicy="no-referrer"
                 draggable={false}
-                onError={() => setFailed((failed) => new Set(failed).add(src))}
+                onError={() =>
+                  src === kept ? onLost() : setFailed((failed) => new Set(failed).add(src))
+                }
                 className={cn(
                   "size-full shrink-0 snap-center",
                   item.isHotel || kept ? "object-cover" : "object-contain p-5",

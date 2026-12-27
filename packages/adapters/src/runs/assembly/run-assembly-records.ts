@@ -306,7 +306,9 @@ export async function loadRunRecords(
             ownerMessages: historyReach === "recent" ? ROUTINE_RECENT_MESSAGES : 0,
             earlierResults: historyReach === "recent" ? ROUTINE_EARLIER_RESULTS : 0,
           }
-        : undefined,
+        : isStrategicInitiativeRun(run)
+          ? { ownerMessages: ROUTINE_RECENT_MESSAGES }
+          : undefined,
       { includeToolHistory: mayReplayToolHistory },
     ),
     run.trigger === "bot_message"

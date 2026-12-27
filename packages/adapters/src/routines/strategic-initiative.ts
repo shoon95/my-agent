@@ -243,12 +243,6 @@ export async function reconcileStrategicInitiatives(deps: {
         userId: true,
         name: true,
         thread: { select: { id: true } },
-        runs: {
-          where: ownChatTurns(deps.now, STRATEGIC_INITIATIVE_INTERVAL_MS),
-          select: { createdAt: true },
-          orderBy: { createdAt: "desc" },
-          take: 1,
-        },
         scratchpadItems: {
           where: {
             memberUserId: null,
@@ -273,9 +267,19 @@ export async function reconcileStrategicInitiatives(deps: {
       const scratchpadItems = bot.scratchpadItems
         .filter((item) => !bot.routines.some((routine) => item.notes.includes(routine.id)))
         .slice(0, MAX_ITEMS_IN_PROMPT);
-      const lastWrote = bot.runs[0]?.createdAt.getTime();
-      const chatted = lastWrote !== undefined && lastWrote <= deps.now.getTime() - CHAT_QUIET_MS;
-      if (scratchpadItems.length === 0 && !chatted) continue;
+      // In a shared chat others write too: this run is the owner's and reads only their messages.
+      if (scratchpadItems.length === 0) {
+        const last = await deps.prisma.run.findFirst({
+          where: {
+            ...ownChatTurns(deps.now, STRATEGIC_INITIATIVE_INTERVAL_MS),
+            botId: bot.id,
+            userId: bot.userId,
+          },
+          select: { createdAt: true },
+          orderBy: { createdAt: "desc" },
+        });
+        if (!last || last.createdAt.getTime() > deps.now.getTime() - CHAT_QUIET_MS) continue;
+      }
       const membership = await deps.prisma.spaceMember.findUnique({
         where: { spaceId_userId: { spaceId: bot.spaceId, userId: bot.userId } },
         select: { id: true },
