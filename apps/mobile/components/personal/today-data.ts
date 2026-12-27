@@ -32,7 +32,6 @@ export const todayDetails = {
   work: "작업",
   memory: "기억",
   meetings: "최근 회의",
-  notice: "비서가 알리는 방법",
 };
 export type TodayDetail = keyof typeof todayDetails;
 export const isTodayDetail = (section: string | undefined): section is TodayDetail =>

@@ -187,12 +187,12 @@ it("연락처를 고른 뒤 다른 글로 바꾸면 문자로 보내 인증과 �
   await sends("은행 입금 안내", "sms");
 });
 
-it("자동 제안을 끈 사람에게는 알림을 켜지 않고 켜는 방법을 알린다", async () => {
+it("비서 알림을 끈 사람에게는 알림을 켜지 않고 켜는 방법을 알린다", async () => {
   await open({ connected: false, keeper: null });
   const { onConnected } = phone.connect.mock.lastCall![0];
   await act(async () => onConnected({ enabled: false, mailbox: { connected: true } }));
   expect(phone.enableMailAlerts).not.toHaveBeenCalledWith(base, "fixture", true);
-  expect(host.textContent).toContain("자동 제안을 켜면");
+  expect(host.textContent).toContain("비서 알림을 다시 켜면");
 });
 
 it("연결하면 이 폰에 저장하고 중요 메일 알림을 기본으로 켠다", async () => {

@@ -460,6 +460,11 @@ export default function Account() {
               icon: { ios: "gearshape", android: "settings-outline" },
             } as const,
             {
+              title: t`Notifications`,
+              href: "/notifications",
+              icon: { ios: "bell", android: "notifications-outline" },
+            } as const,
+            {
               title: t`Models`,
               href: "/models",
               icon: { ios: "cpu", android: "hardware-chip-outline" },
