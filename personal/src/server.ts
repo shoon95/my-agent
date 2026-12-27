@@ -45,7 +45,7 @@ import {
   newsInstruction,
   recoveryInstruction,
   requestInstruction,
-  persistenceInstruction,
+  turnInstruction,
 } from "./brief.prompt";
 import { Store } from "./store";
 import { meetingReply } from "./replies";
@@ -1312,7 +1312,7 @@ if (accountId.test(owner)) {
         botMemory: allowed.memory,
         work: allowed.runs.slice(0, 12),
       };
-      respond(res, { guidance: persistenceInstruction, data: combined });
+      respond(res, { guidance: turnInstruction, data: combined });
     } catch {
       respond(res, {}, 503);
     }
