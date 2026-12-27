@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { rpc } from "../../api/api";
+import { rpc, selectedSpaceId } from "../../api/api";
 import type { MobileSpace } from "../../api/mobile-types";
 import { shownChats, unreadOverrideKey } from "../inbox-swipe";
-import { findOrganizeTarget, openChatSettings, organizedChat } from "./organize-target";
+import {
+  findOrganizeTarget,
+  leavesOpenChats,
+  openChatSettings,
+  organizedChat,
+} from "./organize-target";
 
 vi.mock("../../api/api", () => ({
   captureApiRequestContext: vi.fn(async () => ({ headers: { authorization: "Bearer fake" } })),
   rpc: vi.fn(),
+  selectedSpaceId: vi.fn(() => null),
 }));
 
 const chat = { id: "bot-other", spaceId: "space-other" };
@@ -151,4 +157,11 @@ it("다른 공간의 설정은 쌓인 대화를 모두 닫고 연다", () => {
   expect(stack).toEqual(["/", "/thread", "/thread?side", "/bot-settings"]);
   openChatSettings(router, "/bot-settings", true);
   expect(stack).toEqual(["/", "/bot-settings"]);
+});
+
+it("목록이 아직 옛 공간이어도 실제로 고른 공간을 떠나는지 본다", () => {
+  expect(leavesOpenChats("a", "a")).toBe(false);
+  vi.mocked(selectedSpaceId).mockReturnValue("b");
+  expect(leavesOpenChats("a", "a")).toBe(true);
+  expect(leavesOpenChats("b", "a")).toBe(false);
 });

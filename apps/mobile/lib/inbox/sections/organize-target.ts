@@ -1,6 +1,6 @@
 import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
 import type { Href } from "expo-router";
-import { captureApiRequestContext, rpc } from "../../api/api";
+import { captureApiRequestContext, rpc, selectedSpaceId } from "../../api/api";
 import type { MobileBot, MobileBotSection, MobileGroup, MobileSpace } from "../../api/mobile-types";
 import { applyUnreadOverrides } from "../inbox-swipe";
 
@@ -68,4 +68,12 @@ export function openChatSettings(
 ) {
   if (leavesOpenChats && router.canDismiss()) router.dismissAll();
   router.push(href);
+}
+
+/**
+ * `spaceId`로 옮기면 옆에 열린 대화의 공간을 떠나는지. 열린 대화의 공간은 목록보다 먼저 바뀌므로 실제로
+ * 고른 공간을 본다. 공간을 옮기기 전에 불러야 한다.
+ */
+export function leavesOpenChats(spaceId: string | undefined, listSpaceId: string | undefined) {
+  return spaceId !== (selectedSpaceId() ?? listSpaceId);
 }
