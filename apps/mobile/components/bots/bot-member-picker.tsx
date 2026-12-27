@@ -45,8 +45,9 @@ export function BotMemberPicker({
           {t`Members (${ph({ count: selected.length })})`}
         </Text>
         <NativeActionButton
-          label={expanded ? t`Show selected` : t`Show all`}
+          label={expanded ? t`Show selected` : t`Add bots`}
           prominence="quiet"
+          disabled={expanded && selected.length === 0 && everPicked.size === 0}
           onPress={() => setExpanded((value) => !value)}
         />
       </View>

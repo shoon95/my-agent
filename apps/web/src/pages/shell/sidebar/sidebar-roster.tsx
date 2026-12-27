@@ -15,13 +15,17 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   GroupAvatar,
   OptionSelect,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@rakazo/ui-web";
-import { ChevronDown, CircleAlert, Globe, Pencil, Settings, Trash2 } from "lucide-react";
+import { ChevronDown, CircleAlert, Ellipsis, Globe, Pencil, Settings, Trash2 } from "lucide-react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { useChatPreload } from "../../../lib/chat/preload-chats";
 import {
@@ -172,6 +176,33 @@ export function SidebarRoster({
               : (spaces.find((space) => space.id === group.spaceId)?.botSections ?? [])
             ).find((item) => item.id === group.sectionId)
           : undefined;
+        const sectionActions = section
+          ? [
+              {
+                label: t`Rename section`,
+                icon: <Pencil />,
+                run: () => setRenameSectionTarget({ section, spaceId: group.spaceId }),
+              },
+              // 첫 제목이 섹션이면 공간 설정 단추가 들어갈 자리가 여기뿐이다.
+              ...(settingsLabel
+                ? [
+                    {
+                      label: settingsLabel,
+                      icon: <Settings />,
+                      run: () => openSpaceSettings(group.spaceId),
+                    },
+                  ]
+                : []),
+              {
+                label: t`Delete section`,
+                icon: <Trash2 />,
+                destructive: true,
+                run: () => setDeleteSectionTarget({ section, spaceId: group.spaceId }),
+              },
+            ]
+          : [];
+        const headerButton =
+          "col-start-1 row-start-1 self-center justify-self-end text-muted-foreground group-hover/header:pointer-events-auto group-hover/header:opacity-100 group-has-focus-visible/header:pointer-events-auto group-has-focus-visible/header:opacity-100 data-popup-open:pointer-events-auto data-popup-open:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:opacity-0 me-7";
         return (
           <Collapsible
             key={group.key}
@@ -228,7 +259,7 @@ export function SidebarRoster({
                     }
                   >
                     <span
-                      className={`flex min-w-0 items-center gap-1.5 truncate ${settingsLabel ? "pe-7" : ""}`}
+                      className={`flex min-w-0 items-center gap-1.5 truncate ${section || settingsLabel ? "pe-7" : ""}`}
                     >
                       {/* People from outside the organization are marked even in a lone Space. */}
                       {!group.showLock && group.hasGuests ? (
@@ -254,28 +285,47 @@ export function SidebarRoster({
                       aria-label={t`Actions for ${section.name}`}
                       className="w-[220px]"
                     >
-                      <ContextMenuItem
-                        onClick={() => setRenameSectionTarget({ section, spaceId: group.spaceId })}
-                      >
-                        <Pencil />
-                        {t`Rename section`}
-                      </ContextMenuItem>
-                      <ContextMenuItem
-                        variant="destructive"
-                        onClick={() => setDeleteSectionTarget({ section, spaceId: group.spaceId })}
-                      >
-                        <Trash2 />
-                        {t`Delete section`}
-                      </ContextMenuItem>
+                      {sectionActions.map(({ label, icon, destructive, run }) => (
+                        <ContextMenuItem
+                          key={label}
+                          variant={destructive ? "destructive" : "default"}
+                          onClick={run}
+                        >
+                          {icon}
+                          {label}
+                        </ContextMenuItem>
+                      ))}
                     </ContextMenuContent>
                   ) : null}
                 </ContextMenu>
-                {settingsLabel ? (
+                {section ? (
+                  // 오른쪽 클릭으로만 열리던 섹션 메뉴.
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={<Button variant="ghost" size="icon-xs" className={headerButton} />}
+                      aria-label={t`Actions for ${section.name}`}
+                    >
+                      <Ellipsis className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-[220px]">
+                      {sectionActions.map(({ label, icon, destructive, run }) => (
+                        <DropdownMenuItem
+                          key={label}
+                          variant={destructive ? "destructive" : "default"}
+                          onClick={run}
+                        >
+                          {icon}
+                          {label}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : settingsLabel ? (
                   <IconTooltip label={settingsLabel}>
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      className={`col-start-1 row-start-1 self-center justify-self-end text-muted-foreground group-hover/header:pointer-events-auto group-hover/header:opacity-100 group-has-focus-visible/header:pointer-events-auto group-has-focus-visible/header:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:opacity-0 me-7`}
+                      className={headerButton}
                       aria-label={settingsLabel}
                       onClick={() => openSpaceSettings(group.spaceId)}
                     >

@@ -994,7 +994,8 @@ export function botsRoutes(ctx: RouterContext) {
   };
 }
 
-function duplicateBotName(name: string) {
+/** 복제한 봇과 그룹의 이름. 이름이 한글이면 영어 대신 '사본'을 붙인다. */
+export function duplicateBotName(name: string) {
   const label = displayName(name, "");
-  return label ? `${label.slice(0, 75)} copy` : "";
+  return label ? `${label.slice(0, 75)} ${/[가-힣]/.test(label) ? "사본" : "copy"}` : "";
 }

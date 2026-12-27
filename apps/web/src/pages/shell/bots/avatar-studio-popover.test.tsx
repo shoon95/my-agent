@@ -85,7 +85,7 @@ describe("selectable bot icon sets", () => {
     await click("Original");
     expect(changed).toHaveBeenLastCalledWith("#10B981", "organic");
     expect(document.querySelector(".rakazo-organic-avatar")).not.toBeNull();
-    expect(button("wedge")).toBeDefined();
+    expect(button("Shape 2")).toBeDefined();
   });
 
   it.each(["Bot", "Upload"])("opens generation from %s without saving a preset", async (tab) => {

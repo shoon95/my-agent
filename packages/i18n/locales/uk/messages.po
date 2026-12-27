@@ -1563,6 +1563,11 @@ msgstr "Виконавець"
 msgid "Add"
 msgstr "Додати"
 
+#: apps/mobile/components/bots/bot-member-picker.tsx
+#: apps/web/src/pages/space/GroupPanel.tsx
+msgid "Add bots"
+msgstr "Додати ботів"
+
 #. placeholder {0}: server.name
 #: apps/mobile/components/integrations/mcp-server-account-screen.tsx
 #: apps/web/src/pages/integrations/McpServerAccountForm.tsx
@@ -16803,7 +16808,6 @@ msgstr "Показати {label}"
 
 #: apps/mobile/components/bots/bot-member-picker.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
-#: apps/web/src/pages/space/GroupPanel.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Show all"
 msgstr "Показати все"

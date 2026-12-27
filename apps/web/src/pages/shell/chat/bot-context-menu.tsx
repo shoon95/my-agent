@@ -33,6 +33,7 @@ const PRESET_DAYS: ReadonlySet<SnoozePreset> = new Set(["tomorrow", "nextWeek"])
 /** A roster row's context menu content; `onClose` serves the lazy-load error fallback. */
 export function BotContextMenu({
   bot,
+  isGroup = false,
   onTogglePinned,
   sections,
   onMoveToSection,
@@ -49,6 +50,7 @@ export function BotContextMenu({
   onDelete,
 }: {
   bot: ChatMenuTarget;
+  isGroup?: boolean;
   onClose: () => void;
   onTogglePinned: () => void;
   sections: BotSection[];
@@ -155,7 +157,7 @@ export function BotContextMenu({
       <ContextMenuSeparator />
       <ContextMenuItem onClick={onEdit}>
         <Pencil />
-        {t`Edit Profile`}
+        {isGroup ? t`Group settings` : t`Edit Profile`}
       </ContextMenuItem>
       <ContextMenuItem onClick={onDuplicate}>
         <Copy />
