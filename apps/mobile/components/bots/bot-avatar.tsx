@@ -16,6 +16,7 @@ import {
   avatarThinkingDot,
   avatarWorkingDot,
   botAvatarActivity,
+  botAvatarNeedsOutline,
   botEyeInk,
   isRunWorking,
   ORGANIC_AVATAR_EYES,
@@ -300,6 +301,7 @@ function LegacyBotAvatar({
   const parsed = mobileBotAvatarPresentation(color);
   const fillColor = parsed.kind === "shape" || parsed.kind === "color" ? parsed.color : color;
   const eyeColor = botEyeInk(fillColor, tokens);
+  const outline = botAvatarNeedsOutline(fillColor, tokens.background) ? tokens.ring : undefined;
   const onScreen = useAvatarOnScreen();
   const reducedMotion = useReducedMotion();
   const settling = useSettling(state);
@@ -333,6 +335,7 @@ function LegacyBotAvatar({
       <ShippedShapeAvatar
         color={parsed.color}
         eyeColor={eyeColor}
+        outline={outline}
         shapePath={parsed.shapePath}
         size={size}
         life={life}
@@ -342,6 +345,7 @@ function LegacyBotAvatar({
       <OrganicAvatar
         color={fillColor}
         eyeColor={eyeColor}
+        outline={outline}
         identity={identity}
         size={size}
         life={life}
@@ -406,6 +410,11 @@ function Dot({
   return <Animated.View style={[{ position: "absolute", backgroundColor: color }, style]} />;
 }
 
+/** 화면에서 1포인트로 보이는 선 두께. */
+function outlineWidth(viewBox: string, size: number) {
+  return viewBoxUnits(viewBox) / size;
+}
+
 type BodyStyle = ReturnType<typeof useAnimatedStyle>;
 
 /** Bar eyes' live props: motion offsets scaled to the view box, closing about their centre. */
@@ -427,6 +436,7 @@ function useBarEyes(eyes: AvatarEyes, viewBox: string, life: AvatarLife) {
 function ShippedShapeAvatar({
   color,
   eyeColor,
+  outline,
   shapePath,
   size,
   life,
@@ -434,6 +444,7 @@ function ShippedShapeAvatar({
 }: {
   color: string;
   eyeColor: string;
+  outline?: string;
   shapePath: string;
   size: number;
   life: AvatarLife;
@@ -444,7 +455,12 @@ function ShippedShapeAvatar({
   return (
     <Animated.View style={[{ width: size, height: size }, bodyStyle]}>
       <Svg width={size} height={size} viewBox={SHIPPED_BOT_AVATAR_VIEWBOX}>
-        <Path d={shapePath} fill={color} />
+        <Path
+          d={shapePath}
+          fill={color}
+          stroke={outline}
+          strokeWidth={outlineWidth(SHIPPED_BOT_AVATAR_VIEWBOX, size)}
+        />
         <G fill={eyeColor}>
           <AnimatedRect animatedProps={leftEye} width={eyes.width} rx={eyes.width / 2} />
           <AnimatedRect animatedProps={rightEye} width={eyes.width} rx={eyes.width / 2} />
@@ -457,6 +473,7 @@ function ShippedShapeAvatar({
 function OrganicAvatar({
   color,
   eyeColor,
+  outline,
   identity,
   size,
   life,
@@ -464,6 +481,7 @@ function OrganicAvatar({
 }: {
   color: string;
   eyeColor: string;
+  outline?: string;
   identity?: string;
   size: number;
   life: AvatarLife;
@@ -475,7 +493,12 @@ function OrganicAvatar({
   return (
     <Animated.View style={[{ width: size, height: size }, bodyStyle]}>
       <Svg width={size} height={size} viewBox={ORGANIC_AVATAR_VIEWBOX}>
-        <Path d={organicAvatarPath(seed)} fill={color} />
+        <Path
+          d={organicAvatarPath(seed)}
+          fill={color}
+          stroke={outline}
+          strokeWidth={outlineWidth(ORGANIC_AVATAR_VIEWBOX, size)}
+        />
         <G transform={`rotate(${organicAvatarEyeTilt(seed)})`}>
           {[leftEye, rightEye].map((props, index) => (
             <AnimatedRect

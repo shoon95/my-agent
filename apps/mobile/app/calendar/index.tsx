@@ -232,7 +232,7 @@ export default function CalendarScreen() {
               onPress: () => setCreating(true),
             }}
           >
-            <AskBotButton prompt={t`Schedule an event on my calendar for `} />
+            <AskBotButton centered prompt={t`Schedule an event on my calendar for `} />
           </EmptyState>
         }
         renderSectionHeader={({ section }) => (

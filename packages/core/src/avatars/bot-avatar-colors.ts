@@ -162,6 +162,11 @@ export function botEyeInk(bodyColor: string, page: { background: string; foregro
   return tone === "dark" ? darker : lighter;
 }
 
+/** 흰 봇처럼 몸 색이 바탕에 묻히면 테두리가 있어야 모양이 보인다. */
+export function botAvatarNeedsOutline(bodyColor: string, background: string) {
+  return contrastRatio(bodyColor, background) < 1.2;
+}
+
 /** WCAG contrast ratio between two hex colors. */
 export function contrastRatio(a: string, b: string): number {
   const [high, low] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);

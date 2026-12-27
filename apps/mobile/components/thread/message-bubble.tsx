@@ -5,6 +5,7 @@ import { isAttachmentAudioMimeType } from "@rakazo/contracts";
 import type { ChildBotBlock, PeerExchange } from "@rakazo/core";
 import {
   askDetailIsMarkdown,
+  botNameColor,
   isApprovalAskBlock,
   isQuestionAskBlock,
   messagingProviderLabel,
@@ -681,7 +682,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
         ? (botDisplayName(members, bots, message.botId) ?? botName)
         : authorName;
     const speakerColor =
-      message.role === "bot" ? speakerColorFor(bots, members, message.botId) : undefined;
+      message.role === "bot"
+        ? botNameColor(speakerColorFor(bots, members, message.botId), tokens)
+        : undefined;
     const attachmentActions = { ...actionProps, onPressIn: attachmentSwipe?.onPressIn };
     const hasInlineImages = attachments.some(
       (group) => group.kind === "pictures" || isInlineImageBlock(group.attachment),
@@ -844,7 +847,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   const speaker =
     message.role === "bot" ? (botDisplayName(members, bots, message.botId) ?? botName) : authorName;
   const speakerColor =
-    message.role === "bot" ? speakerColorFor(bots, members, message.botId) : undefined;
+    message.role === "bot"
+      ? botNameColor(speakerColorFor(bots, members, message.botId), tokens)
+      : undefined;
   const firstContent = segments.findIndex((segment) => segment.kind === "content");
   const choiceBlocks = message.blocks.filter(
     (block): block is Extract<MessageBlock, { kind: "choice" }> => block.kind === "choice",

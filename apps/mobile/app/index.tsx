@@ -3,8 +3,6 @@ import { t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
 import { enabledWorkspaceApps } from "@rakazo/contracts";
-import { PersonalTabs } from "../components/personal/PersonalTabs";
-import { personalServer } from "../lib/settings/personal-server";
 import { accountDisplay, chatSnoozed } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { Href } from "expo-router";
@@ -46,7 +44,9 @@ import {
 } from "../components/inbox/onboarding-checklist";
 import { InboxOrganizationFilter } from "../components/inbox/organization-menu";
 import { PickChatPane } from "../components/inbox/pick-chat-pane";
+import { SectionRenameDialog } from "../components/inbox/section-rename-dialog";
 import { useUnreadJumpPills } from "../components/inbox/unread-jump-overlay";
+import { PersonalTabs } from "../components/personal/PersonalTabs";
 import { currentApiBase } from "../lib/api/api";
 import type { MobileBot, MobileGroup } from "../lib/api/mobile-types";
 import { useRosterSignals, useSpaceChanges } from "../lib/api/roster-signals";
@@ -108,6 +108,7 @@ import { iosAtLeast } from "../lib/native/native-controls";
 import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
 import { loadActivityMode, saveActivityMode } from "../lib/preferences/activity-mode";
+import { personalServer } from "../lib/settings/personal-server";
 import {
   openInboxChat,
   organizationSwitchEpoch,
@@ -308,6 +309,7 @@ function Home({
     deleteSection,
     promptCreateSection,
     promptRenameSection,
+    sectionRename,
     snoozeChat,
   } = useInboxChatActions({
     confirmationActive: inboxShown,
@@ -981,6 +983,7 @@ function Home({
       {embedded && !onShareSelect && !reordering ? (
         <InboxFooter columnInsets={columnInsets} />
       ) : null}
+      {sectionRename ? <SectionRenameDialog rename={sectionRename} /> : null}
       {organizeChat && organizeTarget ? (
         <BotOrganizeModal
           bot={organizeChat}
