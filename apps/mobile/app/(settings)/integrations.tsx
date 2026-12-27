@@ -19,6 +19,7 @@ import {
   integrationCatalogsReady,
   isCatalogItemConnected,
   matchesWordPrefixes,
+  matchFeaturedConnectorId,
   pluginBrands,
   pluginCategories,
   presetsOutsideCatalog,
@@ -48,6 +49,7 @@ import { useConnectionActions } from "../../components/integrations/use-connecti
 import { useCustomSourceForm } from "../../components/integrations/use-custom-source-form";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeMenuPicker } from "../../components/native/native-menu-picker";
+import { connectionService } from "../../components/personal/connection-services";
 import { SpaceAvailabilityPicker } from "../../components/settings/space-availability";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { selectedSpaceId } from "../../lib/api/api";
@@ -67,6 +69,7 @@ import { useHeaderSearch, useScreenHeader } from "../../lib/navigation/screen-he
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { personalServer } from "../../lib/settings/personal-server";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
 
 export default function Integrations() {
@@ -76,6 +79,7 @@ export default function Integrations() {
   const { app: appToOpen } = useLocalSearchParams<{ app?: string }>();
   const styles = useThemedStyles(createIntegrationsStyles);
   const { t } = useLingui();
+  const personal = personalServer();
   useLiveStream(useIsFocused());
   const { width } = useWindowDimensions();
   const catalogColumns = width >= 480 ? 2 : 1;
@@ -257,6 +261,13 @@ export default function Integrations() {
     pluginsLoaded: pluginsState !== "loading",
     pluginsUnavailable: pluginsState === "partial",
   });
+  // 모아에서는 '연결' 화면이 이 앱들을 맡는다. 찾을 때만 여기서도 나온다.
+  const inConnections = (name: string) =>
+    personal &&
+    !query.trim() &&
+    Boolean(connectionService(matchFeaturedConnectorId(name) ?? undefined));
+  const appInConnections = (item: ConnectionCatalogItem) =>
+    inConnections(item.name) || inConnections(item.slug);
   const featuredTiles = useMemo(() => buildFeaturedConnectorTiles(catalog), [catalog]);
   const directReady =
     !catalogQuery.isPending && !installsQuery.isPending && !serversQuery.isPending;
@@ -266,23 +277,28 @@ export default function Integrations() {
       : presetsOutsideCatalog(
           browseMcpPresets(sourcePresets, query, { catalogEmpty: catalogReady && !catalog.length }),
           catalog,
-        );
+        ).filter(({ id }) => !inConnections(id));
   const showFeatured = !query.trim();
   const catalogApps = useMemo(() => filterConnectionCatalogItems(catalog, query), [catalog, query]);
   const filtering = Boolean(query.trim() || category);
   // Outside a search, connected apps sit with the rest of what the account has.
   const browseApps = filtering
     ? catalogApps
-    : catalogApps.filter((item) => !isCatalogItemConnected(connections, item));
+    : catalogApps.filter(
+        (item) => !isCatalogItemConnected(connections, item) && !appInConnections(item),
+      );
   const renderedApps = browseApps.slice(0, visibleCount);
   const connectedCatalog = filtering
     ? []
     : catalog.filter((item) => isCatalogItemConnected(connections, item));
-  const { plugins, pluginForApp } = useMemo(
+  const { plugins: allPlugins, pluginForApp } = useMemo(
     () => browsablePlugins(pluginEntries, catalog),
     [pluginEntries, catalog],
   );
-  const mergedBrands = pluginBrands(catalog, pluginForApp);
+  const plugins = allPlugins.filter(({ displayName }) => !inConnections(displayName));
+  const mergedBrands = pluginBrands(catalog, pluginForApp).filter(
+    ({ item }) => !appInConnections(item),
+  );
   const categories = pluginCategories([...plugins, ...mergedBrands.map(({ entry }) => entry)]);
   const brandMatches = filterPluginBrands(
     mergedBrands,
@@ -438,6 +454,7 @@ export default function Integrations() {
   });
 
   useScreenHeader({
+    title: personal ? "더 많은 앱" : undefined,
     action: {
       kind: "menu",
       label: t`Add custom`,
@@ -625,6 +642,7 @@ export default function Integrations() {
                   <View style={catalogColumns === 2 ? styles.catalogGrid : styles.catalogStack}>
                     {showFeatured
                       ? featuredTiles.map((tile) => {
+                          if (inConnections(tile.id)) return null;
                           const item = tile.item;
                           if (!item && directPresets.some(({ name }) => name === tile.label))
                             return null;

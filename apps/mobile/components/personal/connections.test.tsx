@@ -137,7 +137,7 @@ it("찾는 앱이 없으면 그 이름으로 비서에게 연결을 부탁한다
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "배달");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  expect(names()).toEqual(["“배달” 연결 부탁하기", "모든 앱 보기"]);
+  expect(names()).toEqual(["“배달” 연결 부탁하기", "더 많은 앱"]);
   await tap("“배달” 연결 부탁하기");
   expect(fake.ask).toHaveBeenCalledWith("배달 쓸 수 있게 연결해 줘");
 });

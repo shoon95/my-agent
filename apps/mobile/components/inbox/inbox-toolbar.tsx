@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Stack, useRouter } from "expo-router";
+import { appsPath } from "../../lib/integrations/apps-path";
 
 /** Room the bottom toolbar takes when it sits under the list rather than in the header rail. */
 export const INBOX_TOOLBAR_ROOM = 52;
@@ -14,7 +15,7 @@ export function InboxToolbar() {
       <Stack.Toolbar.Button
         icon="puzzlepiece.extension"
         accessibilityLabel={t`Integrations`}
-        onPress={() => router.push("/integrations")}
+        onPress={() => router.push(appsPath())}
       />
       {/* A fixed space gives each button its own glass. */}
       <Stack.Toolbar.Spacer width={8} />

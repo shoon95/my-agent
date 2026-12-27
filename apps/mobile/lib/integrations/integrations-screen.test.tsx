@@ -63,6 +63,8 @@ vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: state.authSession }))
 vi.mock("../../components/integrations/plugin-icon", () => ({
   PluginIcon: ({ name }: { name: string }) => <span>{name[0]}</span>,
 }));
+const personal = vi.hoisted(() => ({ server: vi.fn(() => false) }));
+vi.mock("../settings/personal-server", () => ({ personalServer: personal.server }));
 vi.mock("../inbox/last-bot", () => ({ loadLastBotId: () => state.lastBot() }));
 vi.mock("../appearance/appearance", () => ({
   mobileTokens: () => ({ destructive: "red", success: "green", warning: "orange" }),
@@ -1313,6 +1315,99 @@ it("registers an OAuth MCP server and starts the existing browser callback flow"
     expect.anything(),
   );
   expect(row()?.textContent).toBe("TTestConnected");
+});
+
+it("leaves apps the assistant's own connections screen lists to that screen", async () => {
+  const fallback = state.rpc.getMockImplementation();
+  state.rpc.mockImplementation((proc: string, args: unknown) =>
+    proc === "capabilities/sourcePresets"
+      ? Promise.resolve(
+          [
+            ["gmail", "Gmail"],
+            ["notion", "Notion"],
+          ].map(([id, name]) => ({
+            id,
+            name,
+            url: `https://${id}.example.test/mcp`,
+            signIn: true,
+          })),
+        )
+      : fallback?.(proc, args),
+  );
+  const names = async () => {
+    await render();
+    await act(async () => catalog.resolve([]));
+    await settle();
+    return ["Gmail", "Notion"].filter((name) => container.textContent?.includes(name));
+  };
+  expect(await names()).toEqual(["Gmail", "Notion"]);
+  personal.server.mockReturnValue(true);
+  try {
+    expect(await names()).toEqual(["Notion"]);
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
+});
+
+/** 분류를 고르는 '모두 보기'는 한 분류에 플러그인이 여럿일 때만 나온다. */
+const more = ["one", "two", "three", "four"].map((id) => ({ ...plugin, id, displayName: id }));
+const results = () => container.querySelector('[data-testid="plugin-results"]')?.textContent;
+
+it("연결 화면에 있는 앱은 분류를 골라도 숨고, 찾으면 나온다", async () => {
+  personal.server.mockReturnValue(true);
+  try {
+    state.marketplace.mockResolvedValue({
+      entries: [
+        plugin,
+        { ...plugin, id: "drive", name: "gdrive", displayName: "Google Drive" },
+        { ...plugin, id: "people", name: "people", displayName: "People" },
+        ...more,
+      ],
+      unavailableRegistries: [],
+      skippedEntries: 0,
+    });
+    await render();
+    await act(async () => catalog.resolve([]));
+    await settle();
+    // 이름이 흔한 낱말이어도 구글 앱이 아니면 그대로 보인다.
+    expect(container.textContent).toContain("People");
+    expect(container.textContent).not.toContain("Google Drive");
+    await press("View all");
+    expect(results()).toContain("Calcom");
+    expect(results()).not.toContain("Google Drive");
+    await searchFor("drive");
+    expect(results()).toContain("Google Drive");
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
+});
+
+it("이름이 달라도 식별자가 구글 앱이면 분류에서 숨긴다", async () => {
+  personal.server.mockReturnValue(true);
+  try {
+    const app = { ...item, connected: false };
+    state.marketplace.mockResolvedValue({
+      entries: [
+        plugin,
+        { ...plugin, id: "calendar", name: "googlecalendar", displayName: "Google Calendar" },
+        { ...plugin, id: "brand", name: "example-app", displayName: "Example app" },
+        ...more,
+      ],
+      unavailableRegistries: [],
+      skippedEntries: 0,
+    });
+    await render();
+    await act(async () =>
+      catalog.resolve([app, { ...app, slug: "googlecalendar", name: "Calendar" }]),
+    );
+    await settle();
+    expect(container.textContent).not.toContain("Calendar");
+    await press("View all");
+    expect(results()).toContain("Example app");
+    expect(results()).not.toContain("Calendar");
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
 });
 
 it("saves a sign-in preset at its default address and signs in through the in-app session", async () => {
