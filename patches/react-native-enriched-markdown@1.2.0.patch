@@ -277,7 +277,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
    }
  
    private fun showContextMenu(anchor: View): Boolean {
-@@ -454,10 +449,13 @@ class TableContainerView(
+@@ -454,10 +449,12 @@ class TableContainerView(
        texts: List<List<CharSequence>>,
        config: StyleConfig,
        context: Context,
@@ -287,12 +287,11 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
        val density = context.resources.displayMetrics.density
 -      val (minColumnWidth, maxColumnWidth) = 60f * density to 300f * density
 +      val (minColumnWidth, maxColumnWidth) = 40f * density to 300f * density
-+      val minimumWrappedWidth = 76f * density
 +      val scrollingColumnWidth = 144f * density
        val (horizontalPadding, verticalPadding) = style.cellPaddingHorizontal * 2 to style.cellPaddingVertical * 2
        val paint =
          TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-@@ -483,6 +481,25 @@ class TableContainerView(
+@@ -483,6 +480,25 @@ class TableContainerView(
          }
        }
  
@@ -302,7 +301,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
 +        for (width in columnWidths.sorted()) {
 +          val share = kotlin.math.floor(remaining / count)
 +          if (width > share) {
-+            val cap = if (share < minimumWrappedWidth) scrollingColumnWidth else share
++            val cap = max(share, scrollingColumnWidth)
 +            for (i in columnWidths.indices) columnWidths[i] = min(columnWidths[i], cap)
 +            break
 +          }
@@ -318,7 +317,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
        val rowHeights =
          texts.map { row ->
            row
-@@ -510,6 +527,7 @@ class TableContainerView(
+@@ -510,6 +526,7 @@ class TableContainerView(
        node: MarkdownASTNode,
        config: StyleConfig,
        context: Context,
@@ -326,7 +325,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
      ): Float {
        val tableStyle = config.tableStyle
        val headerTypeface = config.tableHeaderTypeface ?: Typeface.DEFAULT_BOLD
-@@ -535,7 +553,7 @@ class TableContainerView(
+@@ -535,7 +552,7 @@ class TableContainerView(
            }
          }
        if (texts.isEmpty()) return 0f
@@ -335,7 +334,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
        return heights.sum() + tableStyle.borderWidth
      }
    }
-@@ -578,7 +596,6 @@ class TableContainerView(
+@@ -578,7 +595,6 @@ class TableContainerView(
          canvas.drawRoundRect(rect, radius, radius, paint)
        } else {
          super.dispatchDraw(canvas)
@@ -343,7 +342,7 @@ index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..32933e3a1efa011cf3674064f45dff67
        }
      }
    }
-@@ -588,22 +605,29 @@ class TableContainerView(
+@@ -588,22 +604,29 @@ class TableContainerView(
    ) : FrameLayout(context) {
      private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
      private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
