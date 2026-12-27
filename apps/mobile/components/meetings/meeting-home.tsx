@@ -180,7 +180,8 @@ function JoinForm({
       >
         <SettingsRow
           title="참가 방식"
-          detail={summary}
+          detail={loaded ? summary : undefined}
+          disabled={!loaded}
           chevron={open ? "down" : "right"}
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen(!open)}

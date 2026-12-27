@@ -158,14 +158,16 @@ it("다른 회의로 바꾸거나 참가하고 나면 앞 회의의 주최자 �
   }
 });
 
-it("폰에 저장한 선택을 읽기 전에는 참가할 수 없다", async () => {
+it("폰에 저장한 선택을 읽기 전에는 참가하거나 참가 방식을 바꿀 수 없다", async () => {
   const reading = deferred<Awaited<ReturnType<typeof joinChoices.load>>>();
   const load = vi.spyOn(joinChoices, "load").mockReturnValueOnce(reading.promise);
   await show();
   await type(LINK);
   expect(button("참가")?.disabled).toBe(true);
+  expect(button("참가 방식")?.disabled).toBe(true);
   await act(async () => reading.resolve({ proactive: false, publicOffers: false }));
   expect(button("참가")?.disabled).toBe(false);
+  expect(text()).toContain("제안 안 함");
   load.mockRestore();
 });
 
