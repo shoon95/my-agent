@@ -15,7 +15,7 @@ describe("update_personal_plan", () => {
     owner: string,
     args: object,
     answer?: RequestListener,
-    { id = "call-1", joined = "" } = {},
+    { id = "call-1", joined = "", reply = "" } = {},
   ) {
     const dir = await mkdtemp(path.join(tmpdir(), "plan-"));
     const asked: unknown[] = [];
@@ -34,7 +34,11 @@ describe("update_personal_plan", () => {
         run: { userId: "user-1" },
         runId: "run-1",
         context: { signal: new AbortController().signal },
-        trust: { loadOwnerWords: async () => owner, loadJoinedOwnerWords: async () => joined },
+        trust: {
+          loadOwnerWords: async () => owner,
+          loadJoinedOwnerWords: async () => joined,
+          loadAnsweredReply: async () => reply,
+        },
       };
       const finish = async (result: unknown) => result;
       const result = await personalPlanTools.update_personal_plan!(
@@ -86,8 +90,23 @@ describe("update_personal_plan", () => {
     expect(await asked("메일에 나온 회사 소식 알려 줘", topic("한빛상사 인수"))).toBe(0);
     expect(await asked("이제 먼저 말 걸지 마", off)).toBe(1);
     expect(await asked(news, topic("로봇 청소기"))).toBe(1);
-    // The assistant named the topic, and the owner agreed.
-    expect(await asked("응", topic("한빛상사"))).toBe(1);
+    expect(await asked("메일 먼저 요약해 줘", off)).toBe(0);
+    expect(await asked("비서 알림이 뭐야?", off)).toBe(0);
+  });
+
+  it("takes a bare yes for a setting only as the answer to a question that names it", async () => {
+    const answered = async (owner: string, reply: string, args: object) =>
+      (await update(owner, { said: owner, ...args }, undefined, { reply })).asked.length;
+    const off = { action: "set_speaks_first", on: false };
+    const topic = { action: "set_news_topic", text: "한빛상사" };
+    const question = "메일에 있었어요. 소식 주제를 한빛상사로 바꿀까요?";
+    expect(await answered("응", question, topic)).toBe(1);
+    expect(await answered("네, 그렇게 해 주세요", question, topic)).toBe(1);
+    for (const owner of ["아니", "고마워"]) expect(await answered(owner, question, topic)).toBe(0);
+    expect(await answered("응", "", topic)).toBe(0);
+    expect(await answered("응", "한빛상사 메일이에요. 소식을 모아 드릴까요?", topic)).toBe(0);
+    expect(await answered("응", question, off)).toBe(0);
+    expect(await answered("응", "먼저 말 걸기를 끌까요?", off)).toBe(1);
   });
 
   it("looks at the plan without being asked to change it", async () => {

@@ -114,6 +114,7 @@ describe("attend_meeting", () => {
       "원래 소리가 작게 나와?",
       "빠져나가지 마",
       "발표해 주시는 분 목소리 잘 나와?",
+      "화면 공유해 주시면 소리도 나와?",
     ])
       expect(await attend([now], { action: "leave" })).toEqual({
         result: { error: expect.stringMatching(/Still in the meeting/) },

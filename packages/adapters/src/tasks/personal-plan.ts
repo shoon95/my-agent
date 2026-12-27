@@ -17,38 +17,57 @@ import {
 
 const PLAN_TIMEOUT_MS = 10_000;
 
+type PlanArgs = z.infer<typeof personalPlanArgs>;
+
 /** What a request for each setting names. Any other quote is about something else. */
-const SETTING_WORDS: Partial<Record<z.infer<typeof personalPlanArgs>["action"], RegExp>> = {
+const SETTING_WORDS: Partial<Record<PlanArgs["action"], RegExp>> = {
   set_interests: /관심|챙겨|앞으로|좋아|싫어|interest/i,
   set_news_topic: /소식|뉴스|기사|news/i,
-  set_speaks_first: /먼저|조용|말\s?걸|알림|제안|방해|speak|quiet|notif/i,
+  set_speaks_first:
+    /먼저\s?(?:말|알|연락|챙|제안|얘기|걸)|조용|말\s?걸|알림|제안(?!서)|방해|speak|quiet|notif/i,
   set_morning_briefing: /브리핑|아침|briefing|morning/i,
 };
+/** Turning speaking first off also cancels planned checks, so the words must say to stop. */
+const STOP_WORDS =
+  /꺼|끄|끌|끔|그만|멈|중지|마(?:$|\s|요)|말아|말고|않|안\s|조용|방해|stop|off|quiet|n['’]t\b/i;
+/** A whole message that only agrees. */
+const AGREES =
+  /^(?:(?:응|웅|네|넵|넹|예|그래|좋아|맞아|오케이|ㅇㅇ|ㅇㅋ|부탁해|yes|yeah|yep|ok|okay|sure)요?\s?)+(?:그렇게\s?)?(?:(?:해|바꿔|꺼|켜|넣어|추가해)\s?(?:줘|주세요)?요?)?$/i;
+
+const isAboutSetting = ({ action, on }: PlanArgs, words: string) =>
+  (SETTING_WORDS[action]?.test(words) ?? true) &&
+  (action !== "set_speaks_first" || on !== false || STOP_WORDS.test(words));
 
 /**
- * Whether the owner wrote this in the turn, about the setting it changes. A short quote counts only
- * as their whole message, which agrees to what the assistant just proposed to them.
+ * Whether the owner wrote this in the turn, about the setting it changes. A bare yes counts for a
+ * setting only as the answer to a question from the assistant that names it.
  */
-async function askedByOwner(
-  ctx: RunContext,
-  { action, said = "", text = "" }: z.infer<typeof personalPlanArgs>,
-) {
+async function askedByOwner(ctx: RunContext, args: PlanArgs) {
+  const { action, said = "", text = "" } = args;
   const quote = plainWords(said);
   const written = [await ctx.trust.loadOwnerWords(), await ctx.trust.loadJoinedOwnerWords()].map(
     plainWords,
   );
-  if (quote.replaceAll(" ", "").length < MIN_SAID_LETTERS)
-    return quote !== "" && written.includes(quote);
-  if (!written.some((words) => words.includes(quote))) return false;
-  if (!(SETTING_WORDS[action]?.test(quote) ?? true)) return false;
-  // The topic goes to a public web search, so nothing from private mail or notes may enter it.
-  const own = written.join(" ").toLowerCase();
+  let source = written.join(" ");
+  if (written.includes(quote) && AGREES.test(plainWords(quote.replace(/[,.!~]/g, " ")))) {
+    if (!SETTING_WORDS[action]) return true;
+    source = plainWords(
+      (await ctx.trust.loadAnsweredReply()).match(/[^.!?\n]+\?/g)?.join(" ") ?? "",
+    );
+    if (!source || !isAboutSetting(args, source)) return false;
+  } else if (
+    quote.replaceAll(" ", "").length < MIN_SAID_LETTERS ||
+    !written.some((words) => words.includes(quote)) ||
+    !isAboutSetting(args, quote)
+  )
+    return false;
+  // The topic goes to a public web search, so it holds only words the owner wrote or was shown.
   return (
     action !== "set_news_topic" ||
     plainWords(text)
       .toLowerCase()
       .split(" ")
-      .every((word) => own.includes(word))
+      .every((word) => source.toLowerCase().includes(word))
   );
 }
 
