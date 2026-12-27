@@ -87,7 +87,7 @@ export function useBotProfileActions(
             text: t`Archive`,
             icon: "archivebox",
             onPress: () =>
-              void archiveBot(botId)
+              void archiveBot(botId, name)
                 .then(leave)
                 .catch((error) =>
                   Alert.alert(t`Could not archive bot`, errorText(error, t`Try again.`)),

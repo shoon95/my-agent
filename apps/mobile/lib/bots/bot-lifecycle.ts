@@ -6,6 +6,7 @@ import type { ApiRequestContext } from "../api/api";
 import { captureApiRequestContext, rpc } from "../api/api";
 import { currentSessionAccountGeneration, currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
+import { announceArchived } from "../inbox/archived/archive-notice";
 import { notifyArchivedChatsChanged } from "../inbox/archived/archived-chats";
 import type { SaveSend } from "../query/query";
 import { removeFromSearchInbox } from "../search/search-inbox";
@@ -237,10 +238,11 @@ export async function restoreArchivedBot(botId: string): Promise<void> {
   await rpc("bots/restore", { botId });
 }
 
-export async function archiveBot(botId: string): Promise<void> {
+export async function archiveBot(botId: string, name: string): Promise<void> {
   await rpc("bots/archive", { botId });
   removeFromSearchInbox(botId);
   notifyArchivedChatsChanged();
+  void announceArchived("bot", { id: botId, name });
 }
 
 export function confirmClearConversation(botId: string) {

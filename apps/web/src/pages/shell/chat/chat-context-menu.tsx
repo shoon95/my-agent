@@ -12,6 +12,7 @@ import { rpcForSpace } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
 import type { ShellDialogsState } from "../shell-dialogs";
 import type { SnoozeChat } from "../sidebar/use-chat-snooze";
+import { archiveChat } from "./archive-chat";
 import type { useChatRead } from "./use-chat-read";
 
 const BotContextMenu = lazyOverlay(() =>
@@ -314,10 +315,7 @@ export function ChatContextMenu({
         !bot || (bot.canManageAccess ?? true)
           ? () => {
               onClose();
-              const request = bot
-                ? client.bots.archive({ botId: bot.id })
-                : client.groups.archive({ groupId: group!.id });
-              void request.then(() => refreshBots(true));
+              void archiveChat(client, bot ? { bot } : { group: group! }, () => refreshBots(true));
             }
           : undefined
       }

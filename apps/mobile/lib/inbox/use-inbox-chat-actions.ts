@@ -24,6 +24,7 @@ import {
 import { sendWith } from "../query/query";
 import { removeFromSearchInbox } from "../search/search-inbox";
 import { useLeaveDeletedChat } from "../thread/use-leave-deleted-chat";
+import { announceArchived } from "./archived/archive-notice";
 import { notifyArchivedChatsChanged } from "./archived/archived-chats";
 import { chatRpc } from "./chat-rpc";
 import { writeInboxSwipe } from "./inbox-reads";
@@ -146,6 +147,7 @@ export function useInboxChatActions({
           );
           removeFromSearchInbox(chat.id);
           notifyArchivedChatsChanged();
+          void announceArchived(kind, chat, chat.spaceId);
         } catch (err) {
           settle();
           Alert.alert(

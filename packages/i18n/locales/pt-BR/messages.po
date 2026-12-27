@@ -623,6 +623,11 @@ msgstr "{from} enviou mensagem para {to}"
 msgid "{from} to {to}"
 msgstr "{from} a {to}"
 
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{groups, plural, one {# group was archived too} other {# groups were archived too}}"
+msgstr "{groups, plural, one {# grupo também foi arquivado} many {# grupos também foram arquivados} other {# grupos também foram arquivados}}"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "{header}, column {index}"
 msgstr "{header}, coluna {index}"
@@ -742,6 +747,11 @@ msgstr "{name} (tipo não suportado)"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "{name} {part}"
 msgstr "{name} {part}"
+
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{name} archived"
+msgstr "{name} foi para o arquivo"
 
 #: packages/i18n/src/activity-preview.ts
 msgid "{name} asked"

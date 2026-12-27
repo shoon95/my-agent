@@ -622,6 +622,11 @@ msgstr "{from}님이 {to}님에게 메시지를 보냄"
 msgid "{from} to {to}"
 msgstr "{from}~{to}"
 
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{groups, plural, one {# group was archived too} other {# groups were archived too}}"
+msgstr "{groups, plural, other {그룹 #개도 함께 보관했습니다}}"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "{header}, column {index}"
 msgstr "{header}, 열 {index}"
@@ -741,6 +746,11 @@ msgstr "{name} (지원되지 않는 형식)"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "{name} {part}"
 msgstr "{name} {part}"
+
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{name} archived"
+msgstr "‘{name}’ 대화를 보관했습니다"
 
 #: packages/i18n/src/activity-preview.ts
 msgid "{name} asked"
