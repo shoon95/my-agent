@@ -274,6 +274,10 @@ it("shows the failure and offers Create again", async () => {
   await act(async () => creating.reject(new Error("Name taken")));
   expect(container.textContent).toContain("Name taken");
   expect(container.querySelector('[role="alert"]')?.textContent).toBe("Name taken");
+  // 안내는 스크롤 안이 아니라 만들기 버튼과 함께 화면 아래에 있다.
+  expect(
+    container.querySelector('[role="alert"]')!.parentElement!.contains(button("Create")!),
+  ).toBe(true);
   expect(button("Create")?.disabled).toBe(false);
 });
 

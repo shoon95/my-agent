@@ -3,7 +3,7 @@ import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, GROUP_NAME_MAX_LENGTH } from "@raka
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useContext, useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, Text, TextInput } from "react-native";
+import { Alert, Platform, ScrollView, Text, TextInput } from "react-native";
 import { BotMemberPicker } from "../components/bots/bot-member-picker";
 import { glassHeaderOptions } from "../components/native/glass-title";
 import { NativeActionButton } from "../components/native/native-action-button";
@@ -152,14 +152,9 @@ export default function GroupSettingsScreen() {
     closesScreen: true,
   });
 
-  // 고른 순서만 다르면 같은 구성이다.
+  // 첫 번째 봇이 그룹 파일을 맡으므로 순서가 바뀐 것도 저장할 변경이다.
   const membersChanged =
-    !!group &&
-    [...selected].sort().join(",") !==
-      group.members
-        .map((member) => member.botId)
-        .sort()
-        .join(",");
+    !!group && selected.join(",") !== group.members.map((member) => member.botId).join(",");
   const dirty = !!group && (name.trim() !== group.name || membersChanged);
   const [discarding, setDiscarding] = useState(false);
   usePreventRemove(dirty && !discarding && !closing, ({ repeat }) => {
@@ -287,7 +282,8 @@ export default function GroupSettingsScreen() {
           label={t`Delete group`}
           onPress={remove}
           prominence="destructive"
-          fill={false}
+          // 아이폰의 fill={false}는 폭과 높이를 줄일 뿐 테두리 버튼이 되지 않는다.
+          fill={Platform.OS === "ios"}
           style={{ marginTop: 16, alignSelf: "stretch" }}
         />
       </ScrollView>

@@ -63,6 +63,7 @@ vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Alert: { alert },
+    Platform: { OS: "android" },
     ScrollView: View,
     Text: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
     TextInput: ({
@@ -76,8 +77,21 @@ vi.mock("react-native", () => {
 });
 vi.mock("../../components/native/glass-title", () => ({ glassHeaderOptions: () => ({}) }));
 vi.mock("../../components/bots/bot-member-picker", () => ({
-  BotMemberPicker: ({ selected, disabled }: { selected: string[]; disabled?: boolean }) => (
-    <output data-disabled={String(Boolean(disabled))}>{selected.join(",")}</output>
+  BotMemberPicker: ({
+    selected,
+    disabled,
+    onChange,
+  }: {
+    selected: string[];
+    disabled?: boolean;
+    onChange: (next: string[]) => void;
+  }) => (
+    <>
+      <output data-disabled={String(Boolean(disabled))}>{selected.join(",")}</output>
+      <button type="button" onClick={() => onChange([...selected].reverse())}>
+        Reverse members
+      </button>
+    </>
   ),
 }));
 vi.mock("../../components/native/native-action-button", () => ({
@@ -220,6 +234,15 @@ it("바꾼 것이 있을 때만 저장할 수 있고, 저장하지 않고 나가
   await act(async () => (alert.mock.lastCall![2][1] as { onPress: () => void }).onPress());
   expect(repeat).toHaveBeenCalledOnce();
   expect(leaving.prevented).toBe(false);
+});
+
+it("멤버 순서만 바꿔도 새 순서를 저장한다", async () => {
+  await act(async () => root.render(<GroupSettingsScreen />));
+  await act(async () => button("Reverse members")!.click());
+  expect(headerButton("Save")!.disabled).toBe(false);
+  expect(leaving.prevented).toBe(true);
+  await act(async () => headerButton("Save")!.click());
+  expect(writes("groups/update")[0]![1]).toMatchObject({ botIds: ["bot-2", "bot-1"] });
 });
 
 it("저장하고 닫힐 때는 나갈지 묻지 않는다", async () => {

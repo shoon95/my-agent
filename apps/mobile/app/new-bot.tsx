@@ -249,11 +249,6 @@ export default function NewBot() {
               }}
             />
           </View>
-          {error ? (
-            <Text accessibilityRole="alert" style={{ color: tokens.destructive, marginTop: 16 }}>
-              {error}
-            </Text>
-          ) : null}
         </ScrollView>
         <View
           style={{
@@ -263,6 +258,11 @@ export default function NewBot() {
             paddingBottom: Math.max(16, insets.bottom),
           }}
         >
+          {error ? (
+            <Text accessibilityRole="alert" style={{ color: tokens.destructive, marginBottom: 12 }}>
+              {error}
+            </Text>
+          ) : null}
           <NativeActionButton
             fill
             label={pending ? t`Creating…` : t`Create`}

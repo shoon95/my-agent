@@ -84,6 +84,7 @@ vi.mock("react-native", () => {
     ),
     StyleSheet: { create: (styles: unknown) => styles },
     Alert: { alert: vi.fn() },
+    Platform: { OS: "android" },
   };
 });
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
