@@ -27,11 +27,15 @@ const MeetingAnswer = z.object({
 
 // Words that ask for it, not ones that only hold the same letters, as in "만들어 줘" or "들어온 메일".
 const JOIN_WORDS =
-  /(?<!만)들어(?:가(?!지)|와|갈|올래|오세)|(?:참가|참여|참석|입장)\s?(?:해|하자|부탁|시켜)|\b(?:join|enter)\b/i;
+  /(?<!만)들어(?:가(?!지)|와|갈|올래|오세)|(?:참가|참여|참석|입장)\s?(?:해|하자|부탁|시켜)|(?<!(?:not|n't) )\b(?:join|enter)\b/i;
 const LEAVE_WORDS =
-  /나가(?!지)|나와|나오세|나올래|빠져|퇴장\s?(?:해|하자|부탁|시켜)|그만(?!두지)|멈춰|중지해|종료해|끝내(?!지)|\b(?:leave|stop)\b/i;
-const NOT_NOW = /지\s?(?:마|말|않)|\b(?:don't|do not|not)\b/i;
-const asks = (words: RegExp, text: string) => words.test(text) && !NOT_NOW.test(text);
+  /나가(?!지)|나와|나오세|나올래|빠져|퇴장\s?(?:해|하자|부탁|시켜)|그만(?!두지)|멈춰|중지해|종료해|끝내(?!지)|(?<!(?:not|n't) )\b(?:leave|stop)\b/i;
+// A question about the meeting is not a request, unless it asks the bot to do it.
+const FAVOR = /줘|줄|주세|주실|래|\b(?:can|could|please)\b/i;
+const asks = (words: RegExp, text: string) =>
+  (text.match(/[^.!?\n]+\??/g) ?? []).some(
+    (sentence) => words.test(sentence) && (!sentence.endsWith("?") || FAVOR.test(sentence)),
+  );
 
 function meetLink(text: string) {
   const url = URL.parse(`https://${text.replace(/^https?:\/\//i, "")}`);
@@ -41,7 +45,7 @@ function meetLink(text: string) {
 const meetLinks = (text: string) =>
   Array.from(
     text.matchAll(
-      /(?:https?:\/\/|(?<![\p{L}\p{N}.@/_-]))(meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3})(?![a-z0-9_-])/giu,
+      /(?:https?:\/\/|(?<![\p{L}\p{N}.@/_-]))(meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3})(?![a-z0-9_-]|\/[a-z0-9])/giu,
     ),
     ([, address]) => meetLink(address!),
   );
