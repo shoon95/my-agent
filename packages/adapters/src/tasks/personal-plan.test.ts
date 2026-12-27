@@ -100,11 +100,14 @@ describe("update_personal_plan", () => {
       "비서 알림이 꺼졌어?",
       "Don't turn off notifications",
       "Notifications don't work",
+      "알림 빼먹지 말고 계속 보내 줘",
     ])
       expect(await asked(other, off), other).toBe(0);
     for (const stop of ["비서 알림 꺼 줘", "먼저 연락 안 해도 돼", "Turn off notifications"])
       expect(await asked(stop, off), stop).toBe(1);
     expect(await asked("비서 알림을 끄지 마", { ...off, said: "비서 알림을 끄" })).toBe(0);
+    const inner = { ...off, said: "turn off notifications" };
+    expect(await asked("Please don't turn off notifications", inner)).toBe(0);
     const noBriefing = { action: "set_morning_briefing", hour: "off" };
     expect(await asked("아침 브리핑 7시로 해 줘", noBriefing)).toBe(0);
     expect(await asked("아침 브리핑은 이제 필요 없어", noBriefing)).toBe(1);
@@ -131,12 +134,26 @@ describe("update_personal_plan", () => {
     const swap = "한빛상사 말고 로봇으로 소식 주제를 바꿀까요?";
     expect(await answered("응", swap, topic)).toBe(0);
     expect(await answered("응", swap, { ...topic, text: "로봇" })).toBe(1);
-    const briefing = (hour: string) =>
-      answered("응", "아침 브리핑을 7시에서 8시로 바꿀까요?", {
-        action: "set_morning_briefing",
-        hour,
-      });
-    expect([await briefing("8"), await briefing("7"), await briefing("off")]).toEqual([1, 0, 0]);
+    const without = "한빛상사로 검색하지 말고 로봇으로 소식 주제를 바꿀까요?";
+    expect(await answered("응", without, topic)).toBe(0);
+    expect(await answered("응", without, { ...topic, text: "로봇" })).toBe(1);
+    for (const from of ["7시에서", "7시로 하지 말고"]) {
+      const briefing = (hour: string) =>
+        answered("응", `아침 브리핑을 ${from} 8시로 바꿀까요?`, {
+          action: "set_morning_briefing",
+          hour,
+        });
+      expect([await briefing("8"), await briefing("7"), await briefing("off")]).toEqual([1, 0, 0]);
+    }
+    const on = { ...off, on: true };
+    expect(await answered("응", "비서 알림을 다시 켤까요?", on)).toBe(1);
+    expect(await answered("응", "알림 메일을 요약해 드릴까요?", on)).toBe(0);
+    const interests = (text: string) => ({ action: "set_interests", text });
+    const stocks = "관심사에 주식을 넣을까요?";
+    expect(await answered("응", stocks, interests("축구, 주식"))).toBe(1);
+    for (const text of ["한빛상사", ""])
+      expect(await answered("응", stocks, interests(text)), text).toBe(0);
+    expect(await answered("응", "내일 우산 챙겨 드릴까요?", interests("우산"))).toBe(0);
     // A yes sent while the assistant was working answers something else.
     const late = await update("아니, 일정부터 보여 줘", { ...off, said: "응" }, undefined, {
       joined: "응",

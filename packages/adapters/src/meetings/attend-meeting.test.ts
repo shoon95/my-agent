@@ -62,6 +62,7 @@ describe("attend_meeting", () => {
       [`회의 링크는 ${link}.`],
       [`${link}로 들어와 줘`],
       [`회의야 ${link}`, "아까 보낸 회의에 들어가서 녹화해 줄래?"],
+      [`회의야 ${link}`, "거기 들어가서 회의 내용 정리해 줄 수 있어?"],
     ]) {
       const { result, asked } = await attend(words, {
         action: "join",
@@ -92,6 +93,7 @@ describe("attend_meeting", () => {
       "들어가지 마",
       "누가 참가해?",
       "누가 들어와 있는지 알려 줄래?",
+      "누가 들어와서 발표했는지 알려 줄래?",
     ])
       expect(await attend([`일정에 넣어 줘 ${link}`, now], args)).toEqual(refused);
     const helper = JSON.stringify(["pi-tool", "subagent:1", "call-1"]);

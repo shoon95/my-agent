@@ -30,10 +30,13 @@ const JOIN_WORDS =
   /(?<!만)들어(?:가(?!지)|와|갈|올래|오세)|(?:참가|참여|참석|입장)\s?(?:해|하자|부탁|시켜)|(?<!(?:not|n't) )\b(?:join|enter)\b/i;
 const LEAVE_WORDS =
   /나가(?!지)|나와|나오세|나올래|빠져(?!나)|퇴장\s?(?:해|하자|부탁|시켜)|그만(?!두지)|멈춰|중지해|종료해|끝내(?!지)|(?<!(?:not|n't) )\b(?:leave|stop)\b/i;
-// A question about the meeting is not a request, unless it asks the bot to do it.
+// A question about the meeting is not a request, unless it asks the bot to do it. Between "들어가서"
+// and "줄래" only what the bot does there may come, not what others did, as in "들어와서 발표했는지".
+const THERE =
+  "(?:(?:회의|내용|대신|좀|같이|전부|다|잘)\\S*\\s)*(?:녹화|녹음|기록|정리|요약|메모|적어|받아\\s?적|들어)\\S*\\s?";
 const favor = (verbs: string, will: string) =>
   new RegExp(
-    `(?:${verbs})(?:서\\s.*|\\s?)(?:줘|줄래|줄\\s?수|주세|주실\\s?[수래]|주시겠|주시면\\s?(?:안|좋|고맙|감사))|(?:${will})\\s?래|\\b(?:can|could|please)\\b`,
+    `(?:${verbs})(?:서\\s${THERE}|\\s?)(?:줘|줄래|줄\\s?수|주세|주실\\s?[수래]|주시겠|주시면\\s?(?:안|좋|고맙|감사))|(?:${will})\\s?래|\\b(?:can|could|please)\\b`,
     "i",
   );
 const JOIN_FAVOR = favor("(?<!만)들어(?:가|와)|(?:참가|참여|참석|입장)\\s?해", "들어[갈올]");

@@ -32,10 +32,13 @@ const SETTING_WORDS: Partial<Record<PlanArgs["action"], RegExp>> = {
  * "말 걸지 마", "안 보내도 돼". Saying that alerts do not come, or went off, does not.
  */
 const STOP_WORDS =
-  /꺼(?:$|요|라|\s?(?:줘|주|줄|둬|두|버려))|끄(?:고|자|기)|끌(?:까|래|게)|멈[춰추출]|중지|그만|조용[히하]|방해\s?(?:금지|하지)|지\s?(?:마|말)|안\s?\S{1,4}도\s?(?:돼|되|괜찮)|필요\s?없|\bstop\b|\boff\b|\bquiet\b|\bmute\b|(?:do not|don['’]t)\s(?:speak|talk|message|notify|send|suggest|bother)/i;
-/** Asks to keep it on, in words that also stop: "끄지 마", "안 꺼도 돼", "don't stop". */
+  /꺼(?:$|요|라|\s?(?:줘|주|줄|둬|두|버려))|끄(?:고|자|기)|끌(?:까|래|게)|멈[춰추출]|중지|그만|조용[히하]|방해\s?(?:금지|하지)|(?:걸|보내|하|알리|울리|챙기|띄우|오|주)지\s?(?:마|말)|안\s?\S{1,4}도\s?(?:돼|되|괜찮)|필요\s?없|\bstop\b|\boff\b|\bquiet\b|\bmute\b|(?:do not|don['’]t)\s(?:speak|talk|message|notify|send|suggest|bother)/i;
+/** Asks to keep it on, in words that also stop: "끄지 마", "안 꺼도 돼", "계속 보내", "don't stop". */
 const KEEP_WORDS =
-  /(?:끄|꺼|멈[춰추]|그만|중지|조용)\S{0,3}\s?\S{0,2}지\s?(?:마|말|않|안)|안\s?(?:꺼|끄|끌|멈|그만|중지)|(?:not|n['’]t)\s(?:turn|stop|mute|be quiet)/i;
+  /(?:끄|꺼|멈[춰추]|그만|중지|조용)\S{0,3}\s?\S{0,2}지\s?(?:마|말|않|안)|안\s?(?:꺼|끄|끌|멈|그만|중지)|계속\s?(?:보내|알려|켜|챙겨|받)|(?:not|n['’]t)\s(?:turn|stop|mute|be quiet)/i;
+/** Offers to have it speak first, which a question about something else that names alerts does not. */
+const START_WORDS =
+  /켤|켜|다시|시작|말\s?걸|먼저\s?(?:알|연락|챙|제안|얘기)|\b(?:turn|switch)\b.*\bon\b|\b(?:start|resume)\b/i;
 const stops = (words: string) => STOP_WORDS.test(words) && !KEEP_WORDS.test(words);
 /** A whole message that only agrees. */
 const AGREES =
@@ -65,15 +68,30 @@ const changesTo = (question: string, value: string) =>
       (rest, at, parts) => at > 0 && !/\d$/.test(parts[at - 1]!) && /^\S?\s?으?로\s/.test(rest),
     );
 
+/** What a question offers, without what it leaves behind: "7시로 하지 말고 8시로" offers "8시로". */
+const offered = (question: string) => question.split(/말고|대신/).at(-1)!;
+
 /** Whether one question names the setting and the value a yes to it would give. */
 function offers(args: PlanArgs, question: string) {
-  if (!isAboutSetting(args, question)) return false;
-  if (args.action === "set_speaks_first") return args.on !== stops(question);
-  if (args.action === "set_morning_briefing")
-    return args.hour === "off" || changesTo(question, `${args.hour}시`);
-  if (args.action !== "set_news_topic") return true;
-  const topic = plainWords(args.text ?? "");
-  return topic ? changesTo(question, topic) : /지우|지울|비우|비울|없앨/.test(question);
+  if (!SETTING_WORDS[args.action]?.test(question)) return false;
+  const offer = offered(question);
+  const value = plainWords(args.text ?? "");
+  switch (args.action) {
+    case "set_speaks_first":
+      return args.on ? START_WORDS.test(offer) && !stops(offer) : stops(offer);
+    case "set_morning_briefing":
+      return args.hour === "off" ? stops(offer) : changesTo(offer, `${args.hour}시`);
+    default:
+      if (!value) return /지우|지울|비우|비울|없앨/.test(offer);
+      // Interests are sent whole, so the question may name only the one it adds.
+      return args.action === "set_interests"
+        ? /관심|interest/i.test(question) &&
+            value
+              .toLowerCase()
+              .split(/[\s,]+/)
+              .some((word) => word && offer.toLowerCase().includes(word))
+        : changesTo(offer, value);
+  }
 }
 
 /**
@@ -98,9 +116,10 @@ async function askedByOwner(ctx: RunContext, args: PlanArgs) {
     quote.replaceAll(" ", "").length >= MIN_SAID_LETTERS &&
     written.some((words) => {
       const at = words.indexOf(quote);
-      // Read to the end of the sentence, so a quote cannot leave out "지 마" after "끄".
+      // Read the whole sentence, so a quote cannot leave out "지 마" after "끄" or "don't" before.
+      const before = words.slice(0, Math.max(at, 0)).split(/[.!?]/).at(-1);
       const [rest] = words.slice(at + quote.length).split(/[.!?]/);
-      return at >= 0 && isAboutSetting(args, quote + rest);
+      return at >= 0 && isAboutSetting(args, before + quote + rest);
     }) &&
     showsTopic(args, written.join(" "))
   );
