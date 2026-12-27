@@ -802,3 +802,21 @@ test("the core's calendar is asked with fixed code, an id and two times, and a f
   const logged = warned.mock.calls.flatMap((call) => call.arguments);
   assert.deepEqual(logged, Array(4).fill("private calendar unavailable"));
 });
+
+test("비서 알림과 관심사는 하나씩 바꿔도 다른 하나를 덮지 않는다", () => {
+  const db = new Store(":memory:");
+  const change = (part: object) =>
+    planAction(db, { action: "preferences", ...part });
+  const now = () => {
+    const { enabled, interests } = dashboard(db);
+    return { enabled, interests };
+  };
+  change({ enabled: false });
+  change({ text: " 운동 " });
+  assert.deepEqual(now(), { enabled: false, interests: "운동" });
+  change({ enabled: true });
+  assert.deepEqual(now(), { enabled: true, interests: "운동" });
+  assert.throws(() => change({}), /다시 선택/);
+  assert.throws(() => change({ enabled: "off" }), /다시 선택/);
+  db.db.close();
+});

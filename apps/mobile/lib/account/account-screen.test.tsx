@@ -652,8 +652,9 @@ it("아침 브리핑은 오전 8시로 켜져 있고, 시각을 고르거나 끄
 
 it("꺼 둔 비서 알림은 한 번 눌러 다시 켜고, 챙겨 줄 것은 고친 뒤에만 저장한다", async () => {
   let day: object = { enabled: false, interests: "회의 준비" };
-  personal.request.mockImplementation(async (_, __, action?: { text: string }) => {
-    if (action) day = { ...action, interests: action.text.trim() };
+  personal.request.mockImplementation(async (_, __, action?: { text?: string }) => {
+    if (action?.text === undefined) day = { ...day, ...action };
+    else day = { ...day, interests: action.text.trim() };
     return day;
   });
   personal.server.mockReturnValue(true);
@@ -676,8 +677,8 @@ it("꺼 둔 비서 알림은 한 번 눌러 다시 켜고, 챙겨 줄 것은 고
     expect(button("저장")).toBeUndefined();
     expect(box.value).toBe("운동");
     expect(personal.request.mock.calls.flatMap(([, , action]) => action ?? [])).toEqual([
-      { action: "preferences", enabled: true, text: "회의 준비" },
-      { action: "preferences", enabled: false, text: "운동 " },
+      { action: "preferences", enabled: true },
+      { action: "preferences", text: "운동 " },
     ]);
   } finally {
     personal.server.mockReturnValue(false);

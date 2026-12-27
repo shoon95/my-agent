@@ -283,6 +283,13 @@ export function planAction(
         setMorningHour(db, b.value);
         break;
       case "preferences": {
+        // 하나만 보내면 다른 하나는 지금 값 그대로 둔다. 그사이 다른 기기에서 바꾼 것을 덮지 않는다.
+        if (b.enabled !== undefined || b.text !== undefined)
+          b = {
+            enabled: setting(db, "proactive") !== "off",
+            text: setting(db, "interests"),
+            ...b,
+          };
         if (typeof b.enabled !== "boolean" || typeof b.text !== "string")
           throw new Problem("확인 설정을 다시 선택해 주세요.");
         const interest = b.text.trim() ? clean(b.text, 500) : "";
