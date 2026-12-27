@@ -11,6 +11,14 @@ import { openExternalUrl } from "../../lib/platform/open-url";
 import type { SaveSend } from "../../lib/query/query";
 import { NativeActionButton } from "../native/native-action-button";
 
+/** `work`의 결과. 그 전에 멈추면 응답을 기다리지 않고 undefined이며, 늦은 실패는 버린다. */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
+  const stopped = new Promise<undefined>((resolve) => {
+    signal.addEventListener("abort", () => resolve(undefined), { once: true });
+  });
+  return Promise.race([work, stopped]);
+}
+
 /** 서비스의 로그인 화면을 열고, 거기에 넣을 코드를 보여 주며 승인을 기다린다. */
 export function useDeviceSignIn() {
   const { t } = useLingui();
@@ -22,14 +30,21 @@ export function useDeviceSignIn() {
   }
 
   /** 연결되면 true, 화면을 떠나 멈추면 false. 만료되거나 거절하면 던진다. */
-  async function signIn(send: SaveSend, presetId: string, signal: AbortSignal): Promise<boolean> {
-    const started = await send("capabilities/deviceFlow/begin", { presetId });
+  async function signIn(
+    send: SaveSend,
+    presetId: string,
+    signal: AbortSignal,
+    /** 브라우저를 열어도 되는지. 떠난 화면 위로는 열지 않는다. */
+    inView: () => boolean = () => true,
+  ): Promise<boolean> {
     if (signal.aborted) return false;
+    const started = await untilAborted(send("capabilities/deviceFlow/begin", { presetId }), signal);
+    if (!started || signal.aborted || !inView()) return false;
     setPrompt({ userCode: started.userCode, verificationUri: started.verificationUri });
     setCopied(false);
     copy(started.userCode);
     void openExternalUrl(started.verificationUri);
-    const result = await waitForDeviceFlow(
+    const wait = waitForDeviceFlow(
       started.sessionToken,
       (input) => send("capabilities/deviceFlow/poll", input),
       {
@@ -44,9 +59,11 @@ export function useDeviceSignIn() {
         },
       },
     );
-    // 새 시도가 띄운 코드를 지우지 않는다.
-    setPrompt((shown) => (shown?.userCode === started.userCode ? null : shown));
-    if (signal.aborted) return false;
+    const result = await untilAborted(wait, signal).finally(() =>
+      // 새 시도가 띄운 코드를 지우지 않는다.
+      setPrompt((shown) => (shown?.userCode === started.userCode ? null : shown)),
+    );
+    if (!result || signal.aborted) return false;
     if (result.status === "expired") throw new Error(t`Sign-in expired. Try again.`);
     if (result.status === "denied") throw new Error(t`Sign-in cancelled. Try again.`);
     return result.status === "connected";

@@ -3364,8 +3364,8 @@ msgstr "บอทจะใช้บัญชีของผู้ที่ส่
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/components/integrations/device-sign-in.tsx
-msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
-msgstr "บอทจะอ่านและแก้ไขที่เก็บโค้ด อิชชู และพูลรีเควสต์ที่บัญชีของคุณเข้าถึงได้"
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access. They can also see your organizations and teams."
+msgstr "บอทจะอ่านและแก้ไขที่เก็บโค้ด อิชชู และพูลรีเควสต์ที่บัญชีของคุณเข้าถึงได้ บอทยังดูองค์กรและทีมของคุณได้ด้วย"
 
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"

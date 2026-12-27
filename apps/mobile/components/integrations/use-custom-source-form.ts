@@ -6,7 +6,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { errorText } from "../../lib/api/user-error";
 import { captureSessionScope } from "../../lib/api/verified-scope";
-import { useSave } from "../../lib/query/query";
+import { queryClient, useSave } from "../../lib/query/query";
 import type {
   AddCustomOption,
   SourceAuth,
@@ -71,12 +71,6 @@ export function useCustomSourceForm({
         setSourceKind(null);
         setAdding(null);
       };
-      if (sourceAuth === "device" && sourcePreset) {
-        const attempt = new AbortController();
-        deviceAttempt.current = attempt;
-        if (await deviceSignIn.signIn(send, sourcePreset.id, attempt.signal)) closeAfterAdding();
-        return null;
-      }
       const displayName =
         name.trim() ||
         (sourcePreset?.name ?? (kind === "graphql" ? "GraphQL" : t`Custom connector`));
@@ -137,7 +131,18 @@ export function useCustomSourceForm({
       if (created.focused()) authorizeMcp(created.serverId);
     },
   });
-  const sourceError = add.error ? errorText(add.error, t`Could not add source`) : null;
+  // 목록은 연결됐을 때만 다시 읽는다. 멈춘 로그인이 새로 연 폼을 붙잡지 않는다.
+  const connect = useSave({
+    save: (attempt: { presetId: string; signal: AbortSignal; focused: () => boolean }, send) =>
+      deviceSignIn.signIn(send, attempt.presetId, attempt.signal, attempt.focused),
+    onSaved: (connected) => {
+      if (!connected) return;
+      closeAdding();
+      for (const queryKey of stale) void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  const failure = add.error ?? connect.error;
+  const sourceError = failure ? errorText(failure, t`Could not add source`) : null;
 
   const addOptions: AddCustomOption[] = [
     { id: "mcp", label: t`MCP server`, kind: "mcp" },
@@ -152,8 +157,13 @@ export function useCustomSourceForm({
     { id: "github", label: t`From GitHub`, kind: "github" },
   ];
 
-  function closeAdding() {
+  function stopSignIn() {
     deviceAttempt.current?.abort();
+    connect.reset();
+  }
+
+  function closeAdding() {
+    stopSignIn();
     formOpened.current += 1;
     setAdding(null);
     setSourceKind(null);
@@ -164,7 +174,7 @@ export function useCustomSourceForm({
   }
 
   function beginSource(kind: SourceKind, preset: McpSourcePreset | null = null) {
-    deviceAttempt.current?.abort();
+    stopSignIn();
     formOpened.current += 1;
     setAdding("source");
     setSourceKind(kind);
@@ -182,6 +192,7 @@ export function useCustomSourceForm({
 
   function startAdding(option: AddCustomOption | undefined) {
     if (!option) return;
+    stopSignIn();
     onStart();
     add.reset();
     if (option.kind === "github") {
@@ -204,7 +215,7 @@ export function useCustomSourceForm({
       setAuthHeader(auth?.headerName ?? "x-api-key");
     },
     /** "source" while an add is pending. */
-    pending: add.pending ? "source" : null,
+    pending: add.pending || connect.pending ? "source" : null,
     /** The open form's fields and handlers, as AddCustomForm takes them. */
     formProps: {
       spaceIds,
@@ -233,7 +244,17 @@ export function useCustomSourceForm({
       onAdd: () => {
         if (!sourceKind) return;
         add.reset();
-        add.run(sourceKind);
+        connect.reset();
+        if (sourceAuth === "device" && sourcePreset) {
+          // 요청을 보내기 전에 멈춰도 듣도록, 누른 그때 만든다.
+          const attempt = new AbortController();
+          deviceAttempt.current = attempt;
+          connect.run({
+            presetId: sourcePreset.id,
+            signal: attempt.signal,
+            focused: captureFocus(),
+          });
+        } else add.run(sourceKind);
       },
       onClose: closeAdding,
     },

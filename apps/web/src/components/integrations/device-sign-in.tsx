@@ -40,9 +40,8 @@ export function useDeviceSignIn() {
           };
         },
       },
-    );
+    ).finally(() => setPrompt(null));
     if (signal.aborted) return false;
-    setPrompt(null);
     if (result.status === "expired") throw new Error(t`Sign-in expired. Try again.`);
     if (result.status === "denied") throw new Error(t`Sign-in cancelled. Try again.`);
     return result.status === "connected";
@@ -110,7 +109,7 @@ export function DeviceSignIn({
         {preset.id === "github" ? (
           <Trans>
             Bots will be able to read and change the repositories, issues, and pull requests your
-            account can access.
+            account can access. They can also see your organizations and teams.
           </Trans>
         ) : (
           preset.description

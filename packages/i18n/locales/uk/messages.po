@@ -3365,8 +3365,8 @@ msgstr "Боти використовують облікові записи ти
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/components/integrations/device-sign-in.tsx
-msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
-msgstr "Боти зможуть читати та змінювати репозиторії, завдання й пул-реквести, доступні вашому акаунту."
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access. They can also see your organizations and teams."
+msgstr "Боти зможуть читати та змінювати репозиторії, завдання й пул-реквести, доступні вашому акаунту. Вони також можуть бачити ваші організації та команди."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
