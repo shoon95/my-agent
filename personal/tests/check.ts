@@ -1194,7 +1194,7 @@ test("private signals are bounded, deduplicated and distinct from permanent pref
     assert.throws(
       () => planAction(a, { action: "memory", text }),
       (error: Error) =>
-        /보관함/.test(error.message) &&
+        /금고/.test(error.message) &&
         !/2580|3000008|9f8e/.test(error.message),
     );
   planAction(b, { action: "memory", text: "여권번호 M12345678" });

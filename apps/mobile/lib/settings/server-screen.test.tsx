@@ -18,6 +18,7 @@ const server = vi.hoisted(() => ({
   mode: undefined as string | undefined,
   headers: {} as Record<string, string>,
   options: {} as Record<string, unknown>,
+  save: () => {},
 }));
 const api = vi.hoisted(() => ({
   probe: vi.fn(),
@@ -122,9 +123,11 @@ vi.mock("../../components/native/native-action-button", () => ({
 // Plain markers, so the header actions can be called straight from the captured options.
 vi.mock("../../components/native/sheet-header", () => ({
   cancelHeaderOptions: (label: string, onPress: () => void) => ({ headerLeft: { label, onPress } }),
-  trailingHeaderOptions: (label: string, onPress: () => void, disabled?: boolean) => ({
-    headerRight: { label, onPress, disabled },
-  }),
+}));
+vi.mock("../navigation/screen-header", () => ({
+  useScreenHeader: ({ action }: { action: { onPress: () => void } }) => {
+    server.save = action.onPress;
+  },
 }));
 vi.mock("../api/api", () => ({ currentApiBase: () => server.base }));
 vi.mock("../api/api-server", () => ({
@@ -198,8 +201,7 @@ async function editAddress(value: string) {
 }
 
 async function pressSave() {
-  const { headerRight } = server.options as { headerRight: { onPress: () => void } };
-  await act(async () => headerRight.onPress());
+  await act(async () => server.save());
 }
 
 async function pressButton(label: string) {
