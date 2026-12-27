@@ -35,6 +35,8 @@ const Event = z.object({
   status: z.string().optional(),
   summary: text,
   description: text,
+  location: text,
+  conferenceData: z.object({ videoEntryPoint: z.object({ uri: text }).optional() }).optional(),
   start: Time,
   end: Time,
   organizer: Person.optional(),
@@ -55,12 +57,17 @@ const Events = z.object({
 type GoogleEvent = {
   /** 어느 연결에서 읽었는지. 연결을 해제하거나 다른 계정으로 바꾸면 달라진다. */
   connection: string;
+  /** 어느 달력에서 읽었는지. */
+  calendar: string;
   id: string;
   title: string;
   start: string;
   end: string;
   allDay: boolean;
   notes: string;
+  /** 화상 회의 칸의 주소. Meet이 아닐 수도 있고, 없으면 빈 글이다. */
+  meeting: string;
+  place: string;
   /** 나를 뺀 참석자와 주최자의 메일 주소. */
   people: string[];
 };
@@ -74,7 +81,11 @@ function answer<T>(schema: z.ZodType<T>, result: CallToolResult): T {
   return schema.parse(result.structuredContent ?? JSON.parse(written));
 }
 
-function readEvent(connection: string, event: z.infer<typeof Event>): GoogleEvent[] {
+function readEvent(
+  connection: string,
+  calendar: string,
+  event: z.infer<typeof Event>,
+): GoogleEvent[] {
   const { attendees, organizer } = event;
   const declined = attendees.some((one) => one.self && one.responseStatus === "declined");
   if (event.status === "cancelled" || declined) return [];
@@ -85,12 +96,15 @@ function readEvent(connection: string, event: z.infer<typeof Event>): GoogleEven
   return [
     {
       connection,
+      calendar,
       id: event.id,
       title: event.summary.slice(0, 100),
       start: at(event.start),
       end: at(event.end),
       allDay: "date" in event.start,
       notes: event.description.slice(0, 4000),
+      meeting: event.conferenceData?.videoEntryPoint?.uri ?? "",
+      place: event.location.slice(0, 1000),
       people: [...new Set(others.map(({ email }) => email.toLowerCase()))],
     },
   ];
@@ -107,8 +121,9 @@ async function readAccount(
     await session.callTool("list_calendars", { pageSize: MAX_CALENDARS }, { signal }),
   );
   const read = await Promise.allSettled(
-    list.calendars.map(async ({ id }) =>
-      answer(
+    list.calendars.map(async ({ id }) => ({
+      calendar: id,
+      ...answer(
         Events,
         await session.callTool(
           "list_events",
@@ -122,13 +137,15 @@ async function readAccount(
           { signal },
         ),
       ),
-    ),
+    })),
   );
   const mine = read.flatMap((one) =>
     one.status === "fulfilled" && MINE.includes(one.value.accessRole) ? one.value : [],
   );
   return {
-    events: mine.flatMap(({ events }) => events.flatMap((event) => readEvent(connection, event))),
+    events: mine.flatMap(({ calendar, events }) =>
+      events.flatMap((event) => readEvent(connection, calendar, event)),
+    ),
     missed:
       !!list.nextPageToken ||
       mine.some(({ nextPageToken }) => nextPageToken) ||

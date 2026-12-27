@@ -28,7 +28,12 @@ import { phoneSignals, settleCore } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
 import { askMeetings, joinApproved, settleAsks } from "./meeting-asks";
 import { mayTell, moveFrequency } from "./frequency";
-import { googleSoon, readGoogle, wholeDay } from "./google-calendar";
+import {
+  googleSoon,
+  readGoogle,
+  readStarted,
+  wholeDay,
+} from "./google-calendar";
 import { assistantSettings, changePlan } from "./talk/plan-by-talk";
 import { prepareMeetings } from "./meeting-prep";
 import { readCalendar, readCore } from "./activity";
@@ -980,6 +985,7 @@ function workspace(data: string, account: string, primary: boolean) {
     lastCore = 0,
     lastPrune = 0;
   settleAsks(db);
+  const google = readGoogle(root, code, account);
   // 자막 분석과 전체 채팅은 켜지 않는다. 카드에서 허락받은 것은 녹화와 끝난 뒤의 분석이다.
   const scheduled = {
     ready: () => ready,
@@ -996,14 +1002,14 @@ function workspace(data: string, account: string, primary: boolean) {
         leaving: room.status === "leaving",
       };
     },
-    calendar: async () => {
-      const core = await readCore(root, code, account);
-      return core?.upcoming && [...core.upcoming, ...(core.started ?? [])];
-    },
+    calendar: (withGoogle: boolean) =>
+      readStarted(
+        () => readCore(root, code, account),
+        withGoogle ? google : undefined,
+      ),
     join: (link: string, title: string) =>
       joinMeeting(link, title, false, false, false, false),
   };
-  const google = readGoogle(root, code, account);
   const soon = googleSoon(google);
   async function syncCore(now: number) {
     if (!accountId.test(account) || refreshing || now - lastCore < 55000)
@@ -1012,11 +1018,12 @@ function workspace(data: string, account: string, primary: boolean) {
     try {
       const core = await readCore(root, code, account);
       if (settleCore(db, core)) emit();
-      const events = mayTell(db, "meeting", now)
-        ? soon(now, core?.google ?? [])
-        : [];
+      const prepare = mayTell(db, "meeting", now);
+      const wanted = prepare || mayTell(db, "attend", now);
+      const { prep, meetings } = soon(now, core?.google ?? [], wanted);
+      const events = prepare ? prep : [];
       if (prepareMeetings(db, mailbox.status(), core?.upcoming, events)) emit();
-      if (askMeetings(db, core?.upcoming)) emit();
+      if (askMeetings(db, core?.upcoming, meetings)) emit();
     } catch {
       console.warn("private activity sync unavailable");
     } finally {

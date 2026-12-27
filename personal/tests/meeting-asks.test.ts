@@ -3,6 +3,12 @@ import * as fs from "node:fs";
 import test, { type TestContext } from "node:test";
 import type { Upcoming } from "../src/activity";
 import {
+  type Google,
+  type GoogleEvent,
+  googleSoon,
+  readStarted,
+} from "../src/google-calendar";
+import {
   askMeetings,
   eventLink,
   joinApproved,
@@ -28,15 +34,24 @@ function asks(t: TestContext) {
     events: [] as { id: string; at: string; values: object | null }[],
     ready: true,
     current: undefined as
-      | { room: string; link: string; leaving: boolean }
-      | undefined,
+      { room: string; link: string; leaving: boolean } | undefined,
     joined: [] as string[],
     whileJoining: async () => {},
     whileReading: () => {},
     /** 참가 서비스가 요청을 받았는지. */
     accepted: true,
     readable: true,
+    /** 구글 캘린더에 있는 것과, 지금 있는 연결. */
+    google: { events: [], missed: false } as Google,
+    connections: ["home/1"],
   };
+  const google = async (from: number, to: number) => {
+    const events = state.google.events.filter(
+      ({ start, end }) => Date.parse(start) < to && Date.parse(end) >= from,
+    );
+    return { ...state.google, events };
+  };
+  const soon = googleSoon(google);
   t.after(() => {
     state.db.db.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -58,10 +73,17 @@ function asks(t: TestContext) {
     joinApproved(state.db, {
       ready: () => state.ready,
       current: () => state.current,
-      calendar: async () => {
-        const events = state.readable ? read() : undefined;
-        state.whileReading();
-        return events;
+      calendar: async (withGoogle) => {
+        const slow = async (from: number, to: number) => {
+          state.whileReading();
+          return google(from, to);
+        };
+        const core = async () => {
+          const upcoming = state.readable ? read() : undefined;
+          if (!withGoogle) state.whileReading();
+          return { upcoming, google: state.connections };
+        };
+        return readStarted(core, withGoogle ? slow : undefined);
       },
       join: async (to, title) => {
         state.joined.push(to);
@@ -85,7 +107,11 @@ function asks(t: TestContext) {
   /** 그 시각에 달력을 읽고, 승인한 회의가 시작했으면 들어간다. */
   const at = async (time: string, upcoming: Upcoming[] | null = null) => {
     t.mock.timers.setTime(korea(time));
-    askMeetings(state.db, upcoming ?? read());
+    // 뒤에서 읽은 구글 일정이 들어올 때까지 기다린다.
+    soon(Date.now(), state.connections);
+    await Promise.resolve();
+    const { meetings } = soon(Date.now(), state.connections);
+    askMeetings(state.db, upcoming ?? read(), meetings);
     await join();
     return cards();
   };
@@ -477,4 +503,200 @@ test("what kept it out is told once", async (t) => {
   assert.deepEqual(state.joined, []);
   const told = state.db.all("SELECT 1 FROM messages WHERE room='home'");
   assert.equal(told.length, 2);
+});
+
+/** 구글 캘린더의 일정. 화상 회의 주소는 본체가 장소 칸에 넣어 준다. */
+const google = (time: string, more: Partial<GoogleEvent> = {}): GoogleEvent => {
+  const start = `2026-12-${time}:00+09:00`;
+  return {
+    ...{ connection: "home/1", id: "g", title: "고객 통화", start, end: start },
+    ...{ allDay: false, notes: "", people: [], meeting: link, ...more },
+  };
+};
+
+test("a Google meeting is asked and joined once, also when the core has it too", async (t) => {
+  const { state, event, at, answer } = asks(t);
+  event("24T11:00", "고객 통화");
+  state.google.events = [
+    google("24T10:00"),
+    google("24T10:00", { connection: "work/1" }),
+    google("24T10:00", { id: "장소만", meeting: "", place: "3층" }),
+    google("24T10:00", { id: "옛 본체", meeting: undefined }),
+    google("24T11:00"),
+  ];
+  state.connections.push("work/1");
+  const [card, ...rest] = await at("24T09:55");
+  assert.equal(card.text, "오전 10:00 고객 통화에 들어갈까요?");
+  assert.equal(rest.length, 0);
+  answer("join");
+  await at("24T10:00");
+  await at("24T10:01");
+  assert.deepEqual(state.joined, [link]);
+  assert.equal(
+    (await at("24T10:55")).filter((c) => c.ask === "asked").length,
+    1,
+  );
+});
+
+test("a Google meeting changed, declined or disconnected before the start is not joined", async (t) => {
+  const changes: ((state: {
+    google: Google;
+    connections: string[];
+  }) => void)[] = [
+    (s) => (s.google = { events: [], missed: false }),
+    (s) => (s.google.events = [google("24T10:30")]),
+    (s) => (s.google.events = [google("24T10:00", { meeting: other })]),
+    // Zoom으로 바꾸고 메모에 옛 Meet 주소가 남았다.
+    (s) =>
+      (s.google.events = [
+        google("24T10:00", { meeting: "https://zoom.us/j/1", notes: link }),
+      ]),
+    (s) => (s.connections = ["home/2"]),
+    (s) => (s.connections = []),
+  ];
+  for (const change of changes) {
+    const { state, cards, at, answer } = asks(t);
+    state.google.events = [google("24T10:00")];
+    await at("24T09:55");
+    answer("join");
+    change(state);
+    await at("24T10:00");
+    assert.deepEqual([state.joined, cards()], [[], []]);
+    t.mock.timers.reset();
+  }
+});
+
+test("Google that cannot be read keeps the approval, and is waited for before joining", async (t) => {
+  for (const broken of [{ missed: true }, { missed: false, unread: true }]) {
+    const { state, cards, at, answer } = asks(t);
+    const events = [google("24T10:20")];
+    state.google = { events, missed: false };
+    await at("24T10:10");
+    answer("join");
+    state.google = { events: [], ...broken } as Google;
+    // 10분이 지나 다시 읽었는데 읽지 못했다.
+    assert.equal((await at("24T10:20"))[0].ask, "approved");
+    assert.deepEqual(state.joined, []);
+    // 다른 달력을 읽지 못해도 그 일정이 보이면 들어간다.
+    state.google = { events, missed: true };
+    await at("24T10:22");
+    assert.deepEqual(state.joined, [link]);
+    assert.equal(cards()[0].ask, "done");
+    t.mock.timers.reset();
+  }
+});
+
+test("an approved Google meeting outlives a restart, before Google is read again", async (t) => {
+  const { state, cards, at, answer } = asks(t);
+  state.google.events = [google("24T10:00")];
+  await at("24T09:55");
+  answer("join");
+  const soon = googleSoon(async () => state.google);
+  const { meetings } = soon(Date.now(), state.connections, false);
+  askMeetings(state.db, [], meetings);
+  assert.equal(cards()[0].ask, "approved");
+});
+
+test("a connection ended while Google is slow is seen before joining", async (t) => {
+  const { state, cards, at, answer } = asks(t);
+  state.google.events = [google("24T10:00")];
+  await at("24T09:55");
+  answer("join");
+  state.whileReading = () => void (state.connections = []);
+  await at("24T10:00");
+  assert.deepEqual([state.joined, cards()], [[], []]);
+});
+
+test("signing in again asks again, though another account cannot be read", async (t) => {
+  const { state, cards, at, answer } = asks(t);
+  state.connections = ["home/1", "work/1"];
+  state.google.events = [google("24T10:10")];
+  await at("24T09:55");
+  await at("24T10:00");
+  answer("join");
+  state.connections = ["home/2", "work/1"];
+  const events = [google("24T10:10", { connection: "home/2" })];
+  state.google = { events, missed: true };
+  assert.deepEqual(
+    (await at("24T10:05")).map(({ ask }) => ask),
+    ["asked"],
+  );
+  answer("join");
+  await at("24T10:10");
+  assert.deepEqual([state.joined, cards()[0].ask], [[link], "done"]);
+});
+
+test("a Google meeting without a title, or with its link in the place or the memo, is asked", async (t) => {
+  const { state, at } = asks(t);
+  state.google.events = [
+    google("24T10:00", { title: " " }),
+    google("24T10:01", { title: "장소", meeting: "", place: link }),
+    google("24T10:02", { title: "메모", meeting: "", notes: link }),
+  ];
+  const texts = (await at("24T09:55")).map(({ text }) => text);
+  assert.deepEqual(texts.sort(), [
+    "오전 10:00 제목 없는 일정에 들어갈까요?",
+    "오전 10:01 장소에 들어갈까요?",
+    "오전 10:02 메모에 들어갈까요?",
+  ]);
+});
+
+test("a Google meeting seen moved or relinked is asked again, though another account cannot be read", async (t) => {
+  for (const [changed, start] of [
+    [google("24T10:10", { meeting: other }), "24T10:10"],
+    [google("24T10:12"), "24T10:12"],
+  ] as const) {
+    const { state, cards, at, answer } = asks(t);
+    state.google.events = [google("24T10:10")];
+    await at("24T09:55");
+    await at("24T10:00");
+    answer("join");
+    state.google = { events: [changed], missed: true };
+    const asked = await at("24T10:05");
+    assert.deepEqual(
+      asked.map(({ ask }) => ask),
+      ["asked"],
+    );
+    answer("join");
+    await at(start);
+    assert.deepEqual(state.joined, [changed.meeting]);
+    assert.equal(cards().length, 1);
+    t.mock.timers.reset();
+  }
+});
+
+test("another calendar says nothing about a meeting whose own calendar cannot be read", async (t) => {
+  for (const start of ["24T10:10", "24T10:40"]) {
+    const { state, cards, at, answer } = asks(t);
+    state.google.events = [google("24T10:10", { calendar: "a" })];
+    await at("24T09:55");
+    await at("24T10:00");
+    answer("join");
+    const events = [google(start, { calendar: "b" })];
+    state.google = { events, missed: true };
+    for (const time of ["24T10:05", "24T10:10"]) {
+      await at(time);
+      assert.deepEqual([cards()[0].ask, state.joined], ["approved", []]);
+    }
+    t.mock.timers.reset();
+  }
+});
+
+test("a change in the approved calendar counts, though an old copy is left in another", async (t) => {
+  for (const change of [
+    { meeting: "https://zoom.us/j/1" },
+    // 들어가기 직전에 읽는 범위 밖으로 옮겨 조회 결과에서 빠진다.
+    google("24T10:40", { calendar: "a" }),
+  ]) {
+    const { state, cards, at, answer } = asks(t);
+    const mine = google("24T10:00", { calendar: "a" });
+    const copy = google("24T10:00", { calendar: "b" });
+    state.google.events = [mine, copy];
+    await at("24T09:55");
+    answer("join");
+    state.google = { events: [{ ...mine, ...change }, copy], missed: false };
+    await at("24T10:00");
+    assert.deepEqual([state.joined, cards()], [[], []]);
+    t.mock.timers.reset();
+  }
 });

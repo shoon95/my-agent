@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { joinGrace, type Upcoming } from "./activity";
 import { clean, meetLink, Problem } from "./domain";
 import { countTalk, mayTell, today } from "./frequency";
+import { fromGoogle, type Meetings } from "./google-calendar";
 import { eventId, readEvent } from "./meeting-prep";
 import { short } from "./morning";
 import type { Store } from "./store";
@@ -58,24 +59,43 @@ export function eventLink({ values, placeIsText }: Upcoming) {
   return found.size === 1 ? [...found][0] : null;
 }
 
+const isGoogle = ({ event }: Pick<Ask, "event">) =>
+  event.startsWith(fromGoogle);
+/**
+ * 어느 일정인지 적는 번호. 구글 일정이면 앞에 연결("google/연결 id/revision/")을 적어 연결이 바뀌었는지 보고, 시각은
+ * 넣지 않아 옮긴 일정도 알아본다.
+ */
+function numbered({ id, at }: Upcoming) {
+  if (!id.startsWith(fromGoogle)) return eventId({ id, at });
+  const [, connection, revision] = id.split("/");
+  return `${fromGoogle}${connection}/${revision}/${eventId({ id, at: 0 })}`;
+}
+
 /** 주소와 시각이 같으면 같은 회의다. 두 일정에 함께 적혀 있어도 한 번만 묻고, 어느 쪽이든 바뀌면 새로 묻는다. */
 const askable = (event: Upcoming) => {
   const link = eventLink(event);
   return link
-    ? readEvent(event).map(({ id, at, title }) => ({
+    ? readEvent(event).map(({ at, title }) => ({
         key: eventId({ ...event, id: "attend/" + link }),
-        ...{ event: id, at, title, link },
+        ...{ event: numbered(event), at, title, link },
       }))
     : [];
 };
 
-/** 달력에 물었던 그 일정이 그대로 있는지. 주소와 시각이 같은 다른 일정은 승인을 이어받지 않는다. 글을 풀지 못한 일정이면 모르므로 undefined다. */
-function kept(ask: Ask, events: Upcoming[]) {
-  const same = (e: { key: string; event: string }) =>
-    e.key === ask.key && e.event === ask.event;
-  if (events.flatMap(askable).some(same)) return true;
-  const sealed = events.filter(({ values }) => values === null).map(eventId);
-  return sealed.includes(ask.event) ? undefined : false;
+/** 달력에 물었던 그 일정이 그대로 있는지. 주소와 시각이 같은 다른 일정은 승인을 이어받지 않는다. 글을 풀지 못했거나 구글을 다 읽지 못했으면 모르므로 undefined다. */
+function kept(ask: Ask, own: Upcoming[], google?: Meetings) {
+  const connection = ask.event.split("/").slice(1, 3).join("/");
+  if (isGoogle(ask) && google && !google.connections.includes(connection))
+    return false;
+  const events = isGoogle(ask) ? (google?.events ?? []) : own;
+  const intact = (event: Upcoming) =>
+    askable(event).some(({ key }) => key === ask.key);
+  // 다른 달력에 남은 사본은 옛 것일 수 있어 보지 않는다. 물었던 그 일정을 읽을 때까지 기다린다.
+  const seen = events.filter((e) => numbered(e) === ask.event);
+  if (seen.some(intact)) return true;
+  if (seen.length)
+    return seen.some(({ values }) => values === null) ? undefined : false;
+  return isGoogle(ask) && (google?.unsure ?? true) ? undefined : false;
 }
 
 function finish(db: Store, id: string, from: State, to: State) {
@@ -109,11 +129,12 @@ function fail(db: Store, ask: Ask, from: State, reason: string) {
 
 /**
  * 방금 읽은 달력으로 묻는다. 답하지 않은 채 시작한 회의와, 일정이 없어지거나 시각이나 주소가 바뀐 회의는 거둔다.
- * 달력을 읽지 못했으면 upcoming이 없고, 그때는 거두지 않는다. 글을 풀지 못한 일정도 그대로 둔다.
+ * 달력을 읽지 못했으면 upcoming이 없고, 그때는 거두지 않는다. 글을 풀지 못한 일정과 읽지 못한 구글 일정도 그대로 둔다. 본체 달력에도 있는 회의는 본체 일정으로 묻는다.
  */
 export function askMeetings(
   db: Store,
   upcoming: Upcoming[] | undefined,
+  google?: Meetings,
   now = Date.now(),
 ) {
   return db.atomic(() => {
@@ -135,8 +156,11 @@ export function askMeetings(
       "SELECT * FROM meeting_asks WHERE state IN ('asked','approved') AND at>?",
       now,
     ))
-      if (kept(ask, upcoming) === false) end(ask, "withdrawn");
-    for (const { key, event, at, title, link } of upcoming.flatMap(askable)) {
+      if (kept(ask, upcoming, google) === false) end(ask, "withdrawn");
+    for (const { key, event, at, title, link } of [
+      ...upcoming,
+      ...(google?.events ?? []),
+    ].flatMap(askable)) {
       if (at <= now || at > now + askLead || !mayTell(db, "attend", now))
         continue;
       // 거둔 회의가 원래대로 돌아오면 새 번호로 다시 묻는다. 옛 카드의 답은 새 질문에 쓰이지 않는다.
@@ -216,15 +240,17 @@ export const adoptLeft = (db: Store, room: string) =>
   );
 /**
  * 시작한 회의 가운데 승인한 것에 들어간다. 들어가기 직전에 달력(calendar)을 다시 읽어 그대로 있는 회의만 들어간다.
- * 읽지 못했으면 undefined이고, 읽을 때까지 기다린다. join은 참가 요청을 한 번 보내고 회의 기록의 번호를 준다. 결과가
- * 분명하지 않아도 다시 보내지 않는다.
+ * 읽지 못했으면 undefined이고, 읽을 때까지 기다린다. 구글 일정이면 구글(google)도 읽는다. join은 참가 요청을 한 번
+ * 보내고 회의 기록의 번호를 준다. 결과가 분명하지 않아도 다시 보내지 않는다.
  */
 export async function joinApproved(
   db: Store,
   recorder: {
     ready: () => boolean;
     current: () => Current | undefined;
-    calendar: () => Promise<Upcoming[] | undefined>;
+    calendar: (
+      google: boolean,
+    ) => Promise<{ own: Upcoming[]; google?: Meetings } | undefined>;
     join: (link: string, title: string) => Promise<string>;
   },
   now = Date.now(),
@@ -244,8 +270,10 @@ export async function joinApproved(
         : "제시간에 달력을 확인하거나 회의 참가 서비스를 쓸 수 없었어요.";
       changed = fail(db, ask, "approved", reason) || changed;
     } else {
-      const events = await recorder.calendar().catch(() => undefined);
-      const still = events && kept(ask, events);
+      const seen = await recorder
+        .calendar(isGoogle(ask))
+        .catch(() => undefined);
+      const still = seen && kept(ask, seen.own, seen.google);
       if (still === false) {
         changed = finish(db, ask.id, "approved", "withdrawn") || changed;
         hide(db, ask.id);

@@ -1,10 +1,12 @@
 // 달력의 회의를 묻고 승인받아 한 번만 들어가는 흐름을 진짜 서버로 확인한다. 본체 DB와 참가 서비스의 답만 정해 둔다.
+// google을 붙여 부르면 승인할 회의가 본체 달력이 아니라 구글 캘린더에 있다.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import { createServer, request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
+const google = process.argv[2] === "google";
 const base = fs.mkdtempSync("/tmp/meeting-ask-");
 const home = base + "/personal";
 const account = "3f0a9a52-6f0e-4d0b-9f6e-0d2f6c1b7a11";
@@ -14,7 +16,8 @@ fs.writeFileSync(home + "/rakazo-owner", account);
 fs.writeFileSync(home + "/attendee.key", "fixture");
 fs.writeFileSync(base + "/rakazo-core/compose.yaml", "");
 // 곧 시작하는 회의 둘. 하나는 승인하고 하나는 답하지 않는다.
-const at = Date.now() + 12_000;
+// 구글은 뒤에서 읽어 두고 다음 확인(55초 뒤) 때 쓴다.
+const at = Date.now() + (google ? 75_000 : 12_000);
 const link = "https://meet.google.com/abc-defg-hij";
 const event = (id, title, at, notes) => ({
   ...{ id, at, end: null, titleFields: ["title"], placeIsText: true },
@@ -26,17 +29,31 @@ const event = (id, title, at, notes) => ({
 const core = {
   ...{ messages: [], runs: [], memory: [], broken: [], nearby: [] },
   upcoming: [
-    event("a", "주간 회의", at, "참가: " + link),
+    ...(google ? [] : [event("a", "주간 회의", at, "참가: " + link)]),
     event("b", "답 없는 회의", at + 1, "https://meet.google.com/xyz-defg-hij"),
   ],
+  google: google ? ["home/1"] : [],
 };
+const [start, end] = [at, at + 60_000].map((ms) => new Date(ms).toISOString());
+const theirs = {
+  ...{ connection: "home/1", id: "a", title: "주간 회의", start, end },
+  ...{ allDay: false, notes: "", meeting: link, people: [] },
+};
+fs.writeFileSync(
+  base + "/google.json",
+  JSON.stringify({ events: [theirs], missed: false }),
+);
+fs.copyFileSync(
+  "ops/google-calendar.mjs",
+  base + "/app/ops/google-calendar.mjs",
+);
 fs.writeFileSync(base + "/core.json", JSON.stringify(core));
 // 본체처럼, 시작한 일정은 다가오는 일정에서 빠진다.
 const begun = { ...core, upcoming: [], started: core.upcoming };
 fs.writeFileSync(base + "/begun.json", JSON.stringify(begun));
 fs.writeFileSync(
   base + "/bin/docker",
-  `#!/bin/sh\ncase "$*" in *"and TRUE"*) if [ $(date +%s) -gt ${Math.ceil(at / 1000)} ]; then cat '${base}/begun.json'; else cat '${base}/core.json'; fi;; *) echo null;; esac\n`,
+  `#!/bin/sh\ncase "$*" in *readGoogleCalendars*) cat '${base}/google.json';; *"and TRUE"*) if [ $(date +%s) -gt ${Math.ceil(at / 1000)} ]; then cat '${base}/begun.json'; else cat '${base}/core.json'; fi;; *) echo null;; esac\n`,
   { mode: 0o755 },
 );
 const joined = [];
@@ -89,10 +106,13 @@ const cards = async () =>
   (await today()).data.feed.filter((card) => card.kind === "attend");
 try {
   await until(() => fs.existsSync(home + "/sockets/web.sock"), 10);
-  const asked = await until(async () => {
-    const found = await cards();
-    return found.length === 2 && found;
-  }, 8);
+  const asked = await until(
+    async () => {
+      const found = await cards();
+      return found.length === 2 && found;
+    },
+    google ? 65 : 8,
+  );
   assert.ok(asked.every((card) => card.ask === "asked"));
   const mine = asked.find((card) => card.text.includes("주간 회의"));
   const silent = asked.find((card) => card !== mine);
@@ -120,7 +140,10 @@ try {
   await sleep(16_000);
   assert.equal(joined.length, 1);
   assert.ok(!log.includes("meet.google.com"), log);
-  console.log("PASS an approved meeting is joined once, a silent one never");
+  const where = google ? " from Google" : "";
+  console.log(
+    `PASS an approved meeting${where} is joined once, a silent one never`,
+  );
 } finally {
   child.kill();
   recorder.closeAllConnections();
