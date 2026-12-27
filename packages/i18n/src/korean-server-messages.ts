@@ -50,18 +50,20 @@ export const KOREAN_SERVER_MESSAGES: Readonly<Record<string, string>> = {
   "The date must be in the future.": "앞으로 올 날짜를 골라 주세요.",
   "The login was not saved.": "로그인을 저장하지 못했어요.",
   "The meeting provider is unavailable.": "지금은 회의 서비스에 연결할 수 없어요.",
-  "The meeting transcript is unavailable.": "이 회의는 대화 기록이 없어요.",
+  "The meeting transcript is unavailable.": "지금은 이 회의의 대화 기록을 볼 수 없어요.",
   "The model settings changed. Try again.": "모델 설정이 바뀌었어요. 다시 해 주세요.",
   "The page changed. Reopen it before running a routine.":
     "페이지가 바뀌었어요. 다시 연 뒤에 실행해 주세요.",
-  "This URL did not answer as an MCP server": "이 주소는 MCP 서버가 아니에요.",
+  "This URL did not answer as an MCP server":
+    "이 주소에서 MCP 서버 응답을 받지 못했어요. 주소를 확인하고 다시 해 주세요.",
   "This bot has already been sent to that meeting.": "이 봇은 그 회의에 이미 보냈어요.",
   "This bot is no longer available.": "이제 쓸 수 없는 봇이에요.",
   "This bot is no longer in the group.": "이 봇은 이제 그룹에 없어요.",
   "This bot's memory is full. Make room, then approve.":
     "봇의 기억이 가득 찼어요. 자리를 비운 뒤 승인해 주세요.",
   "This calendar is disconnecting.": "캘린더 연결을 끊고 있어요.",
-  "This calendar meeting is no longer available.": "이 회의는 캘린더에서 없어졌어요.",
+  "This calendar meeting is no longer available.":
+    "이 회의는 이제 고를 수 없어요. 회의 목록을 다시 열어 주세요.",
   "This call has ended.": "전화가 끝났어요.",
   "This connection changed. Try again.": "연결이 바뀌었어요. 다시 해 주세요.",
   "This integration is not available.": "지금은 쓸 수 없는 연동이에요.",
