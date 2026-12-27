@@ -3368,6 +3368,11 @@ msgstr "Sen yokken kendi bilgisayarlarında çalışan botlar."
 msgid "Bots use the accounts of whoever messages them"
 msgstr "Botlar kendilerine mesaj gönderen kişinin hesaplarını kullanır"
 
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "Botlar, hesabınızın erişebildiği depoları, sorunları ve çekme isteklerini okuyup değiştirebilecek."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
 msgstr "Kendi bilgisayarı olan botlar"
@@ -8717,6 +8722,11 @@ msgstr "Bir parola girin"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Enter a server URL"
 msgstr "Bir sunucu URL'si gir"
+
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Enter a token instead"
+msgstr "Bunun yerine belirteç girin"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
