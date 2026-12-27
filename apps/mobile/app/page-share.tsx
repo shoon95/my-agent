@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { PageVisibility } from "@rakazo/contracts";
 import { accountDisplay } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -23,13 +24,14 @@ import {
 } from "../components/settings/settings-group";
 import { errorText } from "../lib/api/user-error";
 import { useSideInsets } from "../lib/layout/side-insets";
-import { useMobileTokens } from "../lib/native/native";
+import { useMobileTokens, useThemedStyles } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { usePageReviewSignals } from "../lib/pages/page-review-reads";
 import { pageLoadProblem } from "../lib/pages/pages";
 import { rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
+import { createSettingsPageStyles } from "../lib/settings/settings-page-styles";
 
 type ShareAction =
   | { kind: "visibility"; value: PageVisibility }
@@ -40,6 +42,7 @@ export default function PageShareScreen() {
   const { pageId } = useLocalSearchParams<{ pageId: string }>();
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const pageStyles = useThemedStyles(createSettingsPageStyles);
   const pageRead = rpcQuery("pages/get", { pageId, link: true });
   const page = useScreenQuery(pageRead);
   const grantsRead = rpcQuery("pageReviews/grants", { pageId });
@@ -121,8 +124,14 @@ export default function PageShareScreen() {
     <ScrollView
       style={sideInsets}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
+      contentContainerStyle={pageStyles.content}
     >
+      {Platform.OS === "android" ? (
+        // 안드로이드의 시트는 제목 줄을 그리지 않는다.
+        <Text accessibilityRole="header" style={[styles.title, { color: tokens.foreground }]}>
+          {t`Share`}
+        </Text>
+      ) : null}
       <SettingsGroup>
         <SettingsRow title={owner.label} value={t`Owner`} />
       </SettingsGroup>
@@ -283,6 +292,6 @@ export default function PageShareScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  content: { paddingTop: 12, paddingBottom: 24 },
+  title: { ...typeScale.headline, marginBottom: -12 },
   error: { paddingHorizontal: 20, fontSize: 13 },
 });

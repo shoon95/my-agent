@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
 const host = vi.hoisted(() => ({
+  platform: { OS: "ios" },
   server: {
     visibility: "private" as "private" | "link" | "people",
     shareUrl: null as string | null,
@@ -21,7 +22,7 @@ const host = vi.hoisted(() => ({
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   Image: () => null,
-  Platform: { OS: "ios" },
+  Platform: host.platform,
   ScrollView: ({ children }: { children?: ReactNode }) => createElement("div", {}, children),
   Share: { share: async () => undefined },
   StyleSheet: { create: (styles: unknown) => styles },
@@ -75,7 +76,8 @@ vi.mock("../../components/settings/settings-group", () => ({
       title,
     ),
 }));
-vi.mock("../native/native", () => ({ useMobileTokens: () => ({}) }));
+vi.mock("../native/native", () => ({ useMobileTokens: () => ({}), useThemedStyles: () => ({}) }));
+vi.mock("../settings/settings-page-styles", () => ({ createSettingsPageStyles: () => ({}) }));
 vi.mock("../api/session", () => ({
   currentSessionGeneration: () => 0,
   registerSessionDiskCache: () => undefined,
@@ -208,6 +210,21 @@ it("shows a retry when a refresh fails after sharing controls loaded", async () 
   } finally {
     host.readFails = false;
     await act(async () => root.unmount());
+  }
+});
+
+it("writes its own title where the sheet has no title bar", async () => {
+  host.server = { visibility: "private", shareUrl: null };
+  const ios = await sheet();
+  expect(ios.text()).not.toMatch(/^Share/);
+  await act(async () => ios.root.unmount());
+  host.platform.OS = "android";
+  try {
+    const android = await sheet();
+    expect(android.text()).toMatch(/^Share/);
+    await act(async () => android.root.unmount());
+  } finally {
+    host.platform.OS = "ios";
   }
 });
 
