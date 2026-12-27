@@ -103,9 +103,11 @@ describe("update_personal_plan", () => {
       "알림 빼먹지 말고 계속 보내 줘",
     ])
       expect(await asked(other, off), other).toBe(0);
-    const swapped = "한빛상사로 검색하지 말고 로봇으로 소식 주제를 바꿔 줘";
-    expect(await asked(swapped, topic("한빛상사"))).toBe(0);
-    expect(await asked(swapped, topic("로봇"))).toBe(1);
+    for (const not of ["로 검색하지 말고", " 대신"]) {
+      const swapped = `한빛상사${not} 로봇으로 소식 주제를 바꿔 줘`;
+      expect(await asked(swapped, topic("한빛상사"))).toBe(0);
+      expect(await asked(swapped, topic("로봇"))).toBe(1);
+    }
     for (const stop of [
       "비서 알림 꺼 줘",
       "비서 알림 계속 보내지 마",

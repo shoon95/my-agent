@@ -51,8 +51,8 @@ const turnsOff = ({ action, on, hour }: PlanArgs) =>
 const isAboutSetting = (args: PlanArgs, words: string) =>
   (SETTING_WORDS[args.action]?.test(words) ?? true) && (!turnsOff(args) || stops(words));
 
-/** What the owner does not want: "한빛상사 말고", "한빛상사로 검색하지 말고". */
-const LEFT_OUT = /\S+(?:\s?말고|로\s\S+지\s?말고)/g;
+/** What the owner does not want: "한빛상사 말고", "한빛상사 대신", "한빛상사로 검색하지 말고". */
+const LEFT_OUT = /\S+(?:\s?(?:말고|대신)|로\s\S+지\s?말고)/g;
 /** The topic goes to a public web search, so it holds only words the owner wrote or was shown. */
 const showsTopic = ({ action, text = "" }: PlanArgs, words: string) =>
   action !== "set_news_topic" ||
