@@ -1,6 +1,7 @@
+import { typeScale } from "@rakazo/ui-tokens";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { useEffect, useRef, useState } from "react";
-import { Alert, AppState, Platform, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Platform, Text } from "react-native";
 import { captureApiRequestContext, currentApiBase, selectedSpaceId } from "../../lib/api/api";
 import { currentSessionGeneration } from "../../lib/api/session";
 import { ActionError, mailTimeout, requestPersonal } from "../../lib/meetings/personal-api";
@@ -10,6 +11,12 @@ import {
   setLiveNotificationSettings,
 } from "../../lib/notifications/live-notifications";
 import { NativeActionButton as Button } from "../native/native-action-button";
+import {
+  SettingsGroup,
+  SettingsInputRow,
+  SettingsRow,
+  SettingsSwitch,
+} from "../settings/settings-group";
 import { MailBrowser } from "./MailBrowser";
 import type { MailKeeper } from "./MailConnect";
 import { MailConnect } from "./MailConnect";
@@ -38,7 +45,12 @@ type Status = {
   error: string;
 };
 type Result = { mailbox: Status; enabled?: boolean };
-export function DeviceSources() {
+/** 이 폰의 앱이 고른 앱의 알림을 읽을 수 있는지. */
+export const readsAppAlerts = Boolean(device?.assistantApps);
+type DevicePart = "naver" | "alerts" | "phone";
+
+/** 네이버 메일, 고른 앱의 알림, 휴대폰 자료 가운데 하나를 연결하고 관리한다. */
+export function DeviceSources({ part }: { part: DevicePart }) {
   const c = useMobileTokens(),
     generation = currentSessionGeneration();
   const [selection, set] = useState<Source>();
@@ -48,8 +60,7 @@ export function DeviceSources() {
   const [kept, setKept] = useState<boolean>();
   // 메일 연결을 시작하고 끝낼 때마다 1씩 는다. 홀수면 연결하는 중이다.
   const linking = useRef(0);
-  const [filter, filterApps] = useState(""),
-    [active, open] = useState("");
+  const [filter, filterApps] = useState("");
   const [busy, lock] = useState(false),
     [message, show] = useState("");
   const [body, write] = useState(""),
@@ -81,7 +92,7 @@ export function DeviceSources() {
         if (mounted && current()) show("이 기기의 알림 설정을 확인해 주세요.");
       }
       try {
-        if (active === "알림" && device?.assistantApps) {
+        if (part === "alerts" && device?.assistantApps) {
           const state = await device.assistantApps(...(await access()));
           if (mounted && current()) set(state);
         }
@@ -107,7 +118,7 @@ export function DeviceSources() {
       mounted = false;
       sub.remove();
     };
-  }, [active, generation]);
+  }, [part, generation]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     lock(true);
@@ -198,97 +209,68 @@ export function DeviceSources() {
       );
     });
   }
-  const heading = [s.title, { color: c.foreground }],
-    muted = [s.note, { color: c.mutedForeground }],
-    field = [s.input, { color: c.foreground, borderColor: c.border }];
-  function toggle(name: string) {
-    write("");
-    show("");
-    select("sms");
-    display([]);
-    open(active === name ? "" : name);
-  }
-  const nav = (label: string, title: string) => (
-    <Button
-      label={active === title ? "접기" : label}
-      disabled={busy}
-      fill={false}
-      prominence="secondary"
-      onPress={() => toggle(title)}
-    />
-  );
+  let alertHint =
+    "하루 네 번 확인한 메일 중 회신이나 마감이 중요할 때 알려드려요. 제목과 발신자는 알림에 표시하지 않아요.";
+  if (!mailbox) alertHint = "서버에 연결할 수 없어도 이 기기의 알림을 끌 수 있어요.";
+  else if (!mailbox.connected) alertHint = "메일 연결이 끊겨 알림이 멈췄어요.";
+  else if (!automatic) alertHint = "오늘에서 자동 제안을 켜 주세요.";
+  const mail = part === "naver";
+  let mailState = mailbox?.last
+    ? "최근 확인: " + new Date(mailbox.last).toLocaleString("ko-KR")
+    : "연결됨";
+  if (mailbox?.error) mailState = mailbox.error;
+  if (mailbox?.keeper === "phone" && kept === false)
+    mailState =
+      "앱 비밀번호가 이 폰에 없어 메일을 확인할 수 없어요. 연결한 폰을 쓰거나, 연결을 해제한 뒤 이 폰에서 다시 연결해 주세요.";
   return (
     <>
-      <MailBrowser />
-      <View style={s.row}>
-        <Text style={[muted, { flex: 1 }]}>
-          {mailbox?.connected ? "네이버 자동 확인 연결됨" : "메일 자동 확인 · 선택 사항"}
-        </Text>
-        {nav(mailbox?.connected ? "관리" : "자동 확인 연결", "메일")}
-      </View>
-      {device?.enableMailAlerts && (mailbox?.connected || push) ? (
-        <View style={s.box}>
-          <View style={s.row}>
-            <Text style={[heading, { flex: 1 }]}>중요 메일 알림</Text>
-            <Switch
-              accessibilityLabel="중요 메일 알림"
-              disabled={busy || (!push && (!mailbox?.connected || !automatic))}
-              value={push}
-              onValueChange={togglePush}
-            />
-          </View>
-          <Text style={muted}>
-            {!mailbox
-              ? "서버에 연결할 수 없어도 이 기기의 알림을 끌 수 있어요."
-              : !mailbox.connected
-                ? "메일 연결이 끊겨 알림이 멈췄어요."
-                : !automatic
-                  ? "오늘에서 자동 제안을 켜 주세요."
-                  : "하루 네 번 확인한 메일 중 회신이나 마감이 중요할 때 알려드려요. 제목과 발신자는 알림에 표시하지 않아요."}
-          </Text>
-        </View>
+      {mail && device?.enableMailAlerts && (mailbox?.connected || push) ? (
+        <SettingsGroup footer={alertHint}>
+          <SettingsSwitch
+            label="중요 메일 알림"
+            disabled={busy || (!push && (!mailbox?.connected || !automatic))}
+            value={push}
+            onChange={togglePush}
+          />
+        </SettingsGroup>
       ) : null}
-      {active === "메일" && mailbox ? (
+      {mail && mailbox ? (
         mailbox.connected ? (
-          <View style={s.box}>
-            <Text style={muted}>
-              {(mailbox.keeper === "phone" && kept === false
-                ? "앱 비밀번호가 이 폰에 없어 메일을 확인할 수 없어요. 연결한 폰을 쓰거나, 연결을 해제한 뒤 이 폰에서 다시 연결해 주세요."
-                : mailbox.error) ||
-                (mailbox.last
-                  ? "최근 확인 · " + new Date(mailbox.last).toLocaleString("ko-KR")
-                  : "연결됨")}
-            </Text>
-            <Text style={muted}>{mailReading}</Text>
-            <TextInput
-              style={field}
-              value={body}
-              onChangeText={write}
-              maxLength={80}
-              placeholder="제목 검색 또는 최신 메일"
-              placeholderTextColor={c.mutedForeground}
-            />
-            <Button
-              disabled={busy}
-              label="메일 확인"
-              onPress={() => send({ action: "checkMail", query: body })}
-            />
-            <Button
-              prominence="destructive"
-              disabled={busy}
-              label="연결 해제"
-              onPress={() =>
-                Alert.alert(
-                  "메일 연결을 해제할까요?",
-                  "저장한 앱 비밀번호와 메일 미리보기, 하겠다고 하신 문장, 찾은 정기 결제가 지워져요. 지난 아침 브리핑에서도 정기 결제가 빠지고, 정기 결제만 있던 카드는 사라져요. 기존 대화와 나머지 브리핑, 할 일, 작성한 초안은 남아요.",
-                  [
-                    { text: "취소", style: "cancel" },
-                    { text: "해제", onPress: () => send({ action: "disconnectMail" }) },
-                  ],
-                )
-              }
-            />
-          </View>
+          <>
+            <SettingsGroup label="메일" footer={mailReading}>
+              <SettingsRow title="네이버 메일" detail={mailState} />
+              <SettingsInputRow
+                accessibilityLabel="메일 제목 검색"
+                value={body}
+                onChangeText={write}
+                maxLength={80}
+                placeholder="제목 검색 (비우면 최신 메일)"
+              />
+              <SettingsRow
+                title="메일 확인"
+                tinted
+                disabled={busy}
+                onPress={() => send({ action: "checkMail", query: body })}
+              />
+            </SettingsGroup>
+            <SettingsGroup>
+              <SettingsRow
+                title="연결 해제"
+                destructive
+                disabled={busy}
+                onPress={() =>
+                  Alert.alert(
+                    "메일 연결을 해제할까요?",
+                    "저장한 앱 비밀번호와 메일 미리보기, 하겠다고 하신 문장, 찾은 정기 결제가 지워져요. 지난 아침 브리핑에서도 정기 결제가 빠지고, 정기 결제만 있던 카드는 사라져요. 기존 대화와 나머지 브리핑, 할 일, 작성한 초안은 남아요.",
+                    [
+                      { text: "취소", style: "cancel" },
+                      { text: "해제", onPress: () => send({ action: "disconnectMail" }) },
+                    ],
+                  )
+                }
+              />
+            </SettingsGroup>
+          </>
         ) : (
           <MailConnect<Result>
             generation={generation}
@@ -301,108 +283,79 @@ export function DeviceSources() {
           />
         )
       ) : null}
-      {device?.assistantApps ? (
+      {mail ? <MailBrowser connected={!!mailbox?.connected} /> : null}
+      {part === "alerts" && device?.assistantApps && selection ? (
         <>
-          <View style={s.row}>
-            <Text style={heading}>선택한 앱 알림</Text>
-            {nav("설정", "알림")}
-          </View>
-          {active === "알림" && selection ? (
-            <View style={s.box}>
-              <Text style={muted}>
-                일정이 바뀌거나 배송이 늦어지면 다른 준비에 영향이 있는지 살펴보고 오늘 화면에서
-                알려드려요.
-              </Text>
-              <Text style={muted}>
-                안드로이드가 알림 접근을 허용해도 선택한 앱만 처리해요. 원문은 폰에 두고
-                배송·일정·마감·개발 작업의 변경 유형과 시각, 앱 이름만 서버와 비서에 전달해요.
-                인증·금융 알림은 제외해요.
-              </Text>
-              <Button
-                label={selection.granted ? "알림 접근 관리" : "안드로이드에서 알림 접근 허용"}
-                onPress={() => void run(() => device.assistantAccess())}
+          <SettingsGroup>
+            <SettingsRow
+              title={selection.granted ? "알림 접근 관리" : "안드로이드에서 알림 접근 허용"}
+              tinted
+              onPress={() => void run(() => device.assistantAccess())}
+            />
+          </SettingsGroup>
+          <SettingsGroup
+            label="알림을 볼 앱"
+            footer="안드로이드가 알림 접근을 허용해도 선택한 앱만 처리해요. 원문은 폰에 두고 배송, 일정, 마감, 개발 작업의 변경 유형과 시각, 앱 이름만 서버와 비서에 전달해요. 인증과 금융 알림은 제외해요."
+          >
+            <SettingsInputRow
+              value={filter}
+              onChangeText={filterApps}
+              placeholder="앱 이름 검색"
+              accessibilityLabel="앱 이름 검색"
+            />
+            {selection.apps
+              .filter((a) => a.label.toLowerCase().includes(filter.toLowerCase()))
+              .sort(
+                (a, b) =>
+                  Number(selection.selected.includes(b.id)) -
+                  Number(selection.selected.includes(a.id)),
+              )
+              .slice(0, 16)
+              .map((a) => {
+                const enabled = selection.selected.includes(a.id);
+                return (
+                  <SettingsSwitch
+                    key={a.id}
+                    label={a.label}
+                    disabled={
+                      busy || ((!selection.granted || selection.selected.length >= 16) && !enabled)
+                    }
+                    value={enabled}
+                    onChange={(value) =>
+                      void run(async () => {
+                        const selected = value
+                          ? [...selection.selected, a.id]
+                          : selection.selected.filter((id) => id !== a.id);
+                        await device.assistantSelect(...(await access()), selected);
+                        set({ ...selection, selected });
+                      })
+                    }
+                  />
+                );
+              })}
+            {selection.selected.length ? (
+              <SettingsRow
+                key="stop"
+                title="모든 앱 전달 중지"
+                destructive
+                onPress={() =>
+                  void run(async () => {
+                    await device.assistantSelect(...(await access()), []);
+                    set({ ...selection, selected: [] });
+                  })
+                }
               />
-              <TextInput
-                style={field}
-                value={filter}
-                onChangeText={filterApps}
-                placeholder="앱 이름 검색"
-                placeholderTextColor={c.mutedForeground}
-              />
-              {selection.apps
-                .filter((a) => a.label.toLowerCase().includes(filter.toLowerCase()))
-                .sort(
-                  (a, b) =>
-                    Number(selection.selected.includes(b.id)) -
-                    Number(selection.selected.includes(a.id)),
-                )
-                .slice(0, 16)
-                .map((a) => {
-                  const enabled = selection.selected.includes(a.id);
-                  return (
-                    <View key={a.id} style={s.row}>
-                      <Text style={[heading, { flex: 1 }]}>{a.label}</Text>
-                      <Switch
-                        accessibilityLabel={a.label}
-                        disabled={
-                          busy ||
-                          ((!selection.granted || selection.selected.length >= 16) && !enabled)
-                        }
-                        value={enabled}
-                        onValueChange={(value) =>
-                          void run(async () => {
-                            const selected = value
-                              ? [...selection.selected, a.id]
-                              : selection.selected.filter((id) => id !== a.id);
-                            await device.assistantSelect(...(await access()), selected);
-                            set({ ...selection, selected });
-                          })
-                        }
-                      />
-                    </View>
-                  );
-                })}
-              {selection.selected.length ? (
-                <Button
-                  label="모든 앱 전달 중지"
-                  prominence="secondary"
-                  onPress={() =>
-                    void run(async () => {
-                      await device.assistantSelect(...(await access()), []);
-                      set({ ...selection, selected: [] });
-                    })
-                  }
-                />
-              ) : null}
-            </View>
-          ) : null}
+            ) : null}
+          </SettingsGroup>
         </>
       ) : null}
-      <View style={s.row}>
-        <Text style={heading}>휴대폰 자료</Text>
-        {nav("선택", "기기")}
-      </View>
-      {active === "기기" ? (
-        <View style={s.box}>
-          <Text style={muted}>
-            가져올 내용을 검토한 뒤 전달하세요. 선택한 내용만 개인 비서가 참고해요.
-          </Text>
-          <View style={s.row}>
-            <Button
-              label="문자"
-              prominence="plain"
-              fill={false}
-              onPress={() => {
-                select("sms");
-                write("");
-                display([]);
-              }}
-            />
+      {part === "phone" ? (
+        <>
+          <SettingsGroup label="가져오기">
             {device?.assistantContact ? (
-              <Button
-                label="연락처"
-                prominence="plain"
-                fill={false}
+              <SettingsRow
+                title="연락처에서 고르기"
+                chevron="right"
                 onPress={() =>
                   void run(async () => {
                     const v = await device.assistantContact();
@@ -415,10 +368,9 @@ export function DeviceSources() {
                 }
               />
             ) : null}
-            <Button
-              label="일정"
-              prominence="plain"
-              fill={false}
+            <SettingsRow
+              title="7일 안의 일정에서 고르기"
+              chevron="right"
               onPress={() =>
                 void run(async () => {
                   const cal = await import("expo-calendar");
@@ -445,28 +397,35 @@ export function DeviceSources() {
                 })
               }
             />
-          </View>
-          {events.map((v, i) => (
-            <Button
-              key={i}
-              label={v}
-              prominence="secondary"
-              onPress={() => {
-                select("calendar");
-                write(v);
-                display([]);
+            {events.map((v, i) => (
+              <SettingsRow
+                key={i}
+                title={v}
+                tinted
+                onPress={() => {
+                  select("calendar");
+                  write(v);
+                  display([]);
+                }}
+              />
+            ))}
+          </SettingsGroup>
+          <SettingsGroup
+            label="비서에게 줄 내용"
+            footer="보낸 내용만 개인 비서가 참고해요. 문자는 필요한 것만 복사해 붙여 넣어 주세요."
+          >
+            <SettingsInputRow
+              multiline
+              maxLength={700}
+              value={body}
+              onChangeText={(text) => {
+                if (!body || !text) select("sms");
+                write(text);
               }}
+              placeholder="문자를 붙여 넣거나 위에서 골라 주세요"
+              accessibilityLabel="비서에게 줄 내용"
             />
-          ))}
-          <TextInput
-            multiline
-            maxLength={700}
-            value={body}
-            onChangeText={write}
-            placeholder={kind === "sms" ? "전달할 문자만 복사해 붙여 넣으세요" : "선택한 내용"}
-            placeholderTextColor={c.mutedForeground}
-            style={field}
-          />
+          </SettingsGroup>
           <Button
             disabled={busy || !body.trim()}
             label="비서에게 전달"
@@ -479,20 +438,16 @@ export function DeviceSources() {
               })
             }
           />
-        </View>
+        </>
       ) : null}
       {message ? (
-        <Text accessibilityLiveRegion="polite" style={muted}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[typeScale.caption, { color: c.mutedForeground }]}
+        >
           {message}
         </Text>
       ) : null}
     </>
   );
 }
-const s = StyleSheet.create({
-  title: { fontSize: 17, fontWeight: "600" },
-  note: { fontSize: 14, lineHeight: 21 },
-  box: { gap: 12 },
-  row: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "space-between" },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 14, fontSize: 15 },
-});
