@@ -17,6 +17,7 @@ import { backgroundHelpersAllowed, HELPER_RUN_LIMITS } from "../../tasks/backgro
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { promptVersion } from "../assembly/prompt-version.js";
 import { snapshotReply } from "../assembly/reply-snapshot.js";
+import { resultsInstruction } from "../assembly/results.prompt.js";
 import type { AssembledTurn } from "../assembly/run-assembly.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent, saveTurnCheckpoint } from "../assembly/run-context.js";
@@ -252,6 +253,9 @@ function modelTurnRequest(
       botInstructions: [
         runIdentityInstruction(bot, run.trigger),
         runSpeaksToUser(run.trigger, turn.records) && speakingStyleInstruction(bot.speakingStyle),
+        !isStrategicInitiativeRun(run) &&
+          !temporaryChat &&
+          resultsInstruction(run.trigger, turn.records, disabledBuiltinTools),
         personal?.guidance,
         temporaryChat ? TEMPORARY_CHAT_INSTRUCTION : "",
         botEmail

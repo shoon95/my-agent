@@ -48,7 +48,7 @@ export async function encodePageImage(bytes: Uint8Array): Promise<EncodedPageIma
 
 export async function fetchPageImage(
   url: string,
-  options: Pick<SafeWebFetchOptions, "fetch" | "resolveHostname" | "signal"> = {},
+  options: Pick<SafeWebFetchOptions, "fetch" | "resolveHostname" | "signal" | "allowRedirect"> = {},
 ): Promise<Uint8Array | string> {
   try {
     const { body } = await fetchSafeWebBytes(url, {

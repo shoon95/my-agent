@@ -64,6 +64,7 @@ import {
 } from "./domain";
 import { checkCaptions } from "./live-meeting";
 import {
+  forgetResearchOffer,
   openQuestion,
   prepareQuestion,
   publicGrant,
@@ -548,7 +549,10 @@ function workspace(data: string, account: string, primary: boolean) {
             if (!db.room(id).erased)
               throw new Problem("서버의 원본 정리를 확인한 뒤 삭제해 주세요.");
           }
-          db.write("DELETE FROM rooms WHERE id=?", id);
+          db.atomic(() => {
+            forgetResearchOffer(db, id);
+            db.write("DELETE FROM rooms WHERE id=?", id);
+          });
           purge(id);
         }
         return "home";
@@ -894,6 +898,7 @@ function workspace(data: string, account: string, primary: boolean) {
         b.suggestions,
         authorized && j.kind === "intent" ? msg : undefined,
         b.recoverable === true,
+        b.research,
       );
       if (
         fresh &&

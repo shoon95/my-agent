@@ -78,6 +78,7 @@ const PRODUCT_TAGS = new Set([
   "product:sale_price:currency",
   "og:price:amount",
   "og:price:currency",
+  "og:image",
   "og:title",
   "og:site_name",
   "og:url",
@@ -162,6 +163,12 @@ export function readRestockPage(
       seller: structured?.seller ?? fallback.seller,
     });
   return clean(structured);
+}
+
+/** The photo a listing's page gives for itself, as an absolute address. */
+export function pagePhotoUrl(html: string, pageUrl: string): string | undefined {
+  const image = scanHtml(html).meta.get("og:image")?.trim();
+  return image && URL.canParse(image, pageUrl) ? new URL(image, pageUrl).href : undefined;
 }
 
 /** The one product that `matches`, or none when no product or several do. */

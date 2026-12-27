@@ -1,5 +1,11 @@
 import type { JobPublisher } from "@rakazo/adapter-kit";
-import { ACTIVE_RUN_STATUSES, computerUsingRuns, ONCE_ROUTINE_CRON } from "@rakazo/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  computerUsingRuns,
+  ONCE_ROUTINE_CRON,
+  validTimezoneOrUtc,
+  wallClock,
+} from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import {
   isUniqueViolation,
@@ -21,6 +27,10 @@ const STALE_SCRATCHPAD_ITEM_MS = 12 * 60 * 60 * 1000;
 const PARK_SCRATCHPAD_ITEM_MS = 14 * STRATEGIC_INITIATIVE_INTERVAL_MS;
 const MAX_ITEMS_IN_PROMPT = 5;
 const MAX_STALE_ITEMS_SCANNED = 50;
+// A chat is looked over once it has gone quiet, while what it was about is still fresh.
+const CHAT_QUIET_MS = 2 * 60 * 60 * 1000;
+// The user's local hours in which a bot may bring up something on its own, from 9:00 to 21:00.
+const DAYTIME = { from: 9, until: 21 };
 const STRATEGIC_INITIATIVE_SAFE_TOOL_NAMES = new Set(["ask_user"]);
 
 type StrategicBot = {
@@ -104,6 +114,23 @@ export async function parkForgottenOpenWork(deps: {
   }
 }
 
+/**
+ * Turns the user started in a bot's own chat within the last `ms`. What they send while the bot
+ * is busy runs as a follow_up, as do hand-offs from other bots, so those count by who wrote them.
+ */
+function ownChatTurns(now: Date, ms: number): Prisma.RunWhereInput {
+  return {
+    OR: [{ trigger: "user" }, { trigger: "follow_up", sourceMessage: { role: "user" } }],
+    thread: { botId: { not: null } },
+    createdAt: { gt: new Date(now.getTime() - ms) },
+  };
+}
+
+function isDaytime(now: Date, timezone: string | null): boolean {
+  const hour = Number(wallClock(now, validTimezoneOrUtc(timezone ?? "UTC")).slice(11, 13));
+  return hour >= DAYTIME.from && hour < DAYTIME.until;
+}
+
 function strategicBotEligibility(now: Date): Prisma.BotWhereInput {
   return {
     archivedAt: null,
@@ -113,13 +140,20 @@ function strategicBotEligibility(now: Date): Prisma.BotWhereInput {
     // A check-in posts in the shared chat: a private bot has none to post in, and a member's
     // private notes never reach it.
     conversationMode: "shared",
-    scratchpadItems: {
-      some: {
-        memberUserId: null,
-        status: "open",
-        updatedAt: { lte: new Date(now.getTime() - STALE_SCRATCHPAD_ITEM_MS) },
+    OR: [
+      {
+        scratchpadItems: {
+          some: {
+            memberUserId: null,
+            status: "open",
+            updatedAt: { lte: new Date(now.getTime() - STALE_SCRATCHPAD_ITEM_MS) },
+          },
+        },
       },
-    },
+      { runs: { some: ownChatTurns(now, STRATEGIC_INITIATIVE_INTERVAL_MS) } },
+    ],
+    // It reads the chat whatever set it off, so it never cuts into one still going.
+    NOT: { runs: { some: ownChatTurns(now, CHAT_QUIET_MS) } },
     runs: {
       none: {
         OR: [
@@ -181,7 +215,8 @@ export function createStrategicInitiativeReconciler(deps: {
 }
 
 /**
- * Daily strategic sweep: stale open scratchpad work gets one proactive check.
+ * Daily strategic sweep: a bot with stale open scratchpad work, or whose user wrote to it in the
+ * last day, looks once at what would help next.
  *
  * The run is a routine-trigger turn so it may choose `NO_RESPONSE` when there is
  * nothing high-signal to report, instead of posting routine noise.
@@ -229,12 +264,28 @@ export async function reconcileStrategicInitiatives(deps: {
       const scratchpadItems = bot.scratchpadItems
         .filter((item) => !bot.routines.some((routine) => item.notes.includes(routine.id)))
         .slice(0, MAX_ITEMS_IN_PROMPT);
-      if (scratchpadItems.length === 0) continue;
+      // In a shared chat others write too: this run is the owner's and reads only their messages.
+      if (scratchpadItems.length === 0) {
+        const wrote = await deps.prisma.run.findFirst({
+          where: {
+            ...ownChatTurns(deps.now, STRATEGIC_INITIATIVE_INTERVAL_MS),
+            botId: bot.id,
+            userId: bot.userId,
+          },
+          select: { id: true },
+        });
+        if (!wrote) continue;
+      }
       const membership = await deps.prisma.spaceMember.findUnique({
         where: { spaceId_userId: { spaceId: bot.spaceId, userId: bot.userId } },
         select: { id: true },
       });
       if (!membership) continue;
+      const person = await deps.prisma.user.findUnique({
+        where: { id: bot.userId },
+        select: { timezone: true },
+      });
+      if (!isDaytime(deps.now, person?.timezone ?? null)) continue;
       // The bot's person pays: a guest's run is decided by their own plan, not the space's.
       if (deps.billingEnabled && !(await memberHasModelAccess(deps.prisma, bot))) continue;
       const runId = await queueStrategicInitiativeRun(deps, { ...bot, scratchpadItems }, deps.now);

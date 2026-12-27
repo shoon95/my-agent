@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { connectRun, tracksRoutineItemsIn } from "./run-assembly-records.js";
+import { connectRun, runHistoryReach, tracksRoutineItemsIn } from "./run-assembly-records.js";
 
 type ConnectRunInput = Parameters<typeof connectRun>;
 
@@ -63,4 +63,11 @@ describe("where a routine tracks items", () => {
       ),
     ).toBe(false);
   });
+});
+
+it("lets a daily check-in read the latest messages, and no other run without its routine", () => {
+  const checkIn = { trigger: "routine", clientNonce: "strategic-initiative:bot-1:1" };
+  expect(runHistoryReach(checkIn)).toBe("recent");
+  expect(runHistoryReach({ trigger: "routine", clientNonce: "other" })).toBe("none");
+  expect(runHistoryReach({ trigger: "created" })).toBe("none");
 });

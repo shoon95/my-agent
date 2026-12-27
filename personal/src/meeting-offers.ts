@@ -1,5 +1,6 @@
 import { requestInChat, type ChatEvent } from "./attendee";
 import { Problem } from "./domain";
+import { addNote } from "./planner";
 import { meetingReply } from "./replies";
 import type { Store } from "./store";
 
@@ -228,4 +229,52 @@ export function resolveTurn(
         turn.number,
       );
   }
+}
+
+const mostTopics = 3;
+
+/** 찾아볼지 물어도 되는 주제. 주소나 연락처처럼 보이는 것과 이 회의에서 이미 물은 것은 묻지 않는다. */
+export function mayOffer(db: Store, room: string, topic: string) {
+  return (
+    !!topic &&
+    topic !== "-" &&
+    topic.length <= 120 &&
+    !/[\r\n@<>]|https?:|www\.|(?:\d[ ().-]*){7}/iu.test(topic) &&
+    !db.one(
+      "SELECT 1 FROM messages WHERE room=? AND role IN ('offer','skipped','approved') AND text=?",
+      room,
+      topic,
+    )
+  );
+}
+
+/** 회의를 지우면 오늘 화면과 비서 대화에 옮겨 적은 제목과 안건도 지운다. */
+export function forgetResearchOffer(db: Store, room: string) {
+  db.write("DELETE FROM briefings WHERE id=?", "research/" + room);
+  db.write(
+    "DELETE FROM messages WHERE room='home' AND source=?",
+    "research/" + room,
+  );
+}
+
+/**
+ * 회의록이 나오면 결론이 안 난 안건을 조사할지 묻는다. 버튼은 회의 화면에 있고, 오늘 화면과 비서 대화에는
+ * 회의마다 한 번만 알린다. 사용자가 누르기 전에는 검색하지 않는다.
+ */
+export function offerResearch(db: Store, room: string, topics: unknown) {
+  const { title, kind } = db.room(room);
+  if (kind === "sample" || !Array.isArray(topics)) return;
+  const offered: string[] = [];
+  for (const topic of topics) {
+    if (typeof topic !== "string" || offered.length === mostTopics) continue;
+    const value = topic.trim();
+    if (!mayOffer(db, room, value)) continue;
+    db.add(room, "offer", value, `offer/${room}/${value}`);
+    offered.push(value);
+  }
+  if (!offered.length) return;
+  const list = offered.map((topic) => `‘${topic}’`).join(", ");
+  const text = `${title} 회의록을 정리했어요. 결론이 안 난 ${list}, 제가 조사해서 정리해 드릴까요? 회의 기록에서 ‘비공개로 조사’를 누르면 시작해요.`;
+  addNote(db, "research/" + room, text, Date.now(), "suggestion");
+  db.add("home", "assistant", text, "research/" + room);
 }

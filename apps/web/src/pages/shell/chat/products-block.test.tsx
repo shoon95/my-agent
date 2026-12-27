@@ -8,6 +8,20 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProductsBlockView } from "./products-block";
 
+const keptPhoto = vi.hoisted(() => ({ src: null as string | null, fail: () => {} }));
+vi.mock("../../../lib/pages/use-artifact-image", () => ({
+  useArtifactImage: (
+    _target: unknown,
+    _id: string,
+    enabled: boolean,
+    _keeper: unknown,
+    onFail: () => void,
+  ) => {
+    keptPhoto.fail = onFail;
+    return enabled ? keptPhoto.src : null;
+  },
+}));
+
 const photo = (name: string) => `https://images.example.test/${name}.png`;
 const tumbler: ProductItem = {
   title: "Trail tumbler",
@@ -99,6 +113,33 @@ it("holds photos from other hosts until Show photos, which loads the whole row",
     photo("held-mug"),
   ]);
   expect(container.textContent).not.toContain("Show photos");
+});
+
+it("shows the photo our server kept, and the web's own only once that one is lost", () => {
+  const items = [{ ...tumbler, photoId: "photo-1", photoOf: photo("side") }];
+  const sources = () => [...container.querySelectorAll("img")].map((image) => image.src);
+  const draw = (loadRemote: boolean) =>
+    act(() =>
+      root.render(
+        <RemoteImagesContext.Provider value={loadRemote}>
+          <ProductsBlockView items={items} target={{ botId: "bot-1" }} />
+        </RemoteImagesContext.Provider>,
+      ),
+    );
+  // While it loads, no request goes to the address the bot wrote.
+  draw(true);
+  expect(sources()).toEqual([]);
+  keptPhoto.src = "blob:kept";
+  draw(false);
+  expect(sources()).toEqual(["blob:kept"]);
+  // Its other photos follow the kept one, without the one it is a copy of.
+  draw(true);
+  expect(sources()).toEqual(["blob:kept", photo("front"), photo("lid")]);
+  draw(false);
+  act(() => keptPhoto.fail());
+  expect(sources()).toEqual([]);
+  expect(container.textContent).toContain("Show photos");
+  keptPhoto.src = null;
 });
 
 it("holds a store's own image host photo like any other while web images are off", () => {

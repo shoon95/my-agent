@@ -22,7 +22,7 @@ import { restockNotifyText } from "@rakazo/i18n/restock-notify";
 import type { ColorTokens } from "@rakazo/ui-tokens";
 import { darkTokens, fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
-import { useContext, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { StyleProp, ViewInstance, ViewStyle } from "react-native";
 import {
   I18nManager,
@@ -34,10 +34,12 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { ComposerKeyContext, offerComposerText } from "../../lib/composer/composer-offer";
 import { usePriceAlert } from "../../lib/composer/price-alert";
 import { useMobileTokens } from "../../lib/native/native";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
+import { useImagePreview } from "../media/use-image-preview";
 import { NativeActionButton } from "../native/native-action-button";
 import type { MessageActionProps } from "./message-bubble";
 import { ThreadCartContext } from "./thread-cart-context";
@@ -48,10 +50,13 @@ const CARD_MAX_WIDTH = 280;
 /** Cards that start at the reply's edge and run to the screen's, one card per swipe. */
 export function ProductsBlockView({
   items,
+  target,
   actionProps,
   cart: { messageId, offset },
 }: {
   items: readonly ProductItem[];
+  /** Whose chat this is, to read the photos the server kept. Without it they stay unread. */
+  target?: MobileArtifactTarget;
   actionProps: MessageActionProps;
   cart: { messageId: string; offset: number };
 }) {
@@ -80,9 +85,14 @@ export function ProductsBlockView({
   const [, setRevision] = useState(0);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const loads = (src: string) => !failed.has(src) && remoteImageRenders(src, loadRemote, false);
+  const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
+  const kept = (item: ProductItem) =>
+    target && item.photoId && !lost.has(item.photoId) ? { target, id: item.photoId } : undefined;
   // A card shows its first photo that loads, so only a card with none waits for the reader.
   const held = items.flatMap((item) =>
-    productPhotos(item).some(loads) ? [] : productPhotos(item).filter((src) => !failed.has(src)),
+    kept(item) || productPhotos(item).some(loads)
+      ? []
+      : productPhotos(item).filter((src) => !failed.has(src)),
   );
   const frame = useRef<ViewInstance>(null);
   const [bleed, setBleed] = useState(0);
@@ -121,6 +131,9 @@ export function ProductsBlockView({
               tokens={tokens}
               loads={loads}
               onFail={(src) => setFailed((current) => new Set(current).add(src))}
+              kept={kept(item)}
+              onLost={(id) => setLost((current) => new Set(current).add(id))}
+              tall={items.some(kept)}
               onBuy={entryId && onBuy ? () => cartItems?.buy?.(entryId) : onBuy}
               buyDisabled={Boolean(entryId && !cartItems?.buy)}
               inCart={cartItems ? Boolean(entryId) : undefined}
@@ -158,6 +171,9 @@ function ProductCard({
   tokens,
   loads,
   onFail,
+  kept,
+  onLost,
+  tall,
   onBuy,
   buyDisabled,
   inCart,
@@ -172,6 +188,10 @@ function ProductCard({
   tokens: ColorTokens;
   loads: (src: string) => boolean;
   onFail: (src: string) => void;
+  kept?: KeptPhoto;
+  onLost: (id: string) => void;
+  /** Listing photos fill the card, so a row that has one gives every photo more height. */
+  tall: boolean;
   onBuy?: (item: ProductItem) => void;
   buyDisabled: boolean;
   /** Absent where the chat has no cart. */
@@ -197,12 +217,14 @@ function ProductCard({
         <View
           style={[
             styles.photo,
-            (item.isHotel || !item.images.length) && styles.cover,
-            { height: Math.round(width * 0.55) },
-            { backgroundColor: photo ? tokens.faviconPlate : tokens.muted },
+            (kept || item.isHotel || !item.images.length) && styles.cover,
+            { height: Math.round(width * (tall ? 0.8 : 0.55)) },
+            { backgroundColor: photo && !kept ? tokens.faviconPlate : tokens.muted },
           ]}
         >
-          {photo ? (
+          {kept ? (
+            <KeptPhotoImage {...kept} onLost={onLost} />
+          ) : photo ? (
             <Image
               key={photo}
               source={{ uri: photo }}
@@ -230,7 +252,7 @@ function ProductCard({
         <View style={styles.details}>
           <View style={styles.headline}>
             <Text
-              numberOfLines={item.isHotel ? 2 : 1}
+              numberOfLines={2}
               style={[styles.title, styles.shrink, { color: tokens.foreground }]}
             >
               {item.title}
@@ -238,7 +260,7 @@ function ProductCard({
             {item.isHotel && <ProductMeta item={item} tokens={tokens} />}
           </View>
           {item.variant && (
-            <Text numberOfLines={1} style={[styles.detail, { color: tokens.mutedForeground }]}>
+            <Text numberOfLines={2} style={[styles.detail, { color: tokens.mutedForeground }]}>
               {item.variant}
             </Text>
           )}
@@ -330,6 +352,26 @@ function ProductCard({
       )}
     </View>
   );
+}
+
+type KeptPhoto = { target: MobileArtifactTarget; id: string };
+
+/** The listing's photo from our server, so it needs no choice about web images. */
+function KeptPhotoImage({ target, id, onLost }: KeptPhoto & { onLost: (id: string) => void }) {
+  const { preview } = useImagePreview(target, id, "image/webp");
+  const failed = preview.status === "error";
+  useEffect(() => {
+    if (failed) onLost(id);
+  }, [failed, id, onLost]);
+  return preview.status === "ready" ? (
+    <Image
+      source={{ uri: preview.uri }}
+      resizeMode="cover"
+      accessibilityIgnoresInvertColors
+      onError={() => onLost(id)}
+      style={styles.photoImage}
+    />
+  ) : null;
 }
 
 /**

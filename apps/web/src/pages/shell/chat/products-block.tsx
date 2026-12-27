@@ -30,11 +30,15 @@ import {
 import type { ReactNode, RefObject, UIEvent } from "react";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
+import { useArtifactImage } from "../../../lib/pages/use-artifact-image";
+
 /** Whether the row can scroll toward each side, and which way its start faces. */
 type RowEdges = { start: boolean; end: boolean; rtl: boolean };
 
 export function ProductsBlockView({
   items,
+  target,
   onBuy,
   onBuyFromCart,
   onNotifyRestock,
@@ -43,6 +47,8 @@ export function ProductsBlockView({
   onCart,
 }: {
   items: readonly ProductItem[];
+  /** Whose chat this is, to read the photos the server kept. Without it they stay unread. */
+  target?: ArtifactTarget;
   /** Offers to buy an item; absent where the reader cannot write in the chat. */
   onBuy?: (item: ProductItem) => void;
   onBuyFromCart?: (index: number) => void;
@@ -68,7 +74,12 @@ export function ProductsBlockView({
   const loadRemote = useContext(RemoteImagesContext);
   const [, setRevision] = useState(0);
   const loads = (src: string) => remoteImageRenders(src, loadRemote, false);
-  const held = items.flatMap(productPhotos).filter((src) => !loads(src));
+  // Kept photos the server could not give: those cards go back to the bot's own addresses.
+  const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
+  const keeps = (item: ProductItem) => Boolean(target && item.photoId && !lost.has(item.photoId));
+  const held = items
+    .flatMap((item) => productPhotos(item).filter((src) => !keeps(item) || src !== item.photoOf))
+    .filter((src) => !loads(src));
   const measure = useCallback(() => {
     const element = row.current;
     if (!element) return;
@@ -118,6 +129,8 @@ export function ProductsBlockView({
             <ProductCard
               key={`${item.title}-${index}`}
               item={item}
+              target={keeps(item) ? target : undefined}
+              onLost={() => setLost((lost) => new Set(lost).add(item.photoId!))}
               index={index}
               loads={loads}
               onBuy={onBuy}
@@ -198,6 +211,8 @@ function ArrowButton({
 
 function ProductCard({
   item,
+  target,
+  onLost,
   index,
   loads,
   onBuy,
@@ -210,6 +225,9 @@ function ProductCard({
 }: {
   index: number;
   item: ProductItem;
+  /** Set while the card shows the photo the server kept. */
+  target?: ArtifactTarget;
+  onLost: () => void;
   loads: (src: string) => boolean;
   onBuy?: (item: ProductItem) => void;
   onBuyFromCart?: () => void;
@@ -230,7 +248,15 @@ function ProductCard({
   const track = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [active, setActive] = useState(0);
-  const photos = productPhotos(item).filter((src) => loads(src) && !failed.has(src));
+  // The listing's photo comes from our server, so it needs no choice about web images.
+  const kept = useArtifactImage(target, item.photoId ?? "", Boolean(target), undefined, onLost);
+  // The item's own follow once it is here, without the one it is a copy of.
+  const webPhotos = productPhotos(item).filter(
+    (src) => loads(src) && !(target && src === item.photoOf),
+  );
+  const photos = (target ? (kept ? [kept, ...webPhotos] : []) : webPhotos).filter(
+    (src) => !failed.has(src),
+  );
   const current = Math.min(active, photos.length - 1);
   const show = (index: number) => {
     setActive(index);
@@ -272,10 +298,12 @@ function ProductCard({
                 decoding="async"
                 referrerPolicy="no-referrer"
                 draggable={false}
-                onError={() => setFailed((failed) => new Set(failed).add(src))}
+                onError={() =>
+                  src === kept ? onLost() : setFailed((failed) => new Set(failed).add(src))
+                }
                 className={cn(
                   "size-full shrink-0 snap-center",
-                  item.isHotel ? "object-cover" : "object-contain p-5",
+                  item.isHotel || src === kept ? "object-cover" : "object-contain p-5",
                 )}
               />
             ))}
@@ -294,10 +322,7 @@ function ProductCard({
         <div className="flex flex-1 flex-col gap-1 p-4">
           <div className="flex items-baseline justify-between gap-2">
             <span
-              className={cn(
-                "text-heading3 font-semibold",
-                item.isHotel ? "line-clamp-2 wrap-anywhere" : "truncate",
-              )}
+              className={cn("text-heading3 font-semibold", "line-clamp-2 wrap-anywhere")}
               dir="auto"
               title={item.title}
             >
@@ -307,7 +332,7 @@ function ProductCard({
           </div>
           {item.variant && (
             <span
-              className="truncate text-body text-muted-foreground"
+              className="line-clamp-2 text-body wrap-anywhere text-muted-foreground"
               dir="auto"
               title={item.variant}
             >

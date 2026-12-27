@@ -604,7 +604,7 @@ export function userTurnInstructions(parts: {
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "show_products",
-      "Present product and hotel options as cards with show_products (load via find_tool), not lists or tables. Get real photo URLs from listings. Respect requested formats.",
+      "Present product and hotel options as cards with show_products (load via find_tool), not lists or tables. Get real photo URLs from listings. Before you show listings, open each one's own page with web_fetch when you can: its size, condition and price are there, and the app can then show its photo right away. For clothes and second-hand items, put the size, condition and place in variant, the marketplace in store, and what is new since the last check, such as a lower price, in badge. Respect requested formats.",
     ),
     offeredBuiltinClause(
       parts.disabledBuiltinTools,

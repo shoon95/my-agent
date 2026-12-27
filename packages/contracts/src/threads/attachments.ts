@@ -29,6 +29,10 @@ const STEP_SCREENSHOT_PROFILE = ";profile=step-screenshot";
 export const STEP_SCREENSHOT_MIME_TYPES = ATTACHMENT_IMAGE_MIME_TYPES.map(
   (type) => `${type}${STEP_SCREENSHOT_PROFILE}`,
 );
+/** A listing's photo kept for its product card: shown in the chat, never listed as a file. */
+export const PRODUCT_PHOTO_MIME_TYPE = "image/webp;profile=product-photo";
+/** Images kept with a reply, which go when its chat is cleared. */
+export const REPLY_IMAGE_MIME_TYPES = [...STEP_SCREENSHOT_MIME_TYPES, PRODUCT_PHOTO_MIME_TYPE];
 export function stepScreenshotMimeType(imageType: AttachmentImageMimeType): string {
   return `${imageType}${STEP_SCREENSHOT_PROFILE}`;
 }

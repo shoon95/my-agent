@@ -73,8 +73,17 @@ const MAX_PRODUCTS = 10;
 export const ProductsInputSchema = z.strictObject({
   items: z.array(ProductItemSchema).min(1).max(MAX_PRODUCTS),
 });
-export const ProductsBlock = ProductsInputSchema.extend({ kind: z.literal("products") });
-export type ProductItem = z.infer<typeof ProductItemSchema>;
+const ShownProductSchema = ProductItemSchema.extend({
+  /** The listing's own photo, kept by the server, so showing it contacts no other site. */
+  photoId: Id.optional(),
+  /** The one of `images` that the kept photo is a copy of, when it is one. */
+  photoOf: z.string().optional(),
+});
+export const ProductsBlock = z.strictObject({
+  kind: z.literal("products"),
+  items: z.array(ShownProductSchema).min(1).max(MAX_PRODUCTS),
+});
+export type ProductItem = z.infer<typeof ShownProductSchema>;
 
 /** What a routine row in the chat says happened. */
 export const RoutineEventChange = z.enum([

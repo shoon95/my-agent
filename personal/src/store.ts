@@ -4,6 +4,8 @@ import {
   resolveTurn,
   openQuestion,
   setPublicOffers,
+  mayOffer,
+  offerResearch,
 } from "./meeting-offers";
 import {
   continuitySchema,
@@ -517,6 +519,7 @@ export class Store {
     suggestions: unknown = [],
     intent?: string,
     recoverable = false,
+    research: unknown = [],
   ) {
     return this.atomic(() => {
       const j = this.lease(id, lease);
@@ -580,7 +583,10 @@ export class Store {
       }
       if (j.kind === "media") {
         this.status(j.room, failed ? "failed" : "ready", failed ? text : null);
-        if (!failed) this.add(j.room, "notes", text, "notes/" + j.room);
+        if (!failed) {
+          this.add(j.room, "notes", text, "notes/" + j.room);
+          offerResearch(this, j.room, research);
+        }
         if (this.room(j.room).kind !== "sample") wake(this);
       } else if (j.kind === "listen") {
         if (failed)
@@ -589,19 +595,12 @@ export class Store {
             j.room,
           );
         else if (
-          text !== "-" &&
-          text.length <= 120 &&
           Date.now() - j.created < 120000 &&
-          !/[\r\n@<>]|https?:|www\.|(?:\d[ ().-]*){7}/iu.test(text) &&
           this.one(
             "SELECT 1 FROM rooms JOIN caption_sessions ON id=room WHERE id=? AND status='joined'",
             j.room,
           ) &&
-          !this.one(
-            "SELECT 1 FROM messages WHERE room=? AND role IN ('offer','skipped','approved') AND text=?",
-            j.room,
-            text,
-          )
+          mayOffer(this, j.room, text)
         )
           this.add(j.room, "offer", text, "offer/" + j.id);
       } else {
