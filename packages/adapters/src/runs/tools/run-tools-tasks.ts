@@ -64,6 +64,27 @@ function commandWatchGuardError(ctx: RunContext, watch: unknown): string | undef
 }
 
 /**
+ * Why a routine that runs once or has an end date may not set another such one, on any bot, nor
+ * a new end for itself. Each could set the next, and an ended one no longer counts to the limit.
+ */
+export function followUpChainError(
+  ctx: Pick<RunContext, "endingRoutine">,
+  name: string,
+  args: Record<string, unknown>,
+): string | undefined {
+  const sets =
+    name === "schedule_create" || name === "schedule_update" || name === "create_child_routine";
+  // "none" takes an end date away, which leaves the routine in the list.
+  const endAt = args.endAt === "none" ? undefined : args.endAt;
+  const ends = [args.runAt, args.delayMinutes, args.delaySeconds, endAt].some(
+    isScheduleValueProvided,
+  );
+  return ctx.endingRoutine && sets && ends
+    ? "A routine that runs once or has an end date cannot set another such one. Tell the user what is still open and offer to check again."
+    : undefined;
+}
+
+/**
  * What `schedule_create` refuses before saving anything. Checked before the approval gate,
  * so a routine that cannot be saved returns its error and shows no card; the handler checks again.
  */

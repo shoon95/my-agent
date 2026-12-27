@@ -17,14 +17,17 @@ export type NewKeyPage = {
 /** 카드에 다 보일 수 있는 만큼. 넘으면 승인을 받지 않는다. */
 const MAX_SELECTED_TEXT = 2_000;
 const CHECKABLE = new Set(["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"]);
-/** 키를 만들거나 보여 주는 단추가 아니다. 카드에도 이름이 나오지만 여기서 먼저 거른다. */
+/** 키를 만들거나 보여 주는 단추의 이름. 여기 없는 말이면 누르지 않고 사용자에게 받는 길로 간다. */
+const KEY_BUTTON =
+  /\b(?:create|generate|new|add|issue|make|reveal|show|view|crear|generar|mostrar|criar|gerar|créer|générer|afficher|erstellen|generieren|erzeugen|anzeigen)\b|만들|생성|발급|추가|보기|표시|作成|生成|発行|追加|表示|创建|新建|添加|显示|建立|新增|顯示/i;
+/** 만든다는 말이 함께 있어도 이미 쓰는 키를 없애거나 돈이 드는 단추. */
 const UNSAFE_BUTTON =
-  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|결제|구매|구독|업그레이드/i;
+  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|reset|replace|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|교체|초기화|결제|구매|구독|업그레이드|削除|再生成|再発行|删除|重新|刪除/i;
 const PRESSABLE = new Set(["button", "link", "menuitem"]);
 // 단어 전체가 키 모양일 때만 읽는다. 줄여 보여 준 값("sk-ab…", "sk-ab...yz")과 주소는 맞지 않는다.
 const KEY = /^(?:\d+:)?(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])(?!.*\.\.)[A-Za-z0-9_\-.~+/=|]{16,512}$/;
-/** 도우미가 본문 뒤에 붙이는 단추와 칸의 줄. 값을 100자에서 자르므로 읽지 않는다. */
-const CONTROL_LINE = /^\s*- \S.*\[[^\]]*\bref=e\d+/;
+/** 도우미가 본문 뒤에 붙이는 단추와 칸의 줄. 값을 100자에서 자르므로 키는 여기서 읽지 않는다. */
+const CONTROL_LINE = /^\s*- \S.*\[([^\]]*)\bref=(e\d+)/;
 const TEXT_CUT = /^\[page text: showing first (\d+) of \d+ characters\]$/;
 
 /** 화면에 보이는 키 모양의 값들. */
@@ -61,12 +64,24 @@ export function keyButton(page: Page, ref: string): BrowserSnapshotNode | undefi
 export function newKeyPage(page: Page, button: BrowserSnapshotNode): NewKeyPage | undefined {
   const url = URL.parse(page.url);
   const name = button.name.replace(/\s+/g, " ").trim();
-  if (url?.protocol !== "https:" || !name || UNSAFE_BUTTON.test(name)) return undefined;
+  if (url?.protocol !== "https:" || !name) return undefined;
+  if (!KEY_BUTTON.test(name) || UNSAFE_BUTTON.test(name)) return undefined;
   // 도우미가 칸을 다 읽지 못했으면 무엇이 켜져 있는지 알 수 없다.
   if (/^\[controls: showing /m.test(page.tree ?? "")) return undefined;
   const elements = page.elements ?? [];
+  // 여럿 고르는 목록을 다 읽지 못했으면 무엇을 골랐는지 알 수 없다.
+  if (elements.some((item) => item.role === "listbox" && item.optionsTotal)) return undefined;
+  // 직접 만든 목록의 고른 항목과 눌린 단추는 값이 아니라 줄의 표시로만 나온다.
+  const lines = (page.tree ?? "").split("\n").filter((line) => CONTROL_LINE.test(line));
+  const picked = new Set(
+    lines.flatMap((line) => {
+      const [, shown = "", ref = ""] = CONTROL_LINE.exec(line)!;
+      return /\b(?:selected|pressed)\b(?!=false)/.test(shown) ? [ref] : [];
+    }),
+  );
   const selected = elements
     .flatMap((item) => {
+      if (picked.has(item.ref)) return [item.name || "?"];
       if (CHECKABLE.has(item.role) && item.value === "checked") return [item.name || "?"];
       const chosen = (item.options ?? []).filter((option) => option.selected);
       return chosen.map((option) => (item.name ? `${item.name}: ${option.label}` : option.label));
@@ -83,7 +98,7 @@ export function newKeyPage(page: Page, button: BrowserSnapshotNode): NewKeyPage 
   return {
     origin: url.origin,
     mark: createHash("sha256")
-      .update(JSON.stringify([url.href, controls]))
+      .update(JSON.stringify([url.href, controls, lines]))
       .digest("hex"),
     button: name,
     selected,

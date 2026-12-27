@@ -23,7 +23,7 @@ test("bot settings open Avatar Studio on the Bot tab", async ({ page }, testInfo
   const pack = studio.getByTestId("bot-style-select");
   await expect(pack).toHaveText("Original");
   const ownShape = studio.getByRole("button", { name: "Own shape", exact: true });
-  const wedge = studio.getByRole("button", { name: "wedge", exact: true });
+  const wedge = studio.getByRole("button", { name: "Shape 2", exact: true });
   await expect(ownShape).toHaveAttribute("aria-pressed", "true");
   await expect(wedge).toHaveAttribute("aria-pressed", "false");
 

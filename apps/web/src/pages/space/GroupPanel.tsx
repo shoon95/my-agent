@@ -75,14 +75,16 @@ function MemberPicker({
         <span className="text-body text-muted-foreground">
           <Trans>Members ({selected.length})</Trans>
         </span>
+        {/* 고른 적 있는 봇이 없으면 접어도 보여 줄 것이 없다. */}
         <Button
           variant="text"
+          disabled={expanded && everPicked.size === 0}
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => setExpanded((value) => !value)}
           className="font-normal"
         >
-          {expanded ? <Trans>Show selected</Trans> : <Trans>Show all</Trans>}
+          {expanded ? <Trans>Show selected</Trans> : <Trans>Add bots</Trans>}
         </Button>
       </div>
       {expanded ? (
@@ -207,6 +209,7 @@ export function CreateGroupForm({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t`Name this group`}
+            autoFocus
             maxLength={GROUP_NAME_MAX_LENGTH}
             className="mt-2"
           />

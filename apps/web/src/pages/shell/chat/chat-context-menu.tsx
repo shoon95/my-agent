@@ -190,6 +190,7 @@ export function ChatContextMenu({
   return (
     <BotContextMenu
       bot={chat}
+      isGroup={!bot}
       onClose={onClose}
       sections={sections}
       onTogglePinned={() => {

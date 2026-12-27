@@ -42,7 +42,7 @@ const LATE_READS = { intervalMs: 700, timeoutMs: 3_500 };
 const LEAVE_MS = 20_000;
 
 const NOT_READY =
-  "This page can't be used: it must be an HTTPS page whose settings all fit in one browser_snapshot, and the button must create or reveal a key. Open the site's page for creating a key, choose its name and permissions, take a browser_snapshot, then pass the ref of the button that creates or reveals the key.";
+  "This page can't be used: it must be an HTTPS page whose settings all fit in one browser_snapshot, and the button's name must say that it creates or shows a key. Open the site's page for creating a key, choose its name and permissions, take a browser_snapshot, then pass the ref of the button that creates or reveals the key.";
 const NOT_PRESSED =
   "The page changed since it was read, so nothing was pressed. Take a browser_snapshot, check the permissions and call save_new_key again.";
 const NOT_FOUND =
@@ -188,6 +188,7 @@ export const newKeyTools: ToolHandlers = {
     const known = keysOn(before);
     const found = new Set<string>();
     let pressed = true;
+    let readToEnd = false;
     // 누르기 전에 잠가, 누른 직후 서버가 멈춰도 다음 실행이 키를 보지 못한다.
     await setKeyPage(ctx, pageKey(before.url));
     try {
@@ -213,6 +214,7 @@ export const newKeyTools: ToolHandlers = {
           signal: context.signal,
           onTimeout: () => undefined,
         });
+      readToEnd = true;
     } catch {
       // 오류에는 화면 글자가 담길 수 있어 기록하지도 넘기지도 않는다.
     } finally {
@@ -222,7 +224,8 @@ export const newKeyTools: ToolHandlers = {
     }
     if (!pressed) return call.finish({ error: NOT_PRESSED });
     const [key] = found;
-    if (!key || found.size > 1) return call.finish({ error: NOT_FOUND });
+    // 끝까지 읽지 못했으면 찾은 값이 키가 아니라 먼저 나온 ID일 수 있다.
+    if (!readToEnd || !key || found.size > 1) return call.finish({ error: NOT_FOUND });
     try {
       await storeBotSecret({
         prisma: deps.prisma,

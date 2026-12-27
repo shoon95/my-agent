@@ -1567,6 +1567,11 @@ msgstr "실행자"
 msgid "Add"
 msgstr "추가"
 
+#: apps/mobile/components/bots/bot-member-picker.tsx
+#: apps/web/src/pages/space/GroupPanel.tsx
+msgid "Add bots"
+msgstr "봇 추가"
+
 #. placeholder {0}: server.name
 #: apps/mobile/components/integrations/mcp-server-account-screen.tsx
 #: apps/web/src/pages/integrations/McpServerAccountForm.tsx
@@ -5816,11 +5821,11 @@ msgstr "이 서버를 닫지 못했습니다"
 #. placeholder {0}: props.name
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 msgid "Could not download {0}. Try again."
-msgstr "{0}을 다운로드하지 못했습니다. 다시 시도해 주세요."
+msgstr "{0} 다운로드에 실패했습니다. 다시 시도해 주세요."
 
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 msgid "Could not download {name}. Try again."
-msgstr "{name}을 다운로드하지 못했습니다. 다시 시도해 주세요."
+msgstr "{name} 다운로드에 실패했습니다. 다시 시도해 주세요."
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Could not download image"
@@ -7365,7 +7370,7 @@ msgstr "두 번째 봇 만들기"
 #. placeholder {0}: bot.name
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create a section and move {0} into it."
-msgstr "새 섹션을 만들고 {0}을 옮깁니다."
+msgstr "새 섹션을 만들어 옮깁니다: {0}"
 
 #: apps/mobile/app/board.tsx
 #: apps/web/src/pages/space/Board.tsx
@@ -7809,7 +7814,7 @@ msgstr "{0} 삭제"
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
-msgstr "{0}을 삭제할까요?"
+msgstr "‘{0}’ 삭제할까요?"
 
 #: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
@@ -7881,7 +7886,7 @@ msgstr "로그인 삭제"
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete memories too"
-msgstr "기억도 함께 삭제"
+msgstr "봇과 기억 모두 삭제"
 
 #: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/mobile/app/paywall.tsx
@@ -10516,7 +10521,7 @@ msgstr "텍스트로 유지"
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Keep memories"
-msgstr "기억은 유지"
+msgstr "봇만 삭제"
 
 #: apps/mobile/components/meetings/in-person-meeting.tsx
 msgid "Keep recording"
@@ -16827,7 +16832,6 @@ msgstr "{label} 보기"
 
 #: apps/mobile/components/bots/bot-member-picker.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
-#: apps/web/src/pages/space/GroupPanel.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Show all"
 msgstr "모두 보기"
@@ -17267,12 +17271,12 @@ msgstr "위로 밀어 잠그기"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Snooze"
-msgstr "스누즈"
+msgstr "나중에 다시 알림"
 
 #: apps/mobile/lib/inbox/inbox-spaces.ts
 #: apps/web/src/pages/shell/sidebar/snoozed-chats.tsx
 msgid "Snoozed"
-msgstr "스누즈됨"
+msgstr "다시 알림 예약됨"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
@@ -19455,12 +19459,12 @@ msgstr "보내지 않은 메시지"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/sidebar/snoozed-chats.tsx
 msgid "Unsnooze"
-msgstr "스누즈 해제"
+msgstr "다시 알림 취소"
 
 #. placeholder {0}: chat.name
 #: apps/web/src/pages/shell/sidebar/snoozed-chats.tsx
 msgid "Unsnooze {0}"
-msgstr "{0} 스누즈 해제"
+msgstr "{0} 다시 알림 취소"
 
 #. placeholder {0}: pending.file.name
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts

@@ -124,6 +124,7 @@ export function BotLookPicker({
             {SHIPPED_BOT_AVATAR_SHAPE_KEYS.map((key, index) => (
               <BotShapePreview
                 key={key}
+                label={t`Shape ${(organicIdentities?.length ?? 0) + index + 1}`}
                 shapeIndex={index}
                 color={currentColor}
                 selected={shapeIndex === index}

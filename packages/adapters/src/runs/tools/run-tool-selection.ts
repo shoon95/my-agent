@@ -38,6 +38,7 @@ import { REQUEST_SHARED_TIME } from "../../people/shared-time.tool-definition.js
 import { READ_PHONE_HEALTH } from "../../personal-health/personal-health.tool-definition.js";
 import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
+import { routineGoesOn } from "../../routines/routine-end.js";
 import { SAVE_NEW_KEY } from "../../secrets/new-key/new-key.tool-definition.js";
 import { UPDATE_PERSONAL_PLAN } from "../../tasks/personal-plan.tool-definition.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
@@ -695,18 +696,19 @@ const FOLLOW_UP_TOOL_NAMES = [
 ];
 
 /**
- * Whether this run can set its own follow-ups. Only a conversation the owner started can tell
- * what is still open with them; a routine, webhook, channel, subagent or hand-off from another
- * bot cannot.
+ * Whether this run can set its own follow-ups. A conversation the owner started can tell what is
+ * still open with them, and a repeating routine what its own report left open. One that
+ * runs once or has an end date cannot, since each could set the next without end; nor can a webhook,
+ * channel, subagent or hand-off from another bot.
  */
 export function followUpsOffered(
   tools: readonly { name: string }[],
   ownerStartedRun: boolean,
   trigger: string,
+  routine?: { crons: string[]; endsAt: Date | null } | null,
 ): boolean {
   return (
-    ownerStartedRun &&
-    trigger !== "routine" &&
+    (trigger === "routine" ? routineGoesOn(routine) : ownerStartedRun) &&
     FOLLOW_UP_TOOL_NAMES.every((name) => tools.some((tool) => tool.name === name))
   );
 }

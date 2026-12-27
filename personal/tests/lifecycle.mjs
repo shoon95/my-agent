@@ -181,7 +181,7 @@ try {
       "INSERT INTO inputs VALUES (?, 'mail', 'private name', 'test email', ?)",
     ).run(key, at);
     db.prepare(
-      "INSERT INTO briefings VALUES (?, 'private preview', ?, 'suggestion', 0)",
+      "INSERT INTO briefings VALUES (?, 'private preview', ?, 'mail', 0)",
     ).run(key, at);
     db.prepare("INSERT INTO mail_notices VALUES (?,?,?)").run(key, key, at);
   }
@@ -218,6 +218,7 @@ try {
   };
   await hears(
     noticeId,
+    "suggestion:clear",
     "meeting:clear",
     "attend:clear",
     "morning:clear",
@@ -283,7 +284,7 @@ try {
     phone.stream.destroy();
   }
   const key = signals[0].match(
-    /^data: clear\n\ndata: meeting:clear\n\ndata: attend:clear\n\ndata: morning:clear\n\ndata: key:([0-9a-f-]{36})\n\n$/,
+    /^data: clear\n\ndata: suggestion:clear\n\ndata: meeting:clear\n\ndata: attend:clear\n\ndata: morning:clear\n\ndata: key:([0-9a-f-]{36})\n\n$/,
   );
   assert.ok(key, signals[0]);
   assert.equal(signals[1], signals[0]);
@@ -765,7 +766,13 @@ try {
   resting.events.on("data", (c) => (heard += c));
   // 남아 있는 회의를 확인하면서 4초쯤에 한 번 깨운다. 그때도 보내지 않아야 하고, 끝낸 뒤에는 저절로 보내야 한다.
   await sleep(6000);
-  await hears("clear", "meeting:clear", "attend:clear", "morning:clear");
+  await hears(
+    "clear",
+    "suggestion:clear",
+    "meeting:clear",
+    "attend:clear",
+    "morning:clear",
+  );
   const over = openData();
   over.exec("UPDATE settings SET v='null' WHERE k='quietHours'");
   over.close();

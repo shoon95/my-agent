@@ -2,6 +2,7 @@ import { BOT_COLOR_LIST } from "@rakazo/contracts";
 import { darkTokens, lightTokens, webDarkTokens, webLightTokens } from "@rakazo/ui-tokens";
 import { describe, expect, it } from "vitest";
 import {
+  botAvatarNeedsOutline,
   botEyeInk,
   botEyeTone,
   botNameColor,
@@ -17,6 +18,21 @@ describe("botEyeTone", () => {
     expect(botEyeTone("#FFFFFF")).toBe("dark");
     expect(botEyeTone("#111111")).toBe("light");
   });
+});
+
+describe("botAvatarNeedsOutline", () => {
+  it("흰 봇은 밝은 화면에서만 테두리를 두른다", () => {
+    expect(botAvatarNeedsOutline("#FFFFFF", lightTokens.background)).toBe(true);
+    expect(botAvatarNeedsOutline("#FFFFFF", darkTokens.background)).toBe(false);
+  });
+
+  it.each(BOT_COLOR_LIST.filter((color) => color.id !== "white"))(
+    "$name 봇은 테두리 없이도 보인다",
+    ({ hex }) => {
+      expect(botAvatarNeedsOutline(hex, lightTokens.background)).toBe(false);
+      expect(botAvatarNeedsOutline(hex, darkTokens.background)).toBe(false);
+    },
+  );
 });
 
 describe("chatUserBubbleColors", () => {

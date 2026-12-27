@@ -82,7 +82,7 @@ it("칸을 다 읽지 못했거나 카드에 못 담거나 키를 만드는 단�
     value: "checked",
   }));
   expect(newKeyPage({ url, elements: [...many, button] }, button)).toBeUndefined();
-  for (const name of ["Delete key", "Revoke", "키 삭제", "Upgrade plan"])
+  for (const name of ["Delete key", "Rotate key", "Eliminar clave", "키 재생성", "Create and pay"])
     expect(newKeyPage({ url, elements }, { ...button, name })).toBeUndefined();
 });
 
@@ -94,4 +94,23 @@ it("같은 사이트라도 다른 프로젝트나 바뀐 이름이면 다른 화
   expect(sameKeyPage(read("?project=a", "mine"), approved)).toBe(true);
   expect(sameKeyPage(read("?project=b", "mine"), approved)).toBe(false);
   expect(sameKeyPage(read("?project=a", "other"), approved)).toBe(false);
+});
+
+it("직접 만든 목록에서 고른 권한도 카드에 보이고, 바뀌면 다른 화면으로 본다", () => {
+  const read = (picked: string) => {
+    const options = ["Read", "Admin"].map((name, index) => ({
+      ref: `e${index + 1}`,
+      role: "option",
+      name,
+    }));
+    const tree = options
+      .map(
+        ({ ref, name }) =>
+          `  - option "${name}" [${name === picked ? "selected, " : ""}ref=${ref}]`,
+      )
+      .join("\n");
+    return newKeyPage({ url, tree, elements: [...options, button] }, button)!;
+  };
+  expect(read("Read").selected).toEqual(["Read"]);
+  expect(sameKeyPage(read("Admin"), read("Read"))).toBe(false);
 });

@@ -6,6 +6,7 @@ import {
   formatSkillsCatalogInstruction,
   HELPER_RESULT_TRIGGER,
   isLiveCallClientNonce,
+  isOneShotRoutineCron,
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
@@ -22,7 +23,7 @@ import { firstRoutineOfferOpen } from "../../routines/first-routine-offer.js";
 import { FIRST_ROUTINE_OFFER_NOTE } from "../../routines/first-routine-offer.prompt.js";
 import { routineItemsPrompt } from "../../routines/items/routine-items.prompt.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
-import { routineEnded } from "../../routines/routine-end.js";
+import { routineEnded, routineGoesOn } from "../../routines/routine-end.js";
 import { lateRoutineRunInstruction } from "../../routines/routine-lateness.prompt.js";
 import { routineRunInstruction } from "../../routines/routine-run.prompt.js";
 import {
@@ -219,6 +220,10 @@ export async function createRunContext(
       cloudAgent,
     },
     run,
+    // A resumed run whose routine is gone counts as ending: nothing says that it went on.
+    endingRoutine:
+      run.trigger === "routine" &&
+      (!run.routine || Boolean(run.routine.endsAt) || run.routine.crons.some(isOneShotRoutineCron)),
     runId,
     workerId,
     fence,
@@ -518,6 +523,7 @@ export async function buildTurnPrompt(
       ownerComputerRoutine ? undefined : routine?.name,
       parts.records.historyReach === "recent",
       routine ? routineEnded(routine) : false,
+      routineGoesOn(routine),
     );
     if (routine && lateSince)
       lateRoutineNote = lateRoutineRunInstruction(lateSince, executionStartedAt, routine.timezone);

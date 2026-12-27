@@ -3,8 +3,6 @@ import { t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
 import { enabledWorkspaceApps } from "@rakazo/contracts";
-import { PersonalTabs } from "../components/personal/PersonalTabs";
-import { personalServer } from "../lib/settings/personal-server";
 import { accountDisplay, chatSnoozed } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { Href } from "expo-router";
@@ -46,7 +44,9 @@ import {
 } from "../components/inbox/onboarding-checklist";
 import { InboxOrganizationFilter } from "../components/inbox/organization-menu";
 import { PickChatPane } from "../components/inbox/pick-chat-pane";
+import { SectionRenameDialog } from "../components/inbox/section-rename-dialog";
 import { useUnreadJumpPills } from "../components/inbox/unread-jump-overlay";
+import { PersonalTabs } from "../components/personal/PersonalTabs";
 import { currentApiBase } from "../lib/api/api";
 import type { MobileBot, MobileGroup } from "../lib/api/mobile-types";
 import { useRosterSignals, useSpaceChanges } from "../lib/api/roster-signals";
@@ -84,11 +84,16 @@ import {
   retryInboxSpaceFallback,
   selectInboxSpace,
 } from "../lib/inbox/inbox-spaces";
-import { applyUnreadOverrides, withoutArchiving } from "../lib/inbox/inbox-swipe";
+import { shownChats } from "../lib/inbox/inbox-swipe";
 import { inboxChats, preloadChats } from "../lib/inbox/preload-chats";
 import { loadSavedInbox } from "../lib/inbox/saved-chats";
 import type { OrganizeTarget } from "../lib/inbox/sections/organize-target";
-import { findOrganizeTarget } from "../lib/inbox/sections/organize-target";
+import {
+  findOrganizeTarget,
+  leavesOpenChats,
+  openChatSettings,
+  organizedChat,
+} from "../lib/inbox/sections/organize-target";
 import { useCollapsedSections } from "../lib/inbox/sections/use-collapsed-sections";
 import { useBotReorder } from "../lib/inbox/use-bot-reorder";
 import { useInbox, useInboxPrompts } from "../lib/inbox/use-inbox";
@@ -108,6 +113,7 @@ import { iosAtLeast } from "../lib/native/native-controls";
 import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
 import { loadActivityMode, saveActivityMode } from "../lib/preferences/activity-mode";
+import { personalServer } from "../lib/settings/personal-server";
 import {
   openInboxChat,
   organizationSwitchEpoch,
@@ -308,6 +314,7 @@ function Home({
     deleteSection,
     promptCreateSection,
     promptRenameSection,
+    sectionRename,
     snoozeChat,
   } = useInboxChatActions({
     confirmationActive: inboxShown,
@@ -326,24 +333,23 @@ function Home({
     });
 
   const visible = useMemo(
-    () => withoutArchiving("bot", applyUnreadOverrides("bot", bots, unreadOverrides), archiving),
+    () => shownChats("bot", bots, unreadOverrides, archiving),
     [bots, unreadOverrides, archiving],
   );
   const visibleGroups = useMemo(
-    () =>
-      withoutArchiving("group", applyUnreadOverrides("group", groups, unreadOverrides), archiving),
+    () => shownChats("group", groups, unreadOverrides, archiving),
     [groups, unreadOverrides, archiving],
   );
   const shownSpaces = useMemo(
     () =>
-      archiving.size === 0
+      archiving.size === 0 && unreadOverrides.size === 0
         ? spaces
         : spaces.map((space) => ({
             ...space,
-            bots: withoutArchiving("bot", space.bots, archiving),
-            groups: withoutArchiving("group", space.groups, archiving),
+            bots: shownChats("bot", space.bots, unreadOverrides, archiving),
+            groups: shownChats("group", space.groups, unreadOverrides, archiving),
           })),
-    [spaces, archiving],
+    [spaces, unreadOverrides, archiving],
   );
   const inboxSpaces = useMemo(
     () =>
@@ -428,10 +434,7 @@ function Home({
       : spaces.find((space) => space.id === organizeTarget.spaceId)
     : undefined;
   const organizeChat = organizeTarget
-    ? organizeTarget.kind === "bot"
-      ? (organizeSpace?.bots.find((bot) => bot.id === organizeTarget.id) ?? organizeTarget.chat)
-      : (organizeSpace?.groups.find((group) => group.id === organizeTarget.id) ??
-        organizeTarget.chat)
+    ? organizedChat(organizeTarget, organizeSpace, unreadOverrides)
     : null;
   const insets = useSafeAreaInsets();
   const contentBottomInset = useContentBottomInset();
@@ -981,6 +984,7 @@ function Home({
       {embedded && !onShareSelect && !reordering ? (
         <InboxFooter columnInsets={columnInsets} />
       ) : null}
+      {sectionRename ? <SectionRenameDialog rename={sectionRename} /> : null}
       {organizeChat && organizeTarget ? (
         <BotOrganizeModal
           bot={organizeChat}
@@ -1003,6 +1007,20 @@ function Home({
             await loadBots();
           }}
           onReorder={organizeTarget.kind === "bot" && canReorder ? enterReorder : undefined}
+          onAction={(action) =>
+            organizeTarget.kind === "bot"
+              ? botAction(action, organizeChat as MobileBot)
+              : groupAction(action, organizeChat as MobileGroup)
+          }
+          onSettings={() => {
+            const spaceId = organizeTarget.spaceId ?? me?.spaceId;
+            const href: Href =
+              organizeTarget.kind === "bot"
+                ? { pathname: "/bot-settings", params: { botId: organizeChat.id } }
+                : { pathname: "/group-settings", params: { groupId: organizeChat.id } };
+            const leaves = Boolean(embedded) && leavesOpenChats(spaceId, me?.spaceId);
+            void openMobileSpace(spaceId, () => openChatSettings(router, href, leaves));
+          }}
         />
       ) : null}
     </View>

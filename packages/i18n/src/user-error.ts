@@ -20,6 +20,7 @@ import {
   TEMPORARY_CHAT_CLI_MODEL_ERROR,
   userErrorMessage,
 } from "@rakazo/core";
+import { koreanServerMessage } from "./korean-server-messages.js";
 import { translateRunError, translateRunSummary } from "./run-error.js";
 
 /** Text for a failure: human messages pass through; network and implementation detail become copy. */
@@ -51,6 +52,7 @@ export function errorText(error: unknown, fallback = t`Something went wrong. Try
     return translateRunError(TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR);
   return (
     voiceAccountErrorText(error) ??
+    (typeof message === "string" ? koreanServerMessage(message) : undefined) ??
     translateRunSummary(
       userErrorMessage(error, { fallback, offline: t`Could not reach the server` }),
     )

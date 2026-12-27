@@ -41,6 +41,7 @@ vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({ back, push, replace }),
   useLocalSearchParams: () => ({ groupId: "group-1" }),
+  usePreventRemove: () => undefined,
 }));
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
@@ -83,6 +84,7 @@ vi.mock("react-native", () => {
     ),
     StyleSheet: { create: (styles: unknown) => styles },
     Alert: { alert: vi.fn() },
+    Platform: { OS: "android" },
   };
 });
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
@@ -190,14 +192,14 @@ it("loads members before mounting the collapsed picker and saves reversible edit
   await act(async () => switches()[1]!.click());
   expect(switches()).toHaveLength(2);
   await act(async () => switches()[1]!.click());
-  await click("Show all");
+  await click("Add bots");
   await filter("  RESEARCH ");
   expect(switches()).toHaveLength(1);
   await filter("zzz");
   expect(container.textContent).toContain("No matching bots");
   await click("Show selected");
   expect(switches()).toHaveLength(2);
-  await click("Show all");
+  await click("Add bots");
   await filter("");
   await act(async () => switches()[2]!.click());
   await click("Show selected");
@@ -304,7 +306,7 @@ it("removes deleted bots from an open group picker after deletion completes", as
   );
   await act(async () => notifyArchivedChatsChanged());
   expect(switches().map((input) => input.getAttribute("aria-label"))).toEqual(["Writer"]);
-  await click("Show all");
+  await click("Add bots");
   expect(switches().map((input) => input.getAttribute("aria-label"))).toEqual(["Writer", "Runner"]);
 });
 
@@ -393,7 +395,7 @@ it("does not overwrite a refreshed member order when saving", async () => {
 
 it("keeps a failed save visible after a successful refresh", async () => {
   await act(async () => root.render(<GroupSettings />));
-  await click("Show all");
+  await click("Add bots");
   await act(async () => switches()[2]!.click());
   rpc.mockImplementation(async (procedure: string) => {
     if (procedure === "groups/update") throw new Error("Save failed");

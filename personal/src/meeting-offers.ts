@@ -250,7 +250,8 @@ export function mayOffer(db: Store, room: string, topic: string) {
 
 /** 회의를 지우면 오늘 화면과 비서 대화에 옮겨 적은 제목과 안건도 지운다. */
 export function forgetResearchOffer(db: Store, room: string) {
-  db.write("DELETE FROM briefings WHERE id=?", "research/" + room);
+  // 카드 번호가 "research/"로 시작하던 때 만든 것도 지운다.
+  db.write("DELETE FROM briefings WHERE id IN (?,?)", room, "research/" + room);
   db.write(
     "DELETE FROM messages WHERE room='home' AND source=?",
     "research/" + room,
@@ -275,6 +276,6 @@ export function offerResearch(db: Store, room: string, topics: unknown) {
   if (!offered.length) return;
   const list = offered.map((topic) => `‘${topic}’`).join(", ");
   const text = `${title} 회의록을 정리했어요. 결론이 안 난 ${list}, 제가 조사해서 정리해 드릴까요? 회의 기록에서 ‘비공개로 조사’를 누르면 시작해요.`;
-  addNote(db, "research/" + room, text, Date.now(), "suggestion");
+  addNote(db, room, text, Date.now(), "suggestion");
   db.add("home", "assistant", text, "research/" + room);
 }

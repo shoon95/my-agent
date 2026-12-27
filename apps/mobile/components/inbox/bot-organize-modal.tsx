@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { SNOOZE_PRESETS, snoozePresetTime } from "@rakazo/core";
+import type { ComponentProps } from "react";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -15,6 +16,7 @@ import {
 import type { MobileBot, MobileBotSection } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import type { InboxRowAction } from "../../lib/inbox/inbox-swipe";
 import { SNOOZE_LABELS } from "../../lib/inbox/inbox-swipe";
 import { confirmDeleteSection } from "../../lib/inbox/sections/confirm-delete-section";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -42,9 +44,11 @@ export function BotOrganizeModal({
   snoozed,
   onSnooze,
   onReorder,
+  onAction,
+  onSettings,
 }: {
   bot: Pick<MobileBot, "name" | "pinned" | "sectionId"> &
-    Partial<Pick<MobileBot, "notifyOnFinish">>;
+    Partial<Pick<MobileBot, "notifyOnFinish" | "unread">>;
   sections: MobileBotSection[];
   onClose: () => void;
   onUpdate: (update: BotOrganizationUpdate) => Promise<void>;
@@ -57,12 +61,18 @@ export function BotOrganizeModal({
   onSnooze?: (until: string | null) => Promise<void>;
   /** Closes the sheet and enters bot reorder mode. */
   onReorder?: () => void;
+  /** 읽음 표시, 보관, 삭제. 목록이 바로 바뀌고 실패도 목록이 알린다. */
+  onAction: (action: InboxRowAction) => void;
+  /** 이름과 다른 설정을 고치는 화면을 연다. */
+  onSettings: () => void;
 }) {
   const Sheet = useNativeSheet();
   const styles = useThemedStyles(createBotOrganizeStyles);
   const sideInsets = useSideInsets();
   const { t, i18n } = useLingui();
   const currentSection = sections.find((section) => section.id === bot.sectionId) ?? null;
+  // 다시 알림과 섹션은 한 줄로 접어 두고, 누른 것 하나만 펼친다.
+  const [open, setOpen] = useState<"snooze" | "section" | null>(null);
   const [mode, setMode] = useState<"idle" | "create" | "rename">("idle");
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -104,21 +114,25 @@ export function BotOrganizeModal({
     );
   }
 
+  function leave(next: () => void) {
+    onClose();
+    next();
+  }
+
   if (Sheet === undefined) return null;
 
   const content = (
-    <View
-      style={
-        Sheet
-          ? styles.nativeSheet
-          : Platform.OS === "ios"
-            ? [styles.nativeSheet, styles.formSheetContent]
-            : styles.sheet
-      }
-    >
+    <View style={Sheet || Platform.OS === "ios" ? styles.nativeSheet : null}>
       <Text style={styles.title} numberOfLines={1}>
         {bot.name}
       </Text>
+      <MenuRow
+        ios={bot.unread ? "checkmark.message" : "message.badge"}
+        android={bot.unread ? "mail-open-outline" : "mail-unread-outline"}
+        label={bot.unread ? t`Mark as Read` : t`Mark as Unread`}
+        disabled={saving}
+        onPress={() => leave(() => onAction(bot.unread ? "read" : "unread"))}
+      />
       <Pressable
         accessibilityRole="button"
         disabled={saving}
@@ -146,6 +160,13 @@ export function BotOrganizeModal({
           <Text style={styles.actionLabel}>{t`Reorder`}</Text>
         </Pressable>
       ) : null}
+      <MenuRow
+        ios="gearshape"
+        android="settings-outline"
+        label={t`Settings`}
+        disabled={saving}
+        onPress={() => leave(onSettings)}
+      />
       {typeof bot.notifyOnFinish === "boolean" ? (
         <Pressable
           accessibilityRole="button"
@@ -176,8 +197,15 @@ export function BotOrganizeModal({
       ) : null}
       {onSnooze && !snoozed ? (
         <>
-          <Text style={styles.sectionLabel}>{t`Snooze`}</Text>
-          {SNOOZE_PRESETS.map((preset) => (
+          <MenuRow
+            ios="moon.zzz"
+            android="moon-outline"
+            label={t`Snooze`}
+            expanded={open === "snooze"}
+            disabled={saving}
+            onPress={() => setOpen(open === "snooze" ? null : "snooze")}
+          />
+          {(open === "snooze" ? SNOOZE_PRESETS : []).map((preset) => (
             <Pressable
               key={preset}
               accessibilityRole="button"
@@ -185,102 +213,138 @@ export function BotOrganizeModal({
               onPress={() =>
                 void save(() => onSnooze(snoozePresetTime(preset, new Date()).toISOString()))
               }
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.action,
+                styles.nestedAction,
+                pressed && styles.pressed,
+              ]}
             >
               <Text style={styles.actionLabel}>{i18n._(SNOOZE_LABELS[preset])}</Text>
             </Pressable>
           ))}
         </>
       ) : null}
-      <Text style={styles.sectionLabel}>{t`Move to`}</Text>
-      <ScrollView
-        style={styles.sectionOptions}
-        keyboardShouldPersistTaps="handled"
-        nestedScrollEnabled={Sheet ? true : undefined}
-      >
-        {sections.map((section) => (
-          <SectionOption
-            key={section.id}
-            label={section.name}
-            selected={bot.sectionId === section.id}
-            disabled={saving || bot.sectionId === section.id}
-            onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
-          />
-        ))}
-        <SectionOption
-          label={t`Unassigned`}
-          selected={bot.sectionId === null}
-          disabled={saving || bot.sectionId === null}
-          onPress={() => void save(() => onUpdate({ sectionId: null }))}
-        />
-      </ScrollView>
-      {mode === "create" || mode === "rename" ? (
-        <View style={styles.newSectionRow}>
-          <TextInput
-            autoFocus
-            value={name}
-            onChangeText={setName}
-            maxLength={60}
-            placeholder={t`Section name`}
-            placeholderTextColor={native.secondaryLabel}
-            style={[styles.newSectionInput, Sheet ? styles.nativeSheetInput : null]}
-          />
-          <NativeActionButton
-            label={mode === "rename" ? t`Save` : t`Create`}
-            accessibilityLabel={mode === "rename" ? t`Save section name` : t`Create section`}
-            fill={false}
-            style={{ alignSelf: "center" }}
-            disabled={
-              saving || !name.trim() || (mode === "rename" && name.trim() === currentSection?.name)
-            }
-            onPress={() => {
-              const trimmed = name.trim();
-              if (mode === "rename" && currentSection) {
-                void save(() => onRenameSection(currentSection.id, trimmed));
-                return;
-              }
-              void save(() => onCreateSection(trimmed));
-            }}
-          />
-        </View>
-      ) : (
-        <>
-          <Pressable
-            disabled={saving}
-            onPress={startCreate}
-            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+      <MenuRow
+        ios="folder"
+        android="folder-outline"
+        label={t`Move to`}
+        value={currentSection?.name}
+        expanded={open === "section"}
+        disabled={saving}
+        onPress={() => {
+          setMode("idle");
+          setOpen(open === "section" ? null : "section");
+        }}
+      />
+      {open === "section" ? (
+        <View style={styles.nested}>
+          <ScrollView
+            style={styles.sectionOptions}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
           >
-            <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
-            <Text style={styles.actionLabel}>{t`New section`}</Text>
-          </Pressable>
-          {currentSection ? (
-            <Pressable
-              disabled={saving}
-              onPress={startRename}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-            >
-              <NativeSymbol ios="pencil" android="pencil-outline" size={18} />
-              <Text style={styles.actionLabel}>{t`Rename section`}</Text>
-            </Pressable>
-          ) : null}
-          {currentSection ? (
-            <Pressable
-              accessibilityRole="button"
-              disabled={saving}
-              onPress={confirmDelete}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-            >
-              <NativeSymbol
-                ios="trash"
-                android="trash-outline"
-                size={18}
-                color={mobileTokens().destructive}
+            {sections.map((section) => (
+              <SectionOption
+                key={section.id}
+                label={section.name}
+                selected={bot.sectionId === section.id}
+                disabled={saving || bot.sectionId === section.id}
+                onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
               />
-              <Text style={[styles.actionLabel, styles.destructive]}>{t`Delete section`}</Text>
-            </Pressable>
-          ) : null}
-        </>
-      )}
+            ))}
+            <SectionOption
+              label={t`Unassigned`}
+              selected={bot.sectionId === null}
+              disabled={saving || bot.sectionId === null}
+              onPress={() => void save(() => onUpdate({ sectionId: null }))}
+            />
+          </ScrollView>
+          {mode === "create" || mode === "rename" ? (
+            <View style={styles.newSectionRow}>
+              <TextInput
+                autoFocus
+                value={name}
+                onChangeText={setName}
+                maxLength={60}
+                placeholder={t`Section name`}
+                placeholderTextColor={native.secondaryLabel}
+                style={[styles.newSectionInput, Sheet ? styles.nativeSheetInput : null]}
+              />
+              <NativeActionButton
+                label={mode === "rename" ? t`Save` : t`Create`}
+                accessibilityLabel={mode === "rename" ? t`Save section name` : t`Create section`}
+                fill={false}
+                style={{ alignSelf: "center" }}
+                disabled={
+                  saving ||
+                  !name.trim() ||
+                  (mode === "rename" && name.trim() === currentSection?.name)
+                }
+                onPress={() => {
+                  const trimmed = name.trim();
+                  if (mode === "rename" && currentSection) {
+                    void save(() => onRenameSection(currentSection.id, trimmed));
+                    return;
+                  }
+                  void save(() => onCreateSection(trimmed));
+                }}
+              />
+            </View>
+          ) : (
+            <>
+              <Pressable
+                disabled={saving}
+                onPress={startCreate}
+                style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+              >
+                <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
+                <Text style={styles.actionLabel}>{t`New section`}</Text>
+              </Pressable>
+              {currentSection ? (
+                <Pressable
+                  disabled={saving}
+                  onPress={startRename}
+                  style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+                >
+                  <NativeSymbol ios="pencil" android="pencil-outline" size={18} />
+                  <Text style={styles.actionLabel}>{t`Rename section`}</Text>
+                </Pressable>
+              ) : null}
+              {currentSection ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={saving}
+                  onPress={confirmDelete}
+                  style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+                >
+                  <NativeSymbol
+                    ios="trash"
+                    android="trash-outline"
+                    size={18}
+                    color={mobileTokens().destructive}
+                  />
+                  <Text style={[styles.actionLabel, styles.destructive]}>{t`Delete section`}</Text>
+                </Pressable>
+              ) : null}
+            </>
+          )}
+        </View>
+      ) : null}
+      <MenuRow
+        ios="archivebox"
+        android="archive-outline"
+        label={t`Archive`}
+        disabled={saving}
+        onPress={() => leave(() => onAction("archive"))}
+      />
+      <MenuRow
+        ios="trash"
+        android="trash-outline"
+        label={t`Delete`}
+        destructive
+        disabled={saving}
+        onPress={() => leave(() => onAction("delete"))}
+      />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <NativeActionButton
         label={t`Cancel`}
@@ -298,6 +362,12 @@ export function BotOrganizeModal({
       </NativeSheet>
     );
   }
+  // 펼친 항목이 작은 창을 넘어도 삭제와 취소까지 밀어서 닿는다.
+  const scrolling = (
+    <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
+      {content}
+    </ScrollView>
+  );
   if (Platform.OS === "ios") {
     return (
       <Modal
@@ -307,7 +377,7 @@ export function BotOrganizeModal({
         onRequestClose={onClose}
       >
         <WindowKeyboardAvoidingView style={{ ...styles.formSheet, ...sideInsets }}>
-          {content}
+          {scrolling}
         </WindowKeyboardAvoidingView>
       </Modal>
     );
@@ -320,9 +390,61 @@ export function BotOrganizeModal({
           style={StyleSheet.absoluteFill}
           onPress={onClose}
         />
-        {content}
+        <View style={styles.sheet}>{scrolling}</View>
       </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+function MenuRow({
+  ios,
+  android,
+  label,
+  value,
+  expanded,
+  destructive,
+  disabled,
+  onPress,
+}: Pick<ComponentProps<typeof NativeSymbol>, "ios" | "android"> & {
+  label: string;
+  /** 줄 끝에 흐리게 보일 지금 값. */
+  value?: string;
+  /** 펼치는 줄이면 지금 펼쳐졌는지. */
+  expanded?: boolean;
+  destructive?: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const styles = useThemedStyles(createBotOrganizeStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled, expanded }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+    >
+      <NativeSymbol
+        ios={ios}
+        android={android}
+        size={18}
+        color={destructive ? mobileTokens().destructive : undefined}
+      />
+      <Text style={[styles.actionLabel, destructive && styles.destructive]}>{label}</Text>
+      {value ? (
+        <Text numberOfLines={1} style={styles.value}>
+          {value}
+        </Text>
+      ) : null}
+      {expanded === undefined ? null : (
+        <NativeSymbol
+          ios={expanded ? "chevron.up" : "chevron.down"}
+          android={expanded ? "chevron-up" : "chevron-down"}
+          size={16}
+          color={mobileTokens().mutedForeground}
+        />
+      )}
+    </Pressable>
   );
 }
 
@@ -374,8 +496,7 @@ function createBotOrganizeStyles() {
       paddingBottom: 28,
     },
     formSheet: { flex: 1, backgroundColor: tokens.background, paddingTop: 18 },
-    // The keyboard shrinks the section list so the name field stays visible.
-    formSheetContent: { flexShrink: 1 },
+    scroll: { flexGrow: 0, flexShrink: 1 },
     nativeSheet: {
       paddingHorizontal: 16,
       paddingBottom: 28,
@@ -403,14 +524,10 @@ function createBotOrganizeStyles() {
       color: native.label,
       fontSize: 16,
     },
-    sectionLabel: {
-      color: native.secondaryLabel,
-      fontSize: 13,
-      fontWeight: "600",
-      paddingHorizontal: 10,
-      paddingTop: 12,
-      paddingBottom: 6,
-    },
+    // 펼친 항목은 윗줄의 글과 나란히 시작한다.
+    nested: { paddingStart: 30 },
+    nestedAction: { paddingStart: 40 },
+    value: { color: native.secondaryLabel, fontSize: 15, maxWidth: "45%" },
     sectionOptions: {
       maxHeight: 230,
       flexShrink: 1,

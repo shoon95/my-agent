@@ -47,17 +47,18 @@ function setup(shown: string[] = [`Copy it now ${key}`]) {
   const db = fakeDatabase();
   const secrets: string[] = [];
   // 실행이 끝나도 남는 컴퓨터 기록.
-  const row = { newKeyPage: null as string | null };
+  const row = { newKeyPages: {} as Record<string, string> };
   const ctx = {
     deps: {
       prisma: Object.assign(db.prisma, {
         taughtSkill: { findFirst: async () => null },
         computer: {
           findUnique: async () => ({ ...row, controlHolder: null, controlFence: 0 }),
-          updateMany: async ({ data }: { data: typeof row }) => {
-            Object.assign(row, data);
-            return { count: 1 };
-          },
+        },
+        $executeRaw: async (_sql: unknown, ...values: string[]) => {
+          if (values.length === 3) row.newKeyPages["bot-1"] = values[1]!;
+          else delete row.newKeyPages["bot-1"];
+          return 1;
         },
       }),
       secretStore: new EncryptedSecretStore("test-key".repeat(8)),
@@ -171,22 +172,32 @@ describe("save_new_key", () => {
     expect(db.rows()).toEqual([]);
   });
 
-  it("누르기 전에 잠그고, 잠그지 못하면 누르지 않는다", async () => {
-    const { approve, run, browser, ctx, row } = setup();
+  it("ID만 본 뒤 화면을 더 읽지 못하면 저장하지 않는다", async () => {
+    const { approve, run, db, browser } = setup([`id_${"9z8Y".repeat(6)}`]);
     const { args } = await approve();
     const act = browser.act.getMockImplementation()!;
     browser.act.mockImplementation(async () => {
-      expect(row.newKeyPage).toBe(`${site}/keys`);
+      browser.snapshot.mockRejectedValue(new Error("no answer"));
+      return act();
+    });
+    expect((await run(args)).error).toContain("nothing was saved");
+    expect(db.rows()).toEqual([]);
+  });
+
+  it("누르기 전에 잠그고, 잠그지 못하면 누르지 않는다", async () => {
+    const { approve, run, browser, row } = setup();
+    const { args } = await approve();
+    const act = browser.act.getMockImplementation()!;
+    browser.act.mockImplementation(async () => {
+      expect(row.newKeyPages["bot-1"]).toBe(`${site}/keys`);
       return act();
     });
     expect(await run(args)).toMatchObject({ saved: true });
-    expect(row.newKeyPage).toBeNull();
+    expect(row.newKeyPages).toEqual({});
 
     const again = setup();
     const { args: next } = await again.approve();
-    vi.spyOn(again.ctx.deps.prisma.computer, "updateMany").mockRejectedValue(
-      new Error("database is down"),
-    );
+    vi.spyOn(again.ctx.deps.prisma, "$executeRaw").mockRejectedValue(new Error("database is down"));
     await expect(
       newKeyTools[SAVE_NEW_KEY]!(
         again.ctx as never,
@@ -194,7 +205,6 @@ describe("save_new_key", () => {
       ),
     ).rejects.toThrow("database is down");
     expect(again.browser.act).not.toHaveBeenCalled();
-    expect(ctx.state.screen.keyPage).toBeNull();
   });
 
   it("값이 둘이면 저장하지 않고, 둘 다 가린다", async () => {
@@ -232,7 +242,7 @@ describe("save_new_key", () => {
 
   it("다음 실행도 막고, 같은 화면이나 #만 바꾼 주소로는 풀리지 않는다", async () => {
     const { browser, ctx, row } = setup();
-    row.newKeyPage = `${site}/keys`;
+    row.newKeyPages["bot-1"] = `${site}/keys`;
     const go = (url: string) =>
       pageBrowserTool(
         ctx as never,
@@ -248,8 +258,11 @@ describe("save_new_key", () => {
     // 다른 주소를 열었는데 키 화면으로 되돌아오면 내용을 넘기지 않는다.
     browser.navigate.mockResolvedValueOnce({ url: `${site}/keys`, title: `Key ${key}` });
     expect(JSON.stringify(await go(`${site}/home`))).not.toContain(key);
-    expect(row.newKeyPage).toBe(`${site}/keys`);
+    expect(row.newKeyPages["bot-1"]).toBe(`${site}/keys`);
     expect(JSON.stringify(await go(`${site}/home`))).toContain("Home");
-    expect(row.newKeyPage).toBeNull();
+    // 내려받기를 맡기면 도우미가 옛 화면을 성공으로 돌려줄 수 있다.
+    for (const [, request] of browser.navigate.mock.calls)
+      expect(request).toMatchObject({ downloads: undefined });
+    expect(row.newKeyPages).toEqual({});
   });
 });

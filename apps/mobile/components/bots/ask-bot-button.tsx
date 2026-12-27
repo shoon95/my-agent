@@ -18,11 +18,14 @@ export function AskBotButton({
   label,
   botId,
   conversationMode,
+  centered,
 }: {
   prompt: string;
   label?: string;
   botId?: string;
   conversationMode?: "shared" | "private";
+  /** 빈 화면처럼 가운데로 모인 자리에 둘 때 켠다. */
+  centered?: boolean;
 }) {
   const { t } = useLingui();
   const router = useRouter();
@@ -68,6 +71,7 @@ export function AskBotButton({
       label={label ?? t`Ask a bot`}
       fill={false}
       prominence="secondary"
+      style={centered ? { alignSelf: "center" } : undefined}
       onPress={handlePress}
     />
   );

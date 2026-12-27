@@ -65,7 +65,11 @@ import {
   resolveVaultCardFill,
   shellCommandEnvironment,
 } from "../../secrets/bot-secrets.js";
-import { KEY_ON_SCREEN, navigateAwayFromKey } from "../../secrets/new-key/new-key-lock.js";
+import {
+  KEY_ON_SCREEN,
+  keyPageOf,
+  navigateAwayFromKey,
+} from "../../secrets/new-key/new-key-lock.js";
 import {
   LOGIN_CODE_FIELD,
   vaultCardUseOf,
@@ -189,11 +193,11 @@ export async function screenBlocked(
           controlLeaseId: true,
           controlBotId: true,
           controlFence: true,
-          newKeyPage: true,
+          newKeyPages: true,
         },
       });
       if (!computer) return null;
-      ctx.state.screen.keyPage = computer.newKeyPage;
+      ctx.state.screen.keyPage = keyPageOf(computer.newKeyPages, ctx.bot.id);
       return {
         held:
           computer.controlHolder === "user" &&
@@ -287,8 +291,16 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   };
   const pageUrlTrackingBrowser: BrowserProvider = {
     describe: () => raw.describe(),
-    navigate: async (...args) =>
-      seen(await navigateAwayFromKey(ctx, args[1].url, () => raw.navigate(...args))),
+    navigate: async (computer, request, context) =>
+      seen(
+        await navigateAwayFromKey(ctx, request.url, (saveDownloads) =>
+          raw.navigate(
+            computer,
+            saveDownloads ? request : { ...request, downloads: undefined },
+            context,
+          ),
+        ),
+      ),
     snapshot: async (...args) => seen(await raw.snapshot(...args)),
     act: async (...args) => seen(await raw.act(...args)),
     ...(raw.purchaseCheck && { purchaseCheck: (...args) => raw.purchaseCheck!(...args) }),

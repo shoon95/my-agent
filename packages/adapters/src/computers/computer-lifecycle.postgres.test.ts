@@ -66,11 +66,11 @@ describePostgres("Team Computer takeover recovery (PostgreSQL)", () => {
   afterAll(async () => close?.());
 
   it("새 키가 보일 수 있는 화면은 다른 화면을 열 때까지 다음 실행에서도 막는다", async () => {
-    const newRun = () =>
+    const newRun = (botId = identity.botId) =>
       ({
         deps: { prisma },
         computer: { stored: { id: computerId, scope: "dedicated" } },
-        bot: { id: identity.botId },
+        bot: { id: botId },
         run: { userId: identity.userId },
         context: { signal: new AbortController().signal },
         state: { screen: { turn: { mustLook: false } } },
@@ -78,6 +78,11 @@ describePostgres("Team Computer takeover recovery (PostgreSQL)", () => {
     await setKeyPage(newRun(), "https://console.example.test/keys");
     expect(await screenBlocked(newRun())).toBe(KEY_ON_SCREEN);
     expect(await screenBlocked(newRun(), false, true)).toBeUndefined();
+    // 같은 컴퓨터의 다른 봇은 자기 화면을 쓰고, 그 봇이 떠나도 이 잠금은 남는다.
+    expect(await screenBlocked(newRun("other-bot"))).toBeUndefined();
+    await setKeyPage(newRun("other-bot"), "https://other.example.test/keys");
+    await setKeyPage(newRun("other-bot"), null);
+    expect(await screenBlocked(newRun())).toBe(KEY_ON_SCREEN);
     await setKeyPage(newRun(), null);
     expect(await screenBlocked(newRun())).toBeUndefined();
   });

@@ -1,4 +1,5 @@
 import {
+  botNameColor,
   continuedSenderMessageIds,
   resolvePersonaColorDef,
   shouldShowBotSenderName,
@@ -166,10 +167,10 @@ it.each(["text", "image"] as const)("keeps per-bot sender colours on %s messages
         actionProps={{}}
       />,
     );
-    const senderColor = resolvePersonaColorDef(id, color).hex;
+    const senderColor = botNameColor(resolvePersonaColorDef(id, color).hex, darkTokens);
     expect(html).toContain(`color:${senderColor}`);
     for (const surface of [darkTokens.muted, darkTokens.background]) {
-      expect(contrastRatio(senderColor, surface)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(senderColor, surface)).toBeGreaterThanOrEqual(4.5);
     }
     expect(html).toContain(">Sender</span>");
   }

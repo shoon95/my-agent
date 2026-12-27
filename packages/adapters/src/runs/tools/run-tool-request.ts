@@ -86,7 +86,11 @@ import {
 } from "./run-tools-approval-rules.js";
 import { currentModelNames } from "./run-tools-fleet.js";
 import { holdSharedPageSave } from "./run-tools-pages.js";
-import { scheduleCreateRefusal, scheduleUpdatePreview } from "./run-tools-tasks.js";
+import {
+  followUpChainError,
+  scheduleCreateRefusal,
+  scheduleUpdatePreview,
+} from "./run-tools-tasks.js";
 import { USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
 
 /** A tool call resolved to the tool it runs and the exact request an approval covers. */
@@ -527,6 +531,8 @@ export async function prepareToolRequest(
     if ("error" in events) return refusal("schedule_events_invalid", events.error);
     if (events.on) args = { ...args, on: events.on };
   }
+  const chained = followUpChainError(ctx, name, args);
+  if (chained) return refusal("follow_up_chain", chained);
   // Before the gate, so a routine that cannot be saved shows no approval card. An approved
   // replay goes on to the handler, which checks again.
   if (name === "schedule_create" && nextApprovedTool !== name) {
