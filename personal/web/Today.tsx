@@ -101,6 +101,7 @@ export function Today() {
               )}
             </div>
             <div>{n.text}</div>
+            {n.ask && n.link && <small>{n.link.replace("https://", "")}</small>}
             {n.ask === "asked" && (
               <small>
                 참가를 누르면 음성, 화면, 채팅 기록과 OpenAI 분석에 참가자

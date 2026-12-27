@@ -55,8 +55,15 @@ type Day = WorkspaceData & {
   meetings: (Row & { created: number })[];
   holidays: { name: string; date: string }[];
   followups: (Row & { at: number; automatic: number })[];
-  /** ask는 참가할지 물은 회의의 상태다. 옛 서버에는 없다. */
-  feed: { id: string; text: string; at: number; kind: string; ask?: string | null }[];
+  /** ask는 참가할지 물은 회의의 상태이고, link는 그 회의의 주소다. 옛 서버에는 없다. */
+  feed: {
+    id: string;
+    text: string;
+    at: number;
+    kind: string;
+    ask?: string | null;
+    link?: string | null;
+  }[];
   /** 옛 서버에는 없다. */
   promises?: Promises;
   nudges?: Promises;
@@ -449,6 +456,9 @@ function Planner({ goals }: { goals: boolean }) {
                 <Text selectable style={[fg, s.body]}>
                   {note.text}
                 </Text>
+                {note.ask && note.link ? (
+                  <Text style={dim}>{note.link.replace("https://", "")}</Text>
+                ) : null}
                 {note.ask && askStates[note.ask] ? (
                   <Text style={dim}>{askStates[note.ask]}</Text>
                 ) : null}

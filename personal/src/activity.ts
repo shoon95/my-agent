@@ -45,6 +45,8 @@ type Core = Activity & {
   upcoming?: Upcoming[];
   /** 겹치지는 않지만 앞이나 뒤의 일정과 가까운 일정. upcoming에 있는 것은 빠지고, 둘을 합쳐 upcomingLimit까지 본다. */
   nearby?: Upcoming[];
+  /** 방금(joinGrace 안에) 시작한 일정. 승인한 회의에 들어가기 직전에 그대로 있는지 본다. */
+  started?: Upcoming[];
   /** 봇의 일이 시작되거나 멈추거나 끝나면 달라지는 번호. 일이 없으면 null이다. */
   runsMark?: string | null;
   /** 읽을 구글 캘린더 연결. 해제하거나 다른 계정으로 바꾸면 값이 달라진다. */
@@ -54,6 +56,8 @@ type Core = Activity & {
 export const signedOutMessage = "MCP authorization expired.";
 /** 약속이 시작되기 이만큼 전부터 관련된 글을 알린다. */
 export const prepLead = 30 * 60_000;
+/** 승인한 회의에 들어가려고 시작한 뒤 이만큼까지 기다린다. */
+export const joinGrace = 5 * 60_000;
 /** 이만큼 앞까지 시간이 겹치거나 가까운 일정을 찾는다. */
 const overlapLead = 7 * 24 * 60 * 60_000;
 /** 두 일정의 사이가 이보다 길면 옮겨 갈 시간이 넉넉하다고 본다. */
@@ -170,8 +174,15 @@ export async function readCore(
  and not y."allowedTools" && array['mcp:'||c.id,'capability:'||c."installId"])),'[]')`;
   const soon =
     run === undefined
-      ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},'runsMark',${mark},'google',${google},`
+      ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},'started',coalesce((select json_agg(s order by s.at,s.id) from started s),'[]'),'runsMark',${mark},'google',${google},`
       : "";
+  const columns = `e.id,floor(extract(epoch from e."startsAt")*1000) as at,floor(extract(epoch from e."endsAt")*1000) as "end",
+ to_json(array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'primary'='true' limit 1) || array['title','name']
+ || array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'type'='text')) as "titleFields",
+ not exists(select 1 from jsonb_array_elements(e.fields) f where f->>'id'='location' and f->>'type'<>'text') as "placeIsText",
+ ${cell("collection_records", "e", "collectionId", `coalesce(e."values"->>'$sealed',e."values"::text)`)}`;
+  const timed = `from collection_records e join private p on p.id=e."spaceId" join collections c on c.id=e."collectionId"
+ where not e."allDay" and e."archivedAt" is null and c."archivedAt" is null and (c."memberUserId" is null or c."memberUserId"=p.uid)`;
   const gap = `interval '${nearGap / 60_000} minutes'`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
  WITH private AS (
@@ -212,20 +223,17 @@ export async function readCore(
  ), events as (
  -- 시각은 암호화되지 않아, 곧 시작하거나 다른 일정과 겹치거나 가까운 일정의 글만 옮긴다. 시작한 차례로 한 번 훑어, 앞에서
  -- 가장 늦게 끝나는 것이나 바로 다음 것과 견준다. 가까운 것은 곧 시작하거나 겹치는 것(pressing)을 담고 남은 자리에만 담는다.
- select e.pressing,e.id,floor(extract(epoch from e."startsAt")*1000) as at,floor(extract(epoch from e."endsAt")*1000) as "end",
- to_json(array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'primary'='true' limit 1) || array['title','name']
- || array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'type'='text')) as "titleFields",
- not exists(select 1 from jsonb_array_elements(e.fields) f where f->>'id'='location' and f->>'type'<>'text') as "placeIsText",
- ${cell("collection_records", "e", "collectionId", `coalesce(e."values"->>'$sealed',e."values"::text)`)}
+ select e.pressing,${columns}
  from (select e.*,(e."startsAt"<=${time(now + prepLead)} or e."startsAt"<e.before or e.after<e."endsAt") is true as pressing
  from (select e.*,c.fields,max(e."endsAt") over (w rows between unbounded preceding and 1 preceding) as before,
  lead(e."startsAt") over w as after
- from collection_records e join private p on p.id=e."spaceId" join collections c on c.id=e."collectionId"
- where e."startsAt">${time(now)} and e."startsAt"<=${time(now + overlapLead)} and not e."allDay"
- and e."archivedAt" is null and c."archivedAt" is null and (c."memberUserId" is null or c."memberUserId"=p.uid)
+ ${timed} and e."startsAt">${time(now)} and e."startsAt"<=${time(now + overlapLead)}
  window w as (order by e."startsAt",e."endsAt" desc nulls last)) e
  where e."startsAt"<=${time(now + prepLead)} or e."startsAt"<=e.before+${gap} or e.after<=e."endsAt"+${gap}
  order by pressing desc,e."startsAt",e.id limit ${upcomingLimit + 1}) e
+ ), started as (
+ select ${columns} from (select e.*,c.fields ${timed}
+ and e."startsAt">${time(now - joinGrace)} and e."startsAt"<=${time(now)} order by e."startsAt",e.id limit ${upcomingLimit}) e
  ), broken as (
  select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
  from mcp_servers c join private p on p.id=c."spaceId"
@@ -270,8 +278,16 @@ export async function readCore(
     memory = [],
     upcoming = [],
     nearby = [],
+    started = [],
   }: Record<string, Row[]> = core;
-  const rows = [...messages, ...runs, ...memory, ...upcoming, ...nearby];
+  const rows = [
+    ...messages,
+    ...runs,
+    ...memory,
+    ...upcoming,
+    ...nearby,
+    ...started,
+  ];
   const cells = rows.map((row) => row.cell);
   const text = await openCells(cwd, code, account, cells, timeout);
   if (!core.messages) return core;
@@ -284,6 +300,7 @@ export async function readCore(
     memory: show(memory, "content").filter((m) => m.content !== null),
     upcoming: show(upcoming, "values"),
     nearby: show(nearby, "values"),
+    started: show(started, "values"),
   };
 }
 

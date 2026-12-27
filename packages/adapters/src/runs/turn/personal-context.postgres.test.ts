@@ -38,6 +38,7 @@ type Core = {
   memory: { content: string }[];
   upcoming: Upcoming[];
   nearby: Upcoming[];
+  started: Upcoming[];
   runsMark?: string | null;
   google?: string[];
 } | null;
@@ -708,6 +709,9 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     await add("6일 뒤 하나", 150, 152);
     await add("6일 뒤 둘", 151, 152);
     await add("시작한 일정", -1, 100);
+    await add("방금 시작한 일정", -0.05, 1);
+    await add("방금 시작했다가 지움", -0.05, 1, { archivedAt: at(0) });
+    await add("방금 시작한 남의 표", -0.05, 1, await table(own, { memberUserId: other }));
     await add("종일", 24, 100, { allDay: true });
     await add("지움", 72, 73, { archivedAt: at(0) });
     await add("치운 표", 72, 73, await table(own, { archivedAt: at(0) }));
@@ -720,11 +724,12 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     await add("네 시간 뒤", 82, 83);
     const read = async () => {
       const core = await readCore(path.join(dir, "personal"), personalFolder, me);
-      return [core?.upcoming, core?.nearby].map((rows) =>
+      return [core?.upcoming, core?.nearby, core?.started].map((rows) =>
         rows!.map(({ values }) => JSON.parse(values!).title),
       );
     };
-    const [titles, close] = await read();
+    const [titles, close, started] = await read();
+    expect(started).toEqual(["방금 시작한 일정"]);
     expect(titles?.slice(0, 3)).toEqual(["긴 일정", "안쪽", "뒤쪽"]);
     expect(titles?.slice(3, 5).sort()).toEqual(["같은 시작", "끝 없음"]);
     expect(titles?.slice(5)).toEqual(["6일 뒤 하나", "6일 뒤 둘"]);

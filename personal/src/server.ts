@@ -995,6 +995,10 @@ function workspace(data: string, account: string, primary: boolean) {
         leaving: room.status === "leaving",
       };
     },
+    calendar: async () => {
+      const core = await readCore(root, code, account);
+      return core?.upcoming && [...core.upcoming, ...(core.started ?? [])];
+    },
     join: (link: string, title: string) =>
       joinMeeting(link, title, false, false, false, false),
   };

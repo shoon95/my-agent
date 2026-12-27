@@ -30,6 +30,9 @@ function asks(t: TestContext) {
     current: undefined as { link: string; leaving: boolean } | undefined,
     joined: [] as string[],
     whileJoining: async () => {},
+    /** 참가 서비스가 요청을 받았는지. */
+    accepted: true,
+    readable: true,
   };
   t.after(() => {
     state.db.db.close();
@@ -47,14 +50,19 @@ function asks(t: TestContext) {
         placeIsText: true,
         values: values && JSON.stringify(values),
       }))
-      .filter(({ at }) => at > Date.now());
+      .filter(({ at }) => at > Date.now() - 5 * minute);
   const join = () =>
     joinApproved(state.db, {
       ready: () => state.ready,
       current: () => state.current,
-      join: async (to) => {
+      calendar: async () => (state.readable ? read() : undefined),
+      join: async (to, title) => {
         state.joined.push(to);
         await state.whileJoining();
+        const room = state.db.createMeeting(title, false);
+        if (state.accepted)
+          state.db.write("UPDATE rooms SET bot='bot_a' WHERE id=?", room);
+        return room;
       },
     });
   const cards = () =>
@@ -183,9 +191,79 @@ test("an unread calendar or a sealed event keeps the approval", async (t) => {
   await at("24T09:51");
   answer("join");
   assert.equal(askMeetings(state.db, undefined), false);
+  const { values } = row;
   Object.assign(row, { values: null });
   await at("24T09:53");
+  // 들어가기 직전에는 확인될 때까지 기다린다.
   await at("24T10:00");
+  Object.assign(row, { values });
+  state.readable = false;
+  await at("24T10:01");
+  assert.deepEqual(state.joined, []);
+  state.readable = true;
+  await at("24T10:02");
+  assert.deepEqual(state.joined, [link]);
+});
+
+test("a change after the last look before the start is still seen", async (t) => {
+  for (const change of [
+    { status: "cancelled" },
+    { location: other },
+    { at: "24T10:30" },
+  ]) {
+    const { state, event, cards, at, answer } = asks(t);
+    const row = event("24T10:00", "주간 회의");
+    await at("24T09:59");
+    answer("join");
+    if ("at" in change) Object.assign(row, change);
+    else Object.assign(row.values, change);
+    await at("24T10:00");
+    assert.deepEqual([state.joined, cards()], [[], []]);
+    t.mock.timers.reset();
+  }
+});
+
+test("a meeting put back where it was is asked again on a new card", async (t) => {
+  const { state, event, cards, at, answer } = asks(t);
+  const row = event("24T10:00", "주간 회의");
+  const [old] = await at("24T09:51");
+  answer("join");
+  row.at = "24T10:01";
+  await at("24T09:52");
+  row.at = "24T10:00";
+  const [card] = await at("24T09:53");
+  assert.equal(cards().length, 1);
+  assert.equal(card.ask, "asked");
+  assert.throws(() => answer("join", old.id), /바뀐 회의/);
+  answer("join");
+  await at("24T10:00");
+  assert.deepEqual(state.joined, [link]);
+});
+
+test("cards name the room, and forget it once answered", async (t) => {
+  const { event, at, answer, cards } = asks(t);
+  event("24T10:00", "주간 회의");
+  event("24T10:00", "주간 회의", { location: other });
+  const both = await at("24T09:55");
+  assert.deepEqual(both.map((c) => c.link).sort(), [link, other]);
+  answer("skip", both[0].id);
+  assert.equal(cards().length, 1);
+});
+
+test("a request the service never took is told, and not sent again", async (t) => {
+  const { state, event, cards, at, answer } = asks(t);
+  event("24T10:00", "가 회의");
+  await at("24T09:55");
+  answer("join");
+  state.accepted = false;
+  await at("24T10:00");
+  assert.equal(cards()[0].ask, "joining");
+  const { room } = state.db.one("SELECT room FROM meeting_asks");
+  state.db.status(room, "failed", "참가 요청을 확인할 수 없어요.");
+  await at("24T10:01");
+  await at("24T10:02");
+  assert.equal(cards()[0].ask, "failed");
+  assert.match(cards()[0].text, /참가 요청을 확인할 수 없어요/);
   assert.deepEqual(state.joined, [link]);
 });
 

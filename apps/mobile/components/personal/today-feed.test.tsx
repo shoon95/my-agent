@@ -180,6 +180,7 @@ it("참가할지 묻는 카드에서 참가하고, 시작 전에는 그만둘 �
       text: "오전 10:00 주간 회의에 들어갈까요?",
       at: 0,
       kind: "attend",
+      link: "https://meet.google.com/abc-defg-hij",
       ask,
     };
     Object.assign(day, { feed: [note] });
@@ -193,6 +194,7 @@ it("참가할지 묻는 카드에서 참가하고, 시작 전에는 그만둘 �
   try {
     await show("asked");
     expect(host.textContent).toMatch(/회의 참가 · .*참가자 동의.*답이 없으면 들어가지 않아요/);
+    expect(host.textContent).toContain("들어갈까요?meet.google.com/abc-defg-hij");
     expect(labels()).not.toContain("숨기기");
     await press("참가");
     await press("건너뛰기");

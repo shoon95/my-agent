@@ -31,9 +31,12 @@ const core = {
   ],
 };
 fs.writeFileSync(base + "/core.json", JSON.stringify(core));
+// 본체처럼, 시작한 일정은 다가오는 일정에서 빠진다.
+const begun = { ...core, upcoming: [], started: core.upcoming };
+fs.writeFileSync(base + "/begun.json", JSON.stringify(begun));
 fs.writeFileSync(
   base + "/bin/docker",
-  `#!/bin/sh\ncase "$*" in *"and TRUE"*) cat '${base}/core.json';; *) echo null;; esac\n`,
+  `#!/bin/sh\ncase "$*" in *"and TRUE"*) if [ $(date +%s) -gt ${Math.ceil(at / 1000)} ]; then cat '${base}/begun.json'; else cat '${base}/core.json'; fi;; *) echo null;; esac\n`,
   { mode: 0o755 },
 );
 const joined = [];

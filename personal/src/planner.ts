@@ -110,8 +110,8 @@ export function dashboard(db: Store, now = Date.now()) {
     holidays: holidaysAhead(date, 15),
     followups: pending(db),
     feed: db.all(
-      // ask는 참가할지 물은 회의의 상태이고, 다른 카드에는 null이다.
-      "SELECT b.id,b.text,b.at,b.kind,a.state ask FROM briefings b LEFT JOIN meeting_asks a ON a.id=b.id AND (a.state!='asked' OR a.at>?) WHERE b.dismissed=0 ORDER BY b.at DESC LIMIT 24",
+      // ask는 참가할지 물은 회의의 상태이고, link는 그 회의의 주소다. 다른 카드에는 null이다.
+      "SELECT b.id,b.text,b.at,b.kind,a.state ask,a.link FROM briefings b LEFT JOIN meeting_asks a ON a.id=b.id AND (a.state!='asked' OR a.at>?) WHERE b.dismissed=0 ORDER BY b.at DESC LIMIT 24",
       now,
     ),
     tasks: db.tasks(),
