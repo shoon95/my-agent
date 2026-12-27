@@ -129,6 +129,9 @@ export class Store {
       error,
       id,
     );
+    // 회의 주소는 참가 중인 회의를 알아보는 데만 쓴다.
+    if (!["joining", "waiting", "joined", "leaving"].includes(status))
+      this.write("DELETE FROM meeting_links WHERE room=?", id);
   }
   add(room: string, role: string, text: string, source: string | null = null) {
     return this.write(

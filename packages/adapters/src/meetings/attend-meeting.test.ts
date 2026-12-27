@@ -59,6 +59,8 @@ describe("attend_meeting", () => {
       [link],
       ["이따 이거 들어가 줘 meet.google.com/ABC-defg-hij?authuser=0"],
       [`3시 회의야 ${link}`, "지금 들어가"],
+      [`회의 링크는 ${link}.`],
+      [`${link}로 들어와 줘`],
     ]) {
       const { result, asked } = await attend(words, {
         action: "join",
@@ -77,10 +79,12 @@ describe("attend_meeting", () => {
       "https://meet.google.com/xyz-defg-hij",
       "https://notmeet.google.com/abc-defg-hij",
       "https://meet.google.com/abc-defg-hijk",
+      "https://예시meet.google.com/abc-defg-hij",
     ])
       expect(await attend([other], args)).toEqual(refused);
     // An earlier link, sent for something else, while this message asks for another thing.
-    expect(await attend([`일정에 넣어 줘 ${link}`, "메일 요약해 줘"], args)).toEqual(refused);
+    for (const now of ["메일 요약해 줘", "일정 만들어 줘", "들어온 메일 정리해 줘", "들어가지 마"])
+      expect(await attend([`일정에 넣어 줘 ${link}`, now], args)).toEqual(refused);
     const helper = JSON.stringify(["pi-tool", "subagent:1", "call-1"]);
     expect(await attend([link], args, undefined, { id: helper })).toEqual(refused);
     const leave = await attend(["나가"], { action: "leave" }, undefined, { id: helper });
@@ -95,10 +99,11 @@ describe("attend_meeting", () => {
   });
 
   it("stays in the meeting unless this message asks to leave", async () => {
-    expect(await attend(["메일 요약해 줘"], { action: "leave" })).toEqual({
-      result: { error: expect.stringMatching(/Still in the meeting/) },
-      asked: [],
-    });
+    for (const now of ["메일 요약해 줘", "아직 나가지 마", "회의 끝났어?"])
+      expect(await attend([now], { action: "leave" })).toEqual({
+        result: { error: expect.stringMatching(/Still in the meeting/) },
+        asked: [],
+      });
   });
 
   it("says which meetings it can join when the link is another kind", async () => {

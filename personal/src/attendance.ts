@@ -77,7 +77,7 @@ export function attendance({
         );
       if (joined?.link !== meetLink(asked.link))
         throw new Problem(
-          "지금 다른 회의에 참가 중이라 이 회의에는 들어가지 않았어요. 먼저 나가 달라고 해 주세요.",
+          "이미 참가 중인 회의가 있어서 이 링크로는 들어가지 않았어요. 다른 회의라면 먼저 나가 달라고 해 주세요.",
         );
     } else if (asked.action === "join") {
       const link = meetLink(asked.link);

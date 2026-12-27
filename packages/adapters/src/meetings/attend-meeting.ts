@@ -25,16 +25,26 @@ const MeetingAnswer = z.object({
   already: z.boolean().optional(),
 });
 
-const JOIN_WORDS = /들어|드가|참가|참여|참석|입장|\bjoin\b|\benter\b/i;
+// Words that ask for it, not ones that only hold the same letters, as in "만들어 줘" or "들어온 메일".
+const JOIN_WORDS =
+  /(?<!만)들어(?:가(?!지)|와|갈|올래|오세)|(?:참가|참여|참석|입장)\s?(?:해|하자|부탁|시켜)|\b(?:join|enter)\b/i;
 const LEAVE_WORDS =
-  /나가|나와|나오|나갈|빠져|퇴장|그만|멈춰|중지|종료|끝났|끝내|\bleave\b|\bstop\b|\bend\b/i;
+  /나가(?!지)|나와|나오세|나올래|빠져|퇴장\s?(?:해|하자|부탁|시켜)|그만(?!두지)|멈춰|중지해|종료해|끝내(?!지)|\b(?:leave|stop)\b/i;
+const NOT_NOW = /지\s?(?:마|말|않)|\b(?:don't|do not|not)\b/i;
+const asks = (words: RegExp, text: string) => words.test(text) && !NOT_NOW.test(text);
 
 function meetLink(text: string) {
   const url = URL.parse(`https://${text.replace(/^https?:\/\//i, "")}`);
   return url ? googleMeetLink(url)?.url : undefined;
 }
+/** The Meet addresses written in a message, whatever is written right before or after them. */
 const meetLinks = (text: string) =>
-  (text.match(/[\w./:?=&%#@+~-]+/g) ?? []).flatMap((word) => meetLink(word) ?? []);
+  Array.from(
+    text.matchAll(
+      /(?:https?:\/\/|(?<![\p{L}\p{N}.@/_-]))(meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3})(?![a-z0-9_-])/giu,
+    ),
+    ([, address]) => meetLink(address!),
+  );
 
 /**
  * Whether the owner asked for this themselves. A main bot's turn holds other people's mail and
@@ -43,9 +53,9 @@ const meetLinks = (text: string) =>
  */
 async function ownerAsked(ctx: RunContext, link: string | undefined) {
   const now = `${await ctx.trust.loadOwnerWords()}\n${await ctx.trust.loadJoinedOwnerWords()}`;
-  if (!link) return LEAVE_WORDS.test(now);
+  if (!link) return asks(LEAVE_WORDS, now);
   if (meetLinks(now).includes(link)) return true;
-  if (!JOIN_WORDS.test(now)) return false;
+  if (!asks(JOIN_WORDS, now)) return false;
   return (await ctx.trust.loadEarlierOwnerMessages()).flatMap(meetLinks).includes(link);
 }
 

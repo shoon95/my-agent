@@ -125,7 +125,7 @@ try {
   // 다른 회의의 링크에는 들어간 척하지 않는다.
   const link2 = "https://meet.google.com/xyz-defg-hij";
   const busy = await meet({ action: "join", link: link2 }, 422);
-  assert.match(busy.problem, /다른 회의에 참가 중/);
+  assert.match(busy.problem, /이 링크로는 들어가지 않았어요/);
   await meet({ action: "leave" });
   const after = await meet({ action: "status" });
   assert.equal(after.meeting.status, "leaving");
