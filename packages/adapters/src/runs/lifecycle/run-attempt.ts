@@ -71,7 +71,13 @@ export async function findContinuableRun(
     where: { id: runId },
     include: {
       routine: {
-        select: { name: true, inChat: true, rememberItems: true, computerPromptHash: true },
+        select: {
+          name: true,
+          crons: true,
+          inChat: true,
+          rememberItems: true,
+          computerPromptHash: true,
+        },
       },
       thread: { select: { temporaryUntil: true } },
     },

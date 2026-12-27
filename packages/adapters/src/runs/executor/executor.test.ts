@@ -697,6 +697,20 @@ describe("run tool selection", () => {
     expect(toolNames("user")).toContain("task_catalog");
   });
 
+  it("offers self-set follow-ups on a repeating routine, never on a one-time one", () => {
+    const tools = ["scratchpad_add", "scratchpad_update", "schedule_create", "schedule_cancel"];
+    const offered = (crons: string[]) =>
+      followUpsOffered(
+        tools.map((name) => ({ name })),
+        false,
+        "routine",
+        { crons },
+      );
+    expect(offered(["0 9 * * *"])).toBe(true);
+    expect(offered(["@once"])).toBe(false);
+    expect(offered([])).toBe(false);
+  });
+
   it("offers self-set follow-ups only on runs the owner started, with tools to track them", () => {
     const offered = (trigger: string, disabledBuiltinTools?: string[], followUpFromUser = true) =>
       followUpsOffered(

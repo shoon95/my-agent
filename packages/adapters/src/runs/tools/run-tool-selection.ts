@@ -11,6 +11,7 @@ import {
   approvalCardExpires,
   BACKGROUND_HELPER_TRIGGER,
   isBackgroundRunTrigger,
+  isOneShotRoutineCron,
   isOwnerStartedRun,
   PERSON_RUN_TRIGGERS,
 } from "@rakazo/core";
@@ -691,18 +692,20 @@ const FOLLOW_UP_TOOL_NAMES = [
 ];
 
 /**
- * Whether this run can set its own follow-ups. Only a conversation the owner started can tell
- * what is still open with them; a routine, webhook, channel, subagent or hand-off from another
- * bot cannot.
+ * Whether this run can set its own follow-ups. A conversation the owner started can tell what is
+ * still open with them, and a repeating routine what its own report left open. A one-time routine
+ * cannot, since it may itself be a follow-up and would set another without end; nor can a webhook,
+ * channel, subagent or hand-off from another bot.
  */
 export function followUpsOffered(
   tools: readonly { name: string }[],
   ownerStartedRun: boolean,
   trigger: string,
+  routine?: { crons: readonly string[] } | null,
 ): boolean {
+  const repeats = Boolean(routine?.crons.length) && !routine?.crons.some(isOneShotRoutineCron);
   return (
-    ownerStartedRun &&
-    trigger !== "routine" &&
+    (trigger === "routine" ? repeats : ownerStartedRun) &&
     FOLLOW_UP_TOOL_NAMES.every((name) => tools.some((tool) => tool.name === name))
   );
 }

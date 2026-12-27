@@ -5,7 +5,7 @@ import { type CalendarEntry, readCalendar } from "../src/activity";
 import { invalidateContext, pruneTransient, remember } from "../src/continuity";
 import { countTalk, talksLeft } from "../src/frequency";
 import { phoneSignals, settleQuiet } from "../src/notices";
-import { dashboard, planAction, reviewWithMail } from "../src/planner";
+import { addNote, dashboard, planAction, reviewWithMail } from "../src/planner";
 import type { Written } from "../src/promises";
 import { setting, storeSetting, wake } from "../src/settings";
 import { Mailbox } from "../src/sources";
@@ -126,10 +126,11 @@ export function mornings(t: TestContext) {
   return { state, review, at, until, cards, reopen, quiet };
 }
 
-/** 폰이 받는 신호. 중요 메일, 회의 전 준비물, 아침 브리핑 자리는 비어 있어도 늘 있다. */
+/** 폰이 받는 신호. 중요 메일, 비서의 제안, 회의 전 준비물, 아침 브리핑 자리는 비어 있어도 늘 있다. */
 export const signals = (...between: unknown[]) => [
   ["", null],
   ...between,
+  ["suggestion:", null],
   ["meeting:", null],
   ["attend:", null],
   ["morning:", null],
@@ -746,6 +747,32 @@ test("the time spent reading counts: what ended meanwhile is left out, and noon 
   await read("23T10:00");
   assert.equal(cards()[0].at, korea("23T10:03"));
   assert.match(cards()[0].text, /오늘 일정\n- 오전 11:00 팀 회의$/);
+});
+
+test("a suggestion rings the phone once told, and stops when it is hidden or a day passes", (t) => {
+  const { state } = mornings(t);
+  const id = "11111111-2222-4333-8444-555555555555";
+  addNote(
+    state.db,
+    id,
+    "렌터카를 비교해 드릴까요?",
+    korea("23T10:00"),
+    "suggestion",
+  );
+  const signal = (time: string) =>
+    phoneSignals(state.db, false, new Date(korea(time))).find(
+      ([kind]) => kind === "suggestion:",
+    )?.[1];
+  assert.equal(signal("23T10:01"), id);
+  assert.equal(signal("24T10:01"), null);
+  settleQuiet(state.db, {
+    quiet: { start: 0, end: 720, timezone: "Asia/Seoul" },
+    timezone: "Asia/Seoul",
+  });
+  assert.equal(signal("23T10:01"), undefined);
+  settleQuiet(state.db, { quiet: null, timezone: "Asia/Seoul" });
+  planAction(state.db, { action: "hide", id });
+  assert.equal(signal("23T10:01"), null);
 });
 
 test("the phone hears only an id, until the card is hidden or the day ends", async (t) => {

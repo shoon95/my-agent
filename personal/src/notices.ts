@@ -104,6 +104,17 @@ function connectionNotice(db: Store): string | null {
   );
 }
 
+/** 하루 안에 비서가 먼저 한 제안. 중요 메일은 따로 울리므로 뺀다. 횟수와 간격은 제안을 만들 때 이미 지켰다. */
+function suggestionNotice(db: Store, now: number): string | null {
+  if (setting(db, "proactive") === "off") return null;
+  return (
+    db.one(
+      "SELECT id FROM briefings WHERE kind='suggestion' AND dismissed=0 AND at>=? AND id NOT IN (SELECT briefing FROM mail_notices) ORDER BY at DESC, rowid DESC LIMIT 1",
+      now - 24 * 60 * 60000,
+    )?.id ?? null
+  );
+}
+
 /** 본체에서 읽은 방해 금지 시간과 시간대를 적어 둔다. 본체가 답하지 않는 동안에는 마지막 값을 쓴다. */
 export function settleQuiet(
   db: Store,
@@ -137,6 +148,7 @@ export function settleCore(
 export function phoneSignals(db: Store, settled: boolean, now = new Date()) {
   const signals: [prefix: string, id: string | null][] = [["", mailNotice(db)]];
   if (settled) signals.push(["connection:", connectionNotice(db)]);
+  signals.push(["suggestion:", suggestionNotice(db, now.getTime())]);
   signals.push(["meeting:", meetingNotice(db, now.getTime())]);
   signals.push(["attend:", askNotice(db, now.getTime())]);
   signals.push(["morning:", morningNotice(db, now.getTime())]);
