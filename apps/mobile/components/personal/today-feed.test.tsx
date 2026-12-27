@@ -514,7 +514,7 @@ it("목표는 줄을 눌러 펼친 뒤 고치고, 지우기와 다시 확인 취
   vi.mocked(useLocalSearchParams).mockReturnValue({ section: "goals" });
   const goals = [{ id: "g", title: "운동하기", progress: 95 }];
   const followups = [{ id: "f", title: "항공권 값", at: 0, automatic: 1 }];
-  Object.assign(day, { goals, followups });
+  Object.assign(day, { goals, followups, linkChief: true });
   const host = document.createElement("div");
   const root = createRoot(host);
   const button = (label: string) =>
@@ -549,9 +549,35 @@ it("목표는 줄을 눌러 펼친 뒤 고치고, 지우기와 다시 확인 취
     await press("목표 추가");
     expect(sent()).toEqual({ action: "goal", text: "고친 글" });
   } finally {
-    Object.assign(day, { goals: [], followups: [] });
+    Object.assign(day, { goals: [], followups: [], linkChief: false });
     act(() => root.unmount());
     vi.unstubAllGlobals();
+  }
+});
+
+it("다시 확인할 일이 없어도, 비서가 내 자료를 볼 수 있을 때만 부탁하는 줄을 보인다", async () => {
+  const row = "비서에게 부탁하기";
+  const goals = (check: (text: string | null, press: (label: string) => unknown) => unknown) =>
+    visit("goals", async ({ host, press }) => void (await check(host.textContent, press)));
+  Object.assign(day, { linkChief: true });
+  try {
+    await goals(async (text, press) => {
+      expect(text).toContain("다시 확인할 일");
+      await press(row);
+      expect(writeComposerDraft.mock.lastCall?.[1]).toContain("다시 봐 줘");
+    });
+    home.shared = true;
+    await goals((text) => {
+      expect(text).not.toContain(row);
+    });
+    home.shared = false;
+    Object.assign(day, { linkChief: false });
+    await goals((text) => {
+      expect(text).not.toContain(row);
+    });
+  } finally {
+    home.shared = false;
+    Object.assign(day, { linkChief: false });
   }
 });
 

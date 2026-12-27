@@ -9,14 +9,20 @@ import type { Day, Save } from "./today-data";
 import { when } from "./today-data";
 
 type Goal = Day["goals"][number];
-type Props = { data: Pick<Day, "goals" | "followups">; busy: boolean; save: Save };
+type Props = {
+  data: Pick<Day, "goals" | "followups" | "linkChief">;
+  busy: boolean;
+  save: Save;
+};
 
 /** 이루고 싶은 일과, 비서가 나중에 다시 볼 일. 더하고 고치는 것은 대화로도 된다. */
 export function Goals({ data, busy, save }: Props) {
   const [text, edit] = useState("");
   const [opened, open] = useState("");
-  const chat = useAssistantChat();
-  const { goals, followups } = data;
+  // 비서가 내 자료를 볼 수 있을 때만 말로 예약할 수 있다.
+  const mine = useAssistantChat(true);
+  const { goals, followups, linkChief } = data;
+  const chat = linkChief ? mine : undefined;
   return (
     <>
       <SettingsGroup label="이루고 싶은 일">
@@ -52,7 +58,9 @@ export function Goals({ data, busy, save }: Props) {
         footer={
           chat
             ? undefined
-            : "“내일 저녁에 항공권 값 다시 봐 줘”처럼 비서에게 말하면 여기에 들어와요."
+            : linkChief
+              ? "혼자 쓰는 공간의 비서에게 “내일 저녁에 항공권 값 다시 봐 줘”처럼 말하면 여기에 들어와요."
+              : "오늘 → 더 보기 → 기억에서 “내 비서가 참고하기”를 켜면 비서에게 말해서 넣을 수 있어요."
         }
       >
         {followups.map(({ id, title, at, automatic }) => (
