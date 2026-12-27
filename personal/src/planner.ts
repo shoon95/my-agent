@@ -283,6 +283,8 @@ export function planAction(
         setMorningHour(db, b.value);
         break;
       case "preferences": {
+        // 관심사만 바꿀 때는 꺼 둔 채 직접 시작한 소식 검색을 멈추지 않는다.
+        const turnedOff = b.enabled === false;
         // 하나만 보내면 다른 하나는 지금 값 그대로 둔다. 그사이 다른 기기에서 바꾼 것을 덮지 않는다.
         if (b.enabled !== undefined || b.text !== undefined)
           b = {
@@ -295,7 +297,7 @@ export function planAction(
         const interest = b.text.trim() ? clean(b.text, 500) : "";
         storeSetting(db, "interests", interest);
         storeSetting(db, "proactive", b.enabled ? "on" : "off");
-        if (!b.enabled) {
+        if (turnedOff) {
           db.write("DELETE FROM followups WHERE automatic=1");
           db.write("DELETE FROM mail_notices");
           dropTrips(db);
@@ -305,7 +307,7 @@ export function planAction(
             cancelWork(db, j.id);
           for (const key of ["wake", "scheduled", "due", "userDue", "prepMail"])
             storeSetting(db, key, "");
-        } else wake(db, now);
+        } else if (b.enabled) wake(db, now);
         break;
       }
       default:
