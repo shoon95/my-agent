@@ -221,7 +221,11 @@ export function BotOrganizeModal({
               onPress={() =>
                 void save(() => onSnooze(snoozePresetTime(preset, new Date()).toISOString()))
               }
-              style={({ pressed }) => [styles.action, styles.nested, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.action,
+                styles.nestedAction,
+                pressed && styles.pressed,
+              ]}
             >
               <Text style={styles.actionLabel}>{i18n._(SNOOZE_LABELS[preset])}</Text>
             </Pressable>
@@ -525,6 +529,7 @@ function createBotOrganizeStyles() {
     },
     // 펼친 항목은 윗줄의 글과 나란히 시작한다.
     nested: { paddingStart: 30 },
+    nestedAction: { paddingStart: 40 },
     value: { color: native.secondaryLabel, fontSize: 15, maxWidth: "45%" },
     sectionOptions: {
       maxHeight: 230,
