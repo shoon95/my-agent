@@ -122,8 +122,10 @@ test("GitHub is discoverable without a managed app catalog", async ({ page }, te
   await expect(github).toBeVisible();
   await captureScreenshot(page, testInfo, "integrations-github-search");
   await github.click();
-  await expect(page.getByLabel("Personal access token", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in to GitHub", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "integrations-github-connect");
+  await page.getByRole("button", { name: "Enter a token instead", exact: true }).click();
+  await expect(page.getByLabel("Personal access token", { exact: true })).toBeVisible();
 });
 
 test("MCP deletion stays pending until the server is removed", async ({ page }, testInfo) => {

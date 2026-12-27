@@ -5,6 +5,7 @@ import type { McpSourcePreset } from "@rakazo/contracts";
 import type { ConnectionOwnerChoice } from "@rakazo/core";
 import { BUILD_A_PLUGIN_DOCS_URL } from "@rakazo/core";
 import { catalogDescription } from "@rakazo/i18n/korean-catalog";
+import type { ReactNode } from "react";
 import { Text, TextInput, View } from "react-native";
 import { selectedSpaceId } from "../../lib/api/api";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
@@ -20,7 +21,8 @@ import { ConnectionOwnerPicker } from "./connection-owner-picker";
 import { createIntegrationsStyles, LOGO_SIZE } from "./integrations-styles";
 import { PluginIcon } from "./plugin-icon";
 
-export type SourceAuth = "none" | "bearer" | "header" | "oauth";
+/** device는 화면에 보인 코드로 로그인하는 기본 제공 앱의 방식이다. */
+export type SourceAuth = "none" | "bearer" | "header" | "oauth" | "device";
 export type SourceKind = "mcp" | "api" | "graphql";
 export type SourceOwner = ConnectionOwnerChoice;
 export type AddCustomOption = {
@@ -81,6 +83,7 @@ export function AddCustomForm({
   owner,
   setOwner,
   busy,
+  codePanel,
   onAdd,
   onClose,
 }: {
@@ -110,6 +113,8 @@ export function AddCustomForm({
   owner: SourceOwner;
   setOwner: (next: SourceOwner) => void;
   busy: boolean;
+  /** 로그인 화면에 넣을 코드. */
+  codePanel: ReactNode;
   onAdd: () => void;
   onClose: () => void;
 }) {
@@ -170,7 +175,7 @@ export function AddCustomForm({
                   ) : null}
                 </View>
               </View>
-              {sourcePreset.description ? (
+              {sourcePreset.description && sourceAuth !== "device" ? (
                 <Text style={styles.explanation}>
                   {catalogDescription(sourcePreset.description)}
                 </Text>
@@ -217,7 +222,7 @@ export function AddCustomForm({
               ) : null}
             </>
           ) : null}
-          {organizationName ? (
+          {organizationName && sourceAuth !== "device" ? (
             <ConnectionOwnerPicker
               organizationName={organizationName}
               value={owner}
@@ -268,7 +273,24 @@ export function AddCustomForm({
               style={styles.input}
             />
           ) : null}
-          {sourcePreset?.credentialHelpUrl ? (
+          {sourceAuth === "device" ? (
+            <>
+              <Text style={styles.explanation}>
+                {sourcePreset?.id === "github"
+                  ? t`Bots will be able to read and change the repositories, issues, and pull requests your account can access.`
+                  : sourcePreset?.description}
+              </Text>
+              {codePanel}
+              <NativeActionButton
+                fill={false}
+                disabled={busy}
+                label={t`Enter a token instead`}
+                prominence="plain"
+                onPress={() => setSourceAuth("bearer")}
+              />
+            </>
+          ) : null}
+          {sourceAuth === "bearer" && sourcePreset?.credentialHelpUrl ? (
             <NativeActionButton
               fill={false}
               label={t`Create a personal access token`}
@@ -291,9 +313,11 @@ export function AddCustomForm({
             <NativeActionButton
               busy={busy}
               label={
-                sourcePreset?.featured && sourceAuth === "oauth"
-                  ? t`Save and sign in`
-                  : t`Verify and add`
+                sourcePreset && sourceAuth === "device"
+                  ? t`Sign in to ${sourcePreset.name}`
+                  : sourcePreset?.featured && sourceAuth === "oauth"
+                    ? t`Save and sign in`
+                    : t`Verify and add`
               }
               onPress={onAdd}
               prominence="secondary"

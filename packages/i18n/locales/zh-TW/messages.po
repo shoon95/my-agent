@@ -3369,6 +3369,11 @@ msgstr "在你離開時，機器人在自己的電腦上工作。"
 msgid "Bots use the accounts of whoever messages them"
 msgstr "機器人會使用傳訊者的帳號"
 
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "機器人將可以讀取和變更你的帳號有權存取的儲存庫、議題和提取要求。"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
 msgstr "擁有專屬電腦的機器人"
@@ -8718,6 +8723,11 @@ msgstr "請輸入密碼"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Enter a server URL"
 msgstr "請輸入伺服器網址"
+
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Enter a token instead"
+msgstr "改為輸入權杖"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx

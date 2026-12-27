@@ -13,13 +13,15 @@ import {
 } from "@rakazo/ui-web";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
+import { DeviceSignIn } from "../../components/integrations/device-sign-in";
 import { PluginLogo } from "../../components/integrations/plugin-marketplace";
 import { ViewTitle } from "./parts";
 
 export type SourceKind = "mcp" | "api" | "graphql";
 
-/** How a custom source authenticates. OAuth is a remote MCP server's browser sign-in. */
-export type SourceAuth = "none" | "bearer" | "header" | "oauth";
+/** How a source authenticates. OAuth is a remote MCP server's browser sign-in; device is a
+ * built-in app's sign-in with a code. */
+export type SourceAuth = "none" | "bearer" | "header" | "oauth" | "device";
 
 export type SourceForm = ReturnType<typeof useSourceForm>;
 
@@ -43,7 +45,7 @@ export function useSourceForm() {
     setSourceName(preset?.name ?? "");
     setSourceUrl(preset?.url ?? preset?.defaultUrl ?? "");
     setCredential("");
-    setAuthType(presetAuth(preset));
+    setAuthType(preset?.deviceFlow ? "device" : presetAuth(preset));
     setAuthName("x-api-key");
   }
 
@@ -93,12 +95,15 @@ export function SourceFormView({
   sourceError,
   onBack,
   onSubmit,
+  onConnected,
 }: {
   form: SourceForm;
   installing: boolean;
   sourceError: string | null;
   onBack: () => void;
   onSubmit: () => void;
+  /** The app signed in and was saved without this form. */
+  onConnected: () => void;
 }) {
   const { t } = useLingui();
   const {
@@ -163,7 +168,7 @@ export function SourceFormView({
               ) : null}
             </div>
           </div>
-          {sourcePreset.description ? (
+          {sourcePreset.description && authType !== "device" ? (
             <p className="text-body-lg leading-6 text-muted-foreground">
               {catalogDescription(sourcePreset.description)}
             </p>
@@ -172,126 +177,134 @@ export function SourceFormView({
       ) : (
         <ViewTitle title={sourceKind === "graphql" ? "GraphQL" : "OpenAPI"} onBack={onBack} />
       )}
-      <form
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSubmit();
-        }}
-      >
-        {!sourcePreset?.featured ? (
-          <Field>
-            <FieldLabel htmlFor="source-name">
-              <Trans>Name</Trans>
-            </FieldLabel>
-            <Input
-              id="source-name"
-              value={sourceName}
-              onChange={(event) => setSourceName(event.target.value)}
-              autoFocus
-            />
-          </Field>
-        ) : null}
-        {!sourcePreset?.url ? (
-          <Field>
-            <FieldLabel htmlFor="source-url">URL</FieldLabel>
-            <Input
-              id="source-url"
-              value={sourceUrl}
-              onChange={(event) => setSourceUrl(event.target.value)}
-              placeholder={
-                sourcePreset?.urlPlaceholder ??
-                (sourceKind === "mcp"
-                  ? "https://example.com/mcp"
-                  : sourceKind === "graphql"
-                    ? "https://example.com/graphql"
-                    : "https://example.com/openapi.json")
-              }
-            />
-            {sourcePreset?.connectHint ? (
-              <FieldDescription>{sourcePreset.connectHint}</FieldDescription>
-            ) : null}
-            {unreviewed ? (
+      {sourcePreset && authType === "device" ? (
+        <DeviceSignIn
+          preset={sourcePreset}
+          onConnected={onConnected}
+          onUseToken={() => setAuthType("bearer")}
+        />
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          {!sourcePreset?.featured ? (
+            <Field>
+              <FieldLabel htmlFor="source-name">
+                <Trans>Name</Trans>
+              </FieldLabel>
+              <Input
+                id="source-name"
+                value={sourceName}
+                onChange={(event) => setSourceName(event.target.value)}
+                autoFocus
+              />
+            </Field>
+          ) : null}
+          {!sourcePreset?.url ? (
+            <Field>
+              <FieldLabel htmlFor="source-url">URL</FieldLabel>
+              <Input
+                id="source-url"
+                value={sourceUrl}
+                onChange={(event) => setSourceUrl(event.target.value)}
+                placeholder={
+                  sourcePreset?.urlPlaceholder ??
+                  (sourceKind === "mcp"
+                    ? "https://example.com/mcp"
+                    : sourceKind === "graphql"
+                      ? "https://example.com/graphql"
+                      : "https://example.com/openapi.json")
+                }
+              />
+              {sourcePreset?.connectHint ? (
+                <FieldDescription>{sourcePreset.connectHint}</FieldDescription>
+              ) : null}
+              {unreviewed ? (
+                <FieldDescription>
+                  <Trans>Not reviewed by Rakazo. Only add it if you trust this address.</Trans>
+                </FieldDescription>
+              ) : null}
+            </Field>
+          ) : null}
+          {custom ? (
+            <Field>
+              <FieldLabel htmlFor="source-auth">
+                <Trans>Authentication</Trans>
+              </FieldLabel>
+              <OptionSelect<SourceAuth>
+                id="source-auth"
+                value={authType}
+                options={[
+                  { value: "none", label: t`No authentication` },
+                  { value: "bearer", label: t`Bearer token` },
+                  { value: "header", label: t`API key header` },
+                ]}
+                onValueChange={setAuthType}
+              />
+            </Field>
+          ) : null}
+          {custom && authType === "header" ? (
+            <Field>
+              <FieldLabel htmlFor="source-header">
+                <Trans>Header name</Trans>
+              </FieldLabel>
+              <Input
+                id="source-header"
+                value={authName}
+                onChange={(event) => setAuthName(event.target.value)}
+              />
+            </Field>
+          ) : null}
+          {authType === "bearer" || authType === "header" ? (
+            <Field>
+              <FieldLabel htmlFor="source-credential">
+                {sourcePreset?.credentialHelpUrl ? (
+                  <Trans>Personal access token</Trans>
+                ) : sourcePreset ? (
+                  <Trans>Bearer token</Trans>
+                ) : (
+                  <Trans>Credential</Trans>
+                )}
+              </FieldLabel>
+              <Input
+                id="source-credential"
+                type="password"
+                autoComplete="new-password"
+                autoFocus={sourcePreset?.featured}
+                value={credential}
+                onChange={(event) => setCredential(event.target.value)}
+              />
               <FieldDescription>
-                <Trans>Not reviewed by Rakazo. Only add it if you trust this address.</Trans>
+                {sourcePreset?.credentialHelpUrl ? (
+                  <a
+                    href={sourcePreset.credentialHelpUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    <Trans>Create a personal access token</Trans>
+                  </a>
+                ) : (
+                  <Trans>Credentials are encrypted and never sent to the model.</Trans>
+                )}
               </FieldDescription>
-            ) : null}
-          </Field>
-        ) : null}
-        {custom ? (
-          <Field>
-            <FieldLabel htmlFor="source-auth">
-              <Trans>Authentication</Trans>
-            </FieldLabel>
-            <OptionSelect<SourceAuth>
-              id="source-auth"
-              value={authType}
-              options={[
-                { value: "none", label: t`No authentication` },
-                { value: "bearer", label: t`Bearer token` },
-                { value: "header", label: t`API key header` },
-              ]}
-              onValueChange={setAuthType}
-            />
-          </Field>
-        ) : null}
-        {custom && authType === "header" ? (
-          <Field>
-            <FieldLabel htmlFor="source-header">
-              <Trans>Header name</Trans>
-            </FieldLabel>
-            <Input
-              id="source-header"
-              value={authName}
-              onChange={(event) => setAuthName(event.target.value)}
-            />
-          </Field>
-        ) : null}
-        {authType === "bearer" || authType === "header" ? (
-          <Field>
-            <FieldLabel htmlFor="source-credential">
-              {sourcePreset?.credentialHelpUrl ? (
-                <Trans>Personal access token</Trans>
-              ) : sourcePreset ? (
-                <Trans>Bearer token</Trans>
-              ) : (
-                <Trans>Credential</Trans>
-              )}
-            </FieldLabel>
-            <Input
-              id="source-credential"
-              type="password"
-              autoComplete="new-password"
-              autoFocus={sourcePreset?.featured}
-              value={credential}
-              onChange={(event) => setCredential(event.target.value)}
-            />
-            <FieldDescription>
-              {sourcePreset?.credentialHelpUrl ? (
-                <a
-                  href={sourcePreset.credentialHelpUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline"
-                >
-                  <Trans>Create a personal access token</Trans>
-                </a>
-              ) : (
-                <Trans>Credentials are encrypted and never sent to the model.</Trans>
-              )}
-            </FieldDescription>
-          </Field>
-        ) : null}
-        {sourceHint ? <p className="text-body text-muted-foreground">{sourceHint}</p> : null}
-        {sourceError ? (
-          <p role="alert" className="text-body text-destructive">
-            {sourceError}
-          </p>
-        ) : null}
-        <Button type="submit" disabled={installing}>
-          {submitLabel}
-        </Button>
-      </form>
+            </Field>
+          ) : null}
+          {sourceHint ? <p className="text-body text-muted-foreground">{sourceHint}</p> : null}
+          {sourceError ? (
+            <p role="alert" className="text-body text-destructive">
+              {sourceError}
+            </p>
+          ) : null}
+          <Button type="submit" disabled={installing}>
+            {submitLabel}
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

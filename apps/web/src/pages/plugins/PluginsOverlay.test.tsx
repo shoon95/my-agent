@@ -16,7 +16,12 @@ const api = vi.hoisted(() => ({
     tools: vi.fn(),
     revoke: vi.fn(),
   },
-  capabilities: { list: vi.fn(), catalogSearch: vi.fn(), sourcePresets: vi.fn() },
+  capabilities: {
+    list: vi.fn(),
+    catalogSearch: vi.fn(),
+    sourcePresets: vi.fn(),
+    deviceFlow: { begin: vi.fn(), poll: vi.fn() },
+  },
   mcp: { servers: { list: vi.fn() }, assignments: { list: vi.fn() } },
   marketplace: { catalog: vi.fn() },
   me: vi.fn(),
@@ -426,6 +431,7 @@ it("opens a sign-in preset with its address filled in and no token to paste", as
         sourceError={null}
         onBack={() => {}}
         onSubmit={() => {}}
+        onConnected={() => {}}
       />
     );
   }
@@ -503,4 +509,65 @@ it("leaves no empty action row above a form that has no header actions", async (
   const close = host.querySelector('button[aria-label="Close integrations"]')!;
   expect(close.parentElement!.querySelector(":scope > div:empty")).toBeNull();
   expect(host.querySelector('button[aria-label="Add custom"]')).toBeNull();
+});
+
+it("connects an app with a code sign-in without asking for a token", async () => {
+  api.capabilities.sourcePresets.mockResolvedValue([
+    {
+      id: "github",
+      name: "GitHub",
+      url: "https://git.example.test/mcp",
+      featured: true,
+      credentialHelpUrl: "https://git.example.test/tokens",
+      deviceFlow: {
+        authorizationEndpoint: "https://git.example.test/device/code",
+        tokenEndpoint: "https://git.example.test/token",
+        clientId: "client",
+      },
+    },
+  ]);
+  api.capabilities.deviceFlow.begin.mockResolvedValue({
+    sessionToken: "session",
+    userCode: "ABCD-1234",
+    verificationUri: "https://git.example.test/device",
+    expiresIn: 900,
+    interval: 5,
+  });
+  const approved = deferred<{ status: "connected" }>();
+  api.capabilities.deviceFlow.poll.mockReturnValue(approved.promise);
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const button = (label: string) =>
+    [...host.querySelectorAll("button")].find((item) =>
+      [item.textContent, item.getAttribute("aria-label")].includes(label),
+    )!;
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <PluginsOverlay onClose={() => {}} />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() => expect(button("Add GitHub")).toBeTruthy());
+  await act(async () => button("Add GitHub").click());
+
+  expect(host.querySelector("#source-credential")).toBeNull();
+  expect(host.textContent).not.toContain("Personal access token");
+  await act(async () => button("Sign in to GitHub").click());
+  expect(host.textContent).toContain("ABCD-1234");
+  expect(opened).toHaveBeenCalledWith(
+    "https://git.example.test/device",
+    "_blank",
+    "noopener,noreferrer",
+  );
+
+  // Coming back from the sign-in page reads the answer at once.
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(api.capabilities.deviceFlow.poll).toHaveBeenCalledWith(
+    { sessionToken: "session" },
+    expect.anything(),
+  );
+  await act(async () => approved.resolve({ status: "connected" }));
+  await act(flush);
+  expect(host.querySelector('[data-testid="integrations-source-form"]')).toBeNull();
+  opened.mockRestore();
 });

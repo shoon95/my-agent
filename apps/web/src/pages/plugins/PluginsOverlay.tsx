@@ -20,6 +20,7 @@ import {
   organizationOfSpace,
   presetsOutsideCatalog,
 } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import {
   Button,
   Dialog,
@@ -307,6 +308,13 @@ export function PluginsOverlay({
     if (pending === "install-source") setPending(null);
   }
 
+  async function showAdded() {
+    sourceForm.setCredential("");
+    sourceForm.setSourceKind(null);
+    setView("manage");
+    await refresh();
+  }
+
   async function installSource() {
     const { sourceKind, sourcePreset, sourceName, sourceUrl, credential, authType, authName } =
       sourceForm;
@@ -363,10 +371,7 @@ export function PluginsOverlay({
               ? { auth }
               : { preset: "custom", auth },
       });
-      sourceForm.setCredential("");
-      sourceForm.setSourceKind(null);
-      setView("manage");
-      await refresh();
+      await showAdded();
     } catch (err) {
       if (savedForOauth) {
         await refresh().catch(() => undefined);
@@ -656,6 +661,7 @@ export function PluginsOverlay({
               sourceError={sourceError}
               onBack={leaveSource}
               onSubmit={() => void installSource()}
+              onConnected={() => void bestEffort("list the connected app", showAdded())}
             />
           ) : view === "domain" ? (
             <DomainSearch

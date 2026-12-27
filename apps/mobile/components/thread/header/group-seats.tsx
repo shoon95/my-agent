@@ -1,6 +1,7 @@
 import {
   avatarEyeRects,
   avatarIdentitySeed,
+  botAvatarNeedsOutline,
   botEyeInk,
   ORGANIC_AVATAR_EYES,
   ORGANIC_AVATAR_VIEWBOX,
@@ -155,8 +156,13 @@ function seatArt(
   member: SeatMember,
   size: number,
   key: string,
-  page: { background: string; foreground: string },
+  page: { background: string; foreground: string; ring: string },
 ): SeatArt {
+  // 흰 봇은 밝은 바탕에 묻혀서 아바타처럼 1포인트 테두리를 두른다.
+  const edge = (color: string, units: number) =>
+    botAvatarNeedsOutline(color, page.background)
+      ? { stroke: page.ring, strokeWidth: units / size }
+      : undefined;
   const parsed = mobileBotAvatarPresentation(member.color);
   const r = size / 2;
   if (parsed.kind === "image" && parsed.imageUrl) {
@@ -193,7 +199,7 @@ function seatArt(
       outline: (paint) => <Path d={parsed.shapePath} {...paint} />,
       face: (
         <>
-          <Path d={parsed.shapePath} fill={parsed.color} />
+          <Path d={parsed.shapePath} fill={parsed.color} {...edge(parsed.color, units)} />
           <G fill={botEyeInk(parsed.color, page)}>
             {avatarEyeRects(SHIPPED_BOT_AVATAR_EYES).map((rect) => (
               <Rect key={rect.x} {...rect} />
@@ -212,7 +218,7 @@ function seatArt(
     outline: (paint) => <Path d={outline} {...paint} />,
     face: (
       <>
-        <Path d={outline} fill={color} />
+        <Path d={outline} fill={color} {...edge(color, units)} />
         <G transform={`rotate(${organicAvatarEyeTilt(seed)})`} fill={botEyeInk(color, page)}>
           {avatarEyeRects(ORGANIC_AVATAR_EYES).map((rect) => (
             <Rect key={rect.x} {...rect} />

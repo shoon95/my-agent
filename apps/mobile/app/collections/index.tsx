@@ -274,7 +274,7 @@ export default function CollectionsScreen() {
               onPress: () => setCreatingList(true),
             }}
           >
-            <AskBotButton prompt={t`Create a CRM list for `} />
+            <AskBotButton centered prompt={t`Create a CRM list for `} />
           </EmptyState>
         </ScrollView>
         {createListSheet}
@@ -336,6 +336,7 @@ export default function CollectionsScreen() {
               }}
             >
               <AskBotButton
+                centered
                 conversationMode={activeCollection.memberUserId ? "private" : "shared"}
                 prompt={t`Add records to the "${activeCollection.name}" CRM list: `}
               />

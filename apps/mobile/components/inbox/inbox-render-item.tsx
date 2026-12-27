@@ -261,7 +261,6 @@ function SectionHeading({
   count?: number;
   collapsed: boolean;
   onPress: () => void;
-  /** The name prompt is iOS-only, so other platforms leave this out. */
   onRename?: () => void;
   onDelete?: () => void;
   appearance: ResolvedAppearance;
@@ -451,7 +450,7 @@ export function useInboxRenderItem({
             collapsed={item.collapsed === true}
             onPress={() => toggleCollapsed(item.key)}
             onRename={
-              Platform.OS === "ios" && item.sectionId
+              item.sectionId
                 ? () => {
                     if (item.sectionId)
                       promptRenameSection({ id: item.sectionId, name: item.title }, spaceId);

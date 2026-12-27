@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   search: null as { onChangeText: (event: { nativeEvent: { text: string } }) => void } | null,
   organization: null as { name: string; role: string; memberCount: number } | null,
 }));
+vi.mock("expo-clipboard", () => ({ setStringAsync: async () => true }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("../api/roster-signals", () => ({ useLiveStream: () => {} }));
@@ -223,6 +224,7 @@ vi.mock("react-native", () => {
     StyleSheet: { create: (styles: unknown) => styles },
     useWindowDimensions: () => ({ width: 390 }),
     Alert: { alert: vi.fn() },
+    AppState: { addEventListener: () => ({ remove: () => {} }) },
     Linking: { openURL: vi.fn() },
     Platform: {
       OS: "ios",
@@ -1366,6 +1368,95 @@ it("saves a sign-in preset at its default address and signs in through the in-ap
   );
 });
 
+const deviceCode = {
+  sessionToken: "session",
+  userCode: "ABCD-1234",
+  verificationUri: "https://git.example.test/device",
+  expiresIn: 900,
+  interval: 5,
+};
+function mockCodeSignIn(begin: () => Promise<typeof deviceCode>) {
+  const fallback = state.rpc.getMockImplementation();
+  state.rpc.mockImplementation((proc: string, args: unknown) => {
+    if (proc === "capabilities/sourcePresets")
+      return Promise.resolve([
+        {
+          id: "github",
+          name: "GitHub",
+          url: "https://git.example.test/mcp",
+          credentialHelpUrl: "https://git.example.test/tokens",
+          deviceFlow: {
+            authorizationEndpoint: "https://git.example.test/device/code",
+            tokenEndpoint: "https://git.example.test/token",
+            clientId: "client",
+          },
+        },
+      ]);
+    if (proc === "capabilities/deviceFlow/begin") return begin();
+    return fallback?.(proc, args);
+  });
+}
+
+it("connects an app with a code sign-in and stops waiting when the form closes", async () => {
+  mockCodeSignIn(() => Promise.resolve(deviceCode));
+  await render();
+  await act(async () => catalog.resolve([]));
+  await settle();
+  await press("Connect");
+  expect(container.querySelector('input[placeholder="Personal access token"]')).toBeNull();
+  expect(container.textContent).not.toContain("Create a personal access token");
+
+  await press("Sign in to GitHub");
+  expect(state.rpc).toHaveBeenCalledWith(
+    "capabilities/deviceFlow/begin",
+    { presetId: "github" },
+    expect.anything(),
+  );
+  await settle();
+  expect(container.textContent).toContain("ABCD-1234");
+
+  await press("Cancel");
+  expect(container.textContent).not.toContain("ABCD-1234");
+  await press("Connect");
+  expect(container.textContent).toContain("Sign in to GitHub");
+  await press("Enter a token instead");
+  expect(container.querySelector('input[placeholder="Personal access token"]')).not.toBeNull();
+});
+
+it("never opens the sign-in page once another form took its place", async () => {
+  const { Linking } = await import("react-native");
+  vi.mocked(Linking.openURL).mockClear();
+  state.headerMenu = true;
+  const code = deferred<typeof deviceCode>();
+  mockCodeSignIn(() => code.promise);
+  await render();
+  await act(async () => catalog.resolve([]));
+  await settle();
+  await press("Connect");
+  // 버튼이 잠기기 전에 두 번 눌러도 먼저 시작한 로그인을 멈출 수 있다.
+  const start = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Sign in to GitHub",
+  );
+  await act(async () => {
+    start?.click();
+    start?.click();
+  });
+  await settle();
+  await pick("From GitHub");
+  await press("Back");
+  await press("Connect");
+  // 멈춘 로그인의 응답을 기다리지 않고 다시 누를 수 있다.
+  const signIn = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Sign in to GitHub",
+  );
+  expect(signIn?.disabled).toBe(false);
+
+  await act(async () => code.resolve(deviceCode));
+  await settle();
+  expect(Linking.openURL).not.toHaveBeenCalled();
+  expect(container.textContent).not.toContain("ABCD-1234");
+});
+
 const expiredServer = {
   id: "expired",
   name: "Expired server",
@@ -1373,6 +1464,14 @@ const expiredServer = {
   oauthStatus: "reconnect",
   health: { status: "ok" },
 };
+const pick = (label: string) =>
+  act(async () =>
+    state.navigation.setOptions.mock.calls
+      .findLast(([options]) => options.unstable_headerRightItems)?.[0]
+      .unstable_headerRightItems()[0]
+      .menu.items.find((entry: { label: string }) => entry.label === label)
+      .onPress(),
+  );
 async function press(label: string) {
   await act(async () => {
     [...container.querySelectorAll("button")]
@@ -1716,14 +1815,6 @@ it("clears a failed add when another type is picked from the header menu", async
   state.rpc.mockImplementation((proc: string, args: unknown) =>
     proc === "mcp/servers/create" ? Promise.reject(new Error()) : fallback?.(proc, args),
   );
-  const pick = (label: string) =>
-    act(async () =>
-      state.navigation.setOptions.mock.calls
-        .findLast(([options]) => options.unstable_headerRightItems)?.[0]
-        .unstable_headerRightItems()[0]
-        .menu.items.find((entry: { label: string }) => entry.label === label)
-        .onPress(),
-    );
   await render();
   await act(async () => catalog.resolve([]));
   await settle();

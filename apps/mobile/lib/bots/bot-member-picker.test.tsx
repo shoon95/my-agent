@@ -41,6 +41,7 @@ vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({ back, push, replace }),
   useLocalSearchParams: () => ({ groupId: "group-1" }),
+  usePreventRemove: () => undefined,
 }));
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
@@ -83,6 +84,7 @@ vi.mock("react-native", () => {
     ),
     StyleSheet: { create: (styles: unknown) => styles },
     Alert: { alert: vi.fn() },
+    Platform: { OS: "android" },
   };
 });
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));

@@ -3368,6 +3368,11 @@ msgstr "بوتات تعمل على حاسوبها الخاص أثناء غياب
 msgid "Bots use the accounts of whoever messages them"
 msgstr "تستخدم البوتات حسابات من يراسلها"
 
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "ستتمكن البوتات من قراءة وتغيير المستودعات والمشكلات وطلبات السحب التي يمكن لحسابك الوصول إليها."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
 msgstr "بوتات لها حاسوبها الخاص"
@@ -8717,6 +8722,11 @@ msgstr "أدخل كلمة مرور"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Enter a server URL"
 msgstr "أدخل عنوان URL للخادم"
+
+#: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/integrations/device-sign-in.tsx
+msgid "Enter a token instead"
+msgstr "إدخال رمز مميز بدلاً من ذلك"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx

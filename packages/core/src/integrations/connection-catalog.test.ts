@@ -9,6 +9,7 @@ import {
   isCatalogItemConnected,
   nextCatalogAccountLabel,
   waitForConnection,
+  waitForDeviceFlow,
   waitForSignIn,
 } from "./connection-catalog.js";
 
@@ -322,5 +323,36 @@ describe("connection labels from catalog names", () => {
       "a".repeat(CONNECTION_LABEL_MAX_LENGTH - 1),
     );
     expect(nextCatalogAccountLabel([], { ...item, name: "  " })).toBe("gmail");
+  });
+});
+
+describe("waitForDeviceFlow", () => {
+  const wait = (poll: () => Promise<{ status: "connected" }>) =>
+    waitForDeviceFlow("session", poll, {
+      signal: new AbortController().signal,
+      intervalSeconds: 5,
+      expiresInSeconds: 900,
+      whenBack: () => () => {},
+    });
+  const failed = (status: number) => Object.assign(new Error("answer"), { status });
+
+  it("서버가 로그인을 거절하면 만료를 기다리지 않고 그 까닭을 알린다", async () => {
+    vi.useFakeTimers();
+    const outcome = expect(wait(() => Promise.reject(failed(400)))).rejects.toThrow("answer");
+    await vi.advanceTimersByTimeAsync(5_000);
+    await outcome;
+    vi.useRealTimers();
+  });
+
+  it("잠깐 끊긴 요청은 다시 묻는다", async () => {
+    vi.useFakeTimers();
+    const poll = vi
+      .fn<() => Promise<{ status: "connected" }>>()
+      .mockRejectedValueOnce(failed(503))
+      .mockResolvedValue({ status: "connected" });
+    const outcome = wait(poll);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await outcome).status).toBe("connected");
+    vi.useRealTimers();
   });
 });
