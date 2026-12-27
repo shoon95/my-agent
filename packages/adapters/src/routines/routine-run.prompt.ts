@@ -2,8 +2,9 @@ export function routineRunInstruction(
   name: string | undefined,
   alongsideChat: boolean,
   lastRun = false,
+  followUps = false,
 ): string {
-  const scheduled = `This is one scheduled run of your routine${name ? ` "${name}"` : ""}: do the work now, and do not schedule it again. One follow-up on something it left open is not a repeat. If only the user can unblock you, ask for the specific action you need.`;
+  const scheduled = `This is one scheduled run of your routine${name ? ` "${name}"` : ""}: do the work now, and do not schedule it again.${followUps ? " One follow-up on something it left open is not a repeat." : ""} If only the user can unblock you, ask for the specific action you need.`;
   const run = lastRun
     ? `${scheduled} It is the last run: the routine reaches its end date and is deleted after it, so say that it has ended when you report.`
     : scheduled;

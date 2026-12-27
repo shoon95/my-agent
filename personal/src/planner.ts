@@ -628,7 +628,7 @@ export function saveBrief(
     )
   ) {
     const value = clean(line, 650);
-    addNote(db, job.id, value, now, "suggestion");
+    addNote(db, job.id, value, now, mail ? "mail" : "suggestion");
     if (mail)
       db.write("INSERT INTO mail_notices VALUES (?,?,?)", mail, job.id, now);
     if (!free) countTalk(db, now);

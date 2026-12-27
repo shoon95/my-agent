@@ -375,6 +375,10 @@ test("회의록이 나오면 결론이 안 난 안건을 조사할지 한 번만
     assert.equal(rows(other, "offer").length, 0);
   assert.equal(rows("home", "assistant").length, 1);
   // 회의를 지우면 옮겨 적은 제목과 안건도 남지 않는다.
+  s.write(
+    "INSERT INTO briefings(id,text,at,kind) VALUES(?,'옛 카드',0,'suggestion')",
+    "research/" + room,
+  );
   forgetResearchOffer(s, room);
   assert.equal(rows("home", "assistant").length, 0);
   assert.equal(s.one("SELECT count(*) n FROM briefings").n, 0);
@@ -1544,6 +1548,17 @@ test("scheduled assessment includes fresh mail on the first pass even with an ov
   assert.equal(mailNotice(db), job.id);
   assert.equal(db.all("SELECT * FROM mail_notices").length, 1);
   assert.equal(mailNotice(db, Date.now() + 86400001), null);
+  // 메일 연결을 해제해 알림 기록이 사라져도 비서의 제안으로 다시 울리지 않는다.
+  const told = db.all("SELECT * FROM mail_notices");
+  db.write("DELETE FROM mail_notices");
+  db.write("DELETE FROM briefings WHERE kind='suggestion'");
+  assert.ok(db.one("SELECT 1 FROM briefings WHERE id=?", job.id));
+  assert.deepEqual(
+    phoneSignals(db, false).find(([kind]) => kind === "suggestion:"),
+    ["suggestion:", null],
+  );
+  for (const { source, briefing, created } of told)
+    db.write("INSERT INTO mail_notices VALUES (?,?,?)", source, briefing, created);
   planAction(db, { action: "hide", id: job.id });
   assert.equal(mailNotice(db), null);
   assert.equal(await reviewWithMail(db, mailbox, now + 45000), false);

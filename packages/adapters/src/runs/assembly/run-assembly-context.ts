@@ -9,6 +9,7 @@ import {
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
+  routineRepeats,
 } from "@rakazo/core";
 import { readRoutineItems } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
@@ -518,6 +519,7 @@ export async function buildTurnPrompt(
       ownerComputerRoutine ? undefined : routine?.name,
       parts.records.historyReach === "recent",
       routine ? routineEnded(routine) : false,
+      routineRepeats(routine?.crons ?? [], false),
     );
     if (routine && lateSince)
       lateRoutineNote = lateRoutineRunInstruction(lateSince, executionStartedAt, routine.timezone);

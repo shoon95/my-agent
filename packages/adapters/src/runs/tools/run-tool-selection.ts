@@ -11,9 +11,9 @@ import {
   approvalCardExpires,
   BACKGROUND_HELPER_TRIGGER,
   isBackgroundRunTrigger,
-  isOneShotRoutineCron,
   isOwnerStartedRun,
   PERSON_RUN_TRIGGERS,
+  routineRepeats,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import { limitsTrigger } from "../../approvals/approval-redo.js";
@@ -701,11 +701,10 @@ export function followUpsOffered(
   tools: readonly { name: string }[],
   ownerStartedRun: boolean,
   trigger: string,
-  routine?: { crons: readonly string[] } | null,
+  routine?: { crons: string[] } | null,
 ): boolean {
-  const repeats = Boolean(routine?.crons.length) && !routine?.crons.some(isOneShotRoutineCron);
   return (
-    (trigger === "routine" ? repeats : ownerStartedRun) &&
+    (trigger === "routine" ? routineRepeats(routine?.crons ?? [], false) : ownerStartedRun) &&
     FOLLOW_UP_TOOL_NAMES.every((name) => tools.some((tool) => tool.name === name))
   );
 }

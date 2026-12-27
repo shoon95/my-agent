@@ -250,7 +250,8 @@ export function mayOffer(db: Store, room: string, topic: string) {
 
 /** 회의를 지우면 오늘 화면과 비서 대화에 옮겨 적은 제목과 안건도 지운다. */
 export function forgetResearchOffer(db: Store, room: string) {
-  db.write("DELETE FROM briefings WHERE id=?", room);
+  // 카드 번호가 "research/"로 시작하던 때 만든 것도 지운다.
+  db.write("DELETE FROM briefings WHERE id IN (?,?)", room, "research/" + room);
   db.write(
     "DELETE FROM messages WHERE room='home' AND source=?",
     "research/" + room,

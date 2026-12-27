@@ -1,4 +1,10 @@
-import { previewLine, redactSecrets, say, textEditsGiven } from "@rakazo/core";
+import {
+  isOneShotRoutineCron,
+  previewLine,
+  redactSecrets,
+  say,
+  textEditsGiven,
+} from "@rakazo/core";
 import { isPrivateBot, routinePause, routineVisibleWhere } from "@rakazo/db";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
@@ -63,6 +69,22 @@ function commandWatchGuardError(ctx: RunContext, watch: unknown): string | undef
   return desktopGuardApplies(ctx.computer) && refusal ? desktopGuardRefusalMessage() : undefined;
 }
 
+/** A one-time routine may be a follow-up itself, so one that set another could go on without end. */
+async function followUpChainError(
+  { deps, run }: RunContext,
+  args: Record<string, unknown>,
+): Promise<string | undefined> {
+  const once = [args.runAt, args.delayMinutes, args.delaySeconds].some(isScheduleValueProvided);
+  if (!once || run.trigger !== "routine" || !run.routineId) return undefined;
+  const routine = await deps.prisma.routine.findUnique({
+    where: { id: run.routineId },
+    select: { crons: true },
+  });
+  return routine?.crons.some(isOneShotRoutineCron)
+    ? "A one-time routine cannot set another one. Tell the user what is still open and offer to check again."
+    : undefined;
+}
+
 /**
  * What `schedule_create` refuses before saving anything. Checked before the approval gate,
  * so a routine that cannot be saved returns its error and shows no card; the handler checks again.
@@ -74,6 +96,7 @@ export async function scheduleCreateRefusal(
   const { deps, run, bot, thread } = ctx;
   const error =
     commandWatchGuardError(ctx, args.watch) ??
+    (await followUpChainError(ctx, args)) ??
     (await scheduleCreateError(deps, {
       spaceId: run.spaceId,
       botId: bot.id,
@@ -256,7 +279,8 @@ export const taskTools: ToolHandlers = {
   async schedule_create(ctx, call) {
     const { deps, run, bot, thread } = ctx;
     const { args } = call;
-    const refusal = commandWatchGuardError(ctx, args.watch);
+    const refusal =
+      commandWatchGuardError(ctx, args.watch) ?? (await followUpChainError(ctx, args));
     if (refusal) return call.finish({ error: refusal });
     const created = await createScheduleFromTool(deps, {
       spaceId: run.spaceId,

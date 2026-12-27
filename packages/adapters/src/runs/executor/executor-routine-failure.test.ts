@@ -413,6 +413,13 @@ describe("a routine run's prompt", () => {
     );
   });
 
+  it("allows one follow-up only from a routine that repeats", async () => {
+    const said = async (oneShot: boolean) =>
+      prompt((await failRun({ error: new Error("Invalid API key"), oneShot })).runtimeRun);
+    expect(await said(false)).toContain("One follow-up on something it left open");
+    expect(await said(true)).not.toContain("One follow-up on something it left open");
+  });
+
   it("keeps the line, without a name, when the routine cannot be read", async () => {
     const { runtimeRun } = await failRun({
       error: new Error("Invalid API key"),
