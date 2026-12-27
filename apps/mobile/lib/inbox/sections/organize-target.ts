@@ -1,6 +1,7 @@
 import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
 import { captureApiRequestContext, rpc } from "../../api/api";
 import type { MobileBot, MobileBotSection, MobileGroup, MobileSpace } from "../../api/mobile-types";
+import { applyUnreadOverrides } from "../inbox-swipe";
 
 export type OrganizeChat = MobileBot | MobileGroup | SpaceBot | SpaceGroup;
 export type OrganizeTarget = {
@@ -42,4 +43,15 @@ export async function findOrganizeTarget(
   }
   if (!space || !target || !isCurrent()) return null;
   return { kind, id: chat.id, spaceId, chat: target, sections: space.botSections };
+}
+
+/** 메뉴에 보일 대화. 저장이 끝나기 전에도 목록에 보이는 읽음 표시를 따른다. */
+export function organizedChat(
+  target: OrganizeTarget,
+  space: { bots: OrganizeTarget["chat"][]; groups: OrganizeTarget["chat"][] } | undefined,
+  unreadOverrides: ReadonlyMap<string, boolean>,
+) {
+  const chats = target.kind === "bot" ? space?.bots : space?.groups;
+  const chat = chats?.find(({ id }) => id === target.id) ?? target.chat;
+  return applyUnreadOverrides(target.kind, [chat], unreadOverrides)[0];
 }

@@ -122,15 +122,7 @@ export function BotOrganizeModal({
   if (Sheet === undefined) return null;
 
   const content = (
-    <View
-      style={
-        Sheet
-          ? styles.nativeSheet
-          : Platform.OS === "ios"
-            ? [styles.nativeSheet, styles.formSheetContent]
-            : styles.sheet
-      }
-    >
+    <View style={Sheet || Platform.OS === "ios" ? styles.nativeSheet : null}>
       <Text style={styles.title} numberOfLines={1}>
         {bot.name}
       </Text>
@@ -249,7 +241,7 @@ export function BotOrganizeModal({
           <ScrollView
             style={styles.sectionOptions}
             keyboardShouldPersistTaps="handled"
-            nestedScrollEnabled={Sheet ? true : undefined}
+            nestedScrollEnabled
           >
             {sections.map((section) => (
               <SectionOption
@@ -370,6 +362,12 @@ export function BotOrganizeModal({
       </NativeSheet>
     );
   }
+  // 펼친 항목이 작은 창을 넘어도 삭제와 취소까지 밀어서 닿는다.
+  const scrolling = (
+    <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
+      {content}
+    </ScrollView>
+  );
   if (Platform.OS === "ios") {
     return (
       <Modal
@@ -379,7 +377,7 @@ export function BotOrganizeModal({
         onRequestClose={onClose}
       >
         <WindowKeyboardAvoidingView style={{ ...styles.formSheet, ...sideInsets }}>
-          {content}
+          {scrolling}
         </WindowKeyboardAvoidingView>
       </Modal>
     );
@@ -392,7 +390,7 @@ export function BotOrganizeModal({
           style={StyleSheet.absoluteFill}
           onPress={onClose}
         />
-        {content}
+        <View style={styles.sheet}>{scrolling}</View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -498,8 +496,7 @@ function createBotOrganizeStyles() {
       paddingBottom: 28,
     },
     formSheet: { flex: 1, backgroundColor: tokens.background, paddingTop: 18 },
-    // The keyboard shrinks the section list so the name field stays visible.
-    formSheetContent: { flexShrink: 1 },
+    scroll: { flexGrow: 0, flexShrink: 1 },
     nativeSheet: {
       paddingHorizontal: 16,
       paddingBottom: 28,

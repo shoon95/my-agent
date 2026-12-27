@@ -165,7 +165,8 @@ vi.mock("react-native", () => ({
     mocks.styles.push(props.style);
     return createElement("div", null, props.children);
   },
-  ScrollView: (props: { children: ReactNode }) => createElement("div", null, props.children),
+  ScrollView: (props: { children: ReactNode }) =>
+    createElement("div", { "data-scroll": true }, props.children),
 }));
 
 const roots: ReturnType<typeof createRoot>[] = [];
@@ -442,15 +443,24 @@ describe("inbox organization actions", () => {
     expect(mocks.modal).not.toHaveBeenCalled();
   });
   it("falls back on import failure with Cancel and request-close intact", async () => {
+    (await import("@lingui/core")).i18n.loadAndActivate({ locale: "en", messages: {} });
     const held = deferred();
     await loadComponents(held.promise);
-    const { click, props } = await organize();
+    const { root, click, props } = await organize({}, false);
     expect(mocks.modal).not.toHaveBeenCalled();
     await act(async () => held.reject(new Error("Unavailable")));
     expect(mocks.modal.mock.lastCall?.[0]).toMatchObject({
       transparent: true,
       onRequestClose: props.onClose,
     });
+    // 펼친 항목이 작은 창을 넘어도 마지막 단추까지 밀어서 닿는다.
+    await click("Snooze");
+    for (const label of ["Next week", "Delete", "Cancel"]) {
+      const button = [...root.element.querySelectorAll("button")].find((item) =>
+        item.textContent?.includes(label),
+      );
+      expect(button?.closest("[data-scroll]"), label).toBeTruthy();
+    }
     await click("Cancel");
     expect(props.onClose).toHaveBeenCalledOnce();
   });

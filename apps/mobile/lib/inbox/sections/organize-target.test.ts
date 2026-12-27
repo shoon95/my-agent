@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rpc } from "../../api/api";
 import type { MobileSpace } from "../../api/mobile-types";
-import { findOrganizeTarget } from "./organize-target";
+import { unreadOverrideKey } from "../inbox-swipe";
+import { findOrganizeTarget, organizedChat } from "./organize-target";
 
 vi.mock("../../api/api", () => ({
   captureApiRequestContext: vi.fn(async () => ({ headers: { authorization: "Bearer fake" } })),
@@ -118,4 +119,14 @@ describe("cross-space organize", () => {
       ),
     ).rejects.toThrow("offline");
   });
+});
+
+it("저장이 끝나기 전에도 메뉴는 목록에 보이는 읽음 표시를 따른다", () => {
+  const target = { kind: "bot", id: "a", chat: { id: "a", unread: false }, sections: [] } as never;
+  const listed = { bots: [{ id: "a", unread: false }], groups: [] } as never;
+  expect(organizedChat(target, listed, new Map())?.unread).toBe(false);
+  expect(
+    organizedChat(target, listed, new Map([[unreadOverrideKey("bot", "a"), true]]))?.unread,
+  ).toBe(true);
+  expect(organizedChat(target, undefined, new Map())?.id).toBe("a");
 });

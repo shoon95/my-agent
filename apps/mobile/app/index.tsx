@@ -87,7 +87,7 @@ import { applyUnreadOverrides, withoutArchiving } from "../lib/inbox/inbox-swipe
 import { inboxChats, preloadChats } from "../lib/inbox/preload-chats";
 import { loadSavedInbox } from "../lib/inbox/saved-chats";
 import type { OrganizeTarget } from "../lib/inbox/sections/organize-target";
-import { findOrganizeTarget } from "../lib/inbox/sections/organize-target";
+import { findOrganizeTarget, organizedChat } from "../lib/inbox/sections/organize-target";
 import { useCollapsedSections } from "../lib/inbox/sections/use-collapsed-sections";
 import { useBotReorder } from "../lib/inbox/use-bot-reorder";
 import { useInbox, useInboxPrompts } from "../lib/inbox/use-inbox";
@@ -428,10 +428,7 @@ function Home({
       : spaces.find((space) => space.id === organizeTarget.spaceId)
     : undefined;
   const organizeChat = organizeTarget
-    ? organizeTarget.kind === "bot"
-      ? (organizeSpace?.bots.find((bot) => bot.id === organizeTarget.id) ?? organizeTarget.chat)
-      : (organizeSpace?.groups.find((group) => group.id === organizeTarget.id) ??
-        organizeTarget.chat)
+    ? organizedChat(organizeTarget, organizeSpace, unreadOverrides)
     : null;
   const insets = useSafeAreaInsets();
   const contentBottomInset = useContentBottomInset();
@@ -1008,16 +1005,17 @@ function Home({
               ? botAction(action, organizeChat as MobileBot)
               : groupAction(action, organizeChat as MobileGroup)
           }
-          onSettings={() =>
-            void openMobileSpace(organizeTarget.spaceId ?? me?.spaceId, () =>
+          onSettings={() => {
+            const spaceId = organizeTarget.spaceId ?? me?.spaceId;
+            const href: Href =
               organizeTarget.kind === "bot"
-                ? router.push({ pathname: "/bot-settings", params: { botId: organizeChat.id } })
-                : router.push({
-                    pathname: "/group-settings",
-                    params: { groupId: organizeChat.id },
-                  }),
-            )
-          }
+                ? { pathname: "/bot-settings", params: { botId: organizeChat.id } }
+                : { pathname: "/group-settings", params: { groupId: organizeChat.id } };
+            // 다른 공간의 설정 뒤에 지금 공간의 대화를 남기면, 돌아왔을 때 엉뚱한 공간으로 요청한다.
+            void openMobileSpace(spaceId, () =>
+              spaceId === me?.spaceId ? router.push(href) : openChat(href),
+            );
+          }}
         />
       ) : null}
     </View>
