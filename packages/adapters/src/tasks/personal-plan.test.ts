@@ -1,0 +1,97 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import type { RequestListener } from "node:http";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { personalPlanTools } from "./personal-plan.js";
+
+const added = { task: { id: "t1", title: "우유 사기", due: "", done: 0 }, already: false };
+const add = { action: "add_task", text: "우유 사기" };
+
+describe("update_personal_plan", () => {
+  /** Calls the tool in a run whose owner wrote `owner`, with a private assistant that `answer`s. */
+  async function update(
+    owner: string,
+    args: object,
+    answer?: RequestListener,
+    { id = "call-1", joined = "" } = {},
+  ) {
+    const dir = await mkdtemp(path.join(tmpdir(), "plan-"));
+    const asked: unknown[] = [];
+    const service = createServer(async (req, res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      asked.push([req.url, JSON.parse(body)]);
+      if (answer) answer(req, res);
+      else res.end(JSON.stringify(added));
+    });
+    const socket = path.join(dir, "context.sock");
+    await new Promise<void>((resolve) => service.listen(socket, resolve));
+    try {
+      const ctx = {
+        deps: { personalAssistantSocket: socket },
+        run: { userId: "user-1" },
+        runId: "run-1",
+        context: { signal: new AbortController().signal },
+        trust: { loadOwnerWords: async () => owner, loadJoinedOwnerWords: async () => joined },
+      };
+      const finish = async (result: unknown) => result;
+      const result = await personalPlanTools.update_personal_plan!(
+        ctx as never,
+        { name: "update_personal_plan", args, executionId: id, finish } as never,
+      );
+      return { result, asked };
+    } finally {
+      service.closeAllConnections();
+      service.close();
+      await rm(dir, { recursive: true });
+    }
+  }
+
+  it("changes what the owner's own message asks for, or agrees to in one word", async () => {
+    const asked = [["/plan", { account: "user-1", run: "run-1", ...add }]];
+    for (const [owner, said] of [
+      ["우유 사기\n할 일에  넣어 줘", "할 일에 넣어 줘".normalize("NFD")],
+      ["응 ", "응"],
+    ] as const)
+      expect(await update(owner, { ...add, said })).toEqual({ result: added, asked });
+    // Sent while the bot was still answering the first message.
+    const late = await update("우유 사기", { ...add, said: "응" }, undefined, { joined: "응" });
+    expect(late).toEqual({ result: added, asked });
+  });
+
+  it("does not act on a mail, a fragment, a helper, or without the owner's words", async () => {
+    const said = "할 일에 넣어 줘";
+    const refused = { result: { error: expect.stringMatching(/^Not changed/) }, asked: [] };
+    expect(await update("오늘 온 메일 요약해 줘", { ...add, said })).toEqual(refused);
+    expect(await update("메일에 응답해 줘", { ...add, said: "응" })).toEqual(refused);
+    expect(await update("", { ...add, said: " " })).toEqual(refused);
+    expect(await update(said, add)).toEqual(refused);
+    const helper = JSON.stringify(["pi-tool", "subagent:1", "call-1"]);
+    expect(await update(said, { ...add, said }, undefined, { id: helper })).toEqual(refused);
+    expect((await update(said, { action: "remove_goal", said })).asked).toEqual([]);
+  });
+
+  it("looks at the plan without being asked to change it", async () => {
+    const { asked } = await update("오늘 뭐 해야 해?", { action: "list" });
+    expect(asked).toEqual([["/plan", { account: "user-1", run: "run-1", action: "list" }]]);
+  });
+
+  it("passes on what the service says, and does not claim either way without an answer", async () => {
+    const said = "할 일에 넣어 줘";
+    const problem = "기한을 확인해 주세요.";
+    const refusal = await update(said, { ...add, said, due: "내일" }, (_, res) =>
+      res.writeHead(422).end(JSON.stringify({ problem })),
+    );
+    expect(refusal.result).toEqual({ error: problem });
+    const answers: RequestListener[] = [
+      (_, res) => res.writeHead(403).end("{}"),
+      (_, res) => res.destroy(),
+    ];
+    for (const answer of answers) {
+      const { result } = await update(said, { ...add, said }, answer);
+      expect(result).toEqual({ error: expect.stringMatching(/not known/) });
+    }
+  });
+});

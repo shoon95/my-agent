@@ -1,3 +1,4 @@
+import "./plan-by-talk.test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import test, { type TestContext } from "node:test";

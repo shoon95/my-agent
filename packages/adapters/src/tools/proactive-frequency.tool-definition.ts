@@ -4,7 +4,7 @@ import { z } from "zod";
 export const SET_PROACTIVE_FREQUENCY = "set_proactive_frequency";
 
 /** "덜 말해줘" is 4 letters without its space. A shorter quote is in almost any message. */
-const MIN_SAID_LETTERS = 4;
+export const MIN_SAID_LETTERS = 4;
 
 export const proactiveFrequencyArgs = z.object({
   change: z.enum(["less", "more"]),

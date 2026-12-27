@@ -106,7 +106,14 @@ describe("attend_meeting", () => {
   });
 
   it("stays in the meeting unless this message asks to leave", async () => {
-    for (const now of ["메일 요약해 줘", "아직 나가지 마", "회의 끝났어?", "소리 잘 나와?"])
+    for (const now of [
+      "메일 요약해 줘",
+      "아직 나가지 마",
+      "회의 끝났어?",
+      "소리 잘 나와?",
+      "원래 소리가 작게 나와?",
+      "빠져나가지 마",
+    ])
       expect(await attend([now], { action: "leave" })).toEqual({
         result: { error: expect.stringMatching(/Still in the meeting/) },
         asked: [],
@@ -127,7 +134,11 @@ describe("attend_meeting", () => {
       expect((await attend(["나가"], { action })).asked).toEqual([
         ["/meeting", { account: "user-1", run: "run-1", action }],
       ]);
-    for (const now of ["회의에서 나가 줘. 채팅에는 아무 말도 하지 마", "이제 나와 줄래?"])
+    for (const now of [
+      "회의에서 나가 줘. 채팅에는 아무 말도 하지 마",
+      "이제 나와 줄래?",
+      "이제 나가 주시겠어요?",
+    ])
       expect((await attend([now], { action: "leave" })).asked).toHaveLength(1);
     const problem = "지금 참가 중인 회의가 없어요.";
     const { result } = await attend(["나가"], { action: "leave" }, (_, res) =>

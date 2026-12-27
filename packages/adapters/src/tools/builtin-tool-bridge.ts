@@ -9,6 +9,7 @@ import { DEV_SANDBOX_TOOL } from "../computers/dev-sandboxes/dev-sandbox.tool-de
 import { SHOW_DIRECTIONS } from "../directions/directions.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
+import { UPDATE_PERSONAL_PLAN } from "../tasks/personal-plan.tool-definition.js";
 import { WEATHER_FORECAST } from "../weather/weather.tool-definition.js";
 import { bridgeToolDefinitions } from "./builtin.tool-definition.js";
 import { connectRemoteApp } from "./builtin-computer.tool-definition.js";
@@ -86,7 +87,8 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   [
     "tasks",
     (name) =>
-      /^(scratchpad_|ticket_)/.test(name) || ["board_tickets", "task_catalog"].includes(name),
+      /^(scratchpad_|ticket_)/.test(name) ||
+      ["board_tickets", "task_catalog", UPDATE_PERSONAL_PLAN].includes(name),
   ],
   ["skills", (name) => name.startsWith("skill_")],
   ["collections", (name) => name.includes("collection")],
