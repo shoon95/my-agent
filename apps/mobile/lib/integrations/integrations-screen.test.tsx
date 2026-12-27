@@ -1347,6 +1347,38 @@ it("leaves apps the assistant's own connections screen lists to that screen", as
   }
 });
 
+it("연결 화면에 있는 앱은 분류를 골라도 숨고, 찾으면 나온다", async () => {
+  personal.server.mockReturnValue(true);
+  try {
+    state.marketplace.mockResolvedValue({
+      entries: [
+        plugin,
+        { ...plugin, id: "drive", name: "gdrive", displayName: "Google Drive" },
+        { ...plugin, id: "people", name: "people", displayName: "People" },
+        { ...plugin, id: "sentry", displayName: "Sentry", category: "ops" },
+      ],
+      unavailableRegistries: [],
+      skippedEntries: 0,
+    });
+    await render();
+    await act(async () => catalog.resolve([]));
+    await settle();
+    // 이름이 흔한 낱말이어도 구글 앱이 아니면 그대로 보인다.
+    expect(container.textContent).toContain("People");
+    expect(container.textContent).not.toContain("Google Drive");
+    await press("Productivity");
+    expect(container.textContent).toContain("Calcom");
+    expect(container.textContent).not.toContain("Google Drive");
+    await press("All");
+    await searchFor("drive");
+    expect(container.querySelector('[data-testid="plugin-results"]')?.textContent).toContain(
+      "Google Drive",
+    );
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
+});
+
 it("saves a sign-in preset at its default address and signs in through the in-app session", async () => {
   const fallback = state.rpc.getMockImplementation();
   state.rpc.mockImplementation((proc: string, args: unknown) => {

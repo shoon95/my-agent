@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { appsPath, isAppsPath } from "../../lib/integrations/apps-path";
 import { useThemedStyles } from "../../lib/native/native";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import { ConnectorIcon } from "../integrations/connector-icon";
@@ -14,7 +15,6 @@ import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { createInboxStyles } from "./inbox-styles";
 
-const INTEGRATIONS_PATH = "/integrations";
 const MARK_SIZE = 26;
 // Matches the header's gap above its buttons, plus a little room for the home indicator.
 const HOME_INDICATOR_ROOM = 8;
@@ -65,7 +65,7 @@ export function InboxFooter({ columnInsets }: { columnInsets: { left: number; ri
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t`Connect apps`}
-          onPress={() => router.push(INTEGRATIONS_PATH)}
+          onPress={() => router.push(appsPath())}
           hitSlop={4}
           style={({ pressed }) => [styles.appsButton, pressed && inboxStyles.headerButtonActive]}
         >
@@ -117,7 +117,7 @@ function useConnectedAppMarks() {
   const pathname = usePathname();
   const previous = useRef(pathname);
   useEffect(() => {
-    if (previous.current === INTEGRATIONS_PATH && pathname !== INTEGRATIONS_PATH) void refetch();
+    if (isAppsPath(previous.current) && !isAppsPath(pathname)) void refetch();
     previous.current = pathname;
   }, [pathname, refetch]);
   return marks.data ?? [];

@@ -19,6 +19,7 @@ import {
   integrationCatalogsReady,
   isCatalogItemConnected,
   matchesWordPrefixes,
+  matchFeaturedConnectorId,
   pluginBrands,
   pluginCategories,
   presetsOutsideCatalog,
@@ -260,7 +261,10 @@ export default function Integrations() {
     pluginsUnavailable: pluginsState === "partial",
   });
   // 모아에서는 '연결' 화면이 이 앱들을 맡는다. 찾을 때만 여기서도 나온다.
-  const inConnections = (id: string) => personal && !query.trim() && Boolean(connectionService(id));
+  const inConnections = (name: string) =>
+    personal &&
+    !query.trim() &&
+    Boolean(connectionService(matchFeaturedConnectorId(name) ?? undefined));
   const featuredTiles = useMemo(() => buildFeaturedConnectorTiles(catalog), [catalog]);
   const directReady =
     !catalogQuery.isPending && !installsQuery.isPending && !serversQuery.isPending;
@@ -282,11 +286,14 @@ export default function Integrations() {
   const connectedCatalog = filtering
     ? []
     : catalog.filter((item) => isCatalogItemConnected(connections, item));
-  const { plugins, pluginForApp } = useMemo(
+  const { plugins: allPlugins, pluginForApp } = useMemo(
     () => browsablePlugins(pluginEntries, catalog),
     [pluginEntries, catalog],
   );
-  const mergedBrands = pluginBrands(catalog, pluginForApp);
+  const plugins = allPlugins.filter(({ displayName }) => !inConnections(displayName));
+  const mergedBrands = pluginBrands(catalog, pluginForApp).filter(
+    ({ item }) => !inConnections(item.name),
+  );
   const categories = pluginCategories([...plugins, ...mergedBrands.map(({ entry }) => entry)]);
   const brandMatches = filterPluginBrands(
     mergedBrands,
@@ -703,10 +710,7 @@ export default function Integrations() {
                   brandMatches={brandMatches}
                   pluginCount={pluginCount}
                   onShowMore={() => setPluginCount((count) => count + PLUGIN_PAGE_SIZE)}
-                  plugins={plugins.filter(
-                    ({ displayName }) =>
-                      !inConnections(displayName.toLowerCase().replaceAll(" ", "-")),
-                  )}
+                  plugins={plugins}
                   categories={categories}
                   categoryLabel={pluginCategoryLabel}
                   onViewCategory={(name) => {
