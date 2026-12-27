@@ -121,6 +121,21 @@ describePostgres("archived groups and their bots (PostgreSQL)", () => {
       await expect(groups.getGroup(actor, crew.id)).resolves.toMatchObject({ archivedAt: null });
     }));
 
+  it("leaves an earlier archived bot archived when only the group's archive is undone", () =>
+    runAsTenant(owner, async () => {
+      const groups = createGroupRepos(prisma);
+      const [fay, gus, hal] = [await bot("Fay"), await bot("Gus"), await bot("Hal")];
+      const trio = await groups.createGroup(actor, {
+        name: "Trio",
+        botIds: [fay.id, gus.id, hal.id],
+      });
+      await archive([fay.id]);
+      await groups.archiveGroup(actor, trio.id);
+      await groups.restoreGroup(actor, trio.id, { groupOnly: true });
+      expect(await archivedAt([fay.id, gus.id, hal.id])).toEqual([true, false, false]);
+      expect((await groups.listGroups(actor)).map((group) => group.id)).toContain(trio.id);
+    }));
+
   it("restores nothing when one of the group's bots doesn't fit the computer quota", () =>
     runAsTenant(owner, async () => {
       const groups = createGroupRepos(prisma);

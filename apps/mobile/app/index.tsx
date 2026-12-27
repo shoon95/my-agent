@@ -953,7 +953,7 @@ function Home({
                   : unreadJump.overlay}
               </>
             )}
-            <ArchiveNotice bottom={contentBottomInset + bottomBarRoom} />
+            {onShareSelect ? null : <ArchiveNotice bottom={contentBottomInset + bottomBarRoom} />}
           </View>
         </CompactRowsContext.Provider>
       </SelectedChatContext.Provider>

@@ -132,6 +132,10 @@ export function useInboxChatActions({
             return next;
           });
         setArchiving((current) => new Set(current).add(key));
+        const archivedIn = {
+          session: currentSessionGeneration(),
+          spaceId: chat.spaceId ?? selectedSpaceId() ?? undefined,
+        };
         try {
           await chatRpc(chat.spaceId, `${kind}s/archive`, chatTarget(kind, chat.id));
           const others = <T extends { id: string }>(chats: T[]) =>
@@ -147,7 +151,7 @@ export function useInboxChatActions({
           );
           removeFromSearchInbox(chat.id);
           notifyArchivedChatsChanged();
-          void announceArchived(kind, chat, chat.spaceId);
+          void announceArchived(kind, chat, archivedIn);
         } catch (err) {
           settle();
           Alert.alert(

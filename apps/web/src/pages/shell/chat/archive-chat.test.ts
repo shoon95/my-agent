@@ -50,3 +50,20 @@ it("reports a failed archive instead of claiming it worked", async () => {
   expect(toast.error).toHaveBeenCalledOnce();
   expect(refresh).not.toHaveBeenCalled();
 });
+
+it("undoes only the group's own archive", async () => {
+  await archive({ group: { id: "g", name: "가족" } });
+  shown().action.onClick();
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+  expect(client.groups.restore).toHaveBeenCalledWith({ groupId: "g", groupOnly: true });
+});
+
+it("does not call a finished restore failed when only the list could not refresh", async () => {
+  refresh.mockRejectedValue(new Error("offline"));
+  await archive({ bot: { id: "a", name: "여행" } });
+  expect(toast.error).not.toHaveBeenCalled();
+  shown().action.onClick();
+  await vi.waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+  expect(toast.error).toHaveBeenCalledWith("Chat restored, but the list could not refresh.");
+  refresh.mockResolvedValue(undefined);
+});

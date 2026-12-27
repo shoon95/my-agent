@@ -3,10 +3,10 @@ import { isServerUnreachable } from "@rakazo/core/user-error";
 import { botRemovalWarning } from "@rakazo/i18n/bot-removal";
 import { Alert } from "react-native";
 import type { ApiRequestContext } from "../api/api";
-import { captureApiRequestContext, rpc } from "../api/api";
+import { captureApiRequestContext, rpc, selectedSpaceId } from "../api/api";
 import { currentSessionAccountGeneration, currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
-import { announceArchived } from "../inbox/archived/archive-notice";
+import { announceArchived, dismissArchiveNotice } from "../inbox/archived/archive-notice";
 import { notifyArchivedChatsChanged } from "../inbox/archived/archived-chats";
 import type { SaveSend } from "../query/query";
 import { removeFromSearchInbox } from "../search/search-inbox";
@@ -62,6 +62,8 @@ export async function confirmDeleteBot(
   requestContext?: ApiRequestContext,
   onConfirmationClosed: () => void = () => {},
 ) {
+  // 되돌린 봇이 있으면 함께 지워질 그룹이 달라진다. 지우기를 묻는 동안에는 실행 취소를 거둔다.
+  dismissArchiveNotice();
   try {
     requestContext ??= await captureApiRequestContext();
   } catch (error) {
@@ -239,10 +241,14 @@ export async function restoreArchivedBot(botId: string): Promise<void> {
 }
 
 export async function archiveBot(botId: string, name: string): Promise<void> {
+  const archivedIn = {
+    session: currentSessionGeneration(),
+    spaceId: selectedSpaceId() ?? undefined,
+  };
   await rpc("bots/archive", { botId });
   removeFromSearchInbox(botId);
   notifyArchivedChatsChanged();
-  void announceArchived("bot", { id: botId, name });
+  void announceArchived("bot", { id: botId, name }, archivedIn);
 }
 
 export function confirmClearConversation(botId: string) {

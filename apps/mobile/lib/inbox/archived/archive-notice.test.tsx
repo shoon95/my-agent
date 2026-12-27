@@ -13,16 +13,22 @@ import {
 } from "./archive-notice";
 import { loadArchivedChats, notifyArchivedChatsChanged } from "./archived-chats";
 
-const session = vi.hoisted(() => ({ generation: 1 }));
+const session = vi.hoisted(() => ({ generation: 1, listeners: new Set<() => void>() }));
 vi.mock("../../api/api", () => ({
   captureApiRequestContext: async (spaceId?: string) => ({
     apiBase: "",
     headers: { "x-rakazo-space-id": spaceId },
-    sessionGeneration: 1,
+    sessionGeneration: session.generation,
   }),
   rpc: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock("../../api/session", () => ({ currentSessionGeneration: () => session.generation }));
+vi.mock("../../api/session", () => ({
+  currentSessionGeneration: () => session.generation,
+  subscribeSessionGeneration: (listener: () => void) => {
+    session.listeners.add(listener);
+    return () => session.listeners.delete(listener);
+  },
+}));
 vi.mock("../inbox-changes", () => ({ notifyInboxChanged: vi.fn() }));
 vi.mock("./archived-chats", () => ({
   loadArchivedChats: vi.fn(),
@@ -59,14 +65,14 @@ afterEach(() => {
 });
 
 it("tells which chat was archived and how many groups went with it, then goes away", async () => {
-  await announce("bot", { id: "a", name: "여행" });
+  await announce("bot", { id: "a", name: "여행" }, { session: 1 });
   expect(notice).toMatchObject({ name: "여행", groups: 1 });
   act(() => vi.advanceTimersByTime(ARCHIVE_NOTICE_MS));
   expect(notice).toBeNull();
 });
 
 it("restores the bot in its own space and reloads the lists", async () => {
-  await announce("bot", { id: "a", name: "여행" }, "space-b");
+  await announce("bot", { id: "a", name: "여행" }, { session: 1, spaceId: "space-b" });
   await act(async () => notice!.undo());
   expect(vi.mocked(rpc).mock.calls[0]).toMatchObject([
     "bots/restore",
@@ -79,23 +85,56 @@ it("restores the bot in its own space and reloads the lists", async () => {
 });
 
 it("restores a group without counting others", async () => {
-  await announce("group", { id: "g", name: "가족" });
+  await announce("group", { id: "g", name: "가족" }, { session: 1 });
   expect(notice).toMatchObject({ groups: 0 });
   expect(loadArchivedChats).not.toHaveBeenCalled();
   await act(async () => notice!.undo());
-  expect(vi.mocked(rpc).mock.calls[0]!.slice(0, 2)).toEqual(["groups/restore", { groupId: "g" }]);
+  expect(vi.mocked(rpc).mock.calls[0]!.slice(0, 2)).toEqual([
+    "groups/restore",
+    { groupId: "g", groupOnly: true },
+  ]);
 });
 
 it("drops the notice of an account that has since signed out", async () => {
   session.generation = 2;
-  await announce("bot", { id: "a", name: "여행" });
+  await announce("bot", { id: "a", name: "여행" }, { session: 1 });
   expect(notice).toBeNull();
 });
 
 it("keeps only the latest archive's notice", async () => {
   await act(async () => {
-    const first = announceArchived("bot", { id: "a", name: "먼저" });
-    await Promise.all([first, announceArchived("group", { id: "g", name: "나중" })]);
+    const first = announceArchived("bot", { id: "a", name: "먼저" }, { session: 1 });
+    await Promise.all([
+      first,
+      announceArchived("group", { id: "g", name: "나중" }, { session: 1 }),
+    ]);
+  });
+  expect(notice?.name).toBe("나중");
+});
+
+it("takes the notice down when the account changes", async () => {
+  await announce("group", { id: "g", name: "가족" }, { session: 1 });
+  expect(notice?.name).toBe("가족");
+  session.generation = 2;
+  act(() => {
+    for (const listener of session.listeners) listener();
+  });
+  expect(notice).toBeNull();
+});
+
+it("still offers the second undo when the first is used while the second is being prepared", async () => {
+  await announce("group", { id: "g", name: "먼저" }, { session: 1 });
+  let finish = (_: never) => {};
+  vi.mocked(loadArchivedChats).mockReturnValueOnce(
+    new Promise<never>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const second = announceArchived("bot", { id: "a", name: "나중" }, { session: 1 });
+  await act(async () => notice!.undo());
+  await act(async () => {
+    finish({ bots: [], groups: [], error: undefined } as never);
+    await second;
   });
   expect(notice?.name).toBe("나중");
 });

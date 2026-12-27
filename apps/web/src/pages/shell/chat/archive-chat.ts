@@ -21,7 +21,8 @@ export async function archiveChat(
     toast.error(errorText(error, bot ? t`Could not archive bot` : t`Could not update chat`));
     return;
   }
-  void refresh();
+  // 보관은 끝났다. 목록은 다음 새로고침에 맞춰진다.
+  void refresh().catch(() => undefined);
   let groups = 0;
   if (bot) {
     try {
@@ -34,6 +35,21 @@ export async function archiveChat(
       // 그룹 수를 못 읽어도 보관은 끝났으니 안내와 되돌리기는 보여 준다.
     }
   }
+  const undo = async () => {
+    try {
+      await (bot
+        ? client.bots.restore({ botId: id })
+        : client.groups.restore({ groupId: id, groupOnly: true }));
+    } catch (error) {
+      toast.error(errorText(error, bot ? t`Could not restore bot` : t`Could not update chat`));
+      return;
+    }
+    try {
+      await refresh();
+    } catch {
+      toast.error(t`Chat restored, but the list could not refresh.`);
+    }
+  };
   toast(t`${name} archived`, {
     description: groups
       ? t`${plural(groups, { one: "# group was archived too", other: "# groups were archived too" })}`
@@ -41,14 +57,7 @@ export async function archiveChat(
     duration: 8_000,
     action: {
       label: t`Undo`,
-      onClick: () =>
-        void (bot ? client.bots.restore({ botId: id }) : client.groups.restore({ groupId: id }))
-          .then(refresh)
-          .catch((error: unknown) =>
-            toast.error(
-              errorText(error, bot ? t`Could not restore bot` : t`Could not update chat`),
-            ),
-          ),
+      onClick: () => void undo(),
     },
   });
 }

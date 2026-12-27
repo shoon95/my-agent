@@ -1,7 +1,7 @@
 import { groupsArchivedWithBot } from "@rakazo/core";
 import { useSyncExternalStore } from "react";
 import { captureApiRequestContext, rpc } from "../../api/api";
-import { currentSessionGeneration } from "../../api/session";
+import { currentSessionGeneration, subscribeSessionGeneration } from "../../api/session";
 import { notifyInboxChanged } from "../inbox-changes";
 import type { InboxChatKind } from "../inbox-swipe";
 import { loadArchivedChats, notifyArchivedChatsChanged } from "./archived-chats";
@@ -14,6 +14,8 @@ export type ArchiveNotice = {
   name: string;
   /** 봇과 함께 보관함으로 옮겨진 그룹 수. */
   groups: number;
+  spaceId?: string;
+  session: number;
   undo: () => Promise<void>;
 };
 
@@ -34,36 +36,47 @@ export function dismissArchiveNotice() {
   show(null);
 }
 
-/** 방금 보관한 대화를 대화 목록 아래에 알린다. 보관은 이미 끝났으므로 여기서 실패해도 조용히 넘긴다. */
+/**
+ * 방금 보관한 대화를 대화 목록 아래에 알린다. 보관은 이미 끝났으므로 여기서 실패해도 조용히 넘긴다.
+ * `archivedIn`은 보관을 요청하기 전에 읽은 로그인과 공간이다. 그 뒤에 계정이 바뀌면 알리지 않는다.
+ */
 export async function announceArchived(
   kind: InboxChatKind,
   chat: { id: string; name: string },
-  spaceId?: string,
+  { session, spaceId }: { session: number; spaceId?: string },
 ): Promise<void> {
   latest += 1;
   const request = latest;
   try {
     const requestContext = await captureApiRequestContext(spaceId);
-    const session = requestContext.sessionGeneration;
     const groups =
       kind === "bot"
         ? groupsArchivedWithBot(chat.id, await loadArchivedChats(undefined, requestContext)).length
         : 0;
     // 그 사이 다른 대화를 보관했거나 계정이 바뀌었으면 이 안내는 버린다.
-    if (request !== latest || session !== currentSessionGeneration()) return;
-    show({
+    if (
+      request !== latest ||
+      requestContext.sessionGeneration !== session ||
+      session !== currentSessionGeneration()
+    )
+      return;
+    const notice: ArchiveNotice = {
       kind,
       name: chat.name,
       groups,
+      spaceId,
+      session,
       undo: async () => {
-        dismissArchiveNotice();
+        // 이 안내만 닫는다. 그 뒤에 보관한 대화의 안내는 준비되는 대로 뜬다.
+        if (shown === notice) show(null);
         const options = { requestContext, skipSpaceAuthRecovery: true };
         if (kind === "bot") await rpc("bots/restore", { botId: chat.id }, options);
-        else await rpc("groups/restore", { groupId: chat.id }, options);
+        else await rpc("groups/restore", { groupId: chat.id, groupOnly: true }, options);
         notifyArchivedChatsChanged();
         notifyInboxChanged();
       },
-    });
+    };
+    show(notice);
   } catch {
     // 안내를 못 띄워도 보관함에서 되돌릴 수 있다.
   }
@@ -73,8 +86,13 @@ export function useArchiveNotice(): ArchiveNotice | null {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      const unsubscribe = subscribeSessionGeneration(listener);
+      return () => {
+        listeners.delete(listener);
+        unsubscribe();
+      };
     },
-    () => shown,
+    // 계정이 바뀌면 이전 계정의 대화 이름을 보여 주지 않는다.
+    () => (shown?.session === currentSessionGeneration() ? shown : null),
   );
 }

@@ -1,8 +1,14 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { fontWeight, mobileRadius, typeScale } from "@rakazo/ui-tokens";
+import { useSyncExternalStore } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
+import {
+  pendingBotDeletions,
+  spacesMayShareGroups,
+  subscribeBotDeletion,
+} from "../../lib/bots/bot-lifecycle";
 import { useArchiveNotice } from "../../lib/inbox/archived/archive-notice";
 import { useMobileTokens } from "../../lib/native/native";
 
@@ -11,8 +17,13 @@ export function ArchiveNotice({ bottom }: { bottom: number }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const notice = useArchiveNotice();
+  const deletions = useSyncExternalStore(subscribeBotDeletion, pendingBotDeletions);
   if (!notice) return null;
   const { kind, name, groups } = notice;
+  // 봇을 지우는 중에 되돌리면 함께 지워질 그룹이 달라진다. 보관함과 같이 끝날 때까지 막는다.
+  const blocked = [...(deletions?.values() ?? [])].some(({ spaceId }) =>
+    spacesMayShareGroups(notice.spaceId, spaceId),
+  );
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -30,6 +41,7 @@ export function ArchiveNotice({ bottom }: { bottom: number }) {
       </View>
       <Pressable
         accessibilityRole="button"
+        disabled={blocked}
         onPress={() =>
           void notice
             .undo()
@@ -40,7 +52,7 @@ export function ArchiveNotice({ bottom }: { bottom: number }) {
               ),
             )
         }
-        style={({ pressed }) => [styles.undo, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.undo, (pressed || blocked) && styles.pressed]}
       >
         <Text style={[styles.undoLabel, { color: tokens.background }]}>{t`Undo`}</Text>
       </Pressable>
