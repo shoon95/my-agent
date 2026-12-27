@@ -30,6 +30,7 @@ function asks(t: TestContext) {
     current: undefined as { link: string; leaving: boolean } | undefined,
     joined: [] as string[],
     whileJoining: async () => {},
+    whileReading: () => {},
     /** 참가 서비스가 요청을 받았는지. */
     accepted: true,
     readable: true,
@@ -55,7 +56,11 @@ function asks(t: TestContext) {
     joinApproved(state.db, {
       ready: () => state.ready,
       current: () => state.current,
-      calendar: async () => (state.readable ? read() : undefined),
+      calendar: async () => {
+        const events = state.readable ? read() : undefined;
+        state.whileReading();
+        return events;
+      },
       join: async (to, title) => {
         state.joined.push(to);
         await state.whileJoining();
@@ -275,6 +280,33 @@ test("the same meeting on two events is asked and joined once", async (t) => {
   answer("join");
   await at("24T10:00");
   assert.deepEqual(state.joined, [link]);
+});
+
+test("an approval does not pass to another event with the same link and time", async (t) => {
+  const { state, event, at, answer } = asks(t);
+  event("24T10:00", "주간 회의");
+  await at("24T09:55");
+  answer("join");
+  state.events = [];
+  event("24T10:00", "면접");
+  assert.equal((await at("24T10:00")).length, 0);
+  assert.deepEqual(state.joined, []);
+});
+
+test("what changes while the calendar is read is seen before joining", async (t) => {
+  const { state, event, at, answer } = asks(t);
+  event("24T10:00", "주간 회의");
+  await at("24T09:55");
+  answer("join");
+  // 읽는 사이에 다른 회의에 들어가면 끝나기를 기다린다.
+  state.whileReading = () => (state.current = { link: other, leaving: false });
+  assert.equal((await at("24T10:00"))[0].ask, "approved");
+  state.current = undefined;
+  // 읽는 사이에 5분이 지나면 들어가지 않는다.
+  state.whileReading = () => t.mock.timers.setTime(korea("24T10:05"));
+  await at("24T10:04");
+  assert.equal((await at("24T10:06"))[0].ask, "failed");
+  assert.deepEqual(state.joined, []);
 });
 
 test("quiet hours, no proactive talk and the daily limit ask nothing", async (t) => {

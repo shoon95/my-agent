@@ -45,7 +45,7 @@ type Core = Activity & {
   upcoming?: Upcoming[];
   /** 겹치지는 않지만 앞이나 뒤의 일정과 가까운 일정. upcoming에 있는 것은 빠지고, 둘을 합쳐 upcomingLimit까지 본다. */
   nearby?: Upcoming[];
-  /** 방금(joinGrace 안에) 시작한 일정. 승인한 회의에 들어가기 직전에 그대로 있는지 본다. */
+  /** 방금 시작한 일정. 승인한 회의에 들어가기 직전에 그대로 있는지 본다. 읽는 사이에 빠지지 않게 joinGrace보다 1분 더 본다. */
   started?: Upcoming[];
   /** 봇의 일이 시작되거나 멈추거나 끝나면 달라지는 번호. 일이 없으면 null이다. */
   runsMark?: string | null;
@@ -233,7 +233,7 @@ export async function readCore(
  order by pressing desc,e."startsAt",e.id limit ${upcomingLimit + 1}) e
  ), started as (
  select ${columns} from (select e.*,c.fields ${timed}
- and e."startsAt">${time(now - joinGrace)} and e."startsAt"<=${time(now)} order by e."startsAt",e.id limit ${upcomingLimit}) e
+ and e."startsAt">${time(now - joinGrace - 60_000)} and e."startsAt"<=${time(now)} order by e."startsAt",e.id limit ${upcomingLimit}) e
  ), broken as (
  select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
  from mcp_servers c join private p on p.id=c."spaceId"

@@ -69,9 +69,11 @@ const askable = (event: Upcoming) => {
     : [];
 };
 
-/** 달력에 그 회의가 그대로 있는지. 글을 풀지 못한 일정이면 모르므로 undefined다. */
+/** 달력에 물었던 그 일정이 그대로 있는지. 주소와 시각이 같은 다른 일정은 승인을 이어받지 않는다. 글을 풀지 못한 일정이면 모르므로 undefined다. */
 function kept(ask: Ask, events: Upcoming[]) {
-  if (events.flatMap(askable).some(({ key }) => key === ask.key)) return true;
+  const same = (e: { key: string; event: string }) =>
+    e.key === ask.key && e.event === ask.event;
+  if (events.flatMap(askable).some(same)) return true;
   const sealed = events.filter(({ values }) => values === null).map(eventId);
   return sealed.includes(ask.event) ? undefined : false;
 }
@@ -120,7 +122,9 @@ export function askMeetings(
       changed = finish(db, ask.id, ask.state, to) || changed;
       hide(db, ask.id);
     };
-    db.write("DELETE FROM meeting_asks WHERE at<?", now - 7 * 1440 * minute);
+    const old = now - 7 * 1440 * minute;
+    db.write("DELETE FROM meeting_asks WHERE at<?", old);
+    db.write("DELETE FROM briefings WHERE kind='attend' AND at<?", old);
     for (const ask of db.all(
       "SELECT * FROM meeting_asks WHERE state='asked' AND at<=?",
       now,
@@ -213,9 +217,7 @@ export async function joinApproved(
       if (!late) continue;
       const reason = current
         ? "다른 회의에 참가 중이었어요."
-        : recorder.ready()
-          ? "일정이 그대로인지 달력에서 확인하지 못했어요."
-          : "제시간에 회의 참가 서비스를 쓸 수 없었어요.";
+        : "제시간에 달력을 확인하거나 회의 참가 서비스를 쓸 수 없었어요.";
       changed = fail(db, ask, "approved", reason) || changed;
     } else {
       const events = await recorder.calendar().catch(() => undefined);
@@ -224,7 +226,9 @@ export async function joinApproved(
         changed = finish(db, ask.id, "approved", "withdrawn") || changed;
         hide(db, ask.id);
       }
-      if (!still) continue;
+      // 읽는 사이에 기한이 지났거나 다른 회의에 들어갔으면 다음 차례에 다시 본다.
+      const missed = Date.now() >= ask.at + joinGrace || recorder.current();
+      if (!still || missed) continue;
       const claimed = db.write(
         "UPDATE meeting_asks SET state='joining' WHERE id=? AND state='approved'",
         ask.id,
