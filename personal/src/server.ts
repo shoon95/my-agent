@@ -30,8 +30,8 @@ import { askMeetings, joinApproved, settleAsks } from "./meeting-asks";
 import { mayTell, moveFrequency } from "./frequency";
 import {
   googleSoon,
-  googleStarted,
   readGoogle,
+  readStarted,
   wholeDay,
 } from "./google-calendar";
 import { assistantSettings, changePlan } from "./talk/plan-by-talk";
@@ -997,17 +997,11 @@ function workspace(data: string, account: string, primary: boolean) {
         leaving: room.status === "leaving",
       };
     },
-    calendar: async (withGoogle: boolean) => {
-      const [core, started] = await Promise.all([
-        readCore(root, code, account),
-        withGoogle ? googleStarted(google, Date.now()) : undefined,
-      ]);
-      if (!core?.upcoming) return;
-      return {
-        own: [...core.upcoming, ...(core.started ?? [])],
-        google: started?.(core.google ?? []),
-      };
-    },
+    calendar: (withGoogle: boolean) =>
+      readStarted(
+        () => readCore(root, code, account),
+        withGoogle ? google : undefined,
+      ),
     join: (link: string, title: string) =>
       joinMeeting(link, title, false, false, false, false),
   };

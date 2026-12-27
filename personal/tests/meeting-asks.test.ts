@@ -6,7 +6,7 @@ import {
   type Google,
   type GoogleEvent,
   googleSoon,
-  googleStarted,
+  readStarted,
 } from "../src/google-calendar";
 import {
   askMeetings,
@@ -69,14 +69,16 @@ function asks(t: TestContext) {
       ready: () => state.ready,
       current: () => state.current,
       calendar: async (withGoogle) => {
-        const own = state.readable ? read() : undefined;
-        const started = withGoogle && (await googleStarted(google, Date.now()));
-        state.whileReading();
-        if (!own) return;
-        return {
-          own,
-          google: started ? started(state.connections) : undefined,
+        const slow = async () => {
+          state.whileReading();
+          return state.google;
         };
+        const core = async () => {
+          const upcoming = state.readable ? read() : undefined;
+          if (!withGoogle) state.whileReading();
+          return { upcoming, google: state.connections };
+        };
+        return readStarted(core, withGoogle ? slow : undefined);
       },
       join: async (to, title) => {
         state.joined.push(to);
@@ -503,7 +505,7 @@ const google = (time: string, more: Partial<GoogleEvent> = {}): GoogleEvent => {
   const start = `2026-12-${time}:00+09:00`;
   return {
     ...{ connection: "home/1", id: "g", title: "고객 통화", start, end: start },
-    ...{ allDay: false, notes: "", people: [], place: link, ...more },
+    ...{ allDay: false, notes: "", people: [], meeting: link, ...more },
   };
 };
 
@@ -513,8 +515,8 @@ test("a Google meeting is asked and joined once, also when the core has it too",
   state.google.events = [
     google("24T10:00"),
     google("24T10:00", { connection: "work/1" }),
-    google("24T10:00", { id: "장소만", place: "3층" }),
-    google("24T10:00", { id: "옛 본체", place: undefined }),
+    google("24T10:00", { id: "장소만", meeting: "", place: "3층" }),
+    google("24T10:00", { id: "옛 본체", meeting: undefined }),
     google("24T11:00"),
   ];
   state.connections.push("work/1");
@@ -538,7 +540,12 @@ test("a Google meeting changed, declined or disconnected before the start is not
   }) => void)[] = [
     (s) => (s.google = { events: [], missed: false }),
     (s) => (s.google.events = [google("24T10:30")]),
-    (s) => (s.google.events = [google("24T10:00", { place: other })]),
+    (s) => (s.google.events = [google("24T10:00", { meeting: other })]),
+    // Zoom으로 바꾸고 메모에 옛 Meet 주소가 남았다.
+    (s) =>
+      (s.google.events = [
+        google("24T10:00", { meeting: "https://zoom.us/j/1", notes: link }),
+      ]),
     (s) => (s.connections = ["home/2"]),
     (s) => (s.connections = []),
   ];
@@ -583,4 +590,48 @@ test("an approved Google meeting outlives a restart, before Google is read again
   const { meetings } = soon(Date.now(), state.connections, false);
   askMeetings(state.db, [], meetings);
   assert.equal(cards()[0].ask, "approved");
+});
+
+test("a connection ended while Google is slow is seen before joining", async (t) => {
+  const { state, cards, at, answer } = asks(t);
+  state.google.events = [google("24T10:00")];
+  await at("24T09:55");
+  answer("join");
+  state.whileReading = () => void (state.connections = []);
+  await at("24T10:00");
+  assert.deepEqual([state.joined, cards()], [[], []]);
+});
+
+test("signing in again asks again, though another account cannot be read", async (t) => {
+  const { state, cards, at, answer } = asks(t);
+  state.connections = ["home/1", "work/1"];
+  state.google.events = [google("24T10:10")];
+  await at("24T09:55");
+  await at("24T10:00");
+  answer("join");
+  state.connections = ["home/2", "work/1"];
+  const events = [google("24T10:10", { connection: "home/2" })];
+  state.google = { events, missed: true };
+  assert.deepEqual(
+    (await at("24T10:05")).map(({ ask }) => ask),
+    ["asked"],
+  );
+  answer("join");
+  await at("24T10:10");
+  assert.deepEqual([state.joined, cards()[0].ask], [[link], "done"]);
+});
+
+test("a Google meeting without a title, or with its link in the place or the memo, is asked", async (t) => {
+  const { state, at } = asks(t);
+  state.google.events = [
+    google("24T10:00", { title: " " }),
+    google("24T10:01", { title: "장소", meeting: "", place: link }),
+    google("24T10:02", { title: "메모", meeting: "", notes: link }),
+  ];
+  const texts = (await at("24T09:55")).map(({ text }) => text);
+  assert.deepEqual(texts.sort(), [
+    "오전 10:00 제목 없는 일정에 들어갈까요?",
+    "오전 10:01 장소에 들어갈까요?",
+    "오전 10:02 메모에 들어갈까요?",
+  ]);
 });

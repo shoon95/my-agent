@@ -61,8 +61,11 @@ export function eventLink({ values, placeIsText }: Upcoming) {
 
 const isGoogle = ({ event }: Pick<Ask, "event">) =>
   event.startsWith(fromGoogle);
+/** 구글 일정이면 앞에 연결("google/연결 id/revision/")을 적어, 연결이 바뀌었는지 볼 수 있게 한다. */
 const numbered = (event: Upcoming) =>
-  (event.id.startsWith(fromGoogle) ? fromGoogle : "") + eventId(event);
+  (event.id.startsWith(fromGoogle)
+    ? event.id.split("/").slice(0, 3).join("/") + "/"
+    : "") + eventId(event);
 
 /** 주소와 시각이 같으면 같은 회의다. 두 일정에 함께 적혀 있어도 한 번만 묻고, 어느 쪽이든 바뀌면 새로 묻는다. */
 const askable = (event: Upcoming) => {
@@ -77,6 +80,9 @@ const askable = (event: Upcoming) => {
 
 /** 달력에 물었던 그 일정이 그대로 있는지. 주소와 시각이 같은 다른 일정은 승인을 이어받지 않는다. 글을 풀지 못했거나 구글을 다 읽지 못했으면 모르므로 undefined다. */
 function kept(ask: Ask, own: Upcoming[], google?: Meetings) {
+  const connection = ask.event.split("/").slice(1, 3).join("/");
+  if (isGoogle(ask) && google && !google.connections.includes(connection))
+    return false;
   const events = isGoogle(ask) ? (google?.events ?? []) : own;
   const same = (e: { key: string; event: string }) =>
     e.key === ask.key && e.event === ask.event;

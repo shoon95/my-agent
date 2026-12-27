@@ -37,7 +37,7 @@ const core = {
 const [start, end] = [at, at + 60_000].map((ms) => new Date(ms).toISOString());
 const theirs = {
   ...{ connection: "home/1", id: "a", title: "주간 회의", start, end },
-  ...{ allDay: false, notes: "", place: link, people: [] },
+  ...{ allDay: false, notes: "", meeting: link, people: [] },
 };
 fs.writeFileSync(
   base + "/google.json",

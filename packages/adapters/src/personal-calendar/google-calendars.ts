@@ -63,7 +63,8 @@ type GoogleEvent = {
   end: string;
   allDay: boolean;
   notes: string;
-  /** 화상 회의 주소. 없으면 장소로 적은 글이다. */
+  /** 화상 회의 칸의 주소. Meet이 아닐 수도 있고, 없으면 빈 글이다. */
+  meeting: string;
   place: string;
   /** 나를 뺀 참석자와 주최자의 메일 주소. */
   people: string[];
@@ -95,7 +96,8 @@ function readEvent(connection: string, event: z.infer<typeof Event>): GoogleEven
       end: at(event.end),
       allDay: "date" in event.start,
       notes: event.description.slice(0, 4000),
-      place: (event.conferenceData?.videoEntryPoint?.uri || event.location).slice(0, 1000),
+      meeting: event.conferenceData?.videoEntryPoint?.uri ?? "",
+      place: event.location.slice(0, 1000),
       people: [...new Set(others.map(({ email }) => email.toLowerCase()))],
     },
   ];

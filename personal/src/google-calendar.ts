@@ -21,7 +21,8 @@ export type GoogleEvent = {
   end: string;
   allDay: boolean;
   notes: string;
-  /** 화상 회의 주소나 장소. 옛 본체는 주지 않는다. */
+  /** 화상 회의 칸의 주소와 장소. 옛 본체는 주지 않는다. */
+  meeting?: string;
   place?: string;
   people: string[];
 };
@@ -33,6 +34,7 @@ export type Google = {
 };
 export type GoogleCalendar = (from: number, to: number) => Promise<Google>;
 
+const untitled = "제목 없는 일정";
 const none: Google = { events: [], missed: false };
 const texts = ["connection", "id", "title", "start", "end", "notes"] as const;
 const isEvent = (value: Partial<GoogleEvent> | null) =>
@@ -90,7 +92,7 @@ export function wholeDay(own: Calendar, google: GoogleCalendar): WholeDay {
         : Math.floor(Date.parse(text));
     const theirs = events
       .map(({ title, start, end, allDay }) => ({
-        title: title.trim() || "제목 없는 일정",
+        title: title.trim() || untitled,
         at: time(start, allDay),
         end: time(end, allDay),
         allDay,
@@ -133,11 +135,22 @@ export function readGoogleEvent(event: GoogleEvent): Event[] {
 
 /** 구글 일정의 id와 질문에 적는 번호는 이렇게 시작한다. 본체 일정의 id에는 "/"가 없다. */
 export const fromGoogle = "google/";
-/** 구글에서 읽은 회의. unsure면 다 읽지 못해, 없는 일정이 취소됐는지 모른다. */
-export type Meetings = { events: Upcoming[]; unsure: boolean };
-/** 참가할지 물을 일정으로 읽는다. 같은 일정이라도 연결이 달라지면 다른 일정이다. 종일이면 뺀다. */
+/**
+ * 구글에서 읽은 회의. connections는 지금 있는 연결이고, unsure면 다 읽지 못해 그 연결의 없는 일정이 취소됐는지 모른다.
+ */
+export type Meetings = {
+  events: Upcoming[];
+  connections: string[];
+  unsure: boolean;
+};
+/**
+ * 참가할지 물을 일정으로 읽는다. 같은 일정이라도 연결이 달라지면 다른 일정이다. 종일이면 뺀다. 화상 회의 칸을 채웠으면
+ * 그 주소만 본다. Zoom으로 바꾼 회의의 메모에 옛 Meet 주소가 남아 있을 수 있다.
+ */
 function readGoogleMeeting(event: GoogleEvent): Upcoming[] {
-  const { connection, id, title, start, end, allDay, notes, place } = event;
+  const { connection, id, start, end, allDay, meeting } = event;
+  const title = event.title.trim() || untitled;
+  const written = { location: event.place, notes: event.notes };
   if (allDay) return [];
   return [
     {
@@ -146,22 +159,39 @@ function readGoogleMeeting(event: GoogleEvent): Upcoming[] {
       end: Math.floor(Date.parse(end)),
       titleFields: ["title"],
       placeIsText: true,
-      values: JSON.stringify({ title, location: place, notes }),
+      values: JSON.stringify({
+        title,
+        ...(meeting ? { location: meeting } : written),
+      }),
     },
   ];
 }
-/** connections에 있는 연결에서 읽은 회의만 남긴다. 다 읽지 못했으면 없는 일정이 취소된 것인지 모른다. */
+/** connections에 있는 연결에서 읽은 회의만 남긴다. */
 function meetings(google: Google, connections: string[]): Meetings {
   const mine = google.events.filter((e) => connections.includes(e.connection));
   return {
     events: mine.flatMap(readGoogleMeeting),
-    unsure: connections.length > 0 && (google.missed || !!google.unread),
+    connections,
+    unsure: google.missed || !!google.unread,
   };
 }
-/** 막 시작한 회의를 바로 읽는다. 승인한 회의에 들어가기 직전에 그대로 있는지 본다. */
-export async function googleStarted(read: GoogleCalendar, now: number) {
-  const google = await read(now - joinGrace - 60_000, now + 60_000);
-  return (connections: string[]) => meetings(google, connections);
+type Core = { upcoming?: Upcoming[]; started?: Upcoming[]; google?: string[] };
+/**
+ * 승인한 회의에 들어가기 직전에 그대로 있는지 보려고, 막 시작한 회의까지 바로 읽는다. 본체를 읽지 못했으면 undefined다.
+ * 구글이 늦는 사이에 연결을 해제할 수 있어, 지금 있는 연결은 구글을 다 읽은 뒤에 본체에서 읽는다.
+ */
+export async function readStarted(
+  readCore: () => Promise<Core | null>,
+  readGoogle: GoogleCalendar | undefined,
+) {
+  const now = Date.now();
+  const google = await readGoogle?.(now - joinGrace - 60_000, now + 60_000);
+  const core = await readCore();
+  if (!core?.upcoming) return;
+  return {
+    own: [...core.upcoming, ...(core.started ?? [])],
+    google: google && meetings(google, core.google ?? []),
+  };
 }
 
 const reread = 10 * 60_000;

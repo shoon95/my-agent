@@ -509,11 +509,11 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
       {
         ...{ id: "회의", title: "회의", start: ten!.dateTime, end: eleven!.dateTime },
         ...{ ...plain, notes: "견적", people: ["kim@example.test"] },
-        place: "https://meet.google.com/abc-defg-hij",
+        ...{ meeting: "https://meet.google.com/abc-defg-hij", place: "3층" },
       },
       {
         ...{ id: "휴가", title: "휴가", start: "2026-12-23", end: "2026-12-24" },
-        ...{ ...plain, allDay: true, place: "제주" },
+        ...{ ...plain, allDay: true, meeting: "", place: "제주" },
       },
     ];
     const { id } = home.server;
