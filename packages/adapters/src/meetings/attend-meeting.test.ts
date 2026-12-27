@@ -1,0 +1,106 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import type { RequestListener } from "node:http";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { meetingAttendanceTools } from "./attend-meeting.js";
+
+const link = "https://meet.google.com/abc-defg-hij";
+const waiting = { meeting: { title: "Google Meet 회의", status: "joining", problem: null } };
+
+describe("attend_meeting", () => {
+  /** Calls the tool in a run whose owner wrote `words`, the last being this turn's message. */
+  async function attend(words: string[], args: object, answer?: RequestListener, id = "call-1") {
+    const dir = await mkdtemp(path.join(tmpdir(), "meeting-"));
+    const asked: unknown[] = [];
+    const service = createServer(async (req, res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      asked.push([req.url, JSON.parse(body)]);
+      if (answer) answer(req, res);
+      else res.end(JSON.stringify({ ...waiting, already: false }));
+    });
+    const socket = path.join(dir, "context.sock");
+    await new Promise<void>((resolve) => service.listen(socket, resolve));
+    try {
+      const ctx = {
+        deps: { personalAssistantSocket: socket },
+        run: { userId: "user-1" },
+        runId: "run-1",
+        context: { signal: new AbortController().signal },
+        trust: {
+          loadOwnerWords: async () => words.at(-1) ?? "",
+          loadEarlierOwnerMessages: async () => words.slice(0, -1),
+        },
+      };
+      const finish = async (result: unknown) => result;
+      const result = await meetingAttendanceTools.attend_meeting!(
+        ctx as never,
+        { name: "attend_meeting", args, executionId: id, finish } as never,
+      );
+      return { result, asked };
+    } finally {
+      service.closeAllConnections();
+      service.close();
+      await rm(dir, { recursive: true });
+    }
+  }
+
+  it("joins the meeting whose link the owner sent, however they wrote it", async () => {
+    const join = { account: "user-1", run: "run-1", action: "join", link };
+    for (const words of [
+      [link],
+      ["이따 이거 들어가 줘 meet.google.com/ABC-defg-hij?authuser=0"],
+      [`3시 회의야 ${link}`, "지금 들어가"],
+    ]) {
+      const { result, asked } = await attend(words, {
+        action: "join",
+        link: "meet.google.com/abc-defg-hij?authuser=0",
+      });
+      expect(result).toEqual({ ...waiting, already: false });
+      expect(asked).toEqual([["/meeting", join]]);
+    }
+  });
+
+  it("does not join a link that only a mail or a helper brought", async () => {
+    const refused = { result: { error: expect.stringMatching(/did not send/) }, asked: [] };
+    const args = { action: "join", link };
+    expect(await attend(["메일에 있는 회의 들어가 줘"], args)).toEqual(refused);
+    expect(await attend(["https://meet.google.com/xyz-defg-hij"], args)).toEqual(refused);
+    const helper = JSON.stringify(["pi-tool", "subagent:1", "call-1"]);
+    expect(await attend([link], args, undefined, helper)).toEqual(refused);
+  });
+
+  it("says which meetings it can join when the link is another kind", async () => {
+    const zoom = "https://zoom.us/j/123456789";
+    for (const args of [{ action: "join", link: zoom }, { action: "join" }, { action: "start" }])
+      expect(await attend([zoom], args)).toEqual({
+        result: { error: expect.stringMatching(/Zoom and Teams/) },
+        asked: [],
+      });
+  });
+
+  it("leaves and looks without a link, and passes on what the service says", async () => {
+    for (const action of ["leave", "status"])
+      expect((await attend(["나가"], { action })).asked).toEqual([
+        ["/meeting", { account: "user-1", run: "run-1", action }],
+      ]);
+    const problem = "지금 참가 중인 회의가 없어요.";
+    const { result } = await attend(["나가"], { action: "leave" }, (_, res) =>
+      res.writeHead(422).end(JSON.stringify({ problem })),
+    );
+    expect(result).toEqual({ error: problem });
+  });
+
+  it("does not claim either way when the service refuses or does not answer", async () => {
+    const answers: RequestListener[] = [
+      (_, res) => res.writeHead(403).end("{}"),
+      (_, res) => res.destroy(),
+    ];
+    for (const answer of answers) {
+      const { result } = await attend([link], { action: "join", link }, answer);
+      expect(result).toEqual({ error: expect.stringMatching(/not known/) });
+    }
+  });
+});
