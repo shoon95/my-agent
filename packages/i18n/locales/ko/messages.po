@@ -1663,7 +1663,7 @@ msgstr "stdio 명령을 입력하세요."
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/shell/use-routine-editor.ts
 msgid "Add a trigger to run this routine."
-msgstr "이 자동 실행을 시작할 트리거를 추가하세요."
+msgstr "언제 실행할지 골라 주세요."
 
 #: apps/mobile/lib/calls/call-deps.ts
 #: apps/mobile/lib/calls/incoming-calls.ts
@@ -1899,7 +1899,7 @@ msgstr "스페이스에 추가"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 msgid "Add trigger"
-msgstr "트리거 추가"
+msgstr "시간이나 조건 추가"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
@@ -7534,7 +7534,7 @@ msgstr "Cron"
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
 msgid "Cron expression"
-msgstr "Cron 표현식"
+msgstr "반복 규칙(Cron)"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
@@ -7654,6 +7654,10 @@ msgstr "일"
 #: packages/i18n/src/cron.ts
 msgid "day"
 msgstr "일"
+
+#: apps/mobile/components/routines/routine-schedule-editor.tsx
+msgid "Day"
+msgstr "요일"
 
 #: apps/mobile/app/paywall.tsx
 msgid "Day {days}"
@@ -9921,7 +9925,7 @@ msgstr "Rakazo를 어떻게 알게 되셨나요?"
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
 msgid "How often"
-msgstr "실행 주기"
+msgstr "얼마나 자주"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
@@ -10228,7 +10232,7 @@ msgstr "인스턴스 API 키"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Instruction"
-msgstr "실행할 내용"
+msgstr "무엇을 할까요?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
@@ -10294,7 +10298,7 @@ msgstr "마주 보고 통역"
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
 msgid "Interval"
-msgstr "간격"
+msgstr "일정한 간격마다"
 
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
 msgid "Interval amount"
@@ -12935,7 +12939,7 @@ msgstr "{name}와(과) 통화 중"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
 msgid "On a schedule"
-msgstr "일정에 따라"
+msgstr "정한 시간에"
 
 #: packages/i18n/src/cron.ts
 msgid "on day {day} at {time}"
@@ -14748,7 +14752,7 @@ msgstr "새로고침"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/model-settings.tsx
 msgid "Remember reported and skipped items"
-msgstr "보고한 항목과 건너뛴 항목 기억"
+msgstr "이미 본 것은 다시 알리지 않기"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 msgid "Remote MCP server"
@@ -14922,7 +14926,7 @@ msgstr "{0} 클라이언트 삭제"
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Remove email trigger"
-msgstr "이메일 트리거 제거"
+msgstr "이메일 조건 제거"
 
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Remove end date"
@@ -19165,7 +19169,7 @@ msgstr "악용을 막기 위해 체험 기간에는 시간이 더 적게 제공�
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Triggers"
-msgstr "트리거"
+msgstr "실행 조건"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -20173,7 +20177,7 @@ msgstr "웹, 데스크톱, 모바일 앱"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
-msgstr "웹훅"
+msgstr "다른 프로그램 신호(웹훅)"
 
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 #: apps/web/src/pages/settings/messaging/PersonalLinqDialog.tsx
@@ -20346,7 +20350,7 @@ msgstr "가격이 {price} 이하일 때"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "When to run"
-msgstr "실행 시간"
+msgstr "언제 할까요?"
 
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx

@@ -7647,6 +7647,10 @@ msgstr "日"
 msgid "day"
 msgstr "日"
 
+#: apps/mobile/components/routines/routine-schedule-editor.tsx
+msgid "Day"
+msgstr "日"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Day {days}"
 msgstr "{days}日目"

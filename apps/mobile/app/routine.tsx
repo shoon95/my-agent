@@ -82,6 +82,7 @@ import {
 import { routineSuggestions, suggestedRoutineDraft } from "../lib/routines/routine-suggestions";
 import type { WatchPriceDraft } from "../lib/routines/watch-price";
 import { saveWatchPrice } from "../lib/routines/watch-price";
+import { personalServer } from "../lib/settings/personal-server";
 
 export default function RoutineDetail() {
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
@@ -494,6 +495,7 @@ function RoutineEditor({
 }) {
   const tokens = useMobileTokens();
   const { t } = useLingui();
+  const [personal] = useState(personalServer);
   // The routine as it was when Edit opened; a save sends only what changed since.
   const [base] = useState(routine);
   const [draft, setDraft] = useState<MobileRoutineDraft>(() => {
@@ -503,8 +505,16 @@ function RoutineEditor({
     const source = base ?? template;
     if (source) return draftFromRoutine(source);
     const picked = routineSuggestions().find(({ id }) => id === suggestion);
-    return { ...emptyRoutineDraft(), ...(picked && suggestedRoutineDraft(picked)) };
+    return {
+      ...emptyRoutineDraft(),
+      // 개인용에서는 매일 오전 9시를 미리 넣어, 시각만 고치면 되게 한다.
+      ...(personal && { schedules: [defaultCronPreset()] }),
+      ...(picked && suggestedRoutineDraft(picked)),
+    };
   });
+  const [started] = useState(draft);
+  // 웹훅과 반복 규칙처럼 아는 사람만 쓰는 것은 개인용에서 펼쳐야 보인다.
+  const [advanced, setAdvanced] = useState(!personal);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -518,7 +528,13 @@ function RoutineEditor({
     chatConnections(messaging, installations?.installations),
     messaging?.providers ?? [],
   );
-  const dirty = routineDraftChanged(draft, base);
+  // The schedule a new routine starts with is not something the person filled in.
+  const dirty = routineDraftChanged(
+    !base && !template && !suggestion && draft.schedules === started.schedules
+      ? { ...draft, schedules: [] }
+      : draft,
+    base,
+  );
   const locked = routineScheduleLocked(base);
   // Triggers set up on web stay listed here so the person sees them and can remove them.
   const source = base ?? template;
@@ -626,7 +642,7 @@ function RoutineEditor({
           label: routineMessageTriggerLabel(provider),
         }))
       : []),
-    ...(kept.webhookEnabled ? [] : [{ key: "webhook", label: t`Webhook` }]),
+    ...(kept.webhookEnabled || !advanced ? [] : [{ key: "webhook", label: t`Webhook` }]),
   ];
   function removeWebTrigger(trigger: { key: RoutineWebTrigger; label: string }) {
     const remove = () =>
@@ -738,6 +754,7 @@ function RoutineEditor({
         <SettingsLabel>{t`Instruction`}</SettingsLabel>
         <GrowingTextInput
           label={t`Instruction`}
+          placeholder={personal ? t`예: 오늘 날씨와 일정을 알려 줘` : undefined}
           value={draft.prompt}
           onChangeText={(prompt) => update({ prompt })}
           backgroundColor={native.groupedCell}
@@ -755,6 +772,7 @@ function RoutineEditor({
                   // Schedules have no id. The rows keep no state of their own, so a position will do.
                   key={index}
                   value={schedule}
+                  advanced={advanced}
                   onChange={(next) =>
                     update({
                       schedules: draft.schedules.map((item, at) => (at === index ? next : item)),
@@ -839,7 +857,7 @@ function RoutineEditor({
           />
         </SettingsGroup>
       ) : null}
-      {!(draft.useComputer ?? base?.useComputer) ? (
+      {!(draft.useComputer ?? base?.useComputer) && (advanced || started.rememberItems) ? (
         <SettingsGroup>
           <SettingsSwitch
             key="remember-items"
@@ -863,6 +881,17 @@ function RoutineEditor({
           />
         </SettingsGroup>
       ) : null}
+      {advanced ? null : (
+        <SettingsGroup>
+          <SettingsRow
+            key="advanced"
+            accessibilityRole="button"
+            title={t`Advanced`}
+            chevron="down"
+            onPress={() => setAdvanced(true)}
+          />
+        </SettingsGroup>
+      )}
       {base ? (
         <SettingsGroup>
           <SettingsRow

@@ -652,11 +652,11 @@ describe("approval card phrases", () => {
       "다음 실행: 2026년 10월 19일 월요일 오후 10:00 (America/New_York: 2026년 10월 19일 월요일 오전 9:00)",
       "종료일: 2026년 10월 24일 토요일 (America/New_York)",
       "일정: 한 번 (Asia/Seoul)",
-      "트리거: 웹훅, Git 이벤트, Slack 메시지",
+      "실행 조건: 다른 프로그램 신호(웹훅), Git 이벤트, Slack 메시지",
       "이메일 · 시작할 수 있는 사람: 나만",
       "이메일 · 시작할 수 있는 사람: @example.test의 모든 사용자",
       'Git 이벤트 · 사용자: "octocat"',
-      '웹훅: Webhook: "Only me"',
+      '다른 프로그램 신호(웹훅): Webhook: "Only me"',
       "지침: One-time\nWebhook",
     ]);
   });

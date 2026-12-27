@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   hardwareBack: undefined as (() => boolean) | undefined,
   params: { botId: "bot-1", routineId: "routine-1", origin: "profile" } as Record<string, string>,
   pause: null as { paused: boolean } | null,
+  personal: false,
 }));
 const element =
   (tag: string) =>
@@ -36,6 +37,7 @@ vi.mock("./routine-store", () => ({
 }));
 vi.mock("@rakazo/i18n/watch-price", () => ({ priceCheckText: () => "Last check" }));
 vi.mock("./watch-price", () => ({ saveWatchPrice: state.saveWatchPrice }));
+vi.mock("../settings/personal-server", () => ({ personalServer: () => state.personal }));
 vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
 vi.mock("../api/api", () => ({
   rpc: vi.fn(),
@@ -211,6 +213,7 @@ beforeEach(async () => {
   state.saveBotRoutine.mockReset().mockImplementation(async () => routine);
   state.params = { botId: "bot-1", routineId: "routine-1", origin: "profile" };
   state.pause = null;
+  state.personal = false;
   state.platform.OS = "android";
   state.useBotRoutines
     .mockReset()
@@ -519,5 +522,20 @@ describe("suggestions for a new routine", () => {
     await open({ routineId: "routine-1" });
     await press("Edit routine");
     expect(container.textContent).not.toContain(starter);
+  });
+
+  it("개인용은 매일 오전 9시로 시작하고, 웹훅은 고급 설정을 펼쳐야 고를 수 있다", async () => {
+    state.personal = true;
+    await open({});
+    expect(container.textContent).toContain(starter);
+    expect(container.textContent).not.toContain("Webhook");
+    await press("Advanced");
+    expect(container.textContent).toContain("Webhook");
+    expect(container.textContent).not.toContain("Advanced");
+
+    await typeName("Mine");
+    await press("Save");
+    // 무엇을 할지는 아직 비어 있어, 시각이 아니라 할 일을 써 달라고 한다.
+    expect(container.textContent).toContain("Write what this routine should do.");
   });
 });
