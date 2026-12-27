@@ -14,6 +14,13 @@ type RoutineTiming = { crons: string[]; watch: unknown };
 
 const repeats = (routine: RoutineTiming) => routineRepeats(routine.crons, routine.watch != null);
 
+/** Whether the routine repeats with no end date, so it stays in the list until someone removes it. */
+export function routineGoesOn(
+  routine: { crons: string[]; endsAt: Date | null } | null | undefined,
+): boolean {
+  return Boolean(routine?.crons?.length && !routine.endsAt && routineRepeats(routine.crons, false));
+}
+
 export function runBeforeEnd(next: Date | null, endsAt: Date | null): Date | null {
   return next && endsAt && next.getTime() > endsAt.getTime() ? null : next;
 }

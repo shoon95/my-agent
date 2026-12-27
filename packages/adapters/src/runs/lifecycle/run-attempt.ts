@@ -74,6 +74,7 @@ export async function findContinuableRun(
         select: {
           name: true,
           crons: true,
+          endsAt: true,
           inChat: true,
           rememberItems: true,
           computerPromptHash: true,

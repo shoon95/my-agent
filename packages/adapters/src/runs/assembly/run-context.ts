@@ -410,8 +410,8 @@ export interface RunContext {
   deps: ExecutorDeps;
   providers: RunProviders;
   run: Run;
-  /** A routine that runs once, read as the run began so that cancelling it changes nothing. */
-  oneTimeRoutine: boolean;
+  /** A routine that runs once or has an end date, read as the run began: cancelling it changes nothing. */
+  endingRoutine: boolean;
   runId: string;
   workerId: string;
   fence: number;

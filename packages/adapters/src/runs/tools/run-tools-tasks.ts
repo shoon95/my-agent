@@ -64,19 +64,23 @@ function commandWatchGuardError(ctx: RunContext, watch: unknown): string | undef
 }
 
 /**
- * Why a one-time routine may not set the time of another one, on any bot. It may be a follow-up
- * itself, so a chain of them could go on without end.
+ * Why a routine that runs once or has an end date may not set another such one, on any bot, nor
+ * a new end for itself. Each could set the next, and an ended one no longer counts to the limit.
  */
 export function followUpChainError(
-  ctx: Pick<RunContext, "oneTimeRoutine">,
+  ctx: Pick<RunContext, "endingRoutine">,
   name: string,
   args: Record<string, unknown>,
 ): string | undefined {
   const sets =
     name === "schedule_create" || name === "schedule_update" || name === "create_child_routine";
-  const once = [args.runAt, args.delayMinutes, args.delaySeconds].some(isScheduleValueProvided);
-  return ctx.oneTimeRoutine && sets && once
-    ? "A one-time routine cannot set another one. Tell the user what is still open and offer to check again."
+  // "none" takes an end date away, which leaves the routine in the list.
+  const endAt = args.endAt === "none" ? undefined : args.endAt;
+  const ends = [args.runAt, args.delayMinutes, args.delaySeconds, endAt].some(
+    isScheduleValueProvided,
+  );
+  return ctx.endingRoutine && sets && ends
+    ? "A routine that runs once or has an end date cannot set another such one. Tell the user what is still open and offer to check again."
     : undefined;
 }
 

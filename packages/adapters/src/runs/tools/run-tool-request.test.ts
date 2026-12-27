@@ -230,10 +230,10 @@ describe("schedule tools on another bot's routines", () => {
     ownerStartedRun?: boolean;
     outsideMessage?: boolean;
     trigger?: string;
-    oneTimeRoutine?: boolean;
+    endingRoutine?: boolean;
   }) {
     const ctx = {
-      oneTimeRoutine: input.oneTimeRoutine ?? false,
+      endingRoutine: input.endingRoutine ?? false,
       deps: {
         prisma: {
           steeringMessage: { findFirst: async () => null },
@@ -286,17 +286,25 @@ describe("schedule tools on another bot's routines", () => {
     ["schedule_create", { name: "Check again", prompt: "Look for the reply", delayMinutes: 60 }],
     ["schedule_update", { routineId: "r", runAt: "2100-01-01T09:00:00" }],
     ["create_child_routine", { bot_id: "child", name: "Check", prompt: "Look", delaySeconds: 60 }],
-  ])("keeps a one-time routine from setting another one with %s", async (name, args) => {
-    const once = managedRoutineCall({ trigger: "routine", oneTimeRoutine: true });
+    ["schedule_create", { name: "Check", prompt: "Look", cron: "0 9 * * *", endAt: "2100-01-01" }],
+    ["schedule_update", { routineId: "r", endAt: "2100-01-01" }],
+    [
+      "create_child_routine",
+      { bot_id: "child", name: "Check", prompt: "Look", cron: "0 9 * * *", endAt: "2100-01-01" },
+    ],
+  ])("keeps a routine that ends from setting another one that ends with %s", async (name, args) => {
+    const once = managedRoutineCall({ trigger: "routine", endingRoutine: true });
     await expect(once(name, args).prepared).resolves.toEqual({
-      error: expect.stringContaining("A one-time routine cannot set another one."),
+      error: expect.stringContaining("A routine that runs once or has an end date cannot"),
     });
   });
 
-  it("still lets a one-time routine pause one, and a repeating one set a follow-up", async () => {
-    const once = managedRoutineCall({ trigger: "routine", oneTimeRoutine: true });
+  it("still lets a routine that ends pause one, and one that goes on set a follow-up", async () => {
+    const once = managedRoutineCall({ trigger: "routine", endingRoutine: true });
     const pause = once("schedule_update", { routineId: "r", active: false });
     await expect(pause.prepared).resolves.toBeUndefined();
+    const endless = once("schedule_update", { routineId: "r", endAt: "none" });
+    await expect(endless.prepared).resolves.toBeUndefined();
     const repeats = managedRoutineCall({ trigger: "routine" });
     const later = repeats("schedule_update", { routineId: "r", runAt: "2100-01-01T09:00:00" });
     await expect(later.prepared).resolves.toBeUndefined();

@@ -697,16 +697,17 @@ describe("run tool selection", () => {
     expect(toolNames("user")).toContain("task_catalog");
   });
 
-  it("offers self-set follow-ups on a repeating routine, never on a one-time one", () => {
+  it("offers self-set follow-ups on a repeating routine, never on one that ends", () => {
     const tools = ["scratchpad_add", "scratchpad_update", "schedule_create", "schedule_cancel"];
-    const offered = (crons: string[]) =>
+    const offered = (crons: string[], endsAt: Date | null = null) =>
       followUpsOffered(
         tools.map((name) => ({ name })),
         false,
         "routine",
-        { crons },
+        { crons, endsAt },
       );
     expect(offered(["0 9 * * *"])).toBe(true);
+    expect(offered(["0 9 * * *"], new Date("2100-01-01"))).toBe(false);
     expect(offered(["@once"])).toBe(false);
     expect(offered([])).toBe(false);
   });

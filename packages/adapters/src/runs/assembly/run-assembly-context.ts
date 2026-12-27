@@ -10,7 +10,6 @@ import {
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
-  routineRepeats,
 } from "@rakazo/core";
 import { readRoutineItems } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
@@ -24,7 +23,7 @@ import { firstRoutineOfferOpen } from "../../routines/first-routine-offer.js";
 import { FIRST_ROUTINE_OFFER_NOTE } from "../../routines/first-routine-offer.prompt.js";
 import { routineItemsPrompt } from "../../routines/items/routine-items.prompt.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
-import { routineEnded } from "../../routines/routine-end.js";
+import { routineEnded, routineGoesOn } from "../../routines/routine-end.js";
 import { lateRoutineRunInstruction } from "../../routines/routine-lateness.prompt.js";
 import { routineRunInstruction } from "../../routines/routine-run.prompt.js";
 import {
@@ -221,9 +220,10 @@ export async function createRunContext(
       cloudAgent,
     },
     run,
-    // A resumed run whose routine is gone counts as one-time: nothing says that it repeated.
-    oneTimeRoutine:
-      run.trigger === "routine" && (!run.routine || run.routine.crons.some(isOneShotRoutineCron)),
+    // A resumed run whose routine is gone counts as ending: nothing says that it went on.
+    endingRoutine:
+      run.trigger === "routine" &&
+      (!run.routine || Boolean(run.routine.endsAt) || run.routine.crons.some(isOneShotRoutineCron)),
     runId,
     workerId,
     fence,
@@ -523,7 +523,7 @@ export async function buildTurnPrompt(
       ownerComputerRoutine ? undefined : routine?.name,
       parts.records.historyReach === "recent",
       routine ? routineEnded(routine) : false,
-      routineRepeats(routine?.crons ?? [], false),
+      routineGoesOn(routine),
     );
     if (routine && lateSince)
       lateRoutineNote = lateRoutineRunInstruction(lateSince, executionStartedAt, routine.timezone);
