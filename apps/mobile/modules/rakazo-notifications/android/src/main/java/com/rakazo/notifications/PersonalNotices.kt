@@ -51,6 +51,14 @@ internal enum class NoticeKind(
     action = "답하기",
     link = "shoonagent://today",
   ),
+  SUGGESTION(
+    wire = "suggestion",
+    channel = "비서의 제안",
+    title = "비서가 제안할 것이 있어요",
+    text = "다음에 하면 좋을 일을 골라 두었어요.",
+    action = "제안 보기",
+    link = "shoonagent://today",
+  ),
 }
 
 /** id가 없으면 그 종류의 알림을 거둔다. */
