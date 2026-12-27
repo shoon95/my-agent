@@ -8,6 +8,7 @@ import {
   localDateKey,
   localDateOfDay,
   placeTarget,
+  splitRepeatingRoutines,
   startOfDayLocal,
 } from "@rakazo/core";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +26,10 @@ import {
   View,
 } from "react-native";
 import { AskBotButton } from "../../components/bots/ask-bot-button";
-import { HeaderAddButtonFallback } from "../../components/native/header-filter-menu";
+import {
+  HeaderAddButtonFallback,
+  HeaderFilterMenuFallback,
+} from "../../components/native/header-filter-menu";
 import { EmptyState } from "../../components/ui/empty-state";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { LoadingIndicator } from "../../components/ui/loading-indicator";
@@ -61,18 +65,9 @@ export default function CalendarScreen() {
   const sideInsets = useSideInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [showRoutines, setShowRoutines] = useState(false);
   const [windowStart, setWindowStart] = useState(() => startOfToday());
   const focused = useIsFocused();
-
-  useScreenHeader({
-    action: {
-      kind: "icon",
-      label: t`New event`,
-      symbol: "plus",
-      onPress: () => setCreating(true),
-      Fallback: HeaderAddButtonFallback,
-    },
-  });
 
   useEffect(() => {
     if (!focused) return;
@@ -90,6 +85,36 @@ export default function CalendarScreen() {
 
   const rangeRead = rpcQuery("calendar/range", { from: range.from, to: range.to });
   const query = useScreenQuery(rangeRead);
+  const { events, repeating } = useMemo(
+    () => splitRepeatingRoutines(query.data ?? []),
+    [query.data],
+  );
+  useScreenHeader({
+    actions: [
+      ...(repeating.length
+        ? [
+            {
+              kind: "menu" as const,
+              label: t`Filter`,
+              symbol: showRoutines
+                ? ("line.3.horizontal.decrease.circle.fill" as const)
+                : ("line.3.horizontal.decrease.circle" as const),
+              items: [{ id: "routines", label: t`Routines`, selected: showRoutines }],
+              onSelect: () => setShowRoutines((shown) => !shown),
+              Fallback: HeaderFilterMenuFallback,
+            },
+          ]
+        : []),
+      {
+        kind: "icon",
+        label: t`New event`,
+        symbol: "plus",
+        onPress: () => setCreating(true),
+        Fallback: HeaderAddButtonFallback,
+      },
+    ],
+  });
+
   useSpaceChanges("collections", () => refreshRpcQueries("calendar/range"), focused);
   useSpaceChanges("routines", () => refreshRpcQueries("calendar/range"), focused);
   useSpaceChanges("meetings", () => refreshRpcQueries("calendar/range"), focused);
@@ -111,7 +136,7 @@ export default function CalendarScreen() {
   });
 
   const sections = useMemo(() => {
-    const entries = query.data ?? [];
+    const entries = showRoutines ? (query.data ?? []) : events;
     const grouped = new Map<
       string,
       { title: string; data: Array<{ key: string; entry: CalendarEntry }> }
@@ -141,7 +166,7 @@ export default function CalendarScreen() {
     return [...grouped.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, section]) => section);
-  }, [query.data, range.toDate, windowStart]);
+  }, [query.data, events, showRoutines, range.toDate, windowStart]);
 
   const allDayLabel = t`All day`;
   const openLink = useNativeLinkConfirm();
@@ -199,6 +224,7 @@ export default function CalendarScreen() {
         <LoadFailure
           message={errorText(query.error, t`Could not load calendar.`)}
           onRetry={() => void query.refetch()}
+          style={{ padding: 16 }}
         />
       </View>
     );
