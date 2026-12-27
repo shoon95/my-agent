@@ -49,6 +49,12 @@ type Result = { mailbox: Status; enabled?: boolean };
 export const readsAppAlerts = Boolean(device?.assistantApps);
 type DevicePart = "naver" | "alerts" | "phone" | "list";
 
+/** 메일 연결을 시작하고 끝낼 때마다 1씩 는다. 홀수면 연결하는 중이다. 뒤에 남은 목록 화면도 함께 본다. */
+const linking = { current: 0 };
+
+/** 견줄 때 띄어쓰기와 기호를 뺀다. */
+const lettersOnly = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "");
+
 /** 네이버 메일, 고른 앱의 알림, 휴대폰 자료 가운데 하나를 관리한다. "list"는 해제된 네이버 메일을 이 폰에서도 정리만 한다. */
 export function DeviceSources({ part }: { part: DevicePart }) {
   const c = useMobileTokens(),
@@ -58,8 +64,6 @@ export function DeviceSources({ part }: { part: DevicePart }) {
   const [automatic, setAutomatic] = useState(false);
   const [mailbox, status] = useState<Status>();
   const [kept, setKept] = useState<boolean>();
-  // 메일 연결을 시작하고 끝낼 때마다 1씩 는다. 홀수면 연결하는 중이다.
-  const linking = useRef(0);
   const [filter, filterApps] = useState("");
   const [busy, lock] = useState(false),
     [message, show] = useState("");
@@ -222,7 +226,8 @@ export function DeviceSources({ part }: { part: DevicePart }) {
   else if (!automatic) alertHint = "오늘에서 자동 제안을 켜 주세요.";
   const mail = part === "naver";
   // 고른 것에 없던 글을 넣으면 문자로 보낸다. 연락처에는 인증과 금융 문자 검사가 없다.
-  const kind = body.split("\n").every((line) => picked.text.includes(line.trim()))
+  const source = lettersOnly(picked.text);
+  const kind = (body.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => source.includes(word))
     ? picked.kind
     : "sms";
   let mailState = mailbox?.last
