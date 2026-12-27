@@ -3370,8 +3370,8 @@ msgstr "Os bots usam as contas de quem envia mensagens a eles"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/components/integrations/device-sign-in.tsx
-msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access. They can also see your organizations and teams."
-msgstr "Os bots poderão ler e alterar os repositórios, issues e pull requests que sua conta pode acessar. Eles também podem ver suas organizações e equipes."
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "Os bots poderão ler e alterar os repositórios, issues e pull requests que sua conta pode acessar."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"

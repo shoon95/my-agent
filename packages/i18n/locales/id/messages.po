@@ -3364,8 +3364,8 @@ msgstr "Bot menggunakan akun siapa pun yang mengiriminya pesan"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/components/integrations/device-sign-in.tsx
-msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access. They can also see your organizations and teams."
-msgstr "Bot akan dapat membaca dan mengubah repositori, issue, dan pull request yang dapat diakses akun Anda. Bot juga dapat melihat organisasi dan tim Anda."
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "Bot akan dapat membaca dan mengubah repositori, issue, dan pull request yang dapat diakses akun Anda."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"

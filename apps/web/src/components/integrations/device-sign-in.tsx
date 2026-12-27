@@ -109,7 +109,7 @@ export function DeviceSignIn({
         {preset.id === "github" ? (
           <Trans>
             Bots will be able to read and change the repositories, issues, and pull requests your
-            account can access. They can also see your organizations and teams.
+            account can access.
           </Trans>
         ) : (
           preset.description

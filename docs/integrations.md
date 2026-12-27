@@ -108,7 +108,7 @@ also asks to let Rakazo control Messages; if you declined, allow it under **Auto
 GitHub, Linear and Notion can connect directly from Integrations without a managed app catalog.
 All three use browser sign-in. For GitHub, choose **Sign in to GitHub**, enter the code the app shows
 (it is already copied) and approve. Its bots can then read and change the repositories, issues and
-pull requests your account can access, and see your organizations and teams. To limit them to some repositories or to reading, choose
+pull requests your account can access. To limit them to some repositories or to reading, choose
 **Enter a token instead** and paste a personal access token with only that access. To look beyond the built-in entries, search for an app and choose **Search public MCP directory**
 to see public directory results alongside the other matches.
 

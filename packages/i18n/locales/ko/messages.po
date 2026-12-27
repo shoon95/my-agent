@@ -3369,8 +3369,8 @@ msgstr "봇은 메시지를 보낸 사람의 계정을 사용합니다"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/components/integrations/device-sign-in.tsx
-msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access. They can also see your organizations and teams."
-msgstr "봇이 내 계정으로 볼 수 있는 저장소와 이슈, PR을 읽고 고칠 수 있게 돼요. 내가 속한 조직과 팀도 볼 수 있어요."
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "봇이 내 계정으로 볼 수 있는 저장소와 이슈, PR을 읽고 고칠 수 있게 돼요."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"

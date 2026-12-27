@@ -3370,8 +3370,8 @@ msgstr "تستخدم البوتات حسابات من يراسلها"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/components/integrations/device-sign-in.tsx
-msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access. They can also see your organizations and teams."
-msgstr "ستتمكن البوتات من قراءة وتغيير المستودعات والمشكلات وطلبات السحب التي يمكن لحسابك الوصول إليها. ويمكنها أيضًا رؤية مؤسساتك وفرقك."
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "ستتمكن البوتات من قراءة وتغيير المستودعات والمشكلات وطلبات السحب التي يمكن لحسابك الوصول إليها."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"

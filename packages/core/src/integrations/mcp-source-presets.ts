@@ -554,7 +554,7 @@ export const MCP_SOURCE_PRESETS: SourcePreset[] = [
       authorizationEndpoint: "https://github.com/login/device/code",
       tokenEndpoint: "https://github.com/login/oauth/access_token",
       clientId: "Ov23li7QR4sqJttWagER",
-      scope: "repo read:org",
+      scope: "repo",
     },
   },
   {

@@ -3370,8 +3370,8 @@ msgstr "Bot 会使用发消息者的账户"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/components/integrations/device-sign-in.tsx
-msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access. They can also see your organizations and teams."
-msgstr "机器人将可以读取和更改你的账号有权访问的仓库、议题和拉取请求。它们还可以查看你所属的组织和团队。"
+msgid "Bots will be able to read and change the repositories, issues, and pull requests your account can access."
+msgstr "机器人将可以读取和更改你的账号有权访问的仓库、议题和拉取请求。"
 
 #: apps/mobile/app/paywall.tsx
 msgid "Bots with their own computer"
