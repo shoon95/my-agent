@@ -21,11 +21,12 @@ export function Birthdays() {
     // 서버는 이미 바꿨을 수 있어 실제 상태를 다시 묻는다.
     onFailed: () => queryClient.invalidateQueries({ queryKey: read.queryKey }),
   });
+  if (!birthdayPhone()) return null;
   if (!data)
     return isError ? (
       <SettingsFooter>지금 상태를 확인하지 못했어요. 이 화면을 다시 열어 주세요.</SettingsFooter>
     ) : null;
-  if (!birthdayPhone() || data.birthdays === undefined) return null;
+  if (data.birthdays === undefined) return null;
   const { birthdays } = data;
   let detail = "폰 연락처에 적힌 생일을 미리 알려 드려요.";
   if (birthdays) detail = `${birthdays.count}명의 생일을 알고 있어요.`;

@@ -214,6 +214,10 @@ it("생일을 읽지 못하는 앱이나 옛 서버에서는 줄을 보이지 �
   delete phone.birthdays;
   await show();
   expect(text()).toBe("");
+  queryClient.clear();
+  vi.mocked(requestPersonal).mockRejectedValueOnce(Error("offline"));
+  await show();
+  expect(text()).toBe("");
   await refresh("2026-12-25", "켬");
   expect(phone.allowed).not.toHaveBeenCalled();
 });

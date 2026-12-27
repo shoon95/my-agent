@@ -66,6 +66,7 @@ function NoteCard({ note, busy, reply, hide }: CardProps) {
       >
         <View style={styles.title}>
           <Text
+            selectable={expanded}
             // 까닭이 없는 긴 한 문장은 한 줄로 자르면 무슨 말인지 알 수 없다.
             numberOfLines={expanded ? undefined : reason ? 1 : 3}
             style={[typeScale.cardTitle, { color: c.foreground, flex: 1 }]}

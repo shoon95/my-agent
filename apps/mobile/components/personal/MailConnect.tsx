@@ -181,7 +181,7 @@ export function MailConnect<T>({
     <View style={s.box}>
       <Text style={muted}>
         {keeper
-          ? "네이버 로그인과 본인 확인만 해 주세요. 나머지는 비서가 대신해요."
+          ? "네이버 로그인과 본인 확인만 해 주세요. 메일 접근 켜기와 앱 비밀번호 만들기는 비서가 대신해요."
           : "IMAP 설정이 끝나면 네이버 보안설정 → 2단계 인증 → 관리에서 앱 비밀번호를 발급해 아래에 한 번만 입력하세요. 서버가 암호화해 저장해요."}
       </Text>
       <TextInput
