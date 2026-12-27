@@ -200,7 +200,12 @@ export function DeviceSources({ part }: { part: DevicePart }) {
         "today",
         data,
         action === "checkMail" ? mailTimeout : undefined,
-      );
+      ).catch((error: unknown) => {
+        // 서버도 까닭을 적어 둔다. 다시 읽지 않아도 "메일 설정 맡기기"가 바로 보이게 한다.
+        if (action === "checkMail" && error instanceof ActionError && current())
+          status((now) => now && { ...now, error: error.message });
+        throw error;
+      });
       if (action === "disconnectMail") {
         await keeper?.keep("");
         // 켜진 채로 두면 상단 표시가 "중요 메일 알림 켜짐"으로 남는다.

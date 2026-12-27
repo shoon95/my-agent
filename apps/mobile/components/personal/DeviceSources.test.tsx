@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ActionError } from "../../lib/meetings/personal-api";
 import { DeviceSources } from "./DeviceSources";
 import type { MailKeeper } from "./MailConnect";
 import { mailReading } from "./mail-reading";
@@ -78,7 +79,9 @@ vi.mock(
   "../settings/settings-group",
   async () => (await import("./settings-rows.test-support")).settingsRows,
 );
-vi.mock("./MailBrowser", () => ({ MailBrowser: () => null }));
+vi.mock("./MailBrowser", () => ({
+  MailBrowser: ({ connected }: { connected: boolean }) => (connected ? null : "메일 설정 맡기기"),
+}));
 vi.mock("./MailConnect", () => ({
   MailConnect: (props: object) => {
     phone.connect(props);
@@ -249,6 +252,14 @@ it("폰에 둔 비밀번호로 확인할 때는 실시간 연결을 먼저 켜�
     { action: "checkMail", query: "" },
     70000,
   );
+});
+
+it("메일을 확인하지 못하면 화면을 다시 열지 않아도 메일 설정을 맡길 수 있다", async () => {
+  await open({ connected: true, keeper: "phone" });
+  expect(host.textContent).not.toContain("메일 설정 맡기기");
+  phone.today.mockRejectedValueOnce(new ActionError("네이버 메일 설정을 확인해 주세요."));
+  await click("메일 확인");
+  expect(host.textContent).toContain("메일 설정 맡기기");
 });
 
 it("연결을 해제하면 이 폰의 비밀번호를 지우고 중요 메일 알림도 끈다", async () => {
