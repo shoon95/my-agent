@@ -616,7 +616,9 @@ it("아침 브리핑은 오전 8시로 켜져 있고, 시각을 고르거나 끄
     const row = () => screen.querySelector('[aria-label="아침 브리핑"]')!;
     const chosen = () => row().querySelector('[data-state="on"]')?.textContent;
     expect(chosen()).toBe("오전 8시");
-    expect(row().parentElement!.parentElement!.textContent).toMatch(/구글 캘린더와 폰 달력/);
+    expect(row().parentElement!.parentElement!.textContent).toMatch(
+      /연결한 구글 캘린더에서 가져와요/,
+    );
     for (const choice of ["오전 11시", "끄기"]) {
       await press(choice);
       await act(flush);

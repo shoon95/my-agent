@@ -27,8 +27,9 @@ import { dashboard, planAction, reviewWithMail } from "./planner";
 import { wake } from "./settings";
 import { phoneSignals, settleCore } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
-import { moveFrequency } from "./frequency";
 import { askMeetings, joinApproved, settleAsks } from "./meeting-asks";
+import { mayTell, moveFrequency } from "./frequency";
+import { googleSoon, readGoogle, wholeDay } from "./google-calendar";
 import { prepareMeetings } from "./meeting-prep";
 import { readCalendar, readCore } from "./activity";
 import {
@@ -997,6 +998,8 @@ function workspace(data: string, account: string, primary: boolean) {
     join: (link: string, title: string) =>
       joinMeeting(link, title, false, false, false, false),
   };
+  const google = readGoogle(root, code, account);
+  const soon = googleSoon(google);
   async function syncCore(now: number) {
     if (!accountId.test(account) || refreshing || now - lastCore < 55000)
       return;
@@ -1004,7 +1007,10 @@ function workspace(data: string, account: string, primary: boolean) {
     try {
       const core = await readCore(root, code, account);
       if (settleCore(db, core)) emit();
-      if (prepareMeetings(db, mailbox.status(), core?.upcoming)) emit();
+      const events = mayTell(db, "meeting", now)
+        ? soon(now, core?.google ?? [])
+        : [];
+      if (prepareMeetings(db, mailbox.status(), core?.upcoming, events)) emit();
       if (askMeetings(db, core?.upcoming)) emit();
     } catch {
       console.warn("private activity sync unavailable");
@@ -1028,7 +1034,7 @@ function workspace(data: string, account: string, primary: boolean) {
     if (await joinApproved(db, scheduled)) emit();
     // 방해 금지가 끝나면 미뤄 둔 알림을 보낸다.
     for (const phone of mailListeners.keys()) signal(phone);
-    const calendar = readCalendar(root, code, account);
+    const calendar = wholeDay(readCalendar(root, code, account), google);
     if (await reviewWithMail(db, mailbox, now, calendar)) emit();
     for (const [k] of workers)
       if (!live(k)) {

@@ -1,6 +1,7 @@
 import "./core-helpers.test";
 import "./core-text.test";
 import "./frequency.test";
+import "./google-calendar.test";
 import { signals } from "./morning.test";
 import "./mail-browser.test";
 import "./meeting-asks.test";
