@@ -4,9 +4,11 @@ import { waitForDeviceFlow } from "@rakazo/core";
 import { Button } from "@rakazo/ui-web";
 import { useEffect, useRef, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";
+import { useSave } from "../../lib/query/query";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
 import { errorText } from "../../lib/query/user-error";
 import { useEventListener } from "../../lib/use-event-listener";
+import { Notice } from "../Notice";
 
 /** 서비스의 로그인 화면을 열고, 거기에 넣을 코드를 보여 주며 승인을 기다린다. */
 export function useDeviceSignIn() {
@@ -92,25 +94,15 @@ export function DeviceSignIn({
 }) {
   const { t } = useLingui();
   const { signIn, codePanel } = useDeviceSignIn();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const attempt = useRef<AbortController | null>(null);
   useEffect(() => () => attempt.current?.abort(), []);
-
-  async function start() {
-    attempt.current?.abort();
-    const controller = new AbortController();
-    attempt.current = controller;
-    setBusy(true);
-    setError(null);
-    try {
-      if (await signIn(preset.id, controller.signal)) onConnected();
-    } catch (err) {
-      if (!controller.signal.aborted) setError(errorText(err, t`Could not authorize this app`));
-    } finally {
-      if (attempt.current === controller) setBusy(false);
-    }
-  }
+  const connect = useSave({
+    save: () => {
+      attempt.current = new AbortController();
+      return signIn(preset.id, attempt.current.signal);
+    },
+    onSaved: (connected) => connected && onConnected(),
+  });
 
   return (
     <div className="space-y-4">
@@ -125,14 +117,12 @@ export function DeviceSignIn({
         )}
       </p>
       {codePanel}
-      {error ? (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
+      {connect.error ? (
+        <Notice tone="error">{errorText(connect.error, t`Could not authorize this app`)}</Notice>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" disabled={busy} onClick={() => void start()}>
-          {busy ? t`Waiting…` : <Trans>Sign in to {preset.name}</Trans>}
+        <Button type="button" disabled={connect.pending} onClick={() => connect.run()}>
+          {connect.pending ? t`Waiting…` : <Trans>Sign in to {preset.name}</Trans>}
         </Button>
         <Button type="button" variant="ghost" onClick={onUseToken}>
           <Trans>Enter a token instead</Trans>
