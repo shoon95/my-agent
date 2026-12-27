@@ -19,9 +19,12 @@ vi.mock("../search/search-inbox", () => ({ removeFromSearchInbox }));
 vi.mock("react-native", () => ({ Alert: { alert } }));
 vi.mock("../api/user-error", () => ({ errorText: () => "Try again." }));
 
-const holds = vi.hoisted(() => ({ open: 0 }));
+const holds = vi.hoisted(() => ({ open: 0, dismissed: 0 }));
 vi.mock("../inbox/archived/archive-notice", () => ({
   announceArchived: vi.fn(),
+  dismissArchiveNotice: () => {
+    holds.dismissed += 1;
+  },
   holdArchiveNotice: () => {
     holds.open += 1;
     return () => {
@@ -45,6 +48,7 @@ beforeEach(() => {
   session.generation = 2;
   session.account = undefined;
   holds.open = 0;
+  holds.dismissed = 0;
   vi.resetAllMocks();
   rpc.mockResolvedValue([]);
   captureApiRequestContext.mockResolvedValue({
@@ -462,7 +466,9 @@ it.each(["cancel", "dismiss", "success", "failure", "stale"] as const)(
     }
     await vi.waitFor(() => expect(finished).toHaveBeenCalledOnce());
     expect(holds.open).toBe(0);
-    expect(hasPendingBotDeletion()).toBe(false);
+    await vi.waitFor(() => expect(hasPendingBotDeletion()).toBe(false));
+    // 지우기를 고르면 시작할 때와 끝날 때 안내를 없애고, 그만두면 그대로 둔다.
+    expect(holds.dismissed).toBe(outcome === "success" || outcome === "failure" ? 2 : 0);
   },
 );
 

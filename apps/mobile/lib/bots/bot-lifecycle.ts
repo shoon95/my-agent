@@ -6,7 +6,11 @@ import type { ApiRequestContext } from "../api/api";
 import { captureApiRequestContext, rpc, selectedSpaceId } from "../api/api";
 import { currentSessionAccountGeneration, currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
-import { announceArchived, holdArchiveNotice } from "../inbox/archived/archive-notice";
+import {
+  announceArchived,
+  dismissArchiveNotice,
+  holdArchiveNotice,
+} from "../inbox/archived/archive-notice";
 import { notifyArchivedChatsChanged } from "../inbox/archived/archived-chats";
 import type { SaveSend } from "../query/query";
 import { removeFromSearchInbox } from "../search/search-inbox";
@@ -148,6 +152,8 @@ export async function confirmDeleteBot(
     history.startedBySpace.set(spaceId, history.latest);
     // The dialog has closed. The request is now guarded by the bot ID.
     for (const listener of deletionListeners) listener();
+    // 지우면 안내한 봇이나 그룹이 없어질 수 있어, 감춘 안내를 다시 보여 주지 않는다.
+    dismissArchiveNotice();
     onConfirmationClosed();
     try {
       const result = await rpc(
@@ -182,6 +188,8 @@ export async function confirmDeleteBot(
       remaining.delete(bot.id);
       if (remaining.size) pendingDeletions.set(account, remaining);
       else pendingDeletions.delete(account);
+      // 지우는 사이에 뜬 안내도 사라진 그룹을 가리킬 수 있다. 되돌리기는 보관함에서 할 수 있다.
+      if (accountCurrent()) dismissArchiveNotice();
       for (const listener of deletionListeners) listener();
     }
   };
