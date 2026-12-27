@@ -60,9 +60,10 @@ Introduced in #3694, which also carries the regression test.
 On iOS and Android, tables size each column independently, so even two
 columns can overflow a message. Spread spare width across compact tables.
 For wider tables, keep narrow columns at their content width
-and split the remaining space between wider ones, but never below 144 points:
-a cell that fits in 144 points stays on one line and the table scrolls sideways
-instead of breaking short Korean words. Drop when both
+and split the remaining space between wider ones, allowing scrolling
+when wrapping would leave less than 76 points per wide column. On Android that
+floor is 144 points: a cell that fits in 144 points stays on one line and the
+table scrolls sideways instead of breaking short Korean words. Drop when both
 native measurement and drawing fit columns to the available width upstream.
 
 On Android, wide code blocks and tables reserve the first motion events to
