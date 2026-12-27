@@ -17,9 +17,20 @@ export type NewKeyPage = {
 /** 카드에 다 보일 수 있는 만큼. 넘으면 승인을 받지 않는다. */
 const MAX_SELECTED_TEXT = 2_000;
 const CHECKABLE = new Set(["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"]);
-/** 키를 만들거나 보여 주는 단추의 이름. 여기 없는 말이면 누르지 않고 사용자에게 받는 길로 간다. */
-const KEY_BUTTON =
-  /\b(?:create|generate|new|add|issue|make|reveal|show|view|crear|generar|mostrar|criar|gerar|créer|générer|afficher|erstellen|generieren|erzeugen|anzeigen)\b|만들|생성|발급|추가|보기|표시|作成|生成|発行|追加|表示|创建|新建|添加|显示|建立|新增|顯示/i;
+/** 만들거나 보여 준다는 말. 여기 없는 말이면 누르지 않고 사용자에게 받는 길로 간다. */
+const MAKES =
+  /\b(?:create|generate|add|issue|make|reveal|show|view|crear|generar|mostrar|criar|gerar|créer|générer|afficher|erstellen|generieren|erzeugen|anzeigen)\b|만들기|만들|생성하기|생성|발급받기|발급|추가|보기|표시|作成|生成|発行|追加|表示|创建|新建|添加|显示|建立|新增|顯示/gi;
+/** 만드는 것이 키라는 말. */
+const KEY_WORD =
+  /\b(?:keys?|tokens?|secrets?|credentials?|passwords?|claves?|chaves?|clés?|jetons?|schlüssel)\b|키|토큰|암호|비밀번호|시크릿|キー|トークン|シークレット|パスワード|密钥|令牌|密码|金鑰|密鑰|權杖|密碼/i;
+const FILLER = /\b(?:a|an|the|new|now|it|my)\b|새로|새|[^\p{L}\p{N}]/giu;
+
+/** "Create key"나 "만들기"처럼 키를 만들거나 보여 주는 단추. "Create project"는 아니다. */
+function makesKey(name: string): boolean {
+  const rest = name.replace(MAKES, "");
+  return rest !== name && (KEY_WORD.test(name) || !rest.replace(FILLER, ""));
+}
+
 /** 만든다는 말이 함께 있어도 이미 쓰는 키를 없애거나 돈이 드는 단추. */
 const UNSAFE_BUTTON =
   /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|reset|replace|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|교체|초기화|결제|구매|구독|업그레이드|削除|再生成|再発行|删除|重新|刪除/i;
@@ -65,12 +76,12 @@ export function newKeyPage(page: Page, button: BrowserSnapshotNode): NewKeyPage 
   const url = URL.parse(page.url);
   const name = button.name.replace(/\s+/g, " ").trim();
   if (url?.protocol !== "https:" || !name) return undefined;
-  if (!KEY_BUTTON.test(name) || UNSAFE_BUTTON.test(name)) return undefined;
+  if (!makesKey(name) || UNSAFE_BUTTON.test(name)) return undefined;
   // 도우미가 칸을 다 읽지 못했으면 무엇이 켜져 있는지 알 수 없다.
   if (/^\[controls: showing /m.test(page.tree ?? "")) return undefined;
   const elements = page.elements ?? [];
-  // 여럿 고르는 목록을 다 읽지 못했으면 무엇을 골랐는지 알 수 없다.
-  if (elements.some((item) => item.role === "listbox" && item.optionsTotal)) return undefined;
+  // 목록을 다 읽지 못했으면 무엇을 골랐는지 알 수 없다. 여럿 고르는 목록도 combobox로 나올 수 있다.
+  if (elements.some((item) => item.optionsTotal)) return undefined;
   // 직접 만든 목록의 고른 항목과 눌린 단추는 값이 아니라 줄의 표시로만 나온다.
   const lines = (page.tree ?? "").split("\n").filter((line) => CONTROL_LINE.test(line));
   const picked = new Set(

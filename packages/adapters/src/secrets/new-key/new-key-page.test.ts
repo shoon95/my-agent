@@ -82,8 +82,28 @@ it("칸을 다 읽지 못했거나 카드에 못 담거나 키를 만드는 단�
     value: "checked",
   }));
   expect(newKeyPage({ url, elements: [...many, button] }, button)).toBeUndefined();
-  for (const name of ["Delete key", "Rotate key", "Eliminar clave", "키 재생성", "Create and pay"])
-    expect(newKeyPage({ url, elements }, { ...button, name })).toBeUndefined();
+  const list = { ref: "e1", role: "combobox", name: "Scopes", options: [], optionsTotal: 101 };
+  expect(newKeyPage({ url, elements: [list, button] }, button)).toBeUndefined();
+});
+
+it.each([
+  ["Create", true],
+  ["+ Create new secret key", true],
+  ["Generate token", true],
+  ["새 키 만들기", true],
+  ["발급", true],
+  ["Reveal", true],
+  ["Add member", false],
+  ["Create project", false],
+  ["프로젝트 만들기", false],
+  ["Delete key", false],
+  ["Rotate key", false],
+  ["Eliminar clave", false],
+  ["키 재생성", false],
+  ["Create key and pay", false],
+  ["Continue", false],
+])("단추 %s: 누를 수 있는지 %s", (name, allowed) => {
+  expect(Boolean(newKeyPage({ url, elements: [button] }, { ...button, name }))).toBe(allowed);
 });
 
 it("같은 사이트라도 다른 프로젝트나 바뀐 이름이면 다른 화면으로 본다", () => {

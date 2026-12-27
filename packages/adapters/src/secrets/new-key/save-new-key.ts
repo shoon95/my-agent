@@ -200,9 +200,12 @@ export const newKeyTools: ToolHandlers = {
       pressed = result.ok || result.uncertain !== false || result.completed > 0;
       let page: BrowserActResult | BrowserSnapshotResult = result;
       let fresh = true;
+      let lastReadOk = false;
       const look = async () => {
         if (!fresh) page = await browser.snapshot(computer, { signal: context.signal }, context);
         fresh = false;
+        // 도우미는 못 읽은 화면을 예외가 아니라 오류가 담긴 결과로 돌려주기도 한다.
+        lastReadOk = !page.error && !page.fallback;
         // 다른 사이트로 옮겨 갔으면 거기 보이는 값은 이 사이트의 키가 아니다.
         if (URL.parse(page.url)?.origin === now.origin)
           for (const key of newKeys(known, page, input.data.starts_with)) found.add(key);
@@ -214,7 +217,7 @@ export const newKeyTools: ToolHandlers = {
           signal: context.signal,
           onTimeout: () => undefined,
         });
-      readToEnd = true;
+      readToEnd = lastReadOk;
     } catch {
       // 오류에는 화면 글자가 담길 수 있어 기록하지도 넘기지도 않는다.
     } finally {

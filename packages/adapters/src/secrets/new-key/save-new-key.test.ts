@@ -172,12 +172,15 @@ describe("save_new_key", () => {
     expect(db.rows()).toEqual([]);
   });
 
-  it("ID만 본 뒤 화면을 더 읽지 못하면 저장하지 않는다", async () => {
+  it.each([
+    ["예외", () => Promise.reject(new Error("no answer"))],
+    ["오류 결과", async () => ({ url: "", title: "", error: "x", fallback: "computer_act" })],
+  ])("ID만 본 뒤 화면을 더 읽지 못하면(%s) 저장하지 않는다", async (_name, fail) => {
     const { approve, run, db, browser } = setup([`id_${"9z8Y".repeat(6)}`]);
     const { args } = await approve();
     const act = browser.act.getMockImplementation()!;
     browser.act.mockImplementation(async () => {
-      browser.snapshot.mockRejectedValue(new Error("no answer"));
+      browser.snapshot.mockImplementation(fail as never);
       return act();
     });
     expect((await run(args)).error).toContain("nothing was saved");
