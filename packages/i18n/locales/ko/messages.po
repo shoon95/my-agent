@@ -7809,7 +7809,7 @@ msgstr "{0} 삭제"
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
-msgstr "{0} 삭제할까요?"
+msgstr "‘{0}’ 삭제할까요?"
 
 #: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
