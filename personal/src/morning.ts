@@ -200,6 +200,7 @@ export function section(title: string, lines: string[]) {
   if (rest > 0) list.push(`- 그 밖에 ${rest}개`);
   return [[title, ...list].join("\n")];
 }
+const partial = "구글 캘린더를 다 읽지 못해 빠진 일정이 있을 수 있어요.";
 /** mails가 null이면 모델이 메일을 살피지 못한 것이다. */
 function send(
   db: Store,
@@ -266,8 +267,7 @@ function send(
     ),
   ];
   // 이 말만 하려고 브리핑을 보내지는 않는다.
-  if (missed && sections.length)
-    sections.push("구글 캘린더를 다 읽지 못해 빠진 일정이 있을 수 있어요.");
+  if (missed && sections.length) sections.push(partial);
   const id = sections.length ? randomUUID() : null;
   const korea = koreanDate.format(now);
   const said = todo.slice(0, shown).map(([, , task]) => task);
@@ -293,9 +293,10 @@ function send(
   countTalk(db, now);
   settlePayments(db, payments.slice(0, shown));
   settleBirthdays(db, birthdays);
-  // 대화는 모델이 읽는다. 생일과 정기 결제는 카드에만 적는다.
+  // 대화는 모델이 읽는다. 생일과 정기 결제는 카드에만 적고, 그것뿐인 날은 대화에 남기지 않는다.
   const chat = without(text);
-  if (chat.includes("\n")) db.add("home", "assistant", chat, "morning/" + id);
+  if (chat.replace(partial, "").trim().includes("\n"))
+    db.add("home", "assistant", chat, "morning/" + id);
   return true;
 }
 

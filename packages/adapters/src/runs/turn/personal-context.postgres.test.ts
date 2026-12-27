@@ -39,7 +39,7 @@ type Core = {
   upcoming: Upcoming[];
   nearby: Upcoming[];
   runsMark?: string | null;
-  google?: boolean;
+  google?: string[];
 } | null;
 type Upcoming = {
   id: string;
@@ -587,7 +587,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     const root = path.join(dir, "personal");
     const google = async () => (await readCore(root, personalFolder, me))?.google;
     const day = [Date.parse("2026-12-23T15:00Z"), Date.parse("2026-12-24T15:00Z")] as const;
-    await expect(google()).resolves.toBe(false);
+    await expect(google()).resolves.toEqual([]);
     // 고정 코드가 본체의 함수를 부르지 못하면 경고를 남긴다.
     const read = readGoogle(root, personalFolder, me)(...day);
     await expect(read).resolves.toEqual({ events: [], missed: false });
@@ -595,8 +595,11 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     warned.mockRestore();
     const endpoint = "https://calendarmcp.googleapis.com/mcp/v1";
     const server = { slug: "calendar", name: "캘린더", transport: "streamable_http", endpoint };
-    await system.mcpServer.create({ data: { spaceId: own, userId: me, ...server } });
-    await expect(google()).resolves.toBe(true);
+    await system.mcpServer.create({ data: { spaceId: shared, userId: me, ...server } });
+    await expect(google()).resolves.toEqual([]);
+    const data = { spaceId: own, userId: me, ...server };
+    const { id, revision } = await system.mcpServer.create({ data });
+    await expect(google()).resolves.toEqual([`${id}/${revision}`]);
   }, 60_000);
 
   it("reads only the person's own events that start within half an hour, sealed or plain", async () => {

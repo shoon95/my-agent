@@ -478,7 +478,7 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
   it("reads the person's own calendars for the briefing, and what is left when an account ends", async () => {
     for (const server of await servers()) await rpc("mcp/servers/remove", { id: server.id });
     const system = asSystem(handles.prisma);
-    const { userId } = await system.bot.findUniqueOrThrow({ where: { id: botId } });
+    const { userId, spaceId } = await system.bot.findUniqueOrThrow({ where: { id: botId } });
     const source = {
       ENCRYPTION_KEY: encryptionKey,
       MCP_OAUTH_DEFAULT_CLIENTS: JSON.stringify(clients),
@@ -490,6 +490,15 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     };
     expect(await read()).toEqual({ events: [], missed: false });
 
+    // 조직이 함께 쓰는 연결은 봇이 쓸 수 있어도 본인 일정이 아니라, 읽어 보지도 않는다.
+    const { organizationId } = await system.space.findUniqueOrThrow({ where: { id: spaceId } });
+    const kind = { slug: "team-calendar", name: "팀 캘린더", transport: "streamable_http" };
+    const team = await system.mcpServer.create({
+      data: { ...kind, endpoint: CALENDAR, organizationId },
+    });
+    expect(await read()).toEqual({ events: [], missed: false });
+    await system.mcpServer.delete({ where: { id: team.id } });
+
     const home = await connect("Google Calendar", CALENDAR);
     await signIn(home.signIn, "home-calendar");
     const plain = { allDay: false, notes: "", people: [] };
@@ -500,21 +509,28 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
       },
       { id: "휴가", title: "휴가", start: "2026-12-23", end: "2026-12-24", ...plain, allDay: true },
     ];
-    expect(await read()).toEqual({ events, missed: false });
+    const { id } = home.server;
+    const known = async () => {
+      const { revision } = await system.mcpServer.findUniqueOrThrow({ where: { id } });
+      return events.map((event) => ({ connection: `${id}/${revision}`, ...event }));
+    };
+    const first = await known();
+    expect(await read()).toEqual({ events: first, missed: false });
 
     // 한 계정을 읽지 못해도 다른 계정의 일정은 온다.
     await addAccount(home.server, "회사", "work-calendar");
-    expect(await read()).toEqual({ events, missed: true });
+    expect(await read()).toEqual({ events: first, missed: true });
 
     // 구글에서 접근을 끊으면 앱에도 다시 로그인하라고 나온다.
     google.revoked.add("home-calendar");
     expect(await read()).toEqual({ events: [], missed: true });
     expect(await connection()).toContain("Google Calendar: reconnect");
     await signInAgain(home.server.id, "home-calendar");
-    expect((await read()).events).toEqual(events);
+    // 다시 로그인하면 다른 계정일 수 있어 연결 값도 달라진다.
+    expect(await known()).not.toEqual(first);
+    expect((await read()).events).toEqual(await known());
 
     // 멈춘 공간의 것은 읽지 않는다.
-    const { spaceId } = await system.bot.findUniqueOrThrow({ where: { id: botId } });
     await system.space.update({ where: { id: spaceId }, data: { pausedAt: new Date() } });
     expect(await read()).toEqual({ events: [], missed: false });
     await system.space.update({ where: { id: spaceId }, data: { pausedAt: null } });

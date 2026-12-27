@@ -47,8 +47,8 @@ type Core = Activity & {
   nearby?: Upcoming[];
   /** 봇의 일이 시작되거나 멈추거나 끝나면 달라지는 번호. 일이 없으면 null이다. */
   runsMark?: string | null;
-  /** 구글 캘린더를 연결했는지. 읽을지 정하는 데만 쓴다. */
-  google?: boolean;
+  /** 읽을 구글 캘린더 연결. 해제하거나 다른 계정으로 바꾸면 값이 달라진다. */
+  google?: string[];
 } & Quiet;
 // 본체는 이유를 문장으로만 남긴다.
 export const signedOutMessage = "MCP authorization expired.";
@@ -161,7 +161,8 @@ export async function readCore(
  from runs r join private p on p.id=r."spaceId" where r.status in ('queued','leased','running','waiting_input','waiting_takeover')
  or r.id=(select f.id from runs f join private p on p.id=f."spaceId" where f.status in ('completed','failed')
  order by f."completedAt" desc nulls last,f.id limit 1))`;
-  const google = `exists(select 1 from mcp_servers c where c."userId"='${account}' and c.enabled and c.endpoint like 'https://calendarmcp.googleapis.com/%')`;
+  const google = `coalesce((select json_agg(c.id||'/'||c.revision) from mcp_servers c join private p on p.id=c."spaceId"
+ where c."userId"=p.uid and c.enabled and c.endpoint like 'https://calendarmcp.googleapis.com/%'),'[]')`;
   const soon =
     run === undefined
       ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},'runsMark',${mark},'google',${google},`

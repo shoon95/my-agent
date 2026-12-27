@@ -1021,8 +1021,9 @@ function workspace(data: string, account: string, primary: boolean) {
     try {
       const core = await readCore(root, code, account);
       if (settleCore(db, core)) emit();
-      const events =
-        core?.google && mayTell(db, "meeting", now) ? soon(now) : [];
+      const events = mayTell(db, "meeting", now)
+        ? soon(now, core?.google ?? [])
+        : [];
       if (prepareMeetings(db, mailbox.status(), core?.upcoming, events)) emit();
     } catch {
       console.warn("private activity sync unavailable");

@@ -53,6 +53,8 @@ const Events = z.object({
 
 /** 시각은 Google이 준 그대로다. 종일 일정은 날짜(yyyy-mm-dd)이고, 끝나는 날은 들어가지 않는다. */
 type GoogleEvent = {
+  /** 어느 연결에서 읽었는지. 연결을 해제하거나 다른 계정으로 바꾸면 달라진다. */
+  connection: string;
   id: string;
   title: string;
   start: string;
@@ -72,7 +74,7 @@ function answer<T>(schema: z.ZodType<T>, result: CallToolResult): T {
   return schema.parse(result.structuredContent ?? JSON.parse(written));
 }
 
-function readEvent(event: z.infer<typeof Event>): GoogleEvent[] {
+function readEvent(connection: string, event: z.infer<typeof Event>): GoogleEvent[] {
   const { attendees, organizer } = event;
   const declined = attendees.some((one) => one.self && one.responseStatus === "declined");
   if (event.status === "cancelled" || declined) return [];
@@ -82,6 +84,7 @@ function readEvent(event: z.infer<typeof Event>): GoogleEvent[] {
   const at = (time: z.infer<typeof Time>) => ("date" in time ? time.date : time.dateTime);
   return [
     {
+      connection,
       id: event.id,
       title: event.summary.slice(0, 100),
       start: at(event.start),
@@ -94,6 +97,7 @@ function readEvent(event: z.infer<typeof Event>): GoogleEvent[] {
 }
 
 async function readAccount(
+  connection: string,
   session: McpSession,
   range: { from: Date; to: Date },
   signal: AbortSignal,
@@ -124,7 +128,7 @@ async function readAccount(
     one.status === "fulfilled" && MINE.includes(one.value.accessRole) ? one.value : [],
   );
   return {
-    events: mine.flatMap(({ events }) => events.flatMap(readEvent)),
+    events: mine.flatMap(({ events }) => events.flatMap((event) => readEvent(connection, event))),
     missed:
       !!list.nextPageToken ||
       mine.some(({ nextPageToken }) => nextPageToken) ||
@@ -134,7 +138,8 @@ async function readAccount(
 
 /**
  * 이 사용자가 혼자 쓰는 공간에 연결한 Google 캘린더의 일정을 읽는다. 봇이 쓰는 로그인을 같은 방식으로 쓰고, 만료됐으면
- * 갱신해 저장한다. 일정은 고치지 않는다. 한 계정이 끊겨도 나머지는 읽고, 다시 로그인해야 하면 앱에 그렇게 표시한다.
+ * 갱신해 저장한다. 조직이 함께 쓰는 연결이나 다른 공간의 연결은 읽지 않는다. 일정은 고치지 않는다. 한 계정이 끊겨도
+ * 나머지는 읽고, 다시 로그인해야 하면 앱에 그렇게 표시한다.
  */
 export async function readGoogleCalendars(
   prisma: PrismaClient,
@@ -183,6 +188,7 @@ export async function readGoogleCalendars(
         prisma.mcpServer.findMany({
           where: {
             ...(await usableMcpServerIn(prisma, actor)),
+            ...actor,
             endpoint: { startsWith: CALENDAR_HOST },
           },
           orderBy: { id: "asc" },
@@ -194,7 +200,9 @@ export async function readGoogleCalendars(
         found.set(server.id, () =>
           runAsTenant(actor, () =>
             sessions
-              .withSession(server, context, (session) => readAccount(session, range, signal))
+              .withSession(server, context, (session) =>
+                readAccount(`${server.id}/${server.revision}`, session, range, signal),
+              )
               .catch(async (error) => {
                 if (needsMcpReauthorization(error))
                   await sessions.recordHealth(

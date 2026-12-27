@@ -11,7 +11,7 @@ import {
   readGoogleEvent,
   wholeDay,
 } from "../src/google-calendar";
-import { prepareMeetings } from "../src/meeting-prep";
+import { type Event, prepareMeetings } from "../src/meeting-prep";
 import { dashboard } from "../src/planner";
 import { korea, mornings } from "./morning.test";
 
@@ -22,7 +22,14 @@ const google = (
   end: string,
   more: Partial<GoogleEvent> = {},
 ): GoogleEvent => ({
-  ...{ id: title, title, start, end, allDay: start.length === 10 },
+  ...{
+    connection: "home/1",
+    id: title,
+    title,
+    start,
+    end,
+    allDay: start.length === 10,
+  },
   ...{ notes: "", people: [] },
   ...more,
 });
@@ -131,8 +138,47 @@ test("a Google event gets one card for what it needs, also when the core's calen
   ]);
 });
 
+test("an event in both calendars is prepared with what only Google knows", (t) => {
+  const { state } = mornings(t);
+  t.mock.timers.setTime(korea("23T09:40"));
+  remember(state.db, "a", "mail", "kim@example.com", "견적서\n본문");
+  const [event] = readGoogleEvent(
+    google("주간 회의", on("23T10:00"), on("23T11:00"), {
+      people: ["kim@example.com"],
+    }),
+  );
+  const upcoming = {
+    ...{ id: "own", at: korea("23T10:00"), end: null, placeIsText: true },
+    ...{ titleFields: ["title"], values: '{"title":"주간 회의"}' },
+  };
+  const prepare = (events: Event[]) =>
+    prepareMeetings(state.db, { connected: false } as any, [upcoming], events);
+  assert.equal(prepare([]), false);
+  assert.equal(prepare([event]), true);
+  assert.equal(prepare([event]), false);
+});
+
+test("a meeting in two accounts is told once, also when the first account then fails", (t) => {
+  const { state } = mornings(t);
+  t.mock.timers.setTime(korea("23T09:40"));
+  remember(state.db, "a", "mail", "kim@example.com", "알파 견적서\n본문");
+  const [home, work] = ["home", "work"].flatMap((account) =>
+    readGoogleEvent(
+      google("알파 견적", on("23T10:00"), on("23T11:00"), {
+        id: account,
+        connection: account + "/1",
+      }),
+    ),
+  );
+  const prepare = (events: Event[]) =>
+    prepareMeetings(state.db, { connected: false } as any, [], events);
+  assert.equal(prepare([home, work]), true);
+  assert.equal(prepare([work]), false);
+});
+
 test("words of a video link or markup in the notes are not what the event is about", () => {
-  const notes = '<a href="https://zoom.example/join">https://zoom.example</a>견적';
+  const notes =
+    '<a href="https://zoom.example/join">https://zoom.example</a>견적';
   const [event] = readGoogleEvent(
     google("알파", on("23T10:00"), on("23T11:00"), { notes }),
   );
@@ -143,7 +189,12 @@ test("coming events are read behind the caller, every ten minutes", async () => 
   const asked: number[][] = [];
   const answers: Google[] = [
     {
-      events: [google("알파", on("23T10:00"), on("23T11:00"))],
+      events: [
+        google("알파", on("23T10:00"), on("23T11:00")),
+        google("베타", on("23T10:00"), on("23T11:00"), {
+          connection: "work/1",
+        }),
+      ],
       missed: false,
     },
     { events: [], missed: true },
@@ -154,15 +205,23 @@ test("coming events are read behind the caller, every ten minutes", async () => 
   });
   const settle = () => new Promise((done) => setImmediate(done));
   const now = korea("23T09:30");
-  assert.deepEqual(soon(now), []);
+  const both = ["home/1", "work/1"];
+  assert.deepEqual(soon(now, []), []);
+  assert.equal(asked.length, 0);
+  assert.deepEqual(soon(now, both), []);
   await settle();
-  assert.equal(soon(now + 9 * minute)[0].title, "알파");
+  const titles = (connections: string[]) =>
+    soon(now + 9 * minute, connections).map(({ title }) => title);
+  assert.deepEqual(titles(both), ["알파", "베타"]);
+  // 연결을 해제하거나 그 자리에 다른 계정으로 로그인하면 먼저 읽어 둔 일정도 쓰지 않는다.
+  assert.deepEqual(titles(["home/1"]), ["알파"]);
+  assert.deepEqual(titles(["home/1", "work/2"]), ["알파"]);
   assert.equal(asked.length, 1);
   // 다음에 읽기 전까지 30분 앞으로 다가올 일정을 모두 덮는다.
   assert.ok(asked[0][1] >= now + 40 * minute);
-  soon(now + 10 * minute);
+  soon(now + 10 * minute, both);
   await settle();
-  assert.deepEqual(soon(now + 11 * minute), []);
+  assert.deepEqual(soon(now + 11 * minute, both), []);
   assert.equal(asked.length, 2);
 });
 

@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { instantOfWallTime } from "../../packages/core/src/primitives/time";
 import { type Calendar, type CalendarEntry, prepLead, uuid } from "./activity";
 import { runInCore } from "./core-text";
-import { added, type Event, eventId } from "./meeting-prep";
+import { added, type Event, eventId, oneLine } from "./meeting-prep";
 
 /** 본체가 준 일정(packages/adapters의 GoogleEvent). 종일 일정의 시각은 날짜다. */
 export type GoogleEvent = {
+  connection: string;
   id: string;
   title: string;
   start: string;
@@ -20,7 +21,7 @@ export type Google = { events: GoogleEvent[]; missed: boolean };
 export type GoogleCalendar = (from: number, to: number) => Promise<Google>;
 
 const none: Google = { events: [], missed: false };
-const texts = ["id", "title", "start", "end", "notes"] as const;
+const texts = ["connection", "id", "title", "start", "end", "notes"] as const;
 const isEvent = (value: Partial<GoogleEvent> | null) =>
   !!value &&
   texts.every((key) => typeof value[key] === "string") &&
@@ -97,14 +98,16 @@ export function wholeDay(own: Calendar, google: GoogleCalendar): WholeDay {
 const fewPeople = 3;
 /** 준비물을 찾을 일정으로 읽는다. 이름이 없거나 종일이면 뺀다. */
 export function readGoogleEvent(event: GoogleEvent): Event[] {
-  const { id, title, start, end, allDay, notes, people } = event;
+  const { connection, title, start, end, allDay, notes, people } = event;
   if (allDay || !title.trim()) return [];
   const at = Math.floor(Date.parse(start));
   // 메모는 HTML일 수 있고, 회의 도구가 넣은 주소의 낱말은 일정의 내용이 아니다.
   const memo = notes.replace(/<[^>]*>/g, " ").replace(/https?:\/\/\S+/g, " ");
   return [
     {
-      id: eventId({ id: "google/" + id, at }),
+      // 같은 회의도 계정마다 번호가 다르다. 어느 계정에서 읽든 같은 카드가 되게 이름으로 만든다.
+      id: eventId({ id: "google/" + oneLine(title), at }),
+      connection,
       at,
       end: Math.floor(Date.parse(end)),
       title,
@@ -117,18 +120,19 @@ export function readGoogleEvent(event: GoogleEvent): Event[] {
 const reread = 10 * 60_000;
 /**
  * 곧 시작하는 구글 일정. 부를 때마다 지난번에 읽은 것을 바로 주고, 10분이 지났으면 뒤에서 다시 읽는다. 구글이 늦어도
- * 부른 쪽은 기다리지 않는다. 다음에 읽을 때까지 다가올 일정도 있도록 그만큼 앞까지 읽는다.
+ * 부른 쪽은 기다리지 않는다. 다음에 읽을 때까지 다가올 일정도 있도록 그만큼 앞까지 읽는다. connections는 지금 있는
+ * 연결이고, 그새 해제한 연결에서 읽은 일정은 주지 않는다.
  */
 export function googleSoon(read: GoogleCalendar) {
   let last = -Infinity;
   let events: Event[] = [];
-  return (now: number) => {
-    if (now - last >= reread) {
+  return (now: number, connections: string[]) => {
+    if (connections.length && now - last >= reread) {
       last = now;
       void read(now, now + prepLead + 2 * reread).then((google) => {
         events = google.events.flatMap(readGoogleEvent);
       });
     }
-    return events;
+    return events.filter((event) => connections.includes(event.connection!));
   };
 }

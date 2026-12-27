@@ -56,6 +56,8 @@ export type Event = {
   place?: string;
   /** 함께 만나는 사람의 메일 주소. 구글 일정에만 있다. */
   people?: string[];
+  /** 어느 구글 연결에서 읽었는지. 구글 일정에만 있다. */
+  connection?: string;
 };
 
 /**
@@ -105,7 +107,8 @@ export function readEvent(event: Upcoming): Event[] {
 }
 
 type Timed = Pick<Event, "title" | "at" | "end">;
-const oneLine = (title: string) => plain(title).replace(/\s+/g, " ").trim();
+export const oneLine = (title: string) =>
+  plain(title).replace(/\s+/g, " ").trim();
 /** 두 달력에 함께 적은 같은 일정. 끝은 한쪽에만 적었을 수 있다. */
 const same = (a: Timed, b: Timed) =>
   oneLine(a.title) === oneLine(b.title) &&
@@ -116,6 +119,20 @@ export function added<T extends Timed>(own: Timed[], more: T[]) {
   const kept: T[] = [];
   for (const one of more)
     if (![...own, ...kept].some((other) => same(other, one))) kept.push(one);
+  return kept;
+}
+
+/** own에 more를 더한다. 이미 있는 일정이면 새로 두지 않고 거기에 메모와 참석자를 보탠다. */
+function joined(own: Event[], more: Event[]) {
+  const kept = [...own];
+  for (const one of more) {
+    const twin = kept.find((other) => same(other, one));
+    if (!twin) kept.push({ ...one });
+    else {
+      twin.memo += "\n" + one.memo;
+      twin.people = [...(twin.people ?? []), ...(one.people ?? [])];
+    }
+  }
   return kept;
 }
 
@@ -194,7 +211,7 @@ function tell(db: Store, event: Event, now: number) {
 
 /**
  * 곧 시작하는 약속마다 관련된 메일과 지난 회의록이 있으면 한 번 알린다. upcoming은 방금 본체에서 읽은 것이고,
- * google은 구글 캘린더의 일정이다. 두 곳에 함께 적은 일정은 본체의 것만 본다.
+ * google은 구글 캘린더의 일정이다. 두 곳에 함께 적은 일정은 하나로 합친다.
  * 다가온 뒤 메일을 본 적이 없는 약속은 메일을 읽어 달라고 적어만 두고, 다 읽은 뒤 일정을 다시 읽었을 때 알린다.
  */
 export function prepareMeetings(
@@ -204,8 +221,8 @@ export function prepareMeetings(
   google: Event[] = [],
   now = Date.now(),
 ) {
-  const own = upcoming.flatMap(readEvent);
-  const waiting = due(db, [...own, ...added(own, google)], now);
+  const events = joined(upcoming.flatMap(readEvent), google);
+  const waiting = due(db, events, now);
   const checked = connected
     ? Math.max(last, Number(setting(db, "prepMail")))
     : now;
