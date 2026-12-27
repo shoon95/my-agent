@@ -409,6 +409,15 @@ it("offers Retry on a cold failure without leaving a loading placeholder", async
   expect(container.textContent).toContain("Retry");
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
 });
+it("shows one error and one retry when apps and servers both fail", async () => {
+  state.rpc.mockRejectedValue(new Error("Unavailable"));
+  await render();
+  await settle();
+  const retries = [...container.querySelectorAll("button")].filter(
+    (item) => item.textContent === "Retry",
+  );
+  expect(retries).toHaveLength(1);
+});
 it("never shows an answer for a Space that is no longer selected", async () => {
   await render();
   state.space = "space-b";

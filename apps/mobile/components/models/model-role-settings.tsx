@@ -96,6 +96,7 @@ export function ModelRoleSettings({
   onManageModel,
   onChanged,
   onSettingsChange,
+  screenFailed = false,
 }: {
   userId: string;
   /** The Space the calls go to; a Space scope edits its override. */
@@ -122,6 +123,8 @@ export function ModelRoleSettings({
   onChanged?: () => void;
   /** Lets the parent screen react to the loaded role view (e.g. whether the main model sees images). */
   onSettingsChange?: (settings: ModelRoleView | null) => void;
+  /** 화면이 불러오기 오류와 다시 시도를 이미 보여 주면 같은 말을 되풀이하지 않는다. */
+  screenFailed?: boolean;
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -145,7 +148,8 @@ export function ModelRoleSettings({
     };
   }, [apiBase, userId, spaceId, scope, role]);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
-  const error = state.error;
+  const repeated = screenFailed && !state.settings;
+  const error = repeated ? null : state.error;
   useEffect(() => {
     if (error) AccessibilityInfo.announceForAccessibility(error);
   }, [error]);
@@ -451,7 +455,7 @@ export function ModelRoleSettings({
     }
   }
 
-  if (!settings && !state.error) return null;
+  if (!settings && (repeated || !state.error)) return null;
   const offset = primary ? 0 : 1;
   const organizationName = organizationChoice?.label ?? t`Unavailable organization model`;
   // Order only means something once there is more than one row.
@@ -612,7 +616,7 @@ export function ModelRoleSettings({
           onPress={() => pick("add")}
         />
       ) : null}
-      {organizationQuery.error || overridesQuery.error ? (
+      {!screenFailed && !state.error && (organizationQuery.error || overridesQuery.error) ? (
         <SettingsRow
           key="organization-retry"
           title={t`Retry`}
@@ -643,7 +647,11 @@ export function ModelRoleSettings({
           key="retry"
           title={t`Retry`}
           disabled={state.busy}
-          onPress={() => void controller.load()}
+          onPress={() => {
+            void controller.load();
+            if (organizationQuery.error) void organizationQuery.refetch();
+            if (overridesQuery.error) void overridesQuery.refetch();
+          }}
         />
       ) : null}
     </SettingsGroup>

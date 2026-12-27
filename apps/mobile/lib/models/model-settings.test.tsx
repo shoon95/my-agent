@@ -52,6 +52,7 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
     label: "Fixture",
     held: null as Promise<void> | null,
     failMe: false,
+    failRoles: false,
     failConnect: false as boolean | string,
     failProbe: undefined as string | undefined,
     showServerMessages: false,
@@ -121,7 +122,10 @@ vi.mock("../api/api", () => ({
       throw new Error(saved.failProbe);
     if (procedure === "models/probeOpenAiCompatible")
       return { models: Array.from({ length: 11 }, (_, index) => `found-${index}`) };
-    if (procedure === "models/role") return saved.roleSettings;
+    if (procedure === "models/role") {
+      if (saved.failRoles) throw new Error("offline");
+      return saved.roleSettings;
+    }
     if (procedure === "models/media") return saved.media;
     if (procedure === "models/setMedia") {
       const { role, credentialId, modelId } = input as {
@@ -1231,6 +1235,30 @@ it("offers a retry when the first load fails, then shows the model lists", async
     expect(container.textContent).not.toContain("Could not load model settings");
   } finally {
     saved.failMe = false;
+  }
+});
+
+it("shows one error and one retry when the whole screen cannot be read again", async () => {
+  saved.failMe = true;
+  saved.failRoles = true;
+  const retries = () =>
+    [...container.querySelectorAll("button")].filter((button) =>
+      button.textContent?.includes("Retry"),
+    );
+  try {
+    await remount(async () => {
+      await act(async () => root.render(createElement(Models)));
+    });
+    expect(retries()).toHaveLength(1);
+    expect(container.textContent).not.toContain("offline");
+    saved.failMe = false;
+    saved.failRoles = false;
+    await act(async () => retries()[0]!.click());
+    expect(retries()).toHaveLength(0);
+    expect(container.textContent).toContain("Choose a model");
+  } finally {
+    saved.failMe = false;
+    saved.failRoles = false;
   }
 });
 

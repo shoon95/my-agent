@@ -94,6 +94,7 @@ export default function Models() {
   const organizationModels =
     useQuery({ ...organizationModelsRead, enabled: false }, queryClient).data ?? null;
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [moreModelsOpen, setMoreModelsOpen] = useState(false);
   const [mainRole, setMainRole] = useState<ModelRoleView | null>(null);
   const openedRef = useRef(false);
@@ -358,8 +359,13 @@ export default function Models() {
     );
   }
 
-  const failure = error ?? loadError;
-  const shownError = error ?? (me ? loadError : null);
+  function retry() {
+    connectionChange.reset();
+    setLoadError(null);
+    // 각 모델 칸은 따로 읽으므로 새로 그려 함께 다시 읽게 한다.
+    setAttempt((count) => count + 1);
+    void load();
+  }
   const firstConnection = isFirstModelConnection(
     target.scope,
     me?.needsModel || me?.starterCredits,
@@ -392,9 +398,11 @@ export default function Models() {
     userId: me?.userId ?? "",
     spaceId: target.scope === "space" ? target.spaceId : (me?.spaceId ?? ""),
     scope: target.scope,
+    screenFailed: Boolean(loadError),
   };
   const computerModelSection = (
     <ModelRoleSettings
+      key={`computer-${attempt}`}
       {...shared}
       modelRole="computer"
       title={t`Computer-use model`}
@@ -410,18 +418,11 @@ export default function Models() {
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {failure && !me ? (
-          <LoadFailure
-            message={failure}
-            onRetry={() => {
-              connectionChange.reset();
-              setLoadError(null);
-              void load();
-            }}
-          />
-        ) : shownError ? (
+        {loadError ? (
+          <LoadFailure message={error ?? loadError} onRetry={retry} />
+        ) : error ? (
           <Text accessibilityRole="alert" style={styles.error}>
-            {shownError}
+            {error}
           </Text>
         ) : null}
         {me ? (
@@ -470,6 +471,7 @@ export default function Models() {
               </>
             ) : (
               <ModelRoleSettings
+                key={`main-${attempt}`}
                 {...shared}
                 modelRole="main"
                 title={firstConnection ? t`Connect a model` : t`Main model`}
@@ -484,6 +486,7 @@ export default function Models() {
             )}
             {firstConnection ? null : (
               <ModelRoleSettings
+                key={`approval-${attempt}`}
                 {...shared}
                 modelRole="approval"
                 title={t`Approval model`}

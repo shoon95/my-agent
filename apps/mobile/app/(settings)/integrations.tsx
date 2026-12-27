@@ -221,7 +221,10 @@ export default function Integrations() {
     failure ?? (loadFailure ? errorText(loadFailure, t`Could not load integrations`) : null);
   const mcpError =
     mcpFailure ??
-    (serversQuery.error ? errorText(serversQuery.error, t`Could not load MCP servers`) : null);
+    // 같은 다시 시도가 둘 다 새로 읽으므로 앱 목록 오류가 보이면 되풀이하지 않는다.
+    (serversQuery.error && !catalogError
+      ? errorText(serversQuery.error, t`Could not load MCP servers`)
+      : null);
 
   function retry() {
     resetFailures();
@@ -690,7 +693,7 @@ export default function Integrations() {
                 <PluginSection
                   pluginsState={pluginsState}
                   catalogReady={catalogReady}
-                  onRetry={refresh}
+                  onRetry={catalogError ? undefined : refresh}
                   filtering={filtering}
                   pluginMatches={pluginMatches}
                   brandMatches={brandMatches}
