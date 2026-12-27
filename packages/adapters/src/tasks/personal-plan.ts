@@ -27,12 +27,15 @@ const SETTING_WORDS: Partial<Record<PlanArgs["action"], RegExp>> = {
     /먼저\s?(?:말|알|연락|챙|제안|얘기|걸)|조용|말\s?걸|알림|제안(?!서)|방해|speak|quiet|notif/i,
   set_morning_briefing: /브리핑|아침|briefing|morning/i,
 };
-/** Turning speaking first off also cancels planned checks, so the words must say to stop. */
+/**
+ * Turning speaking first off also cancels planned checks, so the words must ask to stop: "꺼 줘",
+ * "말 걸지 마", "안 보내도 돼". Saying that alerts do not come, or went off, does not.
+ */
 const STOP_WORDS =
-  /꺼|끄|끌|끔|그만|멈|중지|마(?:$|\s|요)|말아|말고|않|안\s|조용|방해|필요\s?없|stop|off|quiet|n['’]t\b/i;
-/** Asks to keep it on, in words that also stop: "끄지 마", "don't stop". */
+  /꺼(?:$|요|라|\s?(?:줘|주|줄|둬|두|버려))|끄(?:고|자|기)|끌(?:까|래|게)|멈[춰추출]|중지|그만|조용[히하]|방해\s?(?:금지|하지)|지\s?(?:마|말)|안\s?\S{1,4}도\s?(?:돼|되|괜찮)|필요\s?없|\bstop\b|\boff\b|\bquiet\b|\bmute\b|(?:do not|don['’]t)\s(?:speak|talk|message|notify|send|suggest|bother)/i;
+/** Asks to keep it on, in words that also stop: "끄지 마", "안 꺼도 돼", "don't stop". */
 const KEEP_WORDS =
-  /(?:끄|멈추|그만하|그만두|중지하|조용하)(?:지|면)\s?(?:마|말|않|안)|(?:안|not|n['’]t)\s(?:꺼|끄|끌|멈|stop|turn|quiet)/i;
+  /(?:끄|꺼|멈[춰추]|그만|중지|조용)\S{0,3}\s?\S{0,2}지\s?(?:마|말|않|안)|안\s?(?:꺼|끄|끌|멈|그만|중지)|(?:not|n['’]t)\s(?:turn|stop|mute|be quiet)/i;
 const stops = (words: string) => STOP_WORDS.test(words) && !KEEP_WORDS.test(words);
 /** A whole message that only agrees. */
 const AGREES =
@@ -53,14 +56,25 @@ const showsTopic = ({ action, text = "" }: PlanArgs, words: string) =>
     .split(" ")
     .every((word) => words.toLowerCase().includes(word));
 
+/** Whether a question changes something to this, as "7시에서 8시로" and "뉴스 말고 로봇으로" do. */
+const changesTo = (question: string, value: string) =>
+  question
+    .toLowerCase()
+    .split(value.toLowerCase())
+    .some(
+      (rest, at, parts) => at > 0 && !/\d$/.test(parts[at - 1]!) && /^\S?\s?으?로\s/.test(rest),
+    );
+
 /** Whether one question names the setting and the value a yes to it would give. */
-const offers = (args: PlanArgs, question: string) =>
-  isAboutSetting(args, question) &&
-  showsTopic(args, question) &&
-  (args.action !== "set_speaks_first" || args.on !== stops(question)) &&
-  (args.action !== "set_morning_briefing" ||
-    args.hour === "off" ||
-    new RegExp(`(?<!\\d)${args.hour}(?!\\d)`).test(question));
+function offers(args: PlanArgs, question: string) {
+  if (!isAboutSetting(args, question)) return false;
+  if (args.action === "set_speaks_first") return args.on !== stops(question);
+  if (args.action === "set_morning_briefing")
+    return args.hour === "off" || changesTo(question, `${args.hour}시`);
+  if (args.action !== "set_news_topic") return true;
+  const topic = plainWords(args.text ?? "");
+  return topic ? changesTo(question, topic) : /지우|지울|비우|비울|없앨/.test(question);
+}
 
 /**
  * Whether the owner wrote this in the turn, about the setting it changes. A bare yes counts for a

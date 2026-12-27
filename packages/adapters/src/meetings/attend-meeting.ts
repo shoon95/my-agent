@@ -33,7 +33,7 @@ const LEAVE_WORDS =
 // A question about the meeting is not a request, unless it asks the bot to do it.
 const favor = (verbs: string, will: string) =>
   new RegExp(
-    `(?:${verbs})\\s?(?:줘|줄래|줄\\s?수|주세|주실\\s?[수래]|주시겠|주시면\\s?(?:안|좋|고맙|감사))|(?:${will})\\s?래|\\b(?:can|could|please)\\b`,
+    `(?:${verbs})(?:서\\s.*|\\s?)(?:줘|줄래|줄\\s?수|주세|주실\\s?[수래]|주시겠|주시면\\s?(?:안|좋|고맙|감사))|(?:${will})\\s?래|\\b(?:can|could|please)\\b`,
     "i",
   );
 const JOIN_FAVOR = favor("(?<!만)들어(?:가|와)|(?:참가|참여|참석|입장)\\s?해", "들어[갈올]");
