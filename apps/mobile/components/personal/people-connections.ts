@@ -274,7 +274,7 @@ export function usePersonSheet({
             dateStyle: "medium",
             timeStyle: "short",
           });
-          const message = `앱에서 저와 연결해 주세요. "앱 연결" 화면의 "받은 초대 열기"에 이 메시지를 그대로 붙여 넣으면 돼요. ${until}까지 한 사람만 쓸 수 있어요.\n\n${made.code}`;
+          const message = `앱에서 저와 연결해 주세요. "연결"의 "다른 사람"에서 "받은 초대 열기"를 누르고 이 메시지를 그대로 붙여 넣으면 돼요. ${until}까지 한 사람만 쓸 수 있어요.\n\n${made.code}`;
           return () => {
             setInvite({ message, until });
             share(message);

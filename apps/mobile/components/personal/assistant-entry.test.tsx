@@ -34,6 +34,10 @@ vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({}),
   useResolvedAppearance: () => "dark",
 }));
+vi.mock(
+  "../settings/settings-group",
+  async () => (await import("./settings-rows.test-support")).settingsRows,
+);
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: ({
     label,
@@ -124,7 +128,7 @@ it("starts on tap, posts no credentials in the body, and routes without a screen
     ok: true,
     json: async () => ({ botId: "mail", spaceId: "one", leaseId: "held" }),
   });
-  await act(async () => root.render(<MailBrowser />));
+  await act(async () => root.render(<MailBrowser connected={false} />));
   expect(fake.fetch).not.toHaveBeenCalled();
   await click("브라우저 열기");
   expect(fake.fetch).toHaveBeenCalledWith(
@@ -146,7 +150,7 @@ it("releases the original lease when the user switched spaces while waiting", as
     },
   });
   fake.rpc.mockResolvedValueOnce({ ok: true });
-  await act(async () => root.render(<MailBrowser />));
+  await act(async () => root.render(<MailBrowser connected={false} />));
   await click("브라우저 열기");
   expect(fake.rpc).toHaveBeenCalledWith(
     "computer/release",
@@ -161,7 +165,7 @@ it("requires confirmation before setup and opens the verified private chat on ac
     ok: true,
     json: async () => ({ botId: "mail", spaceId: "one", taskId: "ready" }),
   });
-  await act(async () => root.render(<MailBrowser />));
+  await act(async () => root.render(<MailBrowser connected={false} />));
   await click("메일 설정 맡기기");
   expect(fake.fetch).not.toHaveBeenCalled();
   await act(async () => fake.alert.mock.calls[0]![2][1].onPress());
@@ -175,7 +179,7 @@ it("retries ambiguous sends with the same nonce", async () => {
       ok: true,
       json: async () => ({ botId: "mail", spaceId: "one", taskId: "ready" }),
     });
-  await act(async () => root.render(<MailBrowser />));
+  await act(async () => root.render(<MailBrowser connected={false} />));
   await click("예약 준비");
   await click("예약 준비");
   const nonces = fake.fetch.mock.calls.map((c) => c[1].headers["X-Naver-Nonce"]);

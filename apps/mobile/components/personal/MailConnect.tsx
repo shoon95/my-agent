@@ -1,4 +1,5 @@
 import { bestEffort } from "@rakazo/logging/best-effort";
+import { mobileRadius, typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
@@ -262,7 +263,12 @@ export function MailConnect<T>({
   );
 }
 const s = StyleSheet.create({
-  note: { fontSize: 14, lineHeight: 21 },
+  note: typeScale.secondary,
   box: { gap: 12 },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 14, fontSize: 15 },
+  input: {
+    ...typeScale.body,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: mobileRadius.input,
+    padding: 14,
+  },
 });

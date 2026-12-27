@@ -14,10 +14,8 @@ import {
 } from "react-native";
 import { PersonalTabs } from "../components/personal/PersonalTabs";
 import { MiniApps } from "../components/personal/MiniApps";
-import { Birthdays } from "../components/personal/Birthdays";
-import { DeviceSources } from "../components/personal/DeviceSources";
+import { Connections, connectionTitle } from "../components/personal/Connections";
 import { Workspace, type WorkspaceData } from "../components/personal/Workspace";
-import { GoogleConnections } from "../components/personal/GoogleConnections";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
 import { useSideInsets } from "../lib/layout/side-insets";
@@ -29,8 +27,7 @@ import { useRecordingAccount } from "../lib/meetings/recording-device";
 import { requestPersonal, ActionError, onPersonalChange } from "../lib/meetings/personal-api";
 import { accountQuery, queryClient } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
-import { ConnectionVault } from "../components/personal/ConnectionVault";
-import { PeopleConnections, phone } from "../components/personal/PeopleConnections";
+import { phone } from "../components/personal/PeopleConnections";
 import { TodayMatches } from "../components/personal/PersonMatches";
 import type { Promises } from "../components/personal/PromiseList";
 import { PromiseList } from "../components/personal/PromiseList";
@@ -79,13 +76,18 @@ const when = (ms: number) =>
   });
 export default function TodayScreen() {
   const account = useRecordingAccount();
-  const { section } = useLocalSearchParams<{ section?: string }>();
+  const { section, service } = useLocalSearchParams<{ section?: string; service?: string }>();
   const { key } = useRoute();
   useEffect(() => () => void pinnedScreens.delete(key), [key]);
   const tab =
     section === "connections" || section === "goals" || section === "miniapps" ? section : "today";
   useScreenHeader({
-    title: { connections: "앱 연결", goals: "목표", miniapps: "미니앱", today: "오늘" }[tab],
+    title: {
+      connections: connectionTitle(service),
+      goals: "목표",
+      miniapps: "미니앱",
+      today: "오늘",
+    }[tab],
   });
   const color = useMobileTokens(),
     side = useSideInsets();
@@ -107,23 +109,12 @@ export default function TodayScreen() {
             <MiniApps />
           </ScrollView>
         ) : tab === "connections" ? (
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets
-            contentInsetAdjustmentBehavior="automatic"
-            contentContainerStyle={s.content}
-          >
-            <GoogleConnections />
-            <PeopleConnections />
-            <ConnectionVault />
-            <DeviceSources />
-            <Birthdays />
-          </ScrollView>
+          <Connections service={service} />
         ) : (
           <Planner goals={tab === "goals"} />
         )}
       </View>
-      <PersonalTabs current={tab === "miniapps" ? "today" : tab} />
+      {service ? null : <PersonalTabs current={tab === "miniapps" ? "today" : tab} />}
     </View>
   );
 }

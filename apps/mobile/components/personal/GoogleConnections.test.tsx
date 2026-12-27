@@ -55,6 +55,10 @@ vi.mock("../../lib/integrations/mcp-oauth", () => ({
   signInToMcpServer: vi.fn(async () => "connected"),
   finishMcpSignIn: vi.fn(async () => "connected"),
 }));
+vi.mock(
+  "../settings/settings-group",
+  async () => (await import("./settings-rows.test-support")).settingsRows,
+);
 vi.mock("../integrations/plugin-icon", () => ({ PluginIcon: () => null }));
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: (props: {
@@ -130,7 +134,7 @@ afterEach(async () => {
 });
 
 async function render() {
-  await act(async () => root.render(<GoogleConnections />));
+  await act(async () => root.render(<GoogleConnections service="gmail" />));
   await act(flush);
   // 봇 목록이 온 다음에야 그 봇의 자동 확인을 읽는다.
   await act(flush);
