@@ -693,7 +693,7 @@ export default function Integrations() {
                 <PluginSection
                   pluginsState={pluginsState}
                   catalogReady={catalogReady}
-                  onRetry={catalogError ? undefined : refresh}
+                  onRetry={catalogError || serversQuery.error ? undefined : refresh}
                   filtering={filtering}
                   pluginMatches={pluginMatches}
                   brandMatches={brandMatches}

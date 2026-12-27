@@ -43,7 +43,7 @@ import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import type { RpcArgs } from "../../lib/api/api";
 import { captureApiRequestContext, currentApiBase, rpc } from "../../lib/api/api";
@@ -97,6 +97,7 @@ export function ModelRoleSettings({
   onChanged,
   onSettingsChange,
   screenFailed = false,
+  attempt = 0,
 }: {
   userId: string;
   /** The Space the calls go to; a Space scope edits its override. */
@@ -125,6 +126,8 @@ export function ModelRoleSettings({
   onSettingsChange?: (settings: ModelRoleView | null) => void;
   /** 화면이 불러오기 오류와 다시 시도를 이미 보여 주면 같은 말을 되풀이하지 않는다. */
   screenFailed?: boolean;
+  /** 화면의 다시 시도를 누를 때마다 늘어나고, 그때 이 칸도 다시 읽는다. */
+  attempt?: number;
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -148,7 +151,7 @@ export function ModelRoleSettings({
     };
   }, [apiBase, userId, spaceId, scope, role]);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
-  const repeated = screenFailed && !state.settings;
+  const repeated = screenFailed && (state.stale || !state.settings);
   const error = repeated ? null : state.error;
   useEffect(() => {
     if (error) AccessibilityInfo.announceForAccessibility(error);
@@ -219,7 +222,19 @@ export function ModelRoleSettings({
   } = organizationModelRoleState(role, scope, overridesQuery.data, organizationQuery.data);
   useEffect(() => {
     void controller.load();
-  }, [controller, credentials, organizationId]);
+  }, [controller, credentials, organizationId, attempt]);
+  // 조회 결과는 모든 칸이 함께 쓰므로, 실제로 쓰는 기본 모델 칸만 오류를 말한다.
+  const organizationFailure = role === "main" ? organizationQuery.error : null;
+  const overridesFailure = role === "main" && scope === "account" ? overridesQuery.error : null;
+  const sharedFailure = organizationFailure ?? overridesFailure;
+  const retryShared = () => {
+    if (organizationFailure) void organizationQuery.refetch();
+    if (overridesFailure) void overridesQuery.refetch();
+  };
+  const retrySharedEvent = useEffectEvent(retryShared);
+  useEffect(() => {
+    if (attempt) retrySharedEvent();
+  }, [attempt]);
   const selectOrganization = useSave({
     target: { scope: "space", spaceId },
     save: (id: string | null, sendSave) =>
@@ -616,20 +631,12 @@ export function ModelRoleSettings({
           onPress={() => pick("add")}
         />
       ) : null}
-      {!screenFailed && !state.error && (organizationQuery.error || overridesQuery.error) ? (
+      {!screenFailed && !state.error && sharedFailure ? (
         <SettingsRow
           key="organization-retry"
           title={t`Retry`}
-          detail={errorText(
-            organizationQuery.error ?? overridesQuery.error,
-            t`Could not load organization models`,
-          )}
-          onPress={() =>
-            void Promise.all([
-              organizationQuery.error && organizationQuery.refetch(),
-              overridesQuery.error && overridesQuery.refetch(),
-            ])
-          }
+          detail={errorText(sharedFailure, t`Could not load organization models`)}
+          onPress={retryShared}
         />
       ) : null}
       {selectOrganization.error && !state.error ? (
@@ -642,15 +649,14 @@ export function ModelRoleSettings({
           {error}
         </Text>
       ) : null}
-      {state.error ? (
+      {error ? (
         <SettingsRow
           key="retry"
           title={t`Retry`}
           disabled={state.busy}
           onPress={() => {
             void controller.load();
-            if (organizationQuery.error) void organizationQuery.refetch();
-            if (overridesQuery.error) void overridesQuery.refetch();
+            retryShared();
           }}
         />
       ) : null}

@@ -362,7 +362,7 @@ export default function Models() {
   function retry() {
     connectionChange.reset();
     setLoadError(null);
-    // 각 모델 칸은 따로 읽으므로 새로 그려 함께 다시 읽게 한다.
+    // 모델 칸은 따로 읽으므로 함께 다시 읽게 알린다. 보이던 설정은 그대로 둔다.
     setAttempt((count) => count + 1);
     void load();
   }
@@ -399,10 +399,10 @@ export default function Models() {
     spaceId: target.scope === "space" ? target.spaceId : (me?.spaceId ?? ""),
     scope: target.scope,
     screenFailed: Boolean(loadError),
+    attempt,
   };
   const computerModelSection = (
     <ModelRoleSettings
-      key={`computer-${attempt}`}
       {...shared}
       modelRole="computer"
       title={t`Computer-use model`}
@@ -471,7 +471,6 @@ export default function Models() {
               </>
             ) : (
               <ModelRoleSettings
-                key={`main-${attempt}`}
                 {...shared}
                 modelRole="main"
                 title={firstConnection ? t`Connect a model` : t`Main model`}
@@ -486,7 +485,6 @@ export default function Models() {
             )}
             {firstConnection ? null : (
               <ModelRoleSettings
-                key={`approval-${attempt}`}
                 {...shared}
                 modelRole="approval"
                 title={t`Approval model`}

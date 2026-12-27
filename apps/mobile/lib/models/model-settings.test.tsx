@@ -52,7 +52,6 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
     label: "Fixture",
     held: null as Promise<void> | null,
     failMe: false,
-    failRoles: false,
     failConnect: false as boolean | string,
     failProbe: undefined as string | undefined,
     showServerMessages: false,
@@ -122,10 +121,7 @@ vi.mock("../api/api", () => ({
       throw new Error(saved.failProbe);
     if (procedure === "models/probeOpenAiCompatible")
       return { models: Array.from({ length: 11 }, (_, index) => `found-${index}`) };
-    if (procedure === "models/role") {
-      if (saved.failRoles) throw new Error("offline");
-      return saved.roleSettings;
-    }
+    if (procedure === "models/role") return saved.roleSettings;
     if (procedure === "models/media") return saved.media;
     if (procedure === "models/setMedia") {
       const { role, credentialId, modelId } = input as {
@@ -1238,27 +1234,72 @@ it("offers a retry when the first load fails, then shows the model lists", async
   }
 });
 
-it("shows one error and one retry when the whole screen cannot be read again", async () => {
-  saved.failMe = true;
-  saved.failRoles = true;
-  const retries = () =>
-    [...container.querySelectorAll("button")].filter((button) =>
-      button.textContent?.includes("Retry"),
-    );
+const retries = () =>
+  [...container.querySelectorAll("button")].filter((button) =>
+    button.textContent?.includes("Retry"),
+  );
+const openModels = () =>
+  remount(async () => {
+    await act(async () => root.render(createElement(Models)));
+  });
+
+it("shows one error and one retry when the opened screen cannot be read again", async () => {
+  // 사용자 정보가 남아 있어야 모델 칸까지 그려진다.
+  await openModels();
+  expect(container.textContent).toContain("Choose a model");
+  saved.failing = ["me", "models/role"];
   try {
-    await remount(async () => {
-      await act(async () => root.render(createElement(Models)));
-    });
+    rpcCalls.length = 0;
+    await openModels();
+    expect(rpcCalls.some(([procedure]) => procedure === "models/role")).toBe(true);
+    expect(container.textContent).toContain("Providers");
     expect(retries()).toHaveLength(1);
     expect(container.textContent).not.toContain("offline");
-    saved.failMe = false;
-    saved.failRoles = false;
+    saved.failing = [];
     await act(async () => retries()[0]!.click());
     expect(retries()).toHaveLength(0);
     expect(container.textContent).toContain("Choose a model");
   } finally {
-    saved.failMe = false;
-    saved.failRoles = false;
+    saved.failing = [];
+  }
+});
+
+it("keeps the shown models when Retry fails again", async () => {
+  saved.roleSettings = {
+    primary: { provider: "openai-compatible", modelId: "model-fixture", credentialId: "key" },
+    backups: [],
+  };
+  await openModels();
+  expect(container.textContent).toContain("model-fixture");
+  saved.failing = ["me", "models/role"];
+  try {
+    focus.on = false;
+    await act(async () => root.render(createElement(Models)));
+    focus.on = true;
+    await act(async () => root.render(createElement(Models)));
+    expect(retries()).toHaveLength(1);
+    rpcCalls.length = 0;
+    await act(async () => retries()[0]!.click());
+    expect(rpcCalls.some(([procedure]) => procedure === "models/role")).toBe(true);
+    expect(container.textContent).toContain("model-fixture");
+    expect(retries()).toHaveLength(1);
+  } finally {
+    focus.on = true;
+    saved.failing = [];
+  }
+});
+
+it("says a failed organization model list once, under the main model", async () => {
+  saved.failing = ["models/organizationConnections/available"];
+  try {
+    await openModels();
+    expect(container.textContent).toContain("Approval model");
+    expect(retries()).toHaveLength(1);
+    saved.failing = [];
+    await act(async () => retries()[0]!.click());
+    expect(retries()).toHaveLength(0);
+  } finally {
+    saved.failing = [];
   }
 });
 
