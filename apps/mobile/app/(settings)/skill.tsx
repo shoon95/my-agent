@@ -1,6 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { canShareWithOrganization } from "@rakazo/core";
+import { skillDisplay } from "@rakazo/i18n/korean-catalog";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -87,11 +88,13 @@ function SkillEditor({ id }: { id?: string }) {
 
   const canDelete = Boolean(skill && (!readOnly || skill.source === "builtin"));
 
+  const name = skill && skillDisplay(skill).name;
+
   function confirmDelete() {
     if (!skill) return;
     Alert.alert(
       skill.source === "builtin"
-        ? t`Remove ${ph({ name: skill.name })}?`
+        ? t`Remove ${ph({ name: name! })}?`
         : t`Delete ${ph({ name: skill.name })}?`,
       undefined,
       [
@@ -109,7 +112,7 @@ function SkillEditor({ id }: { id?: string }) {
   }
 
   useScreenHeader({
-    title: skill?.name ?? (id ? "" : t`New skill`),
+    title: name ?? (id ? "" : t`New skill`),
     action: readOnly
       ? null
       : {

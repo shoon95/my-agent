@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ApprovalRuleChoice } from "@rakazo/core";
 import { approvalRuleChoices, listSearch } from "@rakazo/core";
+import { localizedRuleChoices } from "@rakazo/i18n/approval-action";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, Text } from "react-native";
@@ -31,7 +32,7 @@ export default function AddApprovalRule() {
   // Shows the list the rules screen holds, and reads it again as the picker opens.
   const rulesQuery = useScreenQuery(rulesRead);
   const choices = useMemo(
-    () => (rulesQuery.data ? approvalRuleChoices(rulesQuery.data) : null),
+    () => (rulesQuery.data ? localizedRuleChoices(approvalRuleChoices(rulesQuery.data)) : null),
     [rulesQuery.data],
   );
   const [query, setQuery] = useState("");

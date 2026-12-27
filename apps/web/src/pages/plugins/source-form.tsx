@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { IntegrationCatalogSurface, McpSourcePreset } from "@rakazo/contracts";
 import { presetAuth } from "@rakazo/core";
+import { catalogDescription } from "@rakazo/i18n/korean-catalog";
 import {
   Button,
   Field,
@@ -164,7 +165,7 @@ export function SourceFormView({
           </div>
           {sourcePreset.description ? (
             <p className="text-body-lg leading-6 text-muted-foreground">
-              {sourcePreset.description}
+              {catalogDescription(sourcePreset.description)}
             </p>
           ) : null}
         </>

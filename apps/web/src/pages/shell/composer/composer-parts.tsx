@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { AgentSkillCatalogEntry } from "@rakazo/contracts";
 import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@rakazo/core";
 import { mentionChipKey, truncateSlashDescription } from "@rakazo/core";
+import { skillDisplay } from "@rakazo/i18n/korean-catalog";
 import { Button, Dialog, DialogContent, DialogTitle, DialogTrigger } from "@rakazo/ui-web";
 import {
   ArrowUp,
@@ -298,7 +299,7 @@ export function SlashPicker({
               {skill.name}
             </span>
             <span dir="auto" className="block truncate text-body-sm text-muted-foreground">
-              {truncateSlashDescription(skill.description)}
+              {truncateSlashDescription(skillDisplay(skill).description)}
             </span>
           </span>
         </button>

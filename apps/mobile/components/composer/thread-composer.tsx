@@ -28,6 +28,7 @@ import {
   serializeComposerPrompt,
   truncateSlashDescription,
 } from "@rakazo/core";
+import { skillDisplay } from "@rakazo/i18n/korean-catalog";
 import { MAX_FONT_SCALE } from "@rakazo/ui-tokens";
 import type { Ref } from "react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -630,7 +631,7 @@ export function ThreadComposer({
                   numberOfLines={1}
                   style={{ color: tokens.mutedForeground, fontSize: 12.5, marginTop: 2 }}
                 >
-                  {truncateSlashDescription(skill.description)}
+                  {truncateSlashDescription(skillDisplay(skill).description)}
                 </Text>
               </View>
             </Pressable>
