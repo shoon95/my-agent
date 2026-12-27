@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PersonalTabs } from "../components/personal/PersonalTabs";
 import { MiniApps } from "../components/personal/MiniApps";
 import { Connections, connectionTitle } from "../components/personal/Connections";
-import { ProactiveSettings } from "../components/personal/ProactiveSettings";
 import { TalkBar } from "../components/personal/TalkBar";
 import { TodayHome } from "../components/personal/TodayHome";
 import type { Day, TodayDetail } from "../components/personal/today-data";
@@ -316,8 +315,6 @@ function Planner({ section }: { section: "home" | "goals" | TodayDetail }) {
         </>
       ) : section === "home" ? (
         <TodayHome data={day} busy={busy} save={save} finishTask={finishTask} />
-      ) : section === "notice" ? (
-        <ProactiveSettings data={day} busy={busy} save={save} />
       ) : section === "meetings" ? (
         <SettingsGroup>
           {data.meetings.map((row) => (

@@ -271,11 +271,13 @@ it("더 보기의 줄은 하나씩 따로 열리고, 개인정보를 알리는 �
   await visit(undefined, async ({ host, press }) => {
     expect(host.textContent).not.toMatch(/Codex|3일간 참고해요/);
     const sections = { 자료: "library", 아이디어: "ideas", 작업: "work", 기억: "memory" };
-    const more = { ...sections, "최근 회의": "meetings", "비서가 알리는 방법": "notice" };
+    const more = { ...sections, "최근 회의": "meetings" };
     for (const [name, section] of Object.entries({ ...more, 미니앱: "miniapps" })) {
       await press(name);
       expect(router.push).toHaveBeenLastCalledWith({ pathname: "/today", params: { section } });
     }
+    await press("비서 알림");
+    expect(router.push).toHaveBeenLastCalledWith("/notifications");
     await press("지난 개인 대화");
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/moa", params: { record: "home" } });
     await press("결과물");
@@ -289,18 +291,6 @@ it("더 보기의 줄은 하나씩 따로 열리고, 개인정보를 알리는 �
     await press("주간 회의");
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/moa", params: { record: "m" } });
   });
-  await visit("notice", async ({ host, press }) => {
-    expect(host.textContent).toMatch(
-      /서버에서 Codex로 검토해요.*장소 이름을 AI 모델 회사로 보내요/,
-    );
-    await press("자동 제안");
-    await act(async () => host.querySelector<HTMLElement>("textarea")!.click());
-    await press("관심사 저장");
-    expect(sent()).toEqual([
-      ["today", { action: "preferences", enabled: false, text: "" }],
-      ["today", { action: "preferences", enabled: true, text: "고친 글" }],
-    ]);
-  });
   Object.assign(day, { meetings: [] });
 });
 
@@ -310,7 +300,7 @@ it("새 소식이 없으면 다음에 할 일을 하나 말해 준다", async ()
   await visit(undefined, async ({ host }) => expect(host.textContent).toContain("말해 보세요"));
   Object.assign(day, { enabled: false });
   await visit(undefined, async ({ host }) =>
-    expect(host.textContent).toContain("자동 제안이 꺼져 있어요"),
+    expect(host.textContent).toContain("비서 알림이 꺼져 있어요"),
   );
   Object.assign(day, { feed, enabled: true });
 });

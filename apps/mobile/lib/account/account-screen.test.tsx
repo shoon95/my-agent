@@ -17,6 +17,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Account from "../../app/(settings)/account";
 import General from "../../app/(settings)/general";
 import Labs from "../../app/(settings)/labs";
+import NotificationSettings from "../../app/(settings)/notifications";
 import Profile from "../../app/(settings)/profile";
 import type * as Api from "../api/api";
 import { rpc, setSelectedSpace } from "../api/api";
@@ -245,6 +246,20 @@ vi.mock("../../components/native/native-segmented-control", () => ({
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ accessibilityLabel, children, footer }: Pressed & { footer?: string }) =>
     createElement("div", { "aria-label": accessibilityLabel }, children, footer),
+  SettingsInputRow: ({
+    accessibilityLabel,
+    value,
+    onChangeText,
+  }: {
+    accessibilityLabel?: string;
+    value?: string;
+    onChangeText?: (text: string) => void;
+  }) =>
+    createElement("input", {
+      "aria-label": accessibilityLabel,
+      value,
+      onChange: (event: { target: { value: string } }) => onChangeText?.(event.target.value),
+    }),
   SettingsLabel: element("span"),
   SettingsRow: ({
     title,
@@ -549,17 +564,17 @@ it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 
   const asked = () => personal.request.mock.calls.map(([, path, action]) => [path, action]);
   try {
     // 개인 비서가 없는 앱은 묻지도 않는다.
-    expect((await renderAccount(General)).button("먼저 말 걸기")).toBeUndefined();
+    expect((await renderAccount(NotificationSettings)).button("먼저 말 걸기")).toBeUndefined();
     expect(asked()).toEqual([]);
     personal.server.mockReturnValue(true);
     act(() => root?.unmount());
-    const { screen, press } = await renderAccount(General);
+    const { screen, press } = await renderAccount(NotificationSettings);
     await act(flush);
     const row = () => screen.querySelector('[aria-label="먼저 말 걸기"]')!;
     const chosen = () => row().querySelector('[data-state="on"]')?.textContent;
     // 세지 않는 것과, 세지만 횟수를 다 써도 오는 것도 그 자리에서 알린다.
     expect(row().parentElement!.parentElement!.textContent).toMatch(
-      /하루에 3번까지 먼저 말해요\..*중요한 메일은 세지 않아요\..*이동 시간도 세지만 횟수를 다 써도 와요\..*종류마다 하루 3번까지/,
+      /하루에 3번까지 먼저 말해요\..*중요한 메일은 세지 않아요\..*일정에 관한 알림은 횟수를 다 써도 와요/,
     );
     expect(chosen()).toBe("보통");
     await press("적게");
@@ -577,18 +592,18 @@ it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 
     expect(asked()).toHaveLength(3);
     expect(Alert.alert).toHaveBeenLastCalledWith("먼저 말 걸기", expect.any(String));
     expect(chosen()).toBe("적게");
-    // 자동 제안을 꺼 둔 계정에는 멈춰 있다는 것과 켜는 곳을 알린다.
+    // 비서 알림을 꺼 둔 계정에는 멈춰 있다는 것을 알린다.
     act(() => root?.unmount());
     queryClient.clear();
     enabled = false;
-    const paused = await renderAccount(General);
+    const paused = await renderAccount(NotificationSettings);
     await act(flush);
-    expect(paused.screen.textContent).toMatch(/멈춰 있어요.*오늘.*자동 제안/);
+    expect(paused.screen.textContent).toMatch(/멈춰 있어요.*비서 알림을 다시 켜면/);
     // 이 설정을 모르는 옛 서버에서는 보이지 않는다.
     act(() => root?.unmount());
     queryClient.clear();
     frequency = undefined;
-    const old = await renderAccount(General);
+    const old = await renderAccount(NotificationSettings);
     await act(flush);
     expect(old.screen.textContent).not.toContain("하루에");
   } finally {
@@ -606,7 +621,7 @@ it("아침 브리핑은 오전 8시로 켜져 있고, 시각을 고르거나 끄
     day = next;
     act(() => root?.unmount());
     queryClient.clear();
-    const shown = await renderAccount(General);
+    const shown = await renderAccount(NotificationSettings);
     await act(flush);
     return shown;
   };
@@ -629,9 +644,44 @@ it("아침 브리핑은 오전 8시로 켜져 있고, 시각을 고르거나 끄
       { action: "morning", value: "off" },
     ]);
     const paused = await show({ enabled: false, morning: "8" });
-    expect(paused.screen.textContent).toMatch(/멈춰 있어요.*자동 제안/);
+    expect(paused.screen.textContent).toMatch(/멈춰 있어요.*비서 알림을 다시 켜면/);
     // 이 설정을 모르는 옛 서버에서는 보이지 않는다.
     expect((await show({ enabled: true })).screen.textContent).not.toContain("아침 브리핑");
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
+});
+
+it("꺼 둔 비서 알림은 한 번 눌러 다시 켜고, 챙겨 줄 것은 고친 뒤에만 저장한다", async () => {
+  let day: object = { enabled: false, interests: "회의 준비" };
+  personal.request.mockImplementation(async (_, __, action?: { text?: string }) => {
+    if (action?.text === undefined) day = { ...day, ...action };
+    else day = { ...day, interests: action.text.trim() };
+    return day;
+  });
+  personal.server.mockReturnValue(true);
+  try {
+    const { screen, button, press } = await renderAccount(NotificationSettings);
+    await act(flush);
+    expect(button("저장")).toBeUndefined();
+    await press("비서 알림 다시 켜기");
+    await act(flush);
+    expect(button("비서 알림 다시 켜기")).toBeUndefined();
+    const box = screen.querySelector<HTMLInputElement>('[aria-label="이런 걸 챙겨 주세요"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), "value")!.set!.call(box, "운동 ");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    // 이 화면을 연 뒤에 웹에서 비서 알림을 껐다. 저장이 다시 켜지 않는다.
+    day = { enabled: false, interests: "회의 준비" };
+    await press("저장");
+    await act(flush);
+    expect(button("저장")).toBeUndefined();
+    expect(box.value).toBe("운동");
+    expect(personal.request.mock.calls.flatMap(([, , action]) => action ?? [])).toEqual([
+      { action: "preferences", enabled: true },
+      { action: "preferences", text: "운동 " },
+    ]);
   } finally {
     personal.server.mockReturnValue(false);
   }
@@ -698,7 +748,7 @@ it("turns quiet hours on at 11 PM to 7 AM, and refuses the same start and end", 
     expect(rpc).toHaveBeenCalledWith("preferences/update", update, expect.anything());
   };
   account.me = { ...account.me, timezone: "Asia/Seoul", chatPreferences: { quietHours: null } };
-  const { screen, button, press } = await renderAccount(General);
+  const { screen, button, press } = await renderAccount(NotificationSettings);
   const row = (label: string) => screen.querySelector(`div[aria-label="${label}"]`)!;
   const pick = (label: string, minute: number) =>
     act(async () =>
@@ -735,13 +785,13 @@ it("turns quiet hours on at 11 PM to 7 AM, and refuses the same start and end", 
 
 it("offers no quiet hours when the server has none or the account did not load", async () => {
   account.me = { ...account.me, chatPreferences: { notificationSounds: true } };
-  const older = await renderAccount(General);
+  const older = await renderAccount(NotificationSettings);
   expect(older.button("Sound for alerts that need attention")).toBeDefined();
   expect(older.button("Quiet hours")).toBeUndefined();
   await act(async () => root?.unmount());
   queryClient.clear();
   vi.mocked(rpc).mockRejectedValueOnce(new Error("offline"));
-  expect((await renderAccount(General)).button("Quiet hours")).toBeUndefined();
+  expect((await renderAccount(NotificationSettings)).button("Quiet hours")).toBeUndefined();
 });
 
 it("uses the device preference when the account read fails", async () => {
@@ -1321,6 +1371,7 @@ it.each([false, true])(
       );
       const links = [
         "General",
+        "Notifications",
         "Models",
         "Approvals",
         "Vault",
@@ -1363,6 +1414,7 @@ it.each([false, true])(
       expect(events).toEqual(["/profile"]);
       for (const [title, href] of [
         ["General", "/general"],
+        ["Notifications", "/notifications"],
         ["Models", "/models"],
         ["Vault", "/vault"],
         ["Computers", "/computers"],

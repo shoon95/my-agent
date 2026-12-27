@@ -115,6 +115,7 @@ test("what the screen refuses is refused in chat, and nothing changes", () => {
     { action: "check_later", text: "항공권" },
     { action: "set_news_topic" },
     { action: "set_speaks_first" },
+    { action: "set_interests" },
     { action: "set_morning_briefing", hour: "13" },
     { action: "remove_goal", id: "none" },
   ])

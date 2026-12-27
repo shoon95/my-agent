@@ -34,7 +34,7 @@ export type WorkspaceData = {
   }[];
 };
 type Props = {
-  section: Exclude<TodayDetail, "meetings" | "notice">;
+  section: Exclude<TodayDetail, "meetings">;
   data: WorkspaceData;
   busy: boolean;
   save: Save;

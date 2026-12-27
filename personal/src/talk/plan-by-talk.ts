@@ -94,14 +94,12 @@ export function changePlan(db: Store, asked: Asked, now = Date.now()) {
     case "set_interests":
       return changeSettings({
         action: "preferences",
-        enabled: assistantSettings(db).speaksFirst,
-        text,
+        text: text ?? null,
       });
     case "set_speaks_first":
       return changeSettings({
         action: "preferences",
-        enabled: asked.on,
-        text: assistantSettings(db).interests,
+        enabled: asked.on ?? null,
       });
     case "set_news_topic":
       if (typeof text !== "string")

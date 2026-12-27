@@ -26,7 +26,7 @@ export function AssistantNotes({ data, busy, save }: Props) {
         <Text style={hint}>
           {enabled
             ? "지금은 새 소식이 없어요. 챙겨 줬으면 하는 일을 비서에게 말해 보세요."
-            : "자동 제안이 꺼져 있어요. 아래 ‘비서가 알리는 방법’에서 켜면 먼저 챙겨 드려요."}
+            : "비서 알림이 꺼져 있어요. 아래 ‘비서 알림’에서 다시 켜면 먼저 챙겨 드려요."}
         </Text>
       )}
       {(all ? feed : feed.slice(0, shown)).map((note) => (
