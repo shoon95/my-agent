@@ -188,7 +188,26 @@ export function answerAsk(db: Store, id: unknown, to: unknown, now: number) {
 }
 
 /** 지금 들어가 있는 회의의 주소와 상태. */
-type Current = { link: string | null; leaving: boolean };
+type Current = { room: string; link: string | null; leaving: boolean };
+/**
+ * 직접 들어갔으면 그 기록을 승인한 회의에 잇는다. 묻기 시작한 뒤에 들어간 것은 벌써 나갔어도 치고, 그 전부터 있던 것은
+ * 앞 회의일 수 있어 나가는 중이면 치지 않는다. 결과는 직접 요청했을 때처럼 settleJoined가 확인한다.
+ */
+function adopt(db: Store, ask: Ask, current?: Current) {
+  const own = db.one(
+    "SELECT r.id FROM rooms r JOIN meeting_links l ON l.room=r.id WHERE l.link=? AND r.created>=? AND r.status!='failed' ORDER BY r.created DESC LIMIT 1",
+    ...[ask.link, ask.at - askLead],
+  );
+  const inside = current && !current.leaving && current.link === ask.link;
+  const room = own?.id ?? (inside ? current.room : null);
+  if (!room) return false;
+  db.write(
+    "UPDATE meeting_asks SET state='joining',room=? WHERE id=? AND state='approved'",
+    ...[room, ask.id],
+  );
+  settleJoined(db);
+  return true;
+}
 /**
  * 시작한 회의 가운데 승인한 것에 들어간다. 들어가기 직전에 달력(calendar)을 다시 읽어 그대로 있는 회의만 들어간다.
  * 읽지 못했으면 undefined이고, 읽을 때까지 기다린다. join은 참가 요청을 한 번 보내고 회의 기록의 번호를 준다. 결과가
@@ -211,10 +230,7 @@ export async function joinApproved(
   ) as Ask[]) {
     const late = now >= ask.at + joinGrace;
     const current = recorder.current();
-    const inside = (now?: Current) =>
-      !!now && !now.leaving && now.link === ask.link;
-    if (inside(current))
-      changed = finish(db, ask.id, "approved", "done") || changed;
+    if (adopt(db, ask, current)) changed = true;
     else if (late || !recorder.ready() || current) {
       if (!late) continue;
       const reason = current
@@ -230,8 +246,7 @@ export async function joinApproved(
       }
       // 읽는 사이에 기한이 지났거나 다른 회의에 들어갔으면 다음 차례에 다시 본다.
       const after = recorder.current();
-      if (inside(after))
-        changed = finish(db, ask.id, "approved", "done") || changed;
+      if (still && adopt(db, ask, after)) changed = true;
       if (!still || after || Date.now() >= ask.at + joinGrace) continue;
       const claimed = db.write(
         "UPDATE meeting_asks SET state='joining' WHERE id=? AND state='approved'",

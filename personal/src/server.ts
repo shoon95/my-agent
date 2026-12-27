@@ -991,6 +991,7 @@ function workspace(data: string, account: string, primary: boolean) {
         room.id,
       );
       return {
+        room: room.id,
         link: joined?.link ?? null,
         leaving: room.status === "leaving",
       };

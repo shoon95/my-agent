@@ -27,7 +27,9 @@ function asks(t: TestContext) {
     db: open(),
     events: [] as { id: string; at: string; values: object | null }[],
     ready: true,
-    current: undefined as { link: string; leaving: boolean } | undefined,
+    current: undefined as
+      | { room: string; link: string; leaving: boolean }
+      | undefined,
     joined: [] as string[],
     whileJoining: async () => {},
     whileReading: () => {},
@@ -70,6 +72,14 @@ function asks(t: TestContext) {
         return room;
       },
     });
+  /** 회의 화면에서 직접 들어간다. bot은 참가 서비스가 요청을 받았는지다. */
+  const enter = (to: string, bot: string | null = "bot_b") => {
+    const room = state.db.createMeeting("직접", false);
+    state.db.write("INSERT INTO meeting_links VALUES(?,?)", room, to);
+    state.db.write("UPDATE rooms SET bot=? WHERE id=?", bot, room);
+    state.current = { room, link: to, leaving: false };
+    return room;
+  };
   const cards = () =>
     dashboard(state.db).feed.filter((f) => f.kind === "attend");
   /** 그 시각에 달력을 읽고, 승인한 회의가 시작했으면 들어간다. */
@@ -88,7 +98,7 @@ function asks(t: TestContext) {
     state.db = open();
     settleAsks(state.db);
   };
-  return { state, event, join, cards, at, answer, phone, reopen };
+  return { state, event, join, enter, cards, at, answer, phone, reopen };
 }
 
 test("a link is found in the place first, and only when it is certain", () => {
@@ -294,12 +304,12 @@ test("an approval does not pass to another event with the same link and time", a
 });
 
 test("what changes while the calendar is read is seen before joining", async (t) => {
-  const { state, event, at, answer } = asks(t);
+  const { state, event, enter, at, answer } = asks(t);
   event("24T10:00", "주간 회의");
   await at("24T09:55");
   answer("join");
   // 읽는 사이에 다른 회의에 들어가면 끝나기를 기다린다.
-  state.whileReading = () => (state.current = { link: other, leaving: false });
+  state.whileReading = () => void enter(other);
   assert.equal((await at("24T10:00"))[0].ask, "approved");
   state.current = undefined;
   // 읽는 사이에 5분이 지나면 들어가지 않는다.
@@ -310,14 +320,32 @@ test("what changes while the calendar is read is seen before joining", async (t)
 });
 
 test("a meeting joined by hand while the calendar is read is not joined again", async (t) => {
-  const { state, event, at, answer } = asks(t);
+  for (const leaving of [false, true]) {
+    const { state, event, enter, at, answer } = asks(t);
+    event("24T10:00", "주간 회의");
+    await at("24T09:55");
+    answer("join");
+    state.whileReading = () => {
+      enter(link);
+      state.current!.leaving = leaving;
+    };
+    assert.equal((await at("24T10:00"))[0].ask, "done");
+    state.current = undefined;
+    await at("24T10:01");
+    assert.deepEqual(state.joined, []);
+    t.mock.timers.reset();
+  }
+});
+
+test("a meeting joined by hand that the service never took is told", async (t) => {
+  const { state, event, enter, at, answer } = asks(t);
   event("24T10:00", "주간 회의");
   await at("24T09:55");
   answer("join");
-  state.whileReading = () => (state.current = { link, leaving: false });
-  assert.equal((await at("24T10:00"))[0].ask, "done");
-  state.current = undefined;
-  await at("24T10:01");
+  const room = enter(link, null);
+  assert.equal((await at("24T10:00"))[0].ask, "joining");
+  state.db.status(room, "failed", "참가 요청을 확인할 수 없어요.");
+  assert.equal((await at("24T10:01"))[0].ask, "failed");
   assert.deepEqual(state.joined, []);
 });
 
@@ -357,32 +385,33 @@ test("quiet hours, no proactive talk and the daily limit ask nothing", async (t)
 });
 
 test("already in it counts as joined, and another meeting is waited out", async (t) => {
-  const { state, event, cards, at, answer } = asks(t);
+  const { state, event, enter, cards, at, answer } = asks(t);
+  // 같은 주소를 쓰는 앞 회의가 이어지고 있다.
+  enter(link);
   event("24T10:00", "가 회의");
   await at("24T09:55");
   answer("join");
-  state.current = { link, leaving: false };
   await at("24T10:00");
   assert.equal(cards()[0].ask, "done");
   assert.deepEqual(state.joined, []);
-  event("24T11:00", "나 회의", { location: other });
+  // 같은 주소의 다음 회의는 앞 회의에서 다 나온 뒤에 새로 들어간다.
+  event("24T11:00", "나 회의");
   await at("24T10:55");
   answer("join");
+  state.current!.leaving = true;
   await at("24T11:00");
-  state.current.leaving = true;
-  await at("24T11:03");
   assert.equal(cards()[0].ask, "approved");
   state.current = undefined;
   await at("24T11:04");
-  assert.deepEqual(state.joined, [other]);
+  assert.deepEqual(state.joined, [link]);
 });
 
 test("an approval still waiting after the start can be cancelled", async (t) => {
-  const { state, event, cards, at, answer } = asks(t);
+  const { state, event, enter, cards, at, answer } = asks(t);
   event("24T10:00", "가 회의");
   await at("24T09:55");
   answer("join");
-  state.current = { link: other, leaving: false };
+  enter(other);
   await at("24T10:02");
   assert.equal(cards()[0].ask, "approved");
   answer("skip");
