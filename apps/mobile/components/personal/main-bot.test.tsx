@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
@@ -14,6 +15,7 @@ import { mailReviewName } from "../../lib/integrations/mail-reviews";
 import { queryClient } from "../../lib/query/query";
 import { GoogleConnections } from "./GoogleConnections";
 import { MiniApps } from "./MiniApps";
+import { TalkBar } from "./TalkBar";
 
 const fake = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -71,6 +73,7 @@ vi.mock("../../lib/integrations/mcp-oauth", () => ({}));
 vi.mock("../../lib/messages/message-action-sheet", () => ({ presentMessageActionSheet: vi.fn() }));
 vi.mock("../../lib/pages/use-paged-pages", () => ({ usePagedPages: fake.pages }));
 vi.mock("../bots/ask-bot-button", () => ({ AskBotButton: () => null }));
+vi.mock("../../lib/composer/composer-draft", () => ({}));
 vi.mock("../bots/bot-avatar", () => ({ BotAvatar: () => null }));
 vi.mock("../integrations/plugin-icon", () => ({ PluginIcon: () => null }));
 vi.mock("../ui/row-accessories", () => ({
@@ -192,6 +195,24 @@ it.each([
   expect(button("하루 네 번 확인하기")?.disabled).toBe(false);
   await open(MiniApps);
   expect(fake.pages).toHaveBeenLastCalledWith({ botId: expected });
+});
+
+it.each([
+  ["the bot chosen, in another Space", "far", "far", "work"],
+  ["Chief until one is chosen", null, "mine", "home"],
+])("the bar on Today opens the chat of %s", async (_case, mainBotId, botId, spaceId) => {
+  spaces.push({ id: "work", name: "Work", bots: [bot("far", "비서", "work")] });
+  me.mainBotId = mainBotId;
+  await open(TalkBar);
+  await press("비서에게 말하기");
+  const params = expect.objectContaining({ botId, spaceId });
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/thread", params });
+});
+
+it("the bar on Today is absent while no bot is known to be mine, even when there is only one", async () => {
+  spaces[0]!.bots = [bot("only", "비서")];
+  await open(TalkBar);
+  expect(button("비서에게 말하기")).toBeUndefined();
 });
 
 it("checks nobody while the only bot is not Chief, and saves it when tapped", async () => {

@@ -25,11 +25,11 @@ const linkedScreens = new Map([
 ]);
 const chats = new Set(["thread", "group-thread"]);
 
-/** '오늘' 화면의 탭. 오늘과 목표는 한 부품이 그려서 서로 바꿔도 적던 글이 남고, 나머지는 사라진다. 연결은 서비스마다 다른 화면이다. */
+/** '오늘' 화면의 탭이나 "더 보기"에서 연 것. 오늘과 목표는 한 부품이 그려서 서로 바꿔도 적던 글이 남고, 나머지는 사라진다. 연결은 서비스마다 다른 화면이다. */
 function tabOf(params: { section?: unknown; service?: unknown } | undefined): unknown {
   const { section, service } = params ?? {};
   if (section === "connections" && service) return `connections/${service}`;
-  return section === "connections" || section === "miniapps" ? section : undefined;
+  return section === "today" || section === "goals" ? undefined : section;
 }
 
 /** 링크가 와도 탭을 바꾸지 않을 '오늘' 화면의 key. 적거나 고르던 것이 있을 수 있다. 화면이 닫히면 뺀다. */

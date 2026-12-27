@@ -170,6 +170,15 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     expect(stack.routes[1]).toEqual(choosing);
   });
 
+  it("'오늘'의 기억에 적다가 '오늘' 알림을 눌러도 적던 화면이 남는다", () => {
+    arrive(`${today}?section=memory`);
+    const writing = top();
+    pinnedScreens.add(writing?.key ?? "");
+    arrive(today);
+    expect(screens()).toEqual(["index", "today", "today"]);
+    expect(stack.routes[1]).toEqual(writing);
+  });
+
   it("서비스 화면에서 글을 적다가 연결 끊김 알림을 눌러도 적던 화면이 남는다", () => {
     arrive(`${connections}&service=phone`);
     const typing = top();

@@ -1,3 +1,4 @@
+import { mobileRadius, typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
@@ -5,6 +6,7 @@ import { useMobileTokens } from "../../lib/native/native";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { NativeActionButton as Button } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import type { Save, TodayDetail } from "./today-data";
 
 export type WorkspaceData = {
   linkChief: boolean;
@@ -31,31 +33,25 @@ export type WorkspaceData = {
     attempts: number;
   }[];
 };
-type Save = (action: object, done?: () => void) => Promise<void>;
-export function Workspace({
-  data,
-  busy,
-  save,
-  children,
-}: {
-  children: React.ReactNode;
+type Props = {
+  section: Exclude<TodayDetail, "meetings" | "notice">;
   data: WorkspaceData;
   busy: boolean;
   save: Save;
-}) {
+};
+/** 비서가 모으고 하는 일 가운데 하나: 자료, 아이디어, 작업, 기억. */
+export function Workspace({ section, data, busy, save }: Props) {
   const c = useMobileTokens(),
     router = useRouter();
-  const [section, choose] = useState("피드");
   const [text, edit] = useState(""),
     [topic, change] = useState<string | null>(null);
   const [draft, ask] = useState(""),
     [selected, select] = useState("");
   const fg = { color: c.foreground },
-    dim = { color: c.mutedForeground, fontSize: 14, lineHeight: 21 };
+    dim = { color: c.mutedForeground, ...typeScale.caption };
   const field = [styles.input, fg, { borderColor: c.border }];
-  const pending = data.work.filter((w) => !["done", "cancelled"].includes(w.state));
   const material = data.items.filter((item) =>
-    section === "아이디어" ? item.kind === "idea" : item.kind !== "idea",
+    section === "ideas" ? item.kind === "idea" : item.kind !== "idea",
   );
   const action = (label: string, fn: () => void) => (
     <Button disabled={busy} fill={false} prominence="plain" label={label} onPress={fn} />
@@ -63,47 +59,12 @@ export function Workspace({
   function prepare(title: string) {
     void save({ action: "prepare", text: title.slice(0, 350) }, () => {
       ask("");
-      choose("작업");
+      router.push({ pathname: "/today", params: { section: "work" } });
     });
   }
   return (
     <>
-      <View style={styles.row}>
-        {["피드", "자료", "아이디어", "작업", "기억"].map((v) => {
-          const count = v === "작업" ? pending.length + data.attention.length : 0;
-          return (
-            <Pressable
-              key={v}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: section === v }}
-              onPress={() => {
-                choose(v);
-                select("");
-              }}
-              style={{
-                minHeight: 42,
-                justifyContent: "center",
-                borderBottomWidth: 2,
-                borderColor: section === v ? c.foreground : "transparent",
-              }}
-            >
-              <Text
-                style={{
-                  color: section === v ? c.foreground : c.mutedForeground,
-                  fontWeight: "600",
-                  fontSize: 15,
-                }}
-              >
-                {v}
-                {count ? " " + count : ""}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      {section === "피드" ? (
-        children
-      ) : section === "작업" ? (
+      {section === "work" ? (
         <>
           {data.attention.map((r) => (
             <Pressable
@@ -158,7 +119,7 @@ export function Workspace({
             <Text style={dim}>기다리는 일이 없어요.</Text>
           ) : null}
         </>
-      ) : section === "기억" ? (
+      ) : section === "memory" ? (
         <>
           <View style={styles.row}>
             <Text style={[styles.title, fg]}>내 비서와 개인 기록 연결</Text>
@@ -208,7 +169,7 @@ export function Workspace({
         </>
       ) : (
         <>
-          {section === "자료" ? (
+          {section === "library" ? (
             <>
               <TextInput
                 style={field}
@@ -227,7 +188,7 @@ export function Workspace({
           ) : null}
           {!material.length ? (
             <Text style={dim}>
-              {section === "아이디어"
+              {section === "ideas"
                 ? "목표와 관심사에 맞는 제안이 생기면 여기에 모아둘게요."
                 : "준비한 초안과 관심사 소식이 여기에 모여요."}
             </Text>
@@ -307,7 +268,7 @@ export function Workspace({
               </View>
             );
           })}
-          {section === "자료" ? (
+          {section === "library" ? (
             <>
               <Text style={[styles.title, fg]}>관심 소식</Text>
               <Text style={dim}>
@@ -347,14 +308,14 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   input: {
-    borderRadius: 15,
-    minHeight: 49,
+    borderRadius: mobileRadius.input,
+    minHeight: 48,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 16,
+    ...typeScale.body,
   },
-  title: { fontSize: 16, fontWeight: "600", lineHeight: 23 },
+  title: typeScale.cardTitle,
   block: { gap: 6 },
-  body: { fontSize: 15, lineHeight: 23 },
+  body: typeScale.secondary,
 });
