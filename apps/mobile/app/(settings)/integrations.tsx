@@ -23,6 +23,7 @@ import {
   pluginCategories,
   presetsOutsideCatalog,
 } from "@rakazo/core";
+import { catalogDescription } from "@rakazo/i18n/korean-catalog";
 import { pluginCategoryLabel } from "@rakazo/i18n/plugin-catalog";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -600,7 +601,7 @@ export default function Integrations() {
                         </Text>
                         {preset.description ? (
                           <Text numberOfLines={1} style={styles.secondary}>
-                            {preset.description}
+                            {catalogDescription(preset.description)}
                           </Text>
                         ) : null}
                       </View>

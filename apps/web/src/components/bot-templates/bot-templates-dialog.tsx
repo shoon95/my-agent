@@ -15,6 +15,7 @@ import {
 } from "@rakazo/core";
 import { botTemplateCopy } from "@rakazo/i18n/bot-template-copy";
 import { cronLabels } from "@rakazo/i18n/cron";
+import { templatePartName } from "@rakazo/i18n/korean-catalog";
 import { Button, SectionHeading, Spinner } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
@@ -286,7 +287,7 @@ function TemplateDetail({
 
       {sample ? <Sample text={sample} /> : null}
 
-      <TemplateContents name={name} template={template} />
+      <TemplateContents name={name} template={template} builtIn={!template.community} />
     </div>
   );
 }
@@ -295,10 +296,13 @@ function TemplateDetail({
 export function TemplateContents({
   name,
   template,
+  builtIn = false,
   plainText = false,
 }: {
   name: string;
   template: Pick<BotTemplate, "description" | "instructions" | "skills" | "routines" | "apps">;
+  /** 기본 템플릿만 이름을 번역한다. 공유받은 템플릿은 실제로 설치되는 이름을 보여 준다. */
+  builtIn?: boolean;
   /** Verbatim, for admin review, so markup cannot hide part of the text. */
   plainText?: boolean;
 }) {
@@ -313,6 +317,7 @@ export function TemplateContents({
   const schedule = (crons: string[]) =>
     crons.map((cron) => formatCron(cron, cronLabels(i18n.locale))).join(", ");
 
+  const partName = (part: string) => (builtIn ? templatePartName(part) : part);
   const rows: { key: string; icon: LucideIcon; title: string; detail: string; body?: string }[] = [
     {
       key: "bot",
@@ -324,14 +329,14 @@ export function TemplateContents({
     ...template.skills.map((skill) => ({
       key: `skill:${skill.name}`,
       icon: ScrollText,
-      title: skill.name,
+      title: partName(skill.name),
       detail: t`Skill`,
       body: botTemplateSkillText(skill),
     })),
     ...template.routines.map((routine, index) => ({
       key: `routine:${index}`,
       icon: Clock,
-      title: routine.name,
+      title: partName(routine.name),
       detail: t`${schedule(routine.crons)}, paused until you turn it on`,
       body: routine.prompt,
     })),

@@ -11,6 +11,7 @@ import {
   skillDirectoryQuery,
   sortOwnSkills,
 } from "@rakazo/core";
+import { skillDisplay } from "@rakazo/i18n/korean-catalog";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -185,7 +186,7 @@ export default function SkillsScreen() {
             key={skill.id}
             testID="own-skill"
             accessibilityRole="button"
-            accessibilityLabel={skill.name}
+            accessibilityLabel={skillDisplay(skill).name}
             onPress={() => router.push({ pathname: "/skill", params: { id: skill.id } })}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
@@ -194,11 +195,11 @@ export default function SkillsScreen() {
             </View>
             <View style={styles.grow}>
               <Text numberOfLines={1} style={styles.title}>
-                {skill.name}
+                {skillDisplay(skill).name}
               </Text>
               {skill.organization || skill.description ? (
                 <Text numberOfLines={1} style={styles.secondary}>
-                  {skill.organization ? t`Organization` : skill.description}
+                  {skill.organization ? t`Organization` : skillDisplay(skill).description}
                 </Text>
               ) : null}
             </View>

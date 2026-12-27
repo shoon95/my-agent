@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { McpSourcePreset } from "@rakazo/contracts";
 import type { ConnectionOwnerChoice } from "@rakazo/core";
 import { BUILD_A_PLUGIN_DOCS_URL } from "@rakazo/core";
+import { catalogDescription } from "@rakazo/i18n/korean-catalog";
 import type { ReactNode } from "react";
 import { Text, TextInput, View } from "react-native";
 import { selectedSpaceId } from "../../lib/api/api";
@@ -175,7 +176,9 @@ export function AddCustomForm({
                 </View>
               </View>
               {sourcePreset.description && sourceAuth !== "device" ? (
-                <Text style={styles.explanation}>{sourcePreset.description}</Text>
+                <Text style={styles.explanation}>
+                  {catalogDescription(sourcePreset.description)}
+                </Text>
               ) : null}
             </>
           ) : (

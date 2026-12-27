@@ -1,3 +1,4 @@
+import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import type {
   ActionApprovalRule,
@@ -6,7 +7,9 @@ import type {
   ToolApprovalValue,
 } from "@rakazo/contracts";
 import { ALWAYS_ALLOW_BATCH_LABEL, ANY_SITE_RULE_VALUE } from "@rakazo/contracts";
+import type { ApprovalRuleChoice } from "@rakazo/core";
 import { approvalRuleLabel, CARD_NOT_WAITING_ERROR } from "@rakazo/core";
+import { toolDisplayName } from "./korean-catalog.js";
 import { errorText } from "./user-error.js";
 
 export function alwaysAllowActionLabel(label: string, site?: string): string {
@@ -49,10 +52,18 @@ export function leftOutReasons(outcomes: ApprovalAnswerOutcome[]): string {
   return [...counts].map(([reason, count]) => `${reason} (${count})`).join("\n");
 }
 
+/** 규칙을 고르는 목록. 이름을 보이는 언어로 바꾸고 그 이름순으로 다시 놓는다. */
+export function localizedRuleChoices(choices: ApprovalRuleChoice[]): ApprovalRuleChoice[] {
+  return choices
+    .map((choice) => ({ ...choice, label: toolDisplayName(choice.matchValue, choice.label) }))
+    .sort((a, b) => a.label.localeCompare(b.label, i18n.locale || undefined));
+}
+
 /** A saved rule's name in the approval settings. */
 export function approvalRuleTitle(rule: ActionApprovalRule): string {
   if (rule.matchKind === "site" && rule.matchValue === ANY_SITE_RULE_VALUE) return t`Every site`;
-  return approvalRuleLabel(rule);
+  const label = approvalRuleLabel(rule);
+  return rule.matchKind === "tool" ? toolDisplayName(rule.matchValue, label) : label;
 }
 
 export function toolApprovalSource(source: string, provider?: string) {

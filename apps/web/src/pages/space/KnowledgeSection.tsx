@@ -12,6 +12,7 @@ import {
 } from "@rakazo/contracts/bot-memory";
 import { activeOrganizationForSpace, canShareWithOrganization, sortOwnSkills } from "@rakazo/core";
 import { fetchFresh } from "@rakazo/core/query";
+import { skillDisplay } from "@rakazo/i18n/korean-catalog";
 import {
   Badge,
   Button,
@@ -491,7 +492,7 @@ export function AgentSkills({
             >
               <span className="flex w-full items-center justify-between gap-3">
                 <span className="min-w-0 truncate text-body font-normal text-foreground" dir="auto">
-                  {entry.name}
+                  {skillDisplay(entry).name}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <AvailabilityLabel availability={entry.availability} />
@@ -503,7 +504,7 @@ export function AgentSkills({
                 </span>
               </span>
               <span className="mt-0.5 block truncate text-body-sm text-muted-foreground" dir="auto">
-                {entry.description}
+                {skillDisplay(entry).description}
               </span>
             </Button>
           ))
@@ -526,7 +527,7 @@ export function AgentSkills({
           {open ? (
             <div className="flex min-h-7 items-center gap-2">
               <div className="min-w-0 truncate text-body font-normal text-foreground" dir="auto">
-                {open.name}
+                {skillDisplay(open).name}
               </div>
               {open.organization ? (
                 <Trans>Organization</Trans>

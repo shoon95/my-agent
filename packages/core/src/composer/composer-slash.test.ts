@@ -29,6 +29,15 @@ describe("composerSlashOptions", () => {
     ).toHaveLength(5);
   });
 
+  it("보이는 이름과 원래 이름 둘 다로 찾고, 원래 스킬을 돌려준다", () => {
+    const shown = () => ({ name: "요약", description: "한 주를 정리합니다" });
+    const find = (query: string, start = 0) =>
+      composerSlashOptions({ start, end: 9, query }, skills, label, [], [], shown).skills;
+    for (const query of ["요약", "summ", "정리"]) expect(find(query)).toEqual(skills);
+    expect(find("요약", 4)).toEqual(skills);
+    expect(find("정리", 4)).toEqual([]);
+  });
+
   it("finds the side chat by /btw and leaves out hidden actions", () => {
     const btw = { start: 0, end: 4, query: "btw" };
     expect(composerSlashOptions(btw, skills, label).actions.map((a) => a.id)).toEqual([

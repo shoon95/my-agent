@@ -16,7 +16,7 @@ import {
   withSavedApprovalRule,
 } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
-import { approvalRuleTitle } from "@rakazo/i18n/approval-action";
+import { approvalRuleTitle, localizedRuleChoices } from "@rakazo/i18n/approval-action";
 import {
   Button,
   Command,
@@ -166,7 +166,7 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
             <Trans>Rules</Trans>
           </SectionHeading>
           <AddRulePicker
-            choices={approvalRuleChoices(rules)}
+            choices={localizedRuleChoices(approvalRuleChoices(rules))}
             disabled={loading || Boolean(loadFailed) || saving}
             // An app or tool that already has a rule is not offered, so a pick always adds one.
             onPick={({ matchKind, matchValue }) =>

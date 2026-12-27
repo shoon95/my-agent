@@ -20,6 +20,7 @@ import {
   presetsOutsideCatalog,
   publicMcpCatalogQuery,
 } from "@rakazo/core";
+import { catalogDescription } from "@rakazo/i18n/korean-catalog";
 import { Button, SectionHeading, Spinner } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
@@ -263,7 +264,7 @@ export function PluginBrowse({
             <PluginRow
               key={preset.id}
               name={preset.name}
-              description={preset.description ?? ""}
+              description={catalogDescription(preset.description ?? "")}
               logo={preset.logo}
               site={preset.site}
               installed={Boolean(preset.url && addedEndpoints.has(preset.url))}

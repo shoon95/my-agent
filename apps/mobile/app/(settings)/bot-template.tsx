@@ -134,7 +134,7 @@ function TemplateDetail({
           </LinkFaviconsContext.Provider>
         </View>
       ) : null}
-      <BotTemplateAdds name={name} template={template} />
+      <BotTemplateAdds name={name} template={template} builtIn={!template.community} />
     </>
   );
 }
