@@ -191,11 +191,11 @@ export function answerAsk(db: Store, id: unknown, to: unknown, now: number) {
 type Current = { room: string; link: string | null; leaving: boolean };
 /**
  * 직접 들어갔으면 그 기록을 승인한 회의에 잇는다. 묻기 시작한 뒤에 들어간 것은 벌써 나갔어도 치고, 그 전부터 있던 것은
- * 앞 회의일 수 있어 나가는 중이면 치지 않는다. 결과는 직접 요청했을 때처럼 settleJoined가 확인한다.
+ * 앞 회의일 수 있어 나가는 중이면 치지 않는다. 다른 질문으로 들어간 기록도 그렇다. 결과는 직접 요청했을 때처럼 settleJoined가 확인한다.
  */
 function adopt(db: Store, ask: Ask, current?: Current) {
   const own = db.one(
-    "SELECT r.id FROM rooms r JOIN meeting_links l ON l.room=r.id WHERE l.link=? AND r.created>=? AND r.status!='failed' ORDER BY r.created DESC LIMIT 1",
+    "SELECT r.id FROM rooms r JOIN meeting_links l ON l.room=r.id WHERE l.link=? AND r.created>=? AND r.status!='failed' AND r.id NOT IN (SELECT room FROM meeting_asks WHERE room IS NOT NULL) ORDER BY r.created DESC LIMIT 1",
     ...[ask.link, ask.at - askLead],
   );
   const inside = current && !current.leaving && current.link === ask.link;
@@ -208,6 +208,12 @@ function adopt(db: Store, ask: Ask, current?: Current) {
   settleJoined(db);
   return true;
 }
+/** 회의에서 나와 주소를 지우기 전에, 시작한 뒤까지 직접 들어가 있던 기록을 승인한 회의에 잇는다. */
+export const adoptLeft = (db: Store, room: string) =>
+  db.write(
+    "UPDATE meeting_asks SET state='joining',room=r.id FROM rooms r JOIN meeting_links l ON l.room=r.id WHERE r.id=? AND r.status!='failed' AND meeting_asks.state='approved' AND meeting_asks.link=l.link AND meeting_asks.at<=? AND r.created>=meeting_asks.at-? AND NOT EXISTS (SELECT 1 FROM meeting_asks o WHERE o.room=r.id)",
+    ...[room, Date.now(), askLead],
+  );
 /**
  * 시작한 회의 가운데 승인한 것에 들어간다. 들어가기 직전에 달력(calendar)을 다시 읽어 그대로 있는 회의만 들어간다.
  * 읽지 못했으면 undefined이고, 읽을 때까지 기다린다. join은 참가 요청을 한 번 보내고 회의 기록의 번호를 준다. 결과가

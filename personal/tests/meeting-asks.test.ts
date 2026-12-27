@@ -337,6 +337,38 @@ test("a meeting joined by hand while the calendar is read is not joined again", 
   }
 });
 
+test("a meeting joined by hand and left between two looks is not joined again", async (t) => {
+  const { state, event, enter, at, answer } = asks(t);
+  event("24T10:00", "주간 회의");
+  await at("24T09:55");
+  answer("join");
+  state.ready = false;
+  await at("24T10:00");
+  state.db.status(enter(link), "done");
+  Object.assign(state, { ready: true, current: undefined });
+  assert.equal((await at("24T10:01"))[0].ask, "done");
+  assert.deepEqual(state.joined, []);
+});
+
+test("two meetings ten minutes apart in one room are each joined", async (t) => {
+  const { state, event, at, answer } = asks(t);
+  event("24T10:00", "가 회의");
+  event("24T10:10", "나 회의");
+  await at("24T09:55");
+  answer("join");
+  await at("24T10:00");
+  const { room } = state.db.one("SELECT room FROM meeting_asks");
+  state.db.write("INSERT INTO meeting_links VALUES(?,?)", room, link);
+  const [next] = (await at("24T10:01")).filter((c) => c.ask === "asked");
+  answer("join", next.id);
+  state.current = { room, link, leaving: true };
+  await at("24T10:10");
+  state.db.status(room, "done");
+  state.current = undefined;
+  await at("24T10:11");
+  assert.deepEqual(state.joined, [link, link]);
+});
+
 test("a meeting joined by hand that the service never took is told", async (t) => {
   const { state, event, enter, at, answer } = asks(t);
   event("24T10:00", "주간 회의");
