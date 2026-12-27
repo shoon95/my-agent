@@ -104,12 +104,12 @@ function connectionNotice(db: Store): string | null {
   );
 }
 
-/** 하루 안에 비서가 먼저 한 제안. 중요 메일은 따로 울리므로 뺀다. 횟수와 간격은 제안을 만들 때 이미 지켰다. */
+/** 하루 안에 비서가 먼저 한 제안. 중요 메일은 종류가 달라 따로 울린다. 횟수와 간격은 제안을 만들 때 이미 지켰다. */
 function suggestionNotice(db: Store, now: number): string | null {
   if (setting(db, "proactive") === "off") return null;
   return (
     db.one(
-      "SELECT id FROM briefings WHERE kind='suggestion' AND dismissed=0 AND at>=? AND id NOT IN (SELECT briefing FROM mail_notices) ORDER BY at DESC, rowid DESC LIMIT 1",
+      "SELECT id FROM briefings WHERE kind='suggestion' AND dismissed=0 AND at>=? ORDER BY at DESC, rowid DESC LIMIT 1",
       now - 24 * 60 * 60000,
     )?.id ?? null
   );

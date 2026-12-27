@@ -61,6 +61,8 @@ export const planSchema = [
   "CREATE TABLE IF NOT EXISTS briefings(id TEXT PRIMARY KEY, text TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS briefing_time ON briefings(at)",
   "CREATE TABLE IF NOT EXISTS mail_notices(source TEXT PRIMARY KEY, briefing TEXT NOT NULL UNIQUE REFERENCES briefings(id) ON DELETE CASCADE, created INTEGER NOT NULL)",
+  // 중요 메일도 제안으로 저장하던 때의 카드. 그대로 두면 메일 연결을 해제한 뒤 제안으로 다시 울린다.
+  "UPDATE briefings SET kind='mail' WHERE kind='suggestion' AND id IN (SELECT briefing FROM mail_notices)",
   ...frequencySchema,
   ...paymentSchema,
   ...birthdaySchema,

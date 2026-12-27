@@ -1520,7 +1520,7 @@ test("scheduled assessment includes fresh mail on the first pass even with an ov
     /회의 변경/,
   );
   assert.equal(mailNotice(db), job.id);
-  const { saveBrief } = await import("../src/planner");
+  const { planSchema, saveBrief } = await import("../src/planner");
   const more = (id: string, selection: unknown, request: string) =>
     saveBrief(
       db,
@@ -1549,6 +1549,13 @@ test("scheduled assessment includes fresh mail on the first pass even with an ov
   assert.equal(db.all("SELECT * FROM mail_notices").length, 1);
   assert.equal(mailNotice(db, Date.now() + 86400001), null);
   // 메일 연결을 해제해 알림 기록이 사라져도 비서의 제안으로 다시 울리지 않는다.
+  // 제안으로 저장하던 때의 카드는 서버를 켤 때 메일 카드로 바뀐다.
+  assert.equal(
+    db.one("SELECT kind FROM briefings WHERE id=?", job.id).kind,
+    "mail",
+  );
+  db.write("UPDATE briefings SET kind='suggestion' WHERE id=?", job.id);
+  for (const statement of planSchema) db.write(statement);
   const told = db.all("SELECT * FROM mail_notices");
   db.write("DELETE FROM mail_notices");
   db.write("DELETE FROM briefings WHERE kind='suggestion'");

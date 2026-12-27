@@ -181,7 +181,7 @@ try {
       "INSERT INTO inputs VALUES (?, 'mail', 'private name', 'test email', ?)",
     ).run(key, at);
     db.prepare(
-      "INSERT INTO briefings VALUES (?, 'private preview', ?, 'suggestion', 0)",
+      "INSERT INTO briefings VALUES (?, 'private preview', ?, 'mail', 0)",
     ).run(key, at);
     db.prepare("INSERT INTO mail_notices VALUES (?,?,?)").run(key, key, at);
   }
