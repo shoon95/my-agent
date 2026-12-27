@@ -309,6 +309,36 @@ test("what changes while the calendar is read is seen before joining", async (t)
   assert.deepEqual(state.joined, []);
 });
 
+test("a meeting joined by hand while the calendar is read is not joined again", async (t) => {
+  const { state, event, at, answer } = asks(t);
+  event("24T10:00", "주간 회의");
+  await at("24T09:55");
+  answer("join");
+  state.whileReading = () => (state.current = { link, leaving: false });
+  assert.equal((await at("24T10:00"))[0].ask, "done");
+  state.current = undefined;
+  await at("24T10:01");
+  assert.deepEqual(state.joined, []);
+});
+
+test("asks and their cards are kept for seven days, other cards longer", async (t) => {
+  const { state, event, at } = asks(t);
+  event("24T10:00", "주간 회의");
+  await at("24T09:55");
+  state.db.write(
+    "INSERT INTO briefings(id,text,at,kind) VALUES('b','브리핑',?,'morning')",
+    Date.now(),
+  );
+  const kept = () => [
+    state.db.all("SELECT kind FROM briefings").map(({ kind }) => kind),
+    state.db.all("SELECT id FROM meeting_asks").length,
+  ];
+  await at("31T09:50");
+  assert.deepEqual(kept(), [["attend", "morning"], 1]);
+  await at("31T10:01");
+  assert.deepEqual(kept(), [["morning"], 0]);
+});
+
 test("quiet hours, no proactive talk and the daily limit ask nothing", async (t) => {
   const { state, event, at } = asks(t);
   const quiet = { start: 0, end: 600, timezone: "Asia/Seoul" };

@@ -211,7 +211,9 @@ export async function joinApproved(
   ) as Ask[]) {
     const late = now >= ask.at + joinGrace;
     const current = recorder.current();
-    if (current && !current.leaving && current.link === ask.link)
+    const inside = (now?: Current) =>
+      !!now && !now.leaving && now.link === ask.link;
+    if (inside(current))
       changed = finish(db, ask.id, "approved", "done") || changed;
     else if (late || !recorder.ready() || current) {
       if (!late) continue;
@@ -227,8 +229,10 @@ export async function joinApproved(
         hide(db, ask.id);
       }
       // 읽는 사이에 기한이 지났거나 다른 회의에 들어갔으면 다음 차례에 다시 본다.
-      const missed = Date.now() >= ask.at + joinGrace || recorder.current();
-      if (!still || missed) continue;
+      const after = recorder.current();
+      if (inside(after))
+        changed = finish(db, ask.id, "approved", "done") || changed;
+      if (!still || after || Date.now() >= ask.at + joinGrace) continue;
       const claimed = db.write(
         "UPDATE meeting_asks SET state='joining' WHERE id=? AND state='approved'",
         ask.id,
