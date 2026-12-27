@@ -1347,6 +1347,10 @@ it("leaves apps the assistant's own connections screen lists to that screen", as
   }
 });
 
+/** 분류를 고르는 '모두 보기'는 한 분류에 플러그인이 여럿일 때만 나온다. */
+const more = ["one", "two", "three", "four"].map((id) => ({ ...plugin, id, displayName: id }));
+const results = () => container.querySelector('[data-testid="plugin-results"]')?.textContent;
+
 it("연결 화면에 있는 앱은 분류를 골라도 숨고, 찾으면 나온다", async () => {
   personal.server.mockReturnValue(true);
   try {
@@ -1355,7 +1359,7 @@ it("연결 화면에 있는 앱은 분류를 골라도 숨고, 찾으면 나온�
         plugin,
         { ...plugin, id: "drive", name: "gdrive", displayName: "Google Drive" },
         { ...plugin, id: "people", name: "people", displayName: "People" },
-        { ...plugin, id: "sentry", displayName: "Sentry", category: "ops" },
+        ...more,
       ],
       unavailableRegistries: [],
       skippedEntries: 0,
@@ -1366,14 +1370,39 @@ it("연결 화면에 있는 앱은 분류를 골라도 숨고, 찾으면 나온�
     // 이름이 흔한 낱말이어도 구글 앱이 아니면 그대로 보인다.
     expect(container.textContent).toContain("People");
     expect(container.textContent).not.toContain("Google Drive");
-    await press("Productivity");
-    expect(container.textContent).toContain("Calcom");
-    expect(container.textContent).not.toContain("Google Drive");
-    await press("All");
+    await press("View all");
+    expect(results()).toContain("Calcom");
+    expect(results()).not.toContain("Google Drive");
     await searchFor("drive");
-    expect(container.querySelector('[data-testid="plugin-results"]')?.textContent).toContain(
-      "Google Drive",
+    expect(results()).toContain("Google Drive");
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
+});
+
+it("이름이 달라도 식별자가 구글 앱이면 분류에서 숨긴다", async () => {
+  personal.server.mockReturnValue(true);
+  try {
+    const app = { ...item, connected: false };
+    state.marketplace.mockResolvedValue({
+      entries: [
+        plugin,
+        { ...plugin, id: "calendar", name: "googlecalendar", displayName: "Google Calendar" },
+        { ...plugin, id: "brand", name: "example-app", displayName: "Example app" },
+        ...more,
+      ],
+      unavailableRegistries: [],
+      skippedEntries: 0,
+    });
+    await render();
+    await act(async () =>
+      catalog.resolve([app, { ...app, slug: "googlecalendar", name: "Calendar" }]),
     );
+    await settle();
+    expect(container.textContent).not.toContain("Calendar");
+    await press("View all");
+    expect(results()).toContain("Example app");
+    expect(results()).not.toContain("Calendar");
   } finally {
     personal.server.mockReturnValue(false);
   }

@@ -265,6 +265,8 @@ export default function Integrations() {
     personal &&
     !query.trim() &&
     Boolean(connectionService(matchFeaturedConnectorId(name) ?? undefined));
+  const appInConnections = (item: ConnectionCatalogItem) =>
+    inConnections(item.name) || inConnections(item.slug);
   const featuredTiles = useMemo(() => buildFeaturedConnectorTiles(catalog), [catalog]);
   const directReady =
     !catalogQuery.isPending && !installsQuery.isPending && !serversQuery.isPending;
@@ -281,7 +283,9 @@ export default function Integrations() {
   // Outside a search, connected apps sit with the rest of what the account has.
   const browseApps = filtering
     ? catalogApps
-    : catalogApps.filter((item) => !isCatalogItemConnected(connections, item));
+    : catalogApps.filter(
+        (item) => !isCatalogItemConnected(connections, item) && !appInConnections(item),
+      );
   const renderedApps = browseApps.slice(0, visibleCount);
   const connectedCatalog = filtering
     ? []
@@ -292,7 +296,7 @@ export default function Integrations() {
   );
   const plugins = allPlugins.filter(({ displayName }) => !inConnections(displayName));
   const mergedBrands = pluginBrands(catalog, pluginForApp).filter(
-    ({ item }) => !inConnections(item.name),
+    ({ item }) => !appInConnections(item),
   );
   const categories = pluginCategories([...plugins, ...mergedBrands.map(({ entry }) => entry)]);
   const brandMatches = filterPluginBrands(
