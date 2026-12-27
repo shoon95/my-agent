@@ -16,8 +16,9 @@ describe("Android mobile platform contract", () => {
     expect(serverOptions).toContain('presentation: Platform.OS === "ios" ? "formSheet" : "card"');
     expect(serverOptions).toContain("sheetAllowedDetents: [0.6, 1]");
     expect(serverOptions).toContain("sheetGrabberVisible: true");
-    expect(server).toContain(
-      "...trailingHeaderOptions(pending ? t`Checking…` : t`Save`, () => void save(), pending)",
+    // 저장은 다른 설정 화면과 같은 머리글 단추를 쓴다.
+    expect(server).toMatch(
+      /useScreenHeader\(\{\s+action: \{\s+label: pending \? t`Checking…` : t`Save`/,
     );
   });
 
