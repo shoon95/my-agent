@@ -300,9 +300,11 @@ export function createInboxStyles() {
       justifyContent: "flex-end",
       gap: 6,
     },
+    // 제목은 칸 위쪽을 비우고 아래로 내려와 있으니 버튼도 그만큼 내려 같은 줄에 놓는다.
     spaceActions: {
       width: 44,
       height: 44,
+      paddingTop: 17,
       alignItems: "center",
       justifyContent: "center",
     },

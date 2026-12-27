@@ -3,7 +3,7 @@ import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
 import { createSnoozeQueue } from "@rakazo/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import type { BotOrganizationUpdate } from "../../components/inbox/bot-organize-modal";
 import type { ApiRequestContext } from "../api/api";
 import { captureApiRequestContext, currentApiBase, rpc, selectedSpaceId } from "../api/api";
@@ -30,7 +30,14 @@ import { writeInboxSwipe } from "./inbox-reads";
 import type { InboxChatKind, InboxRowAction } from "./inbox-swipe";
 import { chatTarget, unreadOverrideKey } from "./inbox-swipe";
 import { confirmDeleteSection } from "./sections/confirm-delete-section";
-import { promptSectionName } from "./sections/section-name-prompt";
+import { promptSectionName, submittedSectionName } from "./sections/section-name-prompt";
+
+/** 열려 있는 섹션 이름 창. 안드로이드에서만 쓴다. */
+export type SectionRename = {
+  name: string;
+  submit: (value: string) => void;
+  close: () => void;
+};
 
 type ListUpdate<T> = Dispatch<SetStateAction<T[]>>;
 
@@ -289,18 +296,34 @@ export function useInboxChatActions({
     });
   }, [loadBots, t]);
 
+  const [sectionRename, setSectionRename] = useState<SectionRename | null>(null);
   const promptRenameSection = useCallback(
-    (section: { id: string; name: string }, spaceId?: string) =>
+    (section: { id: string; name: string }, spaceId?: string) => {
+      const onSubmit = (name: string) =>
+        void renameSection(section.id, name, spaceId).catch((err) =>
+          Alert.alert(t`Could not rename section`, errorText(err, t`Try again.`)),
+        );
+      // 안드로이드에는 글자를 받는 시스템 창이 없어 화면이 직접 창을 띄운다.
+      if (Platform.OS !== "ios") {
+        setSectionRename({
+          name: section.name,
+          submit: (value) => {
+            setSectionRename(null);
+            const name = submittedSectionName(value, section.name);
+            if (name) onSubmit(name);
+          },
+          close: () => setSectionRename(null),
+        });
+        return;
+      }
       promptSectionName({
         title: t`Rename section`,
         cancelLabel: t`Cancel`,
         submitLabel: t`Save`,
         defaultValue: section.name,
-        onSubmit: (name) =>
-          void renameSection(section.id, name, spaceId).catch((err) =>
-            Alert.alert(t`Could not rename section`, errorText(err, t`Try again.`)),
-          ),
-      }),
+        onSubmit,
+      });
+    },
     [renameSection, t],
   );
 
@@ -359,6 +382,7 @@ export function useInboxChatActions({
     editSectionFromMenu,
     promptCreateSection,
     promptRenameSection,
+    sectionRename,
     deleteSection,
     snoozeChat,
   };

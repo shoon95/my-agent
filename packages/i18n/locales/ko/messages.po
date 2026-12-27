@@ -7881,7 +7881,7 @@ msgstr "로그인 삭제"
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete memories too"
-msgstr "기억도 함께 삭제"
+msgstr "봇과 기억 모두 삭제"
 
 #: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/mobile/app/paywall.tsx
@@ -10516,7 +10516,7 @@ msgstr "텍스트로 유지"
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Keep memories"
-msgstr "기억은 유지"
+msgstr "봇만 삭제"
 
 #: apps/mobile/components/meetings/in-person-meeting.tsx
 msgid "Keep recording"

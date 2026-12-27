@@ -94,6 +94,7 @@ vi.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: vi.fn(), isFocused: mocks.isFocused }),
   useRoute: () => ({ key: "thread-1" }),
   useLocalSearchParams: () => ({ groupId: "group-b" }),
+  usePreventRemove: () => undefined,
   Stack: { Screen: () => null },
 }));
 // The real server client reads React Native's __DEV__ global, which tests do not define.

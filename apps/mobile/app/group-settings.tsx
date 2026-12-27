@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, GROUP_NAME_MAX_LENGTH } from "@rakazo/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useContext, useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, Text, TextInput } from "react-native";
+import { Alert, Platform, ScrollView, Text, TextInput } from "react-native";
 import { BotMemberPicker } from "../components/bots/bot-member-picker";
 import { glassHeaderOptions } from "../components/native/glass-title";
 import { NativeActionButton } from "../components/native/native-action-button";
@@ -119,6 +119,12 @@ export default function GroupSettingsScreen() {
     groupId,
   ]);
 
+  // 나가기 확인을 먼저 끄고 다음 그리기에서 화면을 닫는다.
+  const [closing, setClosing] = useState<"saved" | "removed" | null>(null);
+  useEffect(() => {
+    if (closing === "saved") router.back();
+    else if (closing === "removed") router.replace("/");
+  }, [closing, router]);
   const saving = useSave({
     target,
     save: async (
@@ -127,7 +133,7 @@ export default function GroupSettingsScreen() {
     ) => {
       if (input.name || input.botIds) await send("groups/update", input);
     },
-    onSaved: () => router.back(),
+    onSaved: () => setClosing("saved"),
     // Each failed save is read out, so a repeat of the same failure is heard again.
     // Save sits in the header, so the form's message may be scrolled out of view.
     onFailed: (failure) => Alert.alert(errorText(failure, t`Could not save group`)),
@@ -141,9 +147,30 @@ export default function GroupSettingsScreen() {
       await deleteGroup(removedId, send);
       notifyArchivedChatsChanged();
     },
-    onSaved: () => router.replace("/"),
+    onSaved: () => setClosing("removed"),
     onFailed: alertGroupNotDeleted,
     closesScreen: true,
+  });
+
+  // 첫 번째 봇이 그룹 파일을 맡으므로 순서가 바뀐 것도 저장할 변경이다.
+  const membersChanged =
+    !!group && selected.join(",") !== group.members.map((member) => member.botId).join(",");
+  const dirty = !!group && (name.trim() !== group.name || membersChanged);
+  const [discarding, setDiscarding] = useState(false);
+  usePreventRemove(dirty && !discarding && !closing, ({ repeat }) => {
+    // 저장이나 삭제가 끝나면 화면이 스스로 닫힌다.
+    if (pending || removal.pending) return;
+    Alert.alert(t`Discard changes?`, undefined, [
+      { text: t`Cancel`, style: "cancel" },
+      {
+        text: t`Discard`,
+        style: "destructive",
+        onPress: () => {
+          setDiscarding(true);
+          repeat();
+        },
+      },
+    ]);
   });
 
   function save() {
@@ -155,8 +182,7 @@ export default function GroupSettingsScreen() {
       expectedBotIds?: string[];
     } = { groupId };
     if (name.trim() !== group.name) input.name = name.trim();
-    const memberIds = group.members.map((member) => member.botId).join(",");
-    if (selected.join(",") !== memberIds) {
+    if (membersChanged) {
       input.botIds = selected;
       input.expectedBotIds = group.members.map((member) => member.botId);
     }
@@ -167,7 +193,10 @@ export default function GroupSettingsScreen() {
     action: {
       label: t`Save`,
       disabled:
-        !name.trim() || selected.length < GROUP_MEMBER_MIN || selected.length > GROUP_MEMBER_MAX,
+        !dirty ||
+        !name.trim() ||
+        selected.length < GROUP_MEMBER_MIN ||
+        selected.length > GROUP_MEMBER_MAX,
       busy: pending,
       onPress: save,
     },
@@ -232,6 +261,8 @@ export default function GroupSettingsScreen() {
         ) : null}
         {groupId ? (
           <NativeActionButton
+            fill
+            prominence="secondary"
             label={t`Pages`}
             onPress={() => router.push({ pathname: "/pages", params: { groupId } })}
             style={{ marginTop: 16 }}
@@ -239,6 +270,8 @@ export default function GroupSettingsScreen() {
         ) : null}
         {group ? (
           <NativeActionButton
+            fill
+            prominence="secondary"
             label={exportChat.label}
             busy={exportChat.pending}
             onPress={exportChat.run}
@@ -249,7 +282,9 @@ export default function GroupSettingsScreen() {
           label={t`Delete group`}
           onPress={remove}
           prominence="destructive"
-          style={{ marginTop: 16 }}
+          // 아이폰의 fill={false}는 폭과 높이를 줄일 뿐 테두리 버튼이 되지 않는다.
+          fill={Platform.OS === "ios"}
+          style={{ marginTop: 16, alignSelf: "stretch" }}
         />
       </ScrollView>
     </>

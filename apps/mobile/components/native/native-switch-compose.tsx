@@ -22,7 +22,8 @@ export default function ComposeSwitch({
   const checkedThumb = thumbColor ?? tokens.faviconPlate;
   const uncheckedTrack = trackColor?.false ?? tokens.secondary;
   const uncheckedBorder = scheme === "light" ? tokens.ring : "transparent";
-  const uncheckedThumb = thumbColor ?? (scheme === "dark" ? tokens.mutedForeground : tokens.muted);
+  // 바탕과 비슷한 밝은 회색이면 손잡이가 안 보여 빈 스위치로 읽힌다. 테두리와 같은 색으로 또렷하게 한다.
+  const uncheckedThumb = thumbColor ?? (scheme === "dark" ? tokens.mutedForeground : tokens.ring);
 
   return (
     // Expo UI's description modifier exposes a separate node from Material's toggle state.
