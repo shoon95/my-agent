@@ -3,7 +3,7 @@ import {
   BOT_SECRET_VALUE_MAX_LENGTH,
   connectionToolRuleValue,
   encodeLoginSecret,
-  STEP_SCREENSHOT_MIME_TYPES,
+  REPLY_IMAGE_MIME_TYPES,
 } from "@rakazo/contracts";
 import {
   TAKEOVER_COMPUTER_DONE_STATE,
@@ -658,7 +658,7 @@ describe("thread lock transaction budget", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           spaceId: "workspace-1",
-          mimeType: { in: STEP_SCREENSHOT_MIME_TYPES },
+          mimeType: { in: REPLY_IMAGE_MIME_TYPES },
           runId: { in: ["run-1"] },
         }),
       }),

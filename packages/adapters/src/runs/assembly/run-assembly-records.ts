@@ -62,6 +62,7 @@ import {
 import { routineTimerScheduledFor } from "../../routines/routine-coalescing.js";
 import { routineRunUsesOwnerComputer } from "../../routines/routine-owner-computer.js";
 import { routineTaskInstructions } from "../../routines/routine-watch.js";
+import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { LEGACY_HISTORY_WINDOW_SIZE } from "../../runtime/context/history-compaction.js";
 import {
   restoreComputerModels,
@@ -164,16 +165,17 @@ export const ROUTINE_EARLIER_RESULTS = 2;
 
 /**
  * How much of the chat a run reads. A routine that runs in its chat reads all of it; one that runs
- * alongside reads its latest messages and its own earlier results. A creation intro and a check-in
- * read none.
+ * alongside reads its latest messages and its own earlier results. A daily check-in reads the latest
+ * messages. A creation intro reads none.
  */
 export function runHistoryReach(run: {
   trigger: string;
+  clientNonce?: string | null;
   routine?: { inChat: boolean } | null;
 }): HistoryReach {
   if (run.trigger === "created") return "none";
   if (run.trigger !== "routine") return "all";
-  if (!run.routine) return "none";
+  if (!run.routine) return isStrategicInitiativeRun(run) ? "recent" : "none";
   return run.routine.inChat ? "all" : "recent";
 }
 

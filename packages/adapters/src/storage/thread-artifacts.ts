@@ -15,6 +15,7 @@ import {
   attachmentSizeLabel,
   HISTORY_ATTACHMENTS_PER_RESPONSE,
   MCP_APP_MIME_TYPE,
+  PRODUCT_PHOTO_MIME_TYPE,
   stepScreenshotMimeType,
 } from "@rakazo/contracts";
 import {
@@ -539,6 +540,18 @@ export function storeMcpAppHtml(
     name: `${input.server} app.html`,
     mimeType: MCP_APP_MIME_TYPE,
     bytes: new TextEncoder().encode(input.html),
+  });
+}
+
+/** Keeps a listing's photo for its product card. It is deleted with the chat's messages. */
+export function storeProductPhoto(
+  deps: { prisma: PrismaClient; artifacts: ArtifactStore },
+  input: HiddenArtifactOwner & { bytes: Uint8Array },
+): Promise<string> {
+  return storeHiddenArtifact(deps, input, {
+    name: "product photo",
+    mimeType: PRODUCT_PHOTO_MIME_TYPE,
+    bytes: input.bytes,
   });
 }
 

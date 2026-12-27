@@ -344,6 +344,35 @@ test("single lease and idempotent completion, no cross-room context in follow-up
   assert.equal(q.context.notes, "자료");
   assert.ok(!JSON.stringify(q.context).includes("안녕"));
 });
+test("회의록이 나오면 결론이 안 난 안건을 조사할지 한 번만 묻고, 누르기 전에는 찾지 않는다", () => {
+  const s = new Store(":memory:");
+  const write = (kind: string, research: unknown) => {
+    const room = s.create("주간 회의", kind, "processing");
+    s.enqueue(room, "media");
+    const job = s.claim("server")!;
+    s.finish(job.id, job.lease, "요약", false, [], undefined, false, research);
+    return room;
+  };
+  const rows = (room: string, role: string) =>
+    s.all("SELECT id,text FROM messages WHERE room=? AND role=?", room, role);
+  const topics = ["행사장 대관 요금", "https://a.test", "행사장 대관 요금", 3];
+  const room = write("meet", [...topics, "우산 단체 주문 가격", "셋", "넷"]);
+  assert.deepEqual(
+    rows(room, "offer").map(({ text }) => text),
+    ["행사장 대관 요금", "우산 단체 주문 가격", "셋"],
+  );
+  const [told, ...more] = rows("home", "assistant");
+  assert.match(told.text, /‘행사장 대관 요금’.*조사해서 정리해 드릴까요\?/);
+  assert.equal(more.length, 0);
+  assert.equal(s.one("SELECT text FROM briefings").text, told.text);
+  assert.equal(s.claim("server"), null);
+  s.resolveOffer(room, rows(room, "offer")[0].id, true);
+  assert.equal(s.claim("server")!.request, "행사장 대관 요금");
+  // 연습용 회의와, 주제를 보내지 않는 옛 분석기의 회의록에는 묻지 않는다.
+  for (const other of [write("sample", ["주제"]), write("upload", undefined)])
+    assert.equal(rows(other, "offer").length, 0);
+  assert.equal(rows("home", "assistant").length, 1);
+});
 test("four daily checks KST, due only and no repeats", () => {
   const s = new Store(":memory:");
   const start = new Date("2026-12-20T00:00:01Z");

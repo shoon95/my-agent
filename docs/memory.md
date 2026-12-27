@@ -146,6 +146,11 @@ finished. It is in the bot's settings. You can add items for it, or mark them co
 With daily check-ins on, an item nobody touches for 14 days is set aside automatically. Set-aside
 items wait behind **Show more**, where you can reopen them, and the bot can still read them.
 
+Daily check-ins also let a bot speak first. Once a day at most, between 9:00 and 21:00 your time, a
+bot looks over open work left for 12 hours and a chat you wrote in during the last day, once it has
+been quiet for two hours. It writes only when it has something new to offer, and it starts the work
+after you say yes. To stop it, tell the bot to stop checking in.
+
 ## Memory across spaces
 
 Memory never crosses [spaces](./spaces.md). A bot in one space can't read notes from another.

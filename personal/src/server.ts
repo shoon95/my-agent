@@ -898,6 +898,7 @@ function workspace(data: string, account: string, primary: boolean) {
         b.suggestions,
         authorized && j.kind === "intent" ? msg : undefined,
         b.recoverable === true,
+        b.research,
       );
       if (
         fresh &&

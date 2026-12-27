@@ -8,6 +8,12 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProductsBlockView } from "./products-block";
 
+const keptPhoto = vi.hoisted(() => ({ src: null as string | null }));
+vi.mock("../../../lib/pages/use-artifact-image", () => ({
+  useArtifactImage: (target: unknown, _id: string, enabled: boolean) =>
+    target && enabled ? keptPhoto.src : null,
+}));
+
 const photo = (name: string) => `https://images.example.test/${name}.png`;
 const tumbler: ProductItem = {
   title: "Trail tumbler",
@@ -99,6 +105,15 @@ it("holds photos from other hosts until Show photos, which loads the whole row",
     photo("held-mug"),
   ]);
   expect(container.textContent).not.toContain("Show photos");
+});
+
+it("shows the photo our server kept at once, while web images are off", () => {
+  keptPhoto.src = "blob:kept";
+  const items = [{ ...tumbler, photoId: "photo-1" }];
+  act(() => root.render(<ProductsBlockView items={items} target={{ botId: "bot-1" }} />));
+  expect([...container.querySelectorAll("img")].map((image) => image.src)).toEqual(["blob:kept"]);
+  expect(container.textContent).not.toContain("Show photos");
+  keptPhoto.src = null;
 });
 
 it("holds a store's own image host photo like any other while web images are off", () => {

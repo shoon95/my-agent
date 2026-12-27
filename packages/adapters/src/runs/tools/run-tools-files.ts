@@ -59,6 +59,7 @@ import {
 } from "../../media/media-sources.js";
 import { hostedMediaPrice } from "../../media/media-usage.js";
 import { mediaDelivery, scheduleMediaPoll } from "../../media/media-video-poll.js";
+import { withListingPhotos } from "../../pages/listing-photos.js";
 import { attachWorkspaceFileToThread } from "../../storage/thread-artifacts.js";
 import type { RunWorkspace } from "../../tools/workspace-file-tools.js";
 import {
@@ -507,7 +508,8 @@ export const fileTools: ToolHandlers = {
     const workspace = runWorkspace(ctx, call);
     return renderPlotFromTool(deps, run, args, executionId, workspace, call.finish);
   },
-  async show_products({ deps, run, secrets }, call) {
+  async show_products(ctx, call) {
+    const { deps, run, secrets } = ctx;
     const parsed = ProductsInputSchema.safeParse(call.args);
     if (!parsed.success) return call.finish({ error: z.prettifyError(parsed.error) });
     // Readers drop directional controls and collapse whitespace, which can rejoin a secret the
@@ -594,7 +596,8 @@ export const fileTools: ToolHandlers = {
       )
     )
       return call.finish({ error: "These products together contain a secret. Don't show them." });
-    const message = await publishMessage(deps, run, "bot", [block]);
+    const shown = await withListingPhotos(ctx, call, block.items);
+    const message = await publishMessage(deps, run, "bot", [{ ...block, items: shown }]);
     return call.finish({ shown: message === null ? 0 : checked.data.items.length });
   },
   async attach_file(ctx, call) {

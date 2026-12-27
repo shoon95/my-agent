@@ -197,6 +197,7 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
         <ProductsBlockView
           key={`products-${index}`}
           items={first.items}
+          target={target}
           actionProps={props.actionProps}
           cart={{
             messageId: message.id,

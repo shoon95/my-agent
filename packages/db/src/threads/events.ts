@@ -2,7 +2,7 @@ import type { ProductAnalytics, RealtimeFanout } from "@rakazo/adapter-kit";
 import type { ChatAlert, MessageBlock, ProductEvent, SpaceChangeKind } from "@rakazo/contracts";
 import {
   hasThinkingActivityMarker,
-  STEP_SCREENSHOT_MIME_TYPES,
+  REPLY_IMAGE_MIME_TYPES,
   ThreadActivityPayloadSchema,
 } from "@rakazo/contracts";
 import {
@@ -374,7 +374,7 @@ export async function clearThread(
       // Expire as tombstones so a still-open provider screen claim cannot reset fencing to 1.
       await expireComputerExecutionLeases(tx, { runId: { in: runIds } });
       const cleared = { threadId: { in: [...threadIds, ...helperThreadIds] } };
-      // A reply's kept screenshots belong to its messages, so they go with them.
+      // A reply's kept screenshots and listing photos belong to its messages, so they go with them.
       const clearedRuns = await tx.message.findMany({
         where: { ...cleared, runId: { not: null } },
         select: { runId: true },
@@ -383,7 +383,7 @@ export async function clearThread(
       const screenshots = await tx.artifact.findMany({
         where: {
           spaceId: input.spaceId,
-          mimeType: { in: STEP_SCREENSHOT_MIME_TYPES },
+          mimeType: { in: REPLY_IMAGE_MIME_TYPES },
           runId: { in: clearedRuns.flatMap((message) => (message.runId ? [message.runId] : [])) },
         },
         select: { id: true, storageKey: true },
