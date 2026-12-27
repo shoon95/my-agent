@@ -188,7 +188,7 @@ msgstr "{0, plural, other {#개를 지우지 못했어요}}"
 #. placeholder {0}: selectedShown.length
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "{0, plural, one {Delete # artifact?} other {Delete # artifacts?}}"
-msgstr "{0, plural, other {아티팩트 #개를 삭제할까요?}}"
+msgstr "{0, plural, other {결과물 #개를 삭제할까요?}}"
 
 #. placeholder {0}: ticked.length
 #: apps/web/src/pages/settings/ExportBotsDialog.tsx
@@ -2752,7 +2752,7 @@ msgstr "인자"
 
 #: apps/mobile/app/_layout.tsx
 msgid "Artifact"
-msgstr "아티팩트"
+msgstr "결과물"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
@@ -2760,7 +2760,7 @@ msgstr "아티팩트"
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Artifacts"
-msgstr "아티팩트"
+msgstr "결과물"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -5748,16 +5748,16 @@ msgstr "페이지를 삭제하지 못했습니다."
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Could not delete these artifacts."
-msgstr "이 아티팩트를 삭제하지 못했습니다."
+msgstr "이 결과물을 삭제하지 못했습니다."
 
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
 msgid "Could not delete this artifact"
-msgstr "이 아티팩트를 삭제하지 못했습니다"
+msgstr "이 결과물을 삭제하지 못했습니다"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Could not delete this artifact."
-msgstr "이 아티팩트를 삭제하지 못했습니다."
+msgstr "이 결과물을 삭제하지 못했습니다."
 
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
@@ -5823,7 +5823,7 @@ msgstr "이미지를 다운로드하지 못했습니다"
 
 #: apps/mobile/app/artifact.tsx
 msgid "Could not download this artifact"
-msgstr "이 아티팩트를 다운로드하지 못했습니다"
+msgstr "이 결과물을 다운로드하지 못했습니다"
 
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 msgid "Could not duplicate bot"
@@ -5938,7 +5938,7 @@ msgstr "확인 규칙을 불러오지 못했습니다."
 #: apps/mobile/app/artifacts.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Could not load artifacts."
-msgstr "아티팩트를 불러오지 못했습니다."
+msgstr "결과물을 불러오지 못했습니다."
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/app/paywall.tsx
@@ -6173,7 +6173,7 @@ msgstr "로그를 불러오지 못했습니다."
 #: apps/mobile/app/artifact.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Could not load this artifact."
-msgstr "이 아티팩트를 불러오지 못했습니다."
+msgstr "이 결과물을 불러오지 못했습니다."
 
 #: apps/mobile/app/(settings)/bot-templates/share.tsx
 #: apps/web/src/components/bot-templates/share-bot-template-dialog.tsx
@@ -6772,7 +6772,7 @@ msgstr "초대 링크를 공유하지 못했습니다"
 
 #: apps/mobile/app/artifact.tsx
 msgid "Could not share this artifact"
-msgstr "이 아티팩트를 공유하지 못했습니다"
+msgstr "이 결과물을 공유하지 못했습니다"
 
 #: apps/mobile/app/(settings)/bot-templates/share.tsx
 #: apps/web/src/components/bot-templates/share-bot-template-dialog.tsx
@@ -7911,7 +7911,7 @@ msgstr "섹션 삭제"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Delete selected artifacts"
-msgstr "선택한 아티팩트 삭제"
+msgstr "선택한 결과물 삭제"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/settings/SpaceSettingsPanel.tsx
@@ -12262,7 +12262,7 @@ msgstr "보관된 채팅 없음"
 #: apps/mobile/app/artifacts.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "No artifacts yet"
-msgstr "아직 아티팩트가 없습니다"
+msgstr "아직 결과물이 없습니다"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -12374,11 +12374,11 @@ msgstr "현재 카탈로그에 일치하는 항목이 없습니다."
 #: apps/mobile/app/artifacts.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "No matching artifacts"
-msgstr "일치하는 아티팩트 없음"
+msgstr "일치하는 결과물 없음"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "No matching artifacts on this page."
-msgstr "이 페이지에 일치하는 아티팩트가 없습니다."
+msgstr "이 페이지에 일치하는 결과물이 없습니다."
 
 #: apps/mobile/components/bots/bot-member-picker.tsx
 msgid "No matching bots"
@@ -15829,7 +15829,7 @@ msgstr "스킬 저장"
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Save to Vault"
-msgstr "보관함에 저장"
+msgstr "금고에 저장"
 
 #: apps/mobile/components/thread/ask-block.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
@@ -16062,12 +16062,12 @@ msgstr "앱 검색"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Search artifacts"
-msgstr "아티팩트 검색"
+msgstr "결과물 검색"
 
 #: apps/mobile/app/artifacts.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Search artifacts…"
-msgstr "아티팩트 검색…"
+msgstr "결과물 검색…"
 
 #: apps/mobile/components/composer/bot-chip-picker.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
@@ -16140,7 +16140,7 @@ msgstr "도구 검색"
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Search Vault"
-msgstr "보관함 검색"
+msgstr "금고 검색"
 
 #. placeholder {0}: filters.query.trim()
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -18417,7 +18417,7 @@ msgstr "이 백업을 읽지 못했습니다."
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "This bot can't use this item. Change it in the Vault, or dismiss the request."
-msgstr "이 봇은 이 항목을 사용할 수 없습니다. 보관함에서 변경하거나 요청을 닫으세요."
+msgstr "이 봇은 이 항목을 사용할 수 없습니다. 금고에서 변경하거나 요청을 닫으세요."
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -18514,12 +18514,12 @@ msgstr "이 대화를 사용할 수 없습니다."
 #. placeholder {0}: pendingDelete.versionCount
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "This deletes all {0} versions of this artifact. This can't be undone."
-msgstr "이 아티팩트의 버전 {0}개가 모두 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
+msgstr "이 결과물의 버전 {0}개가 모두 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
 
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
 msgid "This deletes all {count} versions of this artifact. This can't be undone."
-msgstr "이 아티팩트의 버전 {count}개가 모두 삭제됩니다. 되돌릴 수 없습니다."
+msgstr "이 결과물의 버전 {count}개가 모두 삭제됩니다. 되돌릴 수 없습니다."
 
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "This desktop didn't take the shortcut. Add it in your system settings."
@@ -18590,7 +18590,7 @@ msgstr "이 초대 링크는 더 이상 유효하지 않습니다."
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "This item is blocked for bots. Allow it in the Vault, or dismiss the request."
-msgstr "이 항목은 봇에게 차단되어 있습니다. 보관함에서 허용하거나 요청을 닫으세요."
+msgstr "이 항목은 봇에게 차단되어 있습니다. 금고에서 허용하거나 요청을 닫으세요."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -18814,12 +18814,12 @@ msgstr "이 로그인 방법은 연결되어 있지 않습니다. 이메일로 �
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault, so its bots can't use account items."
-msgstr "이 스페이스는 자체 보관함을 사용하므로 이 스페이스의 봇은 계정 항목을 사용할 수 없습니다."
+msgstr "이 스페이스는 자체 금고를 사용하므로 이 스페이스의 봇은 계정 항목을 사용할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
-msgstr "이 스페이스에는 별도의 보관함이 있습니다. 이 스페이스의 봇은 여기가 아닌 그곳에 항목을 저장하고 사용합니다. 스페이스 설정을 열고 보관함으로 이동하세요."
+msgstr "이 스페이스에는 별도의 금고가 있습니다. 이 스페이스의 봇은 여기가 아닌 그곳에 항목을 저장하고 사용합니다. 스페이스 설정을 열고 금고로 이동하세요."
 
 #: packages/i18n/src/user-error.ts
 msgid "This space is paused."
@@ -19921,12 +19921,12 @@ msgstr "옵션은 최대 {RESTOCK_VARIANT_MAX}자까지 입력할 수 있습니�
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 msgid "Vault"
-msgstr "보관함"
+msgstr "금고"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "Vault full"
-msgstr "보관함 가득 참"
+msgstr "금고 가득 참"
 
 #: apps/mobile/components/models/cli-connection-section.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -20794,7 +20794,7 @@ msgstr "체험판 컴퓨터 시간을 모두 사용했습니다."
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "Your Vault is full. Remove items you no longer need, then try again."
-msgstr "보관함이 가득 찼습니다. 더 이상 필요 없는 항목을 삭제한 후 다시 시도해 주세요."
+msgstr "금고가 가득 찼습니다. 더 이상 필요 없는 항목을 삭제한 후 다시 시도해 주세요."
 
 #: packages/i18n/src/user-error.ts
 msgid "Your voice provider is out of credit."

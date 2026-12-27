@@ -675,11 +675,10 @@ function RoutineEditor({
           headerRight: () => (
             <NativeActionButton
               label={t`Save`}
-              size="compact"
+              fill={false}
               disabled={!canSave}
               busy={saving}
               onPress={() => void save()}
-              style={{ borderRadius: 24 }}
             />
           ),
           ...(iosAtLeast(26)
