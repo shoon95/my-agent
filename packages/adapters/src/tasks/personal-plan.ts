@@ -35,10 +35,10 @@ const STOP_WORDS =
   /꺼(?:$|요|라|\s?(?:줘|주|줄|둬|두|버려))|끄(?:고|자|기)|끌(?:까|래|게)|멈[춰추출]|중지|그만|조용[히하]|방해\s?(?:금지|하지)|(?:걸|보내|하|알리|울리|챙기|띄우|오|주)지\s?(?:마|말)|안\s?\S{1,4}도\s?(?:돼|되|괜찮)|필요\s?없|\bstop\b|\boff\b|\bquiet\b|\bmute\b|(?:do not|don['’]t)\s(?:speak|talk|message|notify|send|suggest|bother)/i;
 /** Asks to keep it on, in words that also stop: "끄지 마", "안 꺼도 돼", "계속 보내", "don't stop". */
 const KEEP_WORDS =
-  /(?:끄|꺼|멈[춰추]|그만|중지|조용)\S{0,3}\s?\S{0,2}지\s?(?:마|말|않|안)|안\s?(?:꺼|끄|끌|멈|그만|중지)|계속\s?(?:보내|알려|켜|챙겨|받)|(?:not|n['’]t)\s(?:turn|stop|mute|be quiet)/i;
+  /(?:끄|꺼|멈[춰추]|그만|중지|조용)\S{0,3}\s?\S{0,2}지\s?(?:마|말|않|안)|안\s?(?:꺼|끄|끌|멈|그만|중지)|계속\s?(?:보내|알려|켜|챙겨|받)(?!지\s?(?:마|말))|(?:not|n['’]t)\s(?:turn|stop|mute|be quiet)/i;
 /** Offers to have it speak first, which a question about something else that names alerts does not. */
 const START_WORDS =
-  /켤|켜|다시|시작|말\s?걸|먼저\s?(?:알|연락|챙|제안|얘기)|\b(?:turn|switch)\b.*\bon\b|\b(?:start|resume)\b/i;
+  /켤|켜|시작|말\s?걸|먼저\s?(?:알|연락|챙|제안|얘기)|\b(?:turn|switch)\b.*\bon\b|\b(?:start|resume)\b/i;
 const stops = (words: string) => STOP_WORDS.test(words) && !KEEP_WORDS.test(words);
 /** A whole message that only agrees. */
 const AGREES =
@@ -51,21 +51,27 @@ const turnsOff = ({ action, on, hour }: PlanArgs) =>
 const isAboutSetting = (args: PlanArgs, words: string) =>
   (SETTING_WORDS[args.action]?.test(words) ?? true) && (!turnsOff(args) || stops(words));
 
+/** What the owner does not want: "한빛상사 말고", "한빛상사로 검색하지 말고". */
+const LEFT_OUT = /\S+(?:\s?말고|로\s\S+지\s?말고)/g;
 /** The topic goes to a public web search, so it holds only words the owner wrote or was shown. */
 const showsTopic = ({ action, text = "" }: PlanArgs, words: string) =>
   action !== "set_news_topic" ||
   plainWords(text)
     .toLowerCase()
     .split(" ")
-    .every((word) => words.toLowerCase().includes(word));
+    .every((word) => words.replace(LEFT_OUT, "").toLowerCase().includes(word));
 
-/** Whether a question changes something to this, as "7시에서 8시로" and "뉴스 말고 로봇으로" do. */
+/**
+ * Whether a question changes something to this, as "7시에서 8시로" and "뉴스 말고 로봇으로" do. The
+ * end of a list is not the whole of it: "축구, 주식으로" is not "주식".
+ */
 const changesTo = (question: string, value: string) =>
   question
     .toLowerCase()
     .split(value.toLowerCase())
     .some(
-      (rest, at, parts) => at > 0 && !/\d$/.test(parts[at - 1]!) && /^\S?\s?으?로\s/.test(rest),
+      (rest, at, parts) =>
+        at > 0 && !/(?:\d|,|와|과|랑|하고)\s?$/.test(parts[at - 1]!) && /^\S?\s?으?로\s/.test(rest),
     );
 
 /** What a question offers, without what it leaves behind: "7시로 하지 말고 8시로" offers "8시로". */
@@ -73,8 +79,10 @@ const offered = (question: string) => question.split(/말고|대신/).at(-1)!;
 
 /** Whether one question names the setting and the value a yes to it would give. */
 function offers(args: PlanArgs, question: string) {
-  if (!SETTING_WORDS[args.action]?.test(question)) return false;
   const offer = offered(question);
+  // "먼저 말 걸기 말고 아침 브리핑만 끌까요?" is about the setting named last.
+  const named = Object.values(SETTING_WORDS).some((words) => words.test(offer)) ? offer : question;
+  if (!SETTING_WORDS[args.action]?.test(named)) return false;
   const value = plainWords(args.text ?? "");
   switch (args.action) {
     case "set_speaks_first":
@@ -82,15 +90,9 @@ function offers(args: PlanArgs, question: string) {
     case "set_morning_briefing":
       return args.hour === "off" ? stops(offer) : changesTo(offer, `${args.hour}시`);
     default:
-      if (!value) return /지우|지울|비우|비울|없앨/.test(offer);
-      // Interests are sent whole, so the question may name only the one it adds.
-      return args.action === "set_interests"
-        ? /관심|interest/i.test(question) &&
-            value
-              .toLowerCase()
-              .split(/[\s,]+/)
-              .some((word) => word && offer.toLowerCase().includes(word))
-        : changesTo(offer, value);
+      if (args.action === "set_interests" && !/관심|interest/i.test(named)) return false;
+      // Interests are replaced whole, so the question has to show the whole new list.
+      return value ? changesTo(offer, value) : /지우|지울|비우|비울|없앨/.test(offer);
   }
 }
 

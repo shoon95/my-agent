@@ -94,6 +94,7 @@ describe("attend_meeting", () => {
       "누가 참가해?",
       "누가 들어와 있는지 알려 줄래?",
       "누가 들어와서 발표했는지 알려 줄래?",
+      "민수가 들어와서 녹화해 줄 수 있다고 했어?",
     ])
       expect(await attend([`일정에 넣어 줘 ${link}`, now], args)).toEqual(refused);
     const helper = JSON.stringify(["pi-tool", "subagent:1", "call-1"]);
