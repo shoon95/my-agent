@@ -20,7 +20,7 @@ import {
 import { MailBrowser } from "./MailBrowser";
 import type { MailKeeper } from "./MailConnect";
 import { MailConnect } from "./MailConnect";
-import { mailReading } from "./mail-reading";
+import { MailReading } from "./mail-reading";
 
 type Source = { granted: boolean; selected: string[]; apps: { id: string; label: string }[] };
 type Native = {
@@ -237,7 +237,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
       {mail && mailbox ? (
         mailbox.connected ? (
           <>
-            <SettingsGroup label="메일" footer={mailReading}>
+            <SettingsGroup label="메일">
               <SettingsRow title="네이버 메일" detail={mailState} />
               <SettingsInputRow
                 accessibilityLabel="메일 제목 검색"
@@ -253,6 +253,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
                 onPress={() => send({ action: "checkMail", query: body })}
               />
             </SettingsGroup>
+            <MailReading />
             <SettingsGroup>
               <SettingsRow
                 title="연결 해제"

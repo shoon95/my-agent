@@ -31,6 +31,7 @@ vi.mock("../../lib/meetings/personal-api", () => ({
 }));
 type Switch = { label: string; detail: string; value: boolean; onChange: (on: boolean) => void };
 vi.mock("../settings/settings-group", () => ({
+  SettingsFooter: ({ children }: { children: string }) => createElement("p", {}, children),
   SettingsGroup: ({ footer, children }: { footer: string; children: React.ReactNode }) =>
     createElement("section", {}, children, footer),
   SettingsSwitch: ({ label, detail, value, onChange }: Switch) =>
@@ -215,4 +216,10 @@ it("생일을 읽지 못하는 앱이나 옛 서버에서는 줄을 보이지 �
   expect(text()).toBe("");
   await refresh("2026-12-25", "켬");
   expect(phone.allowed).not.toHaveBeenCalled();
+});
+
+it("상태를 읽지 못하면 빈 화면 대신 까닭을 보인다", async () => {
+  vi.mocked(requestPersonal).mockRejectedValue(Error("offline"));
+  await show();
+  expect(text()).toContain("지금 상태를 확인하지 못했어요");
 });

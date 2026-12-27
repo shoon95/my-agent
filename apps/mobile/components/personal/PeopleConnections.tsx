@@ -42,13 +42,7 @@ export function PeopleConnections() {
   const muted = [typeScale.caption, { color: c.mutedForeground }];
   return (
     <>
-      <Text accessibilityRole="header" style={[typeScale.cardTitle, { color: c.foreground }]}>
-        다른 사람과 연결
-      </Text>
-      <Text style={muted}>
-        같은 서버를 쓰는 사람과 서로 동의해 이어 둬요. 새 소식은 알림으로 오지 않으니 여기서 확인해
-        주세요.
-      </Text>
+      <Text style={muted}>서로 동의해야 연결돼요. 새 소식은 여기서 확인해 주세요.</Text>
       {people.all ? <PersonMatches people={people.all} phone={phone} /> : null}
       <SettingsGroup accessibilityLabel="다른 사람과 연결">
         {people.rows.map(({ person, ...row }) => (

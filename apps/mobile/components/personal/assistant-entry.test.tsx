@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { act, createElement, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { ReactNode } from "react";
+import { act, createElement } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MiniApps } from "./MiniApps";
 import { MailBrowser } from "./MailBrowser";
+import { MiniApps } from "./MiniApps";
 
 const fake = vi.hoisted(() => ({
   alert: vi.fn(),
@@ -173,12 +175,10 @@ it("requires confirmation before setup and opens the verified private chat on ac
   expect(fake.push).toHaveBeenCalledWith({ pathname: "/thread", params: { botId: "mail" } });
 });
 it("retries ambiguous sends with the same nonce", async () => {
-  fake.fetch
-    .mockRejectedValueOnce(Error())
-    .mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ botId: "mail", spaceId: "one", taskId: "ready" }),
-    });
+  fake.fetch.mockRejectedValueOnce(Error()).mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ botId: "mail", spaceId: "one", taskId: "ready" }),
+  });
   await act(async () => root.render(<MailBrowser connected={false} />));
   await click("예약 준비");
   await click("예약 준비");

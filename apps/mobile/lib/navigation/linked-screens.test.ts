@@ -170,6 +170,15 @@ describe("켜져 있는 앱에서 알림을 누름", () => {
     expect(stack.routes[1]).toEqual(choosing);
   });
 
+  it("'오늘'의 기억에 적다가 '오늘' 알림을 눌러도 적던 화면이 남는다", () => {
+    arrive(`${today}?section=memory`);
+    const writing = top();
+    pinnedScreens.add(writing?.key ?? "");
+    arrive(today);
+    expect(screens()).toEqual(["index", "today", "today"]);
+    expect(stack.routes[1]).toEqual(writing);
+  });
+
   it("어떤 차례로 눌러도 고치기 전보다 더 쌓이거나 더 잃지 않는다", () => {
     const links = [today, connections, approvals, bot("bot-1"), group("group-1")];
     const orders = (length: number): string[][] =>

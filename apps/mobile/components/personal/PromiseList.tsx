@@ -29,6 +29,8 @@ type Props = {
   promises: Promises;
   busy: boolean;
   save: (action: object) => void;
+  open: boolean;
+  onClose: () => void;
 };
 type Draft = {
   name: string;
@@ -64,6 +66,11 @@ const kinds = {
       " ‘다시 묻는 글’을 누르면 메일 제목과 보낸 날이 AI 모델 회사로 가요. 글은 저절로 보내지 않아요.",
   },
 };
+/** 오늘 화면의 한 줄. 남은 것이 없으면 없다. */
+export function promiseLine(kind: Props["kind"], promises: Promises | undefined) {
+  const count = promises?.left.length;
+  return count ? { title: kinds[kind].title, value: `${count}건` } : undefined;
+}
 const draftHint = "글을 눌러 고칠 수 있어요. [ ] 안은 직접 채워 주세요.";
 
 /** 다 쓴 초안. text는 사용자가 고친 글이다. 보내는 일은 사용자가 메일 앱에서 한다. */
@@ -118,10 +125,9 @@ function ReplyDraft({ name, label, reply, text, busy, edit, again }: Draft) {
   );
 }
 
-/** 하겠다고 한 일이나 답을 기다리는 메일. 남은 것이 있을 때만 한 줄을 보인다. 목록은 마지막 것을 잘못 눌러도 되살릴 수 있게 열어 둔다. */
-export function PromiseList({ kind, promises, busy, save }: Props) {
+/** 하겠다고 한 일이나 답을 기다리는 메일의 목록. 마지막 것을 잘못 눌러도 되살릴 수 있게 스스로 닫지 않는다. */
+export function PromiseList({ kind, promises, busy, save, open, onClose }: Props) {
   const { action, title, label: draftLabel, footer, replyFooter, ...words } = kinds[kind];
-  const [open, setOpen] = useState(false);
   // 고친 글은 창을 닫았다 열어도 남는다. 다시 쓰면 at이 바뀌어 새 글이 보인다.
   const [edits, setEdits] = useState<Record<string, string>>({});
   const { summary, left, removed } = promises;
@@ -172,45 +178,32 @@ export function PromiseList({ kind, promises, busy, save }: Props) {
       </View>
     );
   };
+  if (!open) return null;
   return (
-    <>
+    <FormModalSheet
+      title={title}
+      subtitle={summary}
+      busy={busy}
+      automaticallyAdjustKeyboardInsets
+      onClose={onClose}
+    >
       {left.length ? (
-        <SettingsGroup>
-          <SettingsRow
-            title={title}
-            detail={summary}
-            chevron="right"
-            onPress={() => setOpen(true)}
-          />
+        <SettingsGroup footer={left.some(({ reply }) => reply) ? footer + replyFooter : footer}>
+          {left.map(row)}
         </SettingsGroup>
       ) : null}
-      {open ? (
-        <FormModalSheet
-          title={title}
-          subtitle={summary}
-          busy={busy}
-          automaticallyAdjustKeyboardInsets
-          onClose={() => setOpen(false)}
-        >
-          {left.length ? (
-            <SettingsGroup footer={left.some(({ reply }) => reply) ? footer + replyFooter : footer}>
-              {left.map(row)}
-            </SettingsGroup>
-          ) : null}
-          {removed.length ? (
-            <SettingsGroup label={words.removed}>
-              {removed.map((item) => (
-                <SettingsRow
-                  key={item.id}
-                  title={item.text}
-                  detail={item.detail}
-                  trailing={button(item, "되살리기", "restore")}
-                />
-              ))}
-            </SettingsGroup>
-          ) : null}
-        </FormModalSheet>
+      {removed.length ? (
+        <SettingsGroup label={words.removed}>
+          {removed.map((item) => (
+            <SettingsRow
+              key={item.id}
+              title={item.text}
+              detail={item.detail}
+              trailing={button(item, "되살리기", "restore")}
+            />
+          ))}
+        </SettingsGroup>
       ) : null}
-    </>
+    </FormModalSheet>
   );
 }
