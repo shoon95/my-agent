@@ -45,7 +45,7 @@ import {
   newsInstruction,
   recoveryInstruction,
   requestInstruction,
-  persistenceInstruction,
+  turnInstruction,
 } from "./brief.prompt";
 import { Store } from "./store";
 import { meetingReply } from "./replies";
@@ -73,6 +73,7 @@ import {
   researchPublicTopic,
   researchInMeet,
 } from "./live-meeting.prompt";
+import { attendance } from "./attendance";
 import { Attendee, chats, currentHost, requestInChat } from "./attendee";
 
 process.umask(0o077);
@@ -285,42 +286,13 @@ function workspace(data: string, account: string, primary: boolean) {
       db.write("UPDATE rooms SET erased=1 WHERE id=?", r.id);
     } catch {}
   }
-  const activeMeetings = () =>
-    db.all(
-      "SELECT * FROM rooms WHERE kind='meet' AND status IN ('joining','waiting','joined','leaving')",
-    );
-  async function joinMeeting(
-    url: string,
-    title: string,
-    host: boolean,
-    replies: boolean,
-    proactive: boolean,
-    publicOffers: boolean,
-  ) {
-    if (!ready) throw new Problem("회의 참가 서비스가 아직 준비 중이에요.");
-    if (activeMeetings().length)
-      throw new Problem("이미 참가 중인 회의가 있어요.");
-    const id = db.createMeeting(title, host, replies, proactive, publicOffers);
-    active.add(id);
-    emit();
-    try {
-      const bot = await recorder
-        .join({ sessionId: id, meetingUrl: url, proactive })
-        .catch(() => recorder.find(id));
-      if (!bot?.id) throw new Error("no bot");
-      db.write("UPDATE rooms SET bot=? WHERE id=?", bot.id, id);
-    } catch {
-      db.status(
-        id,
-        "joining",
-        "접수 여부를 확인 중이에요. 다시 신청하지 마세요.",
-      );
-    } finally {
-      active.delete(id);
-      emit();
-    }
-    return id;
-  }
+  const { activeMeetings, joinMeeting, leaveMeeting, meeting } = attendance({
+    db,
+    recorder,
+    active,
+    emit,
+    ready: () => ready,
+  });
   async function listen(r: any) {
     if (active.has(r.id)) return;
     active.add(r.id);
@@ -491,13 +463,7 @@ function workspace(data: string, account: string, primary: boolean) {
           b.publicOffers === true,
         );
       case "leave":
-        if (!r.bot || !canLeaveMeeting(r.status))
-          throw new Problem("아직 나갈 수 없어요. 다시 확인해 주세요.");
-        await recorder.leave(r.bot);
-        db.write(
-          "UPDATE rooms SET status='leaving' WHERE id=? AND status IN ('joining','waiting','joined')",
-          id,
-        );
+        await leaveMeeting(r);
         break;
       case "task":
         db.saveTask(
@@ -1093,7 +1059,17 @@ function workspace(data: string, account: string, primary: boolean) {
     for (const r of mailListeners.keys()) r.write(": heartbeat\n\n");
   }, 20000);
 
-  return { db, web, internal, notifyWorker, live, emit, account, mailbox };
+  return {
+    db,
+    web,
+    internal,
+    notifyWorker,
+    live,
+    emit,
+    account,
+    mailbox,
+    meeting,
+  };
 }
 function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
   const socket = join(runtime, name + ".sock");
@@ -1286,7 +1262,7 @@ if (accountId.test(owner)) {
   rmSync(socket, { force: true });
   createServer(async (req, res) => {
     try {
-      const paths = ["/turn", "/file", "/frequency"];
+      const paths = ["/turn", "/file", "/frequency", "/meeting"];
       if (req.method !== "POST" || !paths.includes(req.url!))
         return respond(res, {}, 404);
       const request = await body(req);
@@ -1305,6 +1281,14 @@ if (accountId.test(owner)) {
         space.emit();
         return respond(res, moved);
       }
+      if (req.url === "/meeting") {
+        try {
+          return respond(res, await space.meeting(request));
+        } catch (e) {
+          if (!(e instanceof Problem)) throw e;
+          return respond(res, { problem: e.message }, 422);
+        }
+      }
       const ctx = chiefContext(space.db);
       const combined = {
         ...ctx,
@@ -1312,7 +1296,7 @@ if (accountId.test(owner)) {
         botMemory: allowed.memory,
         work: allowed.runs.slice(0, 12),
       };
-      respond(res, { guidance: persistenceInstruction, data: combined });
+      respond(res, { guidance: turnInstruction, data: combined });
     } catch {
       respond(res, {}, 503);
     }
