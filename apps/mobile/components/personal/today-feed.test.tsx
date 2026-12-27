@@ -73,10 +73,8 @@ vi.mock("react-native", () => ({
 vi.mock("./PersonalTabs", () => ({ PersonalTabs: () => null }));
 vi.mock("./MiniApps", () => ({ MiniApps: () => null }));
 vi.mock("./Birthdays", () => ({ Birthdays: () => null }));
-vi.mock("./DeviceSources", () => ({ DeviceSources: () => null }));
-vi.mock("./GoogleConnections", () => ({ GoogleConnections: () => null }));
-vi.mock("./ConnectionVault", () => ({ ConnectionVault: () => null }));
-vi.mock("./PeopleConnections", () => ({ PeopleConnections: () => null, phone: () => null }));
+vi.mock("./Connections", () => ({ Connections: () => null, connectionTitle: () => "연결" }));
+vi.mock("./PeopleConnections", () => ({ phone: () => null }));
 vi.mock("./PersonMatches", () => ({ TodayMatches: () => null }));
 vi.mock("./RecurringPayments", () => ({ RecurringPayments: () => null }));
 vi.mock("./Workspace", () => ({ Workspace: box("section") }));

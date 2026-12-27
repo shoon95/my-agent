@@ -1,16 +1,18 @@
 import { newClientId } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { Alert, Text } from "react-native";
 import { openNaver, requestNaver } from "../../lib/meetings/naver";
 import { useMobileTokens } from "../../lib/native/native";
 import { refreshRpcQueries } from "../../lib/query/query";
-import { NativeActionButton } from "../native/native-action-button";
+import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 
 type Action = "setup" | "agenda" | "booking";
 const sites = { mail: "네이버 메일", calendar: "네이버 캘린더", map: "네이버 지도" };
 type ViewId = keyof typeof sites | Action;
-export function MailBrowser() {
+/** 네이버 화면을 열거나 네이버 비서에게 맡긴다. 메일을 문제없이 읽고 있으면 메일 설정은 보이지 않는다. */
+export function MailBrowser({ connected }: { connected: boolean }) {
   const router = useRouter();
   const color = useMobileTokens();
   const [pending, wait] = useState(false);
@@ -74,61 +76,49 @@ export function MailBrowser() {
       }
     }
   }
+  const open = (view: ViewId, title: string, detail?: string) => (
+    <SettingsRow
+      key={view}
+      title={title}
+      detail={detail}
+      chevron="right"
+      disabled={pending}
+      dimmed={pending}
+      onPress={() => void start(view)}
+    />
+  );
   return (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Text style={{ color: color.foreground, flex: 1, fontSize: 17, fontWeight: "600" }}>
-          네이버
-        </Text>
-        <NativeActionButton
-          disabled={pending}
-          label={pending ? "여는 중…" : "브라우저 열기"}
-          fill={false}
-          onPress={() => void start()}
-        />
-      </View>
-      <Text style={{ color: color.mutedForeground, fontSize: 14, lineHeight: 21 }}>
-        처음에는 브라우저에서 로그인하고 화면을 닫아 주세요. 로그인은 서버의 전용 브라우저에 남을 수
-        있어요.
-      </Text>
-      <NativeActionButton label="메일 설정 맡기기" disabled={pending} onPress={setup} />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <NativeActionButton
-          label="오늘·내일 일정 확인"
-          disabled={pending}
-          fill={false}
-          prominence="secondary"
-          onPress={() => void start("agenda")}
-        />
-        <NativeActionButton
-          label="예약 준비"
-          disabled={pending}
-          fill={false}
-          prominence="secondary"
-          onPress={() => void start("booking")}
-        />
-      </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <NativeActionButton
-          label="캘린더 열기"
-          disabled={pending}
-          fill={false}
-          prominence="secondary"
-          onPress={() => void start("calendar")}
-        />
-        <NativeActionButton
-          label="지도 열기"
-          disabled={pending}
-          fill={false}
-          prominence="secondary"
-          onPress={() => void start("map")}
-        />
-      </View>
+    <>
+      <SettingsGroup label="비서에게 맡기기">
+        {open("agenda", "오늘과 내일 일정 확인")}
+        {open("booking", "예약 준비")}
+        {connected ? null : (
+          <SettingsRow
+            title="메일 설정 맡기기"
+            detail="메일 접근(IMAP)을 대신 켜 드려요"
+            chevron="right"
+            disabled={pending}
+            dimmed={pending}
+            onPress={setup}
+          />
+        )}
+      </SettingsGroup>
+      <SettingsGroup
+        label="네이버 열기"
+        footer="처음에는 브라우저에서 로그인하고 화면을 닫아 주세요. 로그인은 서버의 전용 브라우저에 남을 수 있어요."
+      >
+        {open("mail", pending ? "여는 중…" : "브라우저 열기")}
+        {open("calendar", "캘린더 열기")}
+        {open("map", "지도 열기")}
+      </SettingsGroup>
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: color.destructive }}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[typeScale.caption, { color: color.destructive }]}
+        >
           {error}
         </Text>
       ) : null}
-    </View>
+    </>
   );
 }
