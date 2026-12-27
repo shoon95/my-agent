@@ -50,6 +50,15 @@ describe("calendarOccurrences", () => {
     );
   });
 
+  it("tells a repeating routine from a one-time one, even with one run in the range", () => {
+    const from = new Date("2026-06-01T00:00:00Z");
+    const to = new Date("2026-06-15T00:00:00Z");
+    const once = { ...base, crons: ["@once"], nextRunAt: new Date("2026-06-03T09:00:00Z") };
+    const monthly = { ...base, crons: ["0 9 1 * *"] };
+    expect(calendarOccurrences(once, from, to).map(({ repeats }) => repeats)).toEqual([false]);
+    expect(calendarOccurrences(monthly, from, to).map(({ repeats }) => repeats)).toEqual([true]);
+  });
+
   it("projects daily and weekly routines and respects endsAt", () => {
     const from = new Date("2026-06-01T00:00:00Z");
     const to = new Date("2026-06-08T00:00:00Z");

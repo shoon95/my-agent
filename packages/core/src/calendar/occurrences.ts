@@ -25,6 +25,8 @@ interface CalendarRoutineOccurrence {
   botId: string;
   title: string;
   startsAt: Date;
+  /** 한 번만 도는 @once가 아니라 되풀이되는 일정이다. */
+  repeats: boolean;
 }
 
 const SINGLE_INT = /^\d+$/;
@@ -72,7 +74,15 @@ export function calendarOccurrences(
     const ms = at.getTime();
     if (ms < from.getTime() || ms >= to.getTime()) return [];
     if (endsAtMs !== null && ms > endsAtMs) return [];
-    return [{ routineId: routine.id, botId: routine.botId, title: routine.name, startsAt: at }];
+    return [
+      {
+        routineId: routine.id,
+        botId: routine.botId,
+        title: routine.name,
+        startsAt: at,
+        repeats: false,
+      },
+    ];
   }
 
   if (!crons.every(isAtMostOncePerDayCron)) return [];
@@ -136,5 +146,6 @@ export function calendarOccurrences(
     botId: routine.botId,
     title: routine.name,
     startsAt,
+    repeats: true,
   }));
 }

@@ -228,6 +228,7 @@ function createRoutinesCalendarSource(prisma: PrismaClient): CalendarSource {
             collectionId: null,
             recordId: null,
             routineId: occ.routineId,
+            repeats: occ.repeats,
             botId: occ.botId,
             meetingSessionId: null,
           });

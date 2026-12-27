@@ -10,6 +10,7 @@ import {
   localDateKey,
   monthGridDays,
   placeTarget,
+  splitRepeatingRoutines,
   startOfDayLocal,
   webMapUrl,
 } from "@rakazo/core";
@@ -142,6 +143,7 @@ export function CalendarPage() {
   const [anchor, setAnchor] = useState(() => startOfDayLocal(new Date()));
   const [selectedEntry, setSelectedEntry] = useState<CalendarEntry | null>(null);
   const [creating, setCreating] = useState(false);
+  const [showRoutines, setShowRoutines] = useState(false);
 
   const range = useMemo(() => {
     if (mode === "month") {
@@ -183,7 +185,11 @@ export function CalendarPage() {
     [queryClient, queries],
   );
 
-  const entries = rangeQuery.data ?? [];
+  const { events, repeating } = useMemo(
+    () => splitRepeatingRoutines(rangeQuery.data ?? []),
+    [rangeQuery.data],
+  );
+  const entries = showRoutines ? (rangeQuery.data ?? []) : events;
   const entriesByDay = useMemo(() => {
     const map = new Map<string, CalendarEntry[]>();
     for (const entry of entries) {
@@ -235,6 +241,16 @@ export function CalendarPage() {
         </div>
 
         <div className="app-no-drag flex items-center gap-2">
+          {repeating.length ? (
+            <Button
+              variant={showRoutines ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={showRoutines}
+              onClick={() => setShowRoutines((shown) => !shown)}
+            >
+              <Trans>Routines</Trans>
+            </Button>
+          ) : null}
           <div className="flex items-center gap-1">
             <Button
               variant="secondary"
