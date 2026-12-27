@@ -13,7 +13,8 @@ import { openLinkedScreen, registerLinkNavigation } from "../../lib/navigation/l
 import { refreshBirthdays } from "../../lib/phone-data/birthdays";
 import { openMailDraft } from "../../lib/platform/open-url";
 
-const { day, writeComposerDraft } = vi.hoisted(() => ({
+const { day, home, writeComposerDraft } = vi.hoisted(() => ({
+  home: { id: "home", shared: false },
   writeComposerDraft: vi.fn(),
   day: {
     today: "2026-12-22",
@@ -85,7 +86,9 @@ vi.mock("../ui/row-accessories", () => ({ Chevron: () => null }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../../lib/bots/main-bot", () => {
   const main = { id: "mine", name: "비서", spaceId: "home", threadId: "talk" };
-  return { useMainBot: () => ({ me: { userId: "me" }, spaces: {}, main }) };
+  return {
+    useMainBot: () => ({ me: { userId: "me" }, spaces: { data: { spaces: [home] } }, main }),
+  };
 });
 vi.mock("../../lib/composer/composer-draft", () => ({
   composerDraftScope: (...ids: unknown[]) => ids.join("/"),
@@ -221,6 +224,13 @@ it("카드에 답하면 내 비서의 대화를 그 카드의 내용으로 열�
     expect(draft()?.[1]).toMatch(/아침 브리핑에 답할게요/);
     expect(draft()?.[1]).not.toContain("휴가");
     expect(sent()).toEqual([]);
+    // 여럿이 쓰는 공간의 비서라면 대화만 열고 카드의 글은 옮기지 않는다.
+    writeComposerDraft.mockClear();
+    home.shared = true;
+    await press("발표를 연습해요. 비서에게 답하기");
+    home.shared = false;
+    expect(writeComposerDraft).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenLastCalledWith(thread);
   }));
 
 it("끝나지 않은 할 일은 세 개까지 보이고, 누르면 끝낸다", async () => {
