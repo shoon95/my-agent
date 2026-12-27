@@ -151,9 +151,8 @@ it("연결되지 않은 채 남은 비밀번호는 지우고, 연결하는 중�
   await act(async () => onBusy(true));
   await back();
   expect(phone.keepMailPassword).not.toHaveBeenCalled();
-  await act(async () => onBusy(false));
   phone.today.mockResolvedValueOnce({ mailbox: { connected: false, keeper: null, busy: true } });
-  await back();
+  await act(async () => onBusy(false));
   expect(phone.keepMailPassword).not.toHaveBeenCalled();
   await back();
   expect(phone.keepMailPassword).toHaveBeenCalledWith(base, "fixture", "");
@@ -182,14 +181,27 @@ it("목록이 늦게 받은 옛 상태로는 상세에서 막 끝낸 연결을 �
   const { onBusy } = phone.connect.mock.lastCall![0];
   await act(async () => onBusy(true));
   await act(async () => onBusy(false));
+  phone.today.mockResolvedValue({ mailbox: { connected: true, keeper: "phone" } });
   await act(async () => late.resolve({ mailbox: { connected: false, keeper: null } }));
   expect(phone.keepMailPassword).not.toHaveBeenCalled();
   expect(phone.enableMailAlerts).not.toHaveBeenCalled();
   act(() => detail.unmount());
 });
 
+it("연결하는 동안 상세를 닫았다가 다시 열어도 끝나면 새 상태를 보인다", async () => {
+  await open({ connected: false, keeper: null });
+  const { onBusy } = phone.connect.mock.lastCall![0];
+  await act(async () => onBusy(true));
+  await act(async () => root.render(null));
+  await act(async () => root.render(<DeviceSources part="naver" />));
+  expect(host.textContent).not.toContain("연결 해제");
+  phone.today.mockResolvedValue({ mailbox: { connected: true, keeper: "phone" } });
+  await act(async () => onBusy(false));
+  expect(host.textContent).toContain("연결 해제");
+});
+
 it("연락처를 고른 뒤 다른 글로 바꾸면 문자로 보내 인증과 금융 검사를 받는다", async () => {
-  phone.assistantContact.mockResolvedValue("김민지(회사)\n010-0000-0000");
+  phone.assistantContact.mockResolvedValue("김민지(회사)님\n010-0000-0000");
   phone.today.mockResolvedValue({});
   await act(async () => root.render(<DeviceSources part="phone" />));
   expect(phone.today).not.toHaveBeenCalled();
@@ -209,7 +221,8 @@ it("연락처를 고른 뒤 다른 글로 바꾸면 문자로 보내 인증과 �
     );
   };
   await sends("김민지", "contact");
-  await sends("김민지 01000000000", "contact");
+  await sends("김민지님 01000000000", "contact");
+  await sends("김민지님 0000-0000-0000-0000", "sms");
   await sends("은행 입금 안내", "sms");
 });
 
