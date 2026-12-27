@@ -12,6 +12,7 @@ const phone = vi.hoisted(() => ({
   enableMailAlerts: vi.fn(),
   mailPasswordKept: vi.fn(),
   keepMailPassword: vi.fn(),
+  assistantContact: vi.fn(),
   today: vi.fn(),
   live: vi.fn(),
   alert: vi.fn(),
@@ -151,6 +152,39 @@ it("연결되지 않은 채 남은 비밀번호는 지우고, 연결하는 중�
   expect(phone.keepMailPassword).not.toHaveBeenCalled();
   await back();
   expect(phone.keepMailPassword).toHaveBeenCalledWith(base, "fixture", "");
+});
+
+it("다른 곳에서 해제한 메일은 연결 목록만 열어도 이 폰에서 지우고 알림을 끈다", async () => {
+  phone.mailPasswordKept.mockResolvedValue(true);
+  phone.today.mockResolvedValue({ mailbox: { connected: false, keeper: null } });
+  await act(async () => root.render(<DeviceSources part="list" />));
+  expect(phone.keepMailPassword).toHaveBeenCalledWith(base, "fixture", "");
+  expect(phone.enableMailAlerts).toHaveBeenCalledWith(base, "fixture", false);
+  expect(host.textContent).toBe("");
+});
+
+it("연락처를 고른 뒤 다른 글로 바꾸면 문자로 보내 인증과 금융 검사를 받는다", async () => {
+  phone.assistantContact.mockResolvedValue("김민지\n010-0000-0000");
+  phone.today.mockResolvedValue({});
+  await act(async () => root.render(<DeviceSources part="phone" />));
+  expect(phone.today).not.toHaveBeenCalled();
+  const sends = async (text: string, kind: string) => {
+    await click("연락처에서 고르기");
+    const box = host.querySelector<HTMLTextAreaElement>("textarea, input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), "value")!.set!.call(box, text);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click("비서에게 전달");
+    expect(phone.today).toHaveBeenLastCalledWith(
+      1,
+      "today",
+      expect.objectContaining({ kind, text }),
+      undefined,
+    );
+  };
+  await sends("김민지", "contact");
+  await sends("은행 입금 안내", "sms");
 });
 
 it("자동 제안을 끈 사람에게는 알림을 켜지 않고 켜는 방법을 알린다", async () => {

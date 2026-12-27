@@ -11,7 +11,7 @@ import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 type Action = "setup" | "agenda" | "booking";
 const sites = { mail: "네이버 메일", calendar: "네이버 캘린더", map: "네이버 지도" };
 type ViewId = keyof typeof sites | Action;
-/** 네이버 화면을 열거나 네이버 비서에게 맡긴다. 메일을 이미 연결했으면 메일 설정은 보이지 않는다. */
+/** 네이버 화면을 열거나 네이버 비서에게 맡긴다. 메일을 문제없이 읽고 있으면 메일 설정은 보이지 않는다. */
 export function MailBrowser({ connected }: { connected: boolean }) {
   const router = useRouter();
   const color = useMobileTokens();

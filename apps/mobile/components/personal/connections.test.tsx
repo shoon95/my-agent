@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({
   ask: vi.fn(),
   run: vi.fn(),
   accounts: [] as { enabled: boolean; oauthStatus: string }[],
+  reviews: { ready: true, running: [] as object[] },
   day: {} as { mailbox?: { connected: boolean }; birthdays?: object | null },
 }));
 vi.mock(
@@ -35,6 +36,9 @@ vi.mock("../../lib/query/screen-query", () => ({
   useScreenQuery: (read: string) => ({
     data: read === "day" ? fake.day : undefined,
   }),
+}));
+vi.mock("../../lib/integrations/mail-reviews", () => ({
+  useRunningMailReviews: () => fake.reviews,
 }));
 vi.mock("./assistant-chat", () => ({ useAssistantChat: () => fake.ask }));
 vi.mock("./Birthdays", () => ({ Birthdays: () => null }));
@@ -99,6 +103,15 @@ it("로그인이 풀린 계정은 새로 잇지 않고 상세에서 다시 로�
   await tap("Gmail, 메일 정리하고 답장 쓰기");
   expect(fake.run).not.toHaveBeenCalled();
   expect(router.push).toHaveBeenCalledWith(service("gmail"));
+});
+
+it("다른 공간에서 자동 확인을 하고 있으면 로그인하지 않고 끌 수 있는 상세를 연다", async () => {
+  fake.reviews.running = [{}];
+  await show();
+  await tap("Gmail, 메일 정리하고 답장 쓰기");
+  expect(fake.run).not.toHaveBeenCalled();
+  expect(router.push).toHaveBeenCalledWith(service("gmail"));
+  fake.reviews.running = [];
 });
 
 it("이 폰이나 서버가 못 하는 것은 보이지 않는다", async () => {

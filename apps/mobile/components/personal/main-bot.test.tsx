@@ -209,13 +209,9 @@ it.each([
   expect(router.push).toHaveBeenCalledWith({ pathname: "/thread", params });
 });
 
-it("the bar on Today opens the only bot, and is absent when none is known to be mine", async () => {
+it("the bar on Today is absent while no bot is known to be mine, even when there is only one", async () => {
   spaces[0]!.bots = [bot("only", "비서")];
   await open(TalkBar);
-  expect(button("비서에게 말하기")).toBeDefined();
-  spaces = [{ id: "home", name: "Home", bots: [bot("only", "비서"), bot("other", "Other")] }];
-  await act(() => queryClient.refetchQueries());
-  await settled();
   expect(button("비서에게 말하기")).toBeUndefined();
 });
 
