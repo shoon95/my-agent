@@ -302,12 +302,14 @@ it("hides repeating routines until asked, so they do not cover the events", asyn
     collectionId: null,
     recordId: null,
     routineId,
+    repeats: Boolean(routineId),
     botId: null,
     meetingSessionId: null,
   });
   api.calendar.range.mockResolvedValue([
     entry("b1", "Brief", 1, "brief"),
     entry("b2", "Brief", 2, "brief"),
+    entry("m", "Rent", 1, "monthly"),
     entry("d", "Dentist", 2, null),
   ]);
   const shown = (title: string) =>
@@ -318,8 +320,10 @@ it("hides repeating routines until asked, so they do not cover the events", asyn
   try {
     await vi.waitFor(() => expect(shown("Dentist")).toHaveLength(1));
     expect(shown("Brief")).toHaveLength(0);
+    expect(shown("Rent")).toHaveLength(0);
     await click("Routines");
     expect(shown("Brief")).toHaveLength(2);
+    expect(shown("Rent")).toHaveLength(1);
     expect(shown("Dentist")).toHaveLength(1);
   } finally {
     unmount();

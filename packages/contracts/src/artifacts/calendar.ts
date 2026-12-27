@@ -29,6 +29,8 @@ export const CalendarEntrySchema = z.object({
   collectionId: Id.nullable(),
   recordId: Id.nullable(),
   routineId: Id.nullable(),
+  /** 되풀이되는 자동 실행이면 참. 한 번만 도는 것과 옛 서버에는 없다. */
+  repeats: z.boolean().optional(),
   botId: Id.nullable(),
   meetingSessionId: Id.nullable(),
 });
