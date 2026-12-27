@@ -9,6 +9,7 @@ import {
   formatCron,
 } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
+import { templatePartName } from "@rakazo/i18n/korean-catalog";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -53,14 +54,14 @@ export function BotTemplateAdds({
     },
     ...template.skills.map((skill) => ({
       key: `skill:${skill.name}`,
-      title: skill.name,
+      title: templatePartName(skill.name),
       detail: t`Skill`,
       body: botTemplateSkillText(skill),
       icon: <SkillSymbol size={16} />,
     })),
     ...template.routines.map((routine, index) => ({
       key: `routine:${index}`,
-      title: routine.name,
+      title: templatePartName(routine.name),
       detail: t`${ph({ schedule: routine.crons.map((cron) => formatCron(cron, labels)).join(", ") })}, paused until you turn it on`,
       body: routine.prompt,
       icon: <NativeSymbol ios="clock" android="time-outline" size={16} />,

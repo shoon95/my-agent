@@ -258,6 +258,20 @@ export const KOREAN_SKILLS: Readonly<Record<string, { name: string; description:
   },
 };
 
+/** 봇 템플릿이 더하는 스킬과 자동 실행의 이름. */
+export const KOREAN_TEMPLATE_PARTS: Readonly<Record<string, string>> = {
+  "Morning briefing": "아침 브리핑",
+  "Inbox triage": "받은편지함 정리",
+  "PR review": "PR 리뷰",
+  "Review waiting pull requests": "기다리는 PR 리뷰하기",
+  "Topic watch": "주제 모니터링",
+  "Weekly digest": "주간 요약",
+};
+
+export function templatePartName(name: string): string {
+  return (korean() && KOREAN_TEMPLATE_PARTS[name]) || name;
+}
+
 /** 도구 이름. `fallback`은 한국어 이름이 없거나 다른 언어일 때 보여 줄 이름이다. */
 export function toolDisplayName(name: string, fallback: string): string {
   return (korean() && KOREAN_TOOL_NAMES[name.toLowerCase()]) || fallback;

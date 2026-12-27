@@ -1,11 +1,12 @@
 import { i18n } from "@lingui/core";
 import { BUILTIN_TOOL_NAMES } from "@rakazo/contracts";
-import { approvalRuleChoices, MCP_SOURCE_PRESETS } from "@rakazo/core";
+import { approvalRuleChoices, BOT_TEMPLATES, MCP_SOURCE_PRESETS } from "@rakazo/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { approvalRuleTitle, localizedRuleChoices } from "./approval-action.js";
 import {
   catalogDescription,
   KOREAN_DESCRIPTIONS,
+  KOREAN_TEMPLATE_PARTS,
   KOREAN_TOOL_NAMES,
   skillDisplay,
 } from "./korean-catalog.js";
@@ -17,6 +18,13 @@ const rule = (matchValue: string) =>
   ({ effect: "deny", matchKind: "tool", matchValue }) as Parameters<typeof approvalRuleTitle>[0];
 
 describe("빠진 한국어가 없다 (빠졌으면 korean-catalog.ts에 넣는다)", () => {
+  it("봇 템플릿이 더하는 스킬과 자동 실행", () => {
+    const names = BOT_TEMPLATES.flatMap((item) => [...item.skills, ...item.routines]);
+    expect(names.map(({ name }) => name).filter((name) => !KOREAN_TEMPLATE_PARTS[name])).toEqual(
+      [],
+    );
+  });
+
   it("기본 도구", () => {
     expect(BUILTIN_TOOL_NAMES.filter((name) => !KOREAN_TOOL_NAMES[name])).toEqual([]);
     const names = Object.values(KOREAN_TOOL_NAMES);

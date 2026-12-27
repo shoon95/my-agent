@@ -15,6 +15,7 @@ import {
 } from "@rakazo/core";
 import { botTemplateCopy } from "@rakazo/i18n/bot-template-copy";
 import { cronLabels } from "@rakazo/i18n/cron";
+import { templatePartName } from "@rakazo/i18n/korean-catalog";
 import { Button, SectionHeading, Spinner } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
@@ -324,14 +325,14 @@ export function TemplateContents({
     ...template.skills.map((skill) => ({
       key: `skill:${skill.name}`,
       icon: ScrollText,
-      title: skill.name,
+      title: templatePartName(skill.name),
       detail: t`Skill`,
       body: botTemplateSkillText(skill),
     })),
     ...template.routines.map((routine, index) => ({
       key: `routine:${index}`,
       icon: Clock,
-      title: routine.name,
+      title: templatePartName(routine.name),
       detail: t`${schedule(routine.crons)}, paused until you turn it on`,
       body: routine.prompt,
     })),
