@@ -8,6 +8,7 @@ export function AssistantNotices() {
   const [draft, edit] = useState<string | null>(null);
   const { data, save } = useDaySetting("비서 알림");
   const care = useDaySetting("이런 걸 챙겨 주세요", () => edit(null)).save;
+  const busy = save.pending || care.pending;
   const { enabled, interests } = data ?? {};
   const text = draft ?? interests ?? "";
   return (
@@ -17,14 +18,8 @@ export function AssistantNotices() {
           <SettingsRow
             tinted
             title="비서 알림 다시 켜기"
-            disabled={save.pending}
-            onPress={() =>
-              save.run((now: { interests?: string }) => ({
-                action: "preferences",
-                enabled: true,
-                text: now.interests ?? "",
-              }))
-            }
+            disabled={busy}
+            onPress={() => save.run({ action: "preferences", enabled: true })}
           />
         </SettingsGroup>
       ) : null}
@@ -38,7 +33,7 @@ export function AssistantNotices() {
           <SettingsInputRow
             multiline
             maxLength={500}
-            editable={!care.pending}
+            editable={!busy}
             accessibilityLabel="이런 걸 챙겨 주세요"
             placeholder="예) 스터디 전에는 연습 문제를 준비해 줘"
             value={text}
@@ -48,14 +43,8 @@ export function AssistantNotices() {
             <SettingsRow
               tinted
               title="저장"
-              disabled={care.pending}
-              onPress={() =>
-                care.run((now: { enabled?: boolean }) => ({
-                  action: "preferences",
-                  enabled: now.enabled !== false,
-                  text,
-                }))
-              }
+              disabled={busy}
+              onPress={() => care.run({ action: "preferences", text })}
             />
           )}
         </SettingsGroup>

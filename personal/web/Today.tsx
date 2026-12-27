@@ -211,7 +211,6 @@ export function Today() {
             save({
               action: "preferences",
               enabled: e.target.checked,
-              text: day.interests,
             })
           }
         />{" "}
@@ -228,10 +227,7 @@ export function Today() {
       <Button
         disabled={interest === null || interest === day.interests}
         onClick={() =>
-          save(
-            { action: "preferences", enabled: day.enabled, text: interest },
-            () => edit(null),
-          )
+          save({ action: "preferences", text: interest }, () => edit(null))
         }
       >
         관심사 저장
