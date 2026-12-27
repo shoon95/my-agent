@@ -19,7 +19,8 @@ export function ArchiveNotice({ bottom }: { bottom: number }) {
   const notice = useArchiveNotice();
   const deletions = useSyncExternalStore(subscribeBotDeletion, pendingBotDeletions);
   if (!notice) return null;
-  const { kind, name, groups } = notice;
+  const { kind, name } = notice;
+  const groups = notice.groupIds.length;
   // 봇을 지우는 중에 되돌리면 함께 지워질 그룹이 달라진다. 보관함과 같이 끝날 때까지 막는다.
   const blocked = [...(deletions?.values() ?? [])].some(({ spaceId }) =>
     spacesMayShareGroups(notice.spaceId, spaceId),

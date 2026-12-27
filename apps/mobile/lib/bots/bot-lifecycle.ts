@@ -237,6 +237,7 @@ export function confirmDeleteGroup(group: { name: string }, onConfirm: () => voi
 export async function deleteGroup(groupId: string, send: SaveSend): Promise<void> {
   await send("groups/remove", { groupId });
   removeFromSearchInbox(groupId);
+  dropArchiveNoticeOf([groupId]);
 }
 
 /** Says a group could not be deleted. */

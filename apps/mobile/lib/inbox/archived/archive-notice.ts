@@ -13,8 +13,8 @@ export type ArchiveNotice = {
   kind: InboxChatKind;
   id: string;
   name: string;
-  /** 봇과 함께 보관함으로 옮겨진 그룹 수. */
-  groups: number;
+  /** 봇과 함께 보관함으로 옮겨진 그룹. */
+  groupIds: string[];
   spaceId?: string;
   session: number;
   undo: () => Promise<void>;
@@ -24,6 +24,8 @@ let shown: ArchiveNotice | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let latest = 0;
 let holds = 0;
+// 준비 중이던 안내가 뒤늦게 지워진 대화를 가리키지 않도록 지운 대화를 기억한다.
+const removed = new Set<string>();
 const listeners = new Set<() => void>();
 
 function show(notice: ArchiveNotice | null) {
@@ -38,9 +40,14 @@ export function dismissArchiveNotice() {
   show(null);
 }
 
-/** 지워진 대화의 안내만 없앤다. 다른 대화의 안내는 그대로 둔다. */
+/** 지워진 대화의 안내를 없애고, 다른 안내에서는 함께 지워진 그룹만 뺀다. */
 export function dropArchiveNoticeOf(removedIds: readonly string[]) {
-  if (shown && removedIds.includes(shown.id)) show(null);
+  for (const id of removedIds) removed.add(id);
+  if (!shown) return;
+  if (removed.has(shown.id)) return show(null);
+  // 남은 시간은 그대로 둔다.
+  shown = { ...shown, groupIds: shown.groupIds.filter((id) => !removed.has(id)) };
+  for (const listener of listeners) listener();
 }
 
 /** 봇 지우기를 묻는 동안 안내를 감춘다. 그사이 되돌리면 함께 지워진다고 알린 그룹이 달라진다. */
@@ -72,35 +79,37 @@ export async function announceArchived(
   const request = latest;
   try {
     const requestContext = await captureApiRequestContext(spaceId);
-    const groups =
+    const groupIds =
       kind === "bot"
-        ? groupsArchivedWithBot(chat.id, await loadArchivedChats(undefined, requestContext)).length
-        : 0;
+        ? groupsArchivedWithBot(chat.id, await loadArchivedChats(undefined, requestContext)).map(
+            ({ id }) => id,
+          )
+        : [];
     // 그 사이 다른 대화를 보관했거나 계정이 바뀌었으면 이 안내는 버린다.
     if (
       request !== latest ||
+      removed.has(chat.id) ||
       requestContext.sessionGeneration !== session ||
       session !== currentSessionGeneration()
     )
       return;
-    const notice: ArchiveNotice = {
+    show({
       kind,
       id: chat.id,
       name: chat.name,
-      groups,
+      groupIds: groupIds.filter((id) => !removed.has(id)),
       spaceId,
       session,
       undo: async () => {
         // 이 안내만 닫는다. 그 뒤에 보관한 대화의 안내는 준비되는 대로 뜬다.
-        if (shown === notice) show(null);
+        if (shown?.id === chat.id) show(null);
         const options = { requestContext, skipSpaceAuthRecovery: true };
         if (kind === "bot") await rpc("bots/restore", { botId: chat.id }, options);
         else await rpc("groups/restore", { groupId: chat.id, groupOnly: true }, options);
         notifyArchivedChatsChanged();
         notifyInboxChanged();
       },
-    };
-    show(notice);
+    });
   } catch {
     // 안내를 못 띄워도 보관함에서 되돌릴 수 있다.
   }

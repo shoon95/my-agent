@@ -24,7 +24,13 @@ vi.mock("../../lib/bots/bot-lifecycle", () => ({
   subscribeBotDeletion: () => () => {},
 }));
 vi.mock("../../lib/inbox/archived/archive-notice", () => ({
-  useArchiveNotice: () => ({ kind: "bot", name: "여행", groups: 0, spaceId: "s1", undo: vi.fn() }),
+  useArchiveNotice: () => ({
+    kind: "bot",
+    name: "여행",
+    groupIds: [],
+    spaceId: "s1",
+    undo: vi.fn(),
+  }),
 }));
 
 import { ArchiveNotice } from "./archive-notice";

@@ -68,7 +68,7 @@ afterEach(() => {
 
 it("tells which chat was archived and how many groups went with it, then goes away", async () => {
   await announce("bot", { id: "a", name: "여행" }, { session: 1 });
-  expect(notice).toMatchObject({ name: "여행", groups: 1 });
+  expect(notice).toMatchObject({ name: "여행", groupIds: ["g"] });
   act(() => vi.advanceTimersByTime(ARCHIVE_NOTICE_MS));
   expect(notice).toBeNull();
 });
@@ -88,7 +88,7 @@ it("restores the bot in its own space and reloads the lists", async () => {
 
 it("restores a group without counting others", async () => {
   await announce("group", { id: "g", name: "가족" }, { session: 1 });
-  expect(notice).toMatchObject({ groups: 0 });
+  expect(notice).toMatchObject({ groupIds: [] });
   expect(loadArchivedChats).not.toHaveBeenCalled();
   await act(async () => notice!.undo());
   expect(vi.mocked(rpc).mock.calls[0]!.slice(0, 2)).toEqual([
@@ -173,9 +173,40 @@ it("hides a notice that arrives while a deletion is being asked about", async ()
 });
 
 it("drops only the notice of a chat that was deleted", async () => {
-  await announce("group", { id: "g", name: "가족" }, { session: 1 });
+  await announce("group", { id: "gone", name: "가족" }, { session: 1 });
   act(() => dropArchiveNoticeOf(["other"]));
   expect(notice?.name).toBe("가족");
-  act(() => dropArchiveNoticeOf(["other", "g"]));
+  act(() => dropArchiveNoticeOf(["gone"]));
+  expect(notice).toBeNull();
+});
+
+it("stops counting a group that was deleted, without staying longer", async () => {
+  vi.mocked(loadArchivedChats).mockResolvedValue({
+    bots: [{ id: "a" }],
+    groups: [{ id: "g2", archivedAt: null, members: [{ botId: "a" }, { botId: "b" }] }],
+    error: undefined,
+  } as never);
+  await announce("bot", { id: "a", name: "여행" }, { session: 1 });
+  expect(notice?.groupIds).toEqual(["g2"]);
+  act(() => vi.advanceTimersByTime(ARCHIVE_NOTICE_MS - 1));
+  act(() => dropArchiveNoticeOf(["b", "g2"]));
+  expect(notice?.groupIds).toEqual([]);
+  act(() => vi.advanceTimersByTime(1));
+  expect(notice).toBeNull();
+});
+
+it("does not show a notice still being prepared for a chat that was deleted", async () => {
+  let finish = (_: never) => {};
+  vi.mocked(loadArchivedChats).mockReturnValueOnce(
+    new Promise<never>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const pending = announceArchived("bot", { id: "late", name: "여행" }, { session: 1 });
+  await act(async () => {
+    dropArchiveNoticeOf(["late"]);
+    finish({ bots: [], groups: [], error: undefined } as never);
+    await pending;
+  });
   expect(notice).toBeNull();
 });
