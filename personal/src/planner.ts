@@ -16,6 +16,7 @@ import type { Store } from "./store";
 import { activity, type Calendar } from "./activity";
 import { birthdays, birthdaySchema, saveBirthdays } from "./birthdays";
 import { without } from "./card-only";
+import { answerAsk } from "./meeting-asks";
 import { meetingMail, triedMeetingMail } from "./meeting-prep";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
@@ -108,7 +109,9 @@ export function dashboard(db: Store, now = Date.now()) {
     holidays: holidaysAhead(date, 15),
     followups: pending(db),
     feed: db.all(
-      "SELECT id,text,at,kind FROM briefings WHERE dismissed=0 ORDER BY at DESC LIMIT 24",
+      // ask는 참가할지 물은 회의의 상태이고, 다른 카드에는 null이다.
+      "SELECT b.id,b.text,b.at,b.kind,a.state ask FROM briefings b LEFT JOIN meeting_asks a ON a.id=b.id AND (a.state!='asked' OR a.at>?) WHERE b.dismissed=0 ORDER BY b.at DESC LIMIT 24",
+      now,
     ),
     tasks: db.tasks(),
     meetings: db.all(
@@ -263,6 +266,9 @@ export function planAction(
         break;
       case "hide":
         db.write("UPDATE briefings SET dismissed=1 WHERE id=?", clean(b.id));
+        break;
+      case "attend":
+        answerAsk(db, b.id, b.to, now);
         break;
       case "hidePayment":
         hidePayment(db, b.id, b.hidden, now);

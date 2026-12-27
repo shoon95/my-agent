@@ -168,6 +168,54 @@ it("끊긴 연결 카드에서만 연결 화면을 열 수 있다", async () => 
   }
 });
 
+it("참가할지 묻는 카드에서 참가하고, 시작 전에는 그만둘 수 있다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(requestPersonal).mockClear();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const { feed } = day;
+  const show = async (ask: string | null) => {
+    const note = {
+      id: "m",
+      text: "오전 10:00 주간 회의에 들어갈까요?",
+      at: 0,
+      kind: "attend",
+      ask,
+    };
+    Object.assign(day, { feed: [note] });
+    await act(async () => root.render(<TodayScreen />));
+  };
+  const labels = () => [...host.querySelectorAll("button")].map((button) => button.textContent);
+  const press = (label: string) =>
+    act(async () =>
+      [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.click(),
+    );
+  try {
+    await show("asked");
+    expect(host.textContent).toMatch(/회의 참가 · .*참가자 동의.*답이 없으면 들어가지 않아요/);
+    expect(labels()).not.toContain("숨기기");
+    await press("참가");
+    await press("건너뛰기");
+    await show("approved");
+    expect(labels()).not.toContain("참가");
+    await press("참가 취소");
+    expect(vi.mocked(requestPersonal).mock.calls.map(([, , action]) => action)).toEqual([
+      { action: "attend", id: "m", to: "join" },
+      { action: "attend", id: "m", to: "skip" },
+      { action: "attend", id: "m", to: "skip" },
+    ]);
+    for (const ask of ["done", "failed", null]) {
+      await show(ask);
+      expect(labels()).toContain("숨기기");
+      expect(labels()).not.toContain("참가");
+    }
+  } finally {
+    Object.assign(day, { feed });
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it("하겠다고 한 일은 남았을 때만 한 줄을 보이고, 마지막 것을 끝낸 뒤에도 목록에서 되살린다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.createElement("div");

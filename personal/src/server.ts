@@ -28,6 +28,7 @@ import { wake } from "./settings";
 import { phoneSignals, settleCore } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
 import { moveFrequency } from "./frequency";
+import { askMeetings, joinApproved, settleAsks } from "./meeting-asks";
 import { prepareMeetings } from "./meeting-prep";
 import { readCalendar, readCore } from "./activity";
 import {
@@ -977,6 +978,25 @@ function workspace(data: string, account: string, primary: boolean) {
   let refreshing = false,
     lastCore = 0,
     lastPrune = 0;
+  settleAsks(db);
+  // 자막 분석과 전체 채팅은 켜지 않는다. 카드에서 허락받은 것은 녹화와 끝난 뒤의 분석이다.
+  const scheduled = {
+    ready: () => ready,
+    current: () => {
+      const [room] = activeMeetings();
+      if (!room) return;
+      const joined = db.one(
+        "SELECT link FROM meeting_links WHERE room=?",
+        room.id,
+      );
+      return {
+        link: joined?.link ?? null,
+        leaving: room.status === "leaving",
+      };
+    },
+    join: (link: string, title: string) =>
+      joinMeeting(link, title, false, false, false, false),
+  };
   async function syncCore(now: number) {
     if (!accountId.test(account) || refreshing || now - lastCore < 55000)
       return;
@@ -985,6 +1005,7 @@ function workspace(data: string, account: string, primary: boolean) {
       const core = await readCore(root, code, account);
       if (settleCore(db, core)) emit();
       if (prepareMeetings(db, mailbox.status(), core?.upcoming)) emit();
+      if (askMeetings(db, core?.upcoming)) emit();
     } catch {
       console.warn("private activity sync unavailable");
     } finally {
@@ -1004,6 +1025,7 @@ function workspace(data: string, account: string, primary: boolean) {
       lastPrune = now;
     }
     await syncCore(now);
+    if (await joinApproved(db, scheduled)) emit();
     // 방해 금지가 끝나면 미뤄 둔 알림을 보낸다.
     for (const phone of mailListeners.keys()) signal(phone);
     const calendar = readCalendar(root, code, account);

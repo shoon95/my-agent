@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { quietEnd } from "./frequency";
+import { askNotice } from "./meeting-asks";
 import { meetingNotice } from "./meeting-prep";
 import { morningNotice } from "./morning";
 import { tellOverlaps } from "./overlaps";
@@ -137,6 +138,7 @@ export function phoneSignals(db: Store, settled: boolean, now = new Date()) {
   const signals: [prefix: string, id: string | null][] = [["", mailNotice(db)]];
   if (settled) signals.push(["connection:", connectionNotice(db)]);
   signals.push(["meeting:", meetingNotice(db, now.getTime())]);
+  signals.push(["attend:", askNotice(db, now.getTime())]);
   signals.push(["morning:", morningNotice(db, now.getTime())]);
   const mark = setting(db, "runsMark");
   if (mark) signals.push(["runs:", mark]);

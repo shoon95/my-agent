@@ -55,7 +55,8 @@ type Day = WorkspaceData & {
   meetings: (Row & { created: number })[];
   holidays: { name: string; date: string }[];
   followups: (Row & { at: number; automatic: number })[];
-  feed: { id: string; text: string; at: number; kind: string }[];
+  /** ask는 참가할지 물은 회의의 상태다. 옛 서버에는 없다. */
+  feed: { id: string; text: string; at: number; kind: string; ask?: string | null }[];
   /** 옛 서버에는 없다. */
   promises?: Promises;
   nudges?: Promises;
@@ -68,6 +69,14 @@ const noteLabels: Record<string, string> = {
   connection: "연결 끊김",
   morning: "아침 브리핑",
   meeting: "회의 전 준비물",
+  attend: "회의 참가",
+};
+const askStates: Record<string, string> = {
+  asked:
+    "참가를 누르면 음성, 화면, 채팅 기록과 OpenAI 분석에 참가자 동의를 받았다고 확인하는 거예요. 시작할 때까지 답이 없으면 들어가지 않아요.",
+  approved: "시작 시각에 들어가요. Meet에서 입장을 허용해 주세요.",
+  joining: "참가를 요청하고 있어요.",
+  done: "참가를 요청했어요. Meet에서 입장을 허용해 주세요.",
 };
 const when = (ms: number) =>
   new Date(ms).toLocaleString("ko-KR", {
@@ -427,17 +436,37 @@ function Planner({ goals }: { goals: boolean }) {
                   <Text style={dim}>
                     {noteLabels[note.kind] ?? "비서의 제안"} · {when(note.at)}
                   </Text>
-                  <NativeActionButton
-                    fill={false}
-                    prominence="plain"
-                    label="숨기기"
-                    disabled={busy}
-                    onPress={() => void save({ action: "hide", id: note.id })}
-                  />
+                  {note.ask === "asked" || note.ask === "approved" ? null : (
+                    <NativeActionButton
+                      fill={false}
+                      prominence="plain"
+                      label="숨기기"
+                      disabled={busy}
+                      onPress={() => void save({ action: "hide", id: note.id })}
+                    />
+                  )}
                 </View>
                 <Text selectable style={[fg, s.body]}>
                   {note.text}
                 </Text>
+                {note.ask && askStates[note.ask] ? (
+                  <Text style={dim}>{askStates[note.ask]}</Text>
+                ) : null}
+                {note.ask === "asked" ? (
+                  <NativeActionButton
+                    label="참가"
+                    disabled={busy}
+                    onPress={() => void save({ action: "attend", id: note.id, to: "join" })}
+                  />
+                ) : null}
+                {note.ask === "asked" || note.ask === "approved" ? (
+                  <NativeActionButton
+                    prominence="plain"
+                    label={note.ask === "asked" ? "건너뛰기" : "참가 취소"}
+                    disabled={busy}
+                    onPress={() => void save({ action: "attend", id: note.id, to: "skip" })}
+                  />
+                ) : null}
                 {note.kind === "connection" ? (
                   <NativeActionButton
                     label="다시 연결"
@@ -481,8 +510,8 @@ function Planner({ goals }: { goals: boolean }) {
             <Text style={dim}>
               {data.enabled ? "다음 확인 · " + when(data.nextCheck) + " (한국 시간)\n" : ""}매일 네
               번과 변경 시 관심사·목표·할 일·최근 회의록·개인 대화를 서버에서 Codex로 검토해요.
-              필요한 주제는 한 번 더 확인해요. 이동 시간을 어림하려고 이어진 두 일정의 장소 이름을 AI
-              모델 회사로 보내요. 끄면 자동 예약도 취소돼요.
+              필요한 주제는 한 번 더 확인해요. 이동 시간을 어림하려고 이어진 두 일정의 장소 이름을
+              AI 모델 회사로 보내요. 끄면 자동 예약도 취소돼요.
             </Text>
             <TextInput
               style={field}

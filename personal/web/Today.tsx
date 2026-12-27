@@ -21,6 +21,11 @@ async function request(action?: object): Promise<Day> {
   return value;
 }
 
+const askStates: Record<string, string> = {
+  approved: "시작 시각에 들어가요. Meet에서 입장을 허용해 주세요.",
+  joining: "참가를 요청하고 있어요.",
+  done: "참가를 요청했어요. Meet에서 입장을 허용해 주세요.",
+};
 export function Today() {
   const [day, set] = useState<Day>();
   const [busy, block] = useState(false),
@@ -89,11 +94,41 @@ export function Today() {
           <article key={n.id}>
             <div className="row">
               <small>{stamp(n.at)}</small>
-              <Button onClick={() => save({ action: "hide", id: n.id })}>
-                숨기기
-              </Button>
+              {n.ask !== "asked" && n.ask !== "approved" && (
+                <Button onClick={() => save({ action: "hide", id: n.id })}>
+                  숨기기
+                </Button>
+              )}
             </div>
-            {n.text}
+            <div>{n.text}</div>
+            {n.ask === "asked" && (
+              <small>
+                참가를 누르면 음성, 화면, 채팅 기록과 OpenAI 분석에 참가자
+                동의를 받았다고 확인하는 거예요. 시작할 때까지 답이 없으면
+                들어가지 않아요.
+              </small>
+            )}
+            {askStates[n.ask] && <small>{askStates[n.ask]}</small>}
+            {(n.ask === "asked" || n.ask === "approved") && (
+              <div className="row">
+                {n.ask === "asked" && (
+                  <Button
+                    onClick={() =>
+                      save({ action: "attend", id: n.id, to: "join" })
+                    }
+                  >
+                    참가
+                  </Button>
+                )}
+                <Button
+                  onClick={() =>
+                    save({ action: "attend", id: n.id, to: "skip" })
+                  }
+                >
+                  {n.ask === "asked" ? "건너뛰기" : "참가 취소"}
+                </Button>
+              </div>
+            )}
           </article>
         ))}
       </Workspace>

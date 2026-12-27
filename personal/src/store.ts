@@ -1,3 +1,4 @@
+import { askSchema } from "./meeting-asks";
 import {
   captureTurn,
   resolveTurn,
@@ -72,6 +73,7 @@ export class Store {
         ...promiseSchema,
         ...nudgeSchema,
         ...travelSchema,
+        ...askSchema,
         ...continuitySchema,
         "CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)",
       ].join(";") + ";",

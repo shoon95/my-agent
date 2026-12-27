@@ -1,0 +1,264 @@
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import test, { type TestContext } from "node:test";
+import type { Upcoming } from "../src/activity";
+import {
+  askMeetings,
+  eventLink,
+  joinApproved,
+  settleAsks,
+} from "../src/meeting-asks";
+import { phoneSignals, settleQuiet } from "../src/notices";
+import { dashboard, planAction } from "../src/planner";
+import { storeSetting } from "../src/settings";
+import { Store } from "../src/store";
+import { korea } from "./morning.test";
+
+const minute = 60_000;
+const link = "https://meet.google.com/abc-defg-hij";
+const other = "https://meet.google.com/xyz-defg-hij";
+
+/** 가상 시계로 도는 하루. 달력과 참가 서비스에는 정해 둔 것이 있다. */
+function asks(t: TestContext) {
+  t.mock.timers.enable({ apis: ["Date"], now: korea("24T09:00") });
+  const dir = fs.mkdtempSync("/tmp/asks-");
+  const open = () => new Store(dir + "/personal.sqlite");
+  const state = {
+    db: open(),
+    events: [] as { id: string; at: string; values: object | null }[],
+    ready: true,
+    current: undefined as { link: string; leaving: boolean } | undefined,
+    joined: [] as string[],
+    whileJoining: async () => {},
+  };
+  t.after(() => {
+    state.db.db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const event = (at: string, title: string, more: object = {}) => {
+    const row = { id: title, at, values: { title, location: link, ...more } };
+    state.events.push(row);
+    return row;
+  };
+  const read = (): Upcoming[] =>
+    state.events
+      .map(({ at, values, ...row }) => ({
+        ...{ ...row, at: korea(at), end: null, titleFields: ["title"] },
+        placeIsText: true,
+        values: values && JSON.stringify(values),
+      }))
+      .filter(({ at }) => at > Date.now());
+  const join = () =>
+    joinApproved(state.db, {
+      ready: () => state.ready,
+      current: () => state.current,
+      join: async (to) => {
+        state.joined.push(to);
+        await state.whileJoining();
+      },
+    });
+  const cards = () =>
+    dashboard(state.db).feed.filter((f) => f.kind === "attend");
+  /** 그 시각에 달력을 읽고, 승인한 회의가 시작했으면 들어간다. */
+  const at = async (time: string, upcoming: Upcoming[] | null = null) => {
+    t.mock.timers.setTime(korea(time));
+    askMeetings(state.db, upcoming ?? read());
+    await join();
+    return cards();
+  };
+  const answer = (to: string, id = cards()[0].id) =>
+    planAction(state.db, { action: "attend", id, to });
+  const phone = () =>
+    phoneSignals(state.db, true).find(([kind]) => kind === "attend:")?.[1];
+  const reopen = () => {
+    state.db.db.close();
+    state.db = open();
+    settleAsks(state.db);
+  };
+  return { state, event, join, cards, at, answer, phone, reopen };
+}
+
+test("a link is found in the place first, and only when it is certain", () => {
+  const find = (values: object | null, placeIsText = true) =>
+    eventLink({
+      ...{ id: "a", at: 0, end: null, titleFields: [], placeIsText },
+      values: values && JSON.stringify(values),
+    });
+  assert.equal(find({ location: "meet.google.com/ABC-defg-hij" }), link);
+  assert.equal(find({ notes: `참가: ${link}?authuser=0\n${link}` }), link);
+  assert.equal(find({ location: link, notes: other }), link);
+  assert.equal(find({ notes: link + " " + other }), null);
+  assert.equal(find({ location: link }, false), null);
+  for (const notes of [
+    "https://zoom.us/j/123",
+    "https://notmeet.google.com/abc-defg-hij",
+    "https://meet.google.com/abc-defg-hijk",
+    "https://example.com/meet.google.com/abc-defg-hij",
+  ])
+    assert.equal(find({ notes }), null, notes);
+  assert.equal(find(null), null);
+});
+
+test("ten minutes before the start it asks, and joins once when approved", async (t) => {
+  const { state, event, join, cards, at, answer, phone } = asks(t);
+  event("24T10:00", "주간 회의");
+  event("24T10:00", "링크 없는 회의", { location: "3층" });
+  assert.equal((await at("24T09:49")).length, 0);
+  const [card] = await at("24T09:50");
+  assert.equal(card.text, "오전 10:00 주간 회의에 들어갈까요?");
+  assert.equal(card.ask, "asked");
+  assert.equal(phone(), card.id);
+  answer("join");
+  answer("join");
+  assert.equal(cards()[0].ask, "approved");
+  assert.equal(phone(), null);
+  await at("24T09:59");
+  assert.deepEqual(state.joined, []);
+  // 요청하는 동안 다음 확인이 겹쳐도 한 번만 보낸다.
+  state.whileJoining = async () => {
+    assert.equal(cards()[0].ask, "joining");
+    await join();
+  };
+  await at("24T10:00");
+  await at("24T10:01");
+  assert.deepEqual(state.joined, [link]);
+  assert.equal(cards()[0].ask, "done");
+  const kept = state.db.all("SELECT link FROM meeting_asks");
+  assert.deepEqual(
+    kept.map((k) => k.link),
+    [""],
+  );
+});
+
+test("no answer, a skip or a cancelled approval never joins", async (t) => {
+  const { state, event, cards, at, answer } = asks(t);
+  event("24T10:00", "답 없음");
+  const [card] = await at("24T09:55");
+  await at("24T10:00");
+  assert.equal(cards().length, 0);
+  assert.throws(() => answer("join", card.id), /이미 시작했거나/);
+  event("24T11:00", "건너뜀");
+  await at("24T10:55");
+  answer("skip");
+  assert.equal(cards().length, 0);
+  event("24T12:00", "취소");
+  await at("24T11:55");
+  answer("join");
+  answer("skip");
+  for (const time of ["24T11:56", "24T12:00", "24T12:01"]) await at(time);
+  assert.equal(cards().length, 0);
+  assert.deepEqual(state.joined, []);
+});
+
+test("starting ends the question even before the calendar is read again", async (t) => {
+  const { event, cards, at, answer } = asks(t);
+  event("24T10:00", "주간 회의");
+  const [card] = await at("24T09:55");
+  t.mock.timers.setTime(korea("24T10:00"));
+  assert.equal(cards()[0].ask, null);
+  assert.throws(() => answer("join", card.id), /이미 시작했거나/);
+});
+
+test("a moved, relinked or cancelled meeting withdraws the approval", async (t) => {
+  const { state, event, cards, at, answer } = asks(t);
+  const row = event("24T10:00", "주간 회의");
+  await at("24T09:51");
+  answer("join");
+  row.at = "24T10:02";
+  assert.equal((await at("24T09:52"))[0].ask, "asked");
+  answer("join");
+  row.values.location = other;
+  assert.equal((await at("24T09:53"))[0].ask, "asked");
+  assert.equal(cards().length, 1);
+  answer("join");
+  Object.assign(row.values, { status: "cancelled" });
+  assert.equal((await at("24T09:54")).length, 0);
+  await at("24T10:02");
+  assert.deepEqual(state.joined, []);
+});
+
+test("an unread calendar or a sealed event keeps the approval", async (t) => {
+  const { state, event, at, answer } = asks(t);
+  const row = event("24T10:00", "주간 회의");
+  await at("24T09:51");
+  answer("join");
+  assert.equal(askMeetings(state.db, undefined), false);
+  Object.assign(row, { values: null });
+  await at("24T09:53");
+  await at("24T10:00");
+  assert.deepEqual(state.joined, [link]);
+});
+
+test("the same meeting on two events is asked and joined once", async (t) => {
+  const { state, event, at, answer } = asks(t);
+  event("24T10:00", "주간 회의");
+  event("24T10:00", "주간 회의 (사본)");
+  assert.equal((await at("24T09:55")).length, 1);
+  answer("join");
+  await at("24T10:00");
+  assert.deepEqual(state.joined, [link]);
+});
+
+test("quiet hours, no proactive talk and the daily limit ask nothing", async (t) => {
+  const { state, event, at } = asks(t);
+  const quiet = { start: 0, end: 600, timezone: "Asia/Seoul" };
+  event("24T09:30", "이른 회의");
+  settleQuiet(state.db, { quiet, timezone: "Asia/Seoul" });
+  assert.equal((await at("24T09:25")).length, 0);
+  settleQuiet(state.db, { quiet: null, timezone: "Asia/Seoul" });
+  storeSetting(state.db, "proactive", "off");
+  assert.equal((await at("24T09:26")).length, 0);
+  storeSetting(state.db, "proactive", "on");
+  storeSetting(state.db, "frequency", "less");
+  assert.equal((await at("24T09:27")).length, 1);
+  event("24T11:00", "둘째 회의");
+  await at("24T09:30");
+  assert.equal((await at("24T10:55")).length, 0);
+});
+
+test("already in it counts as joined, and another meeting is waited out", async (t) => {
+  const { state, event, cards, at, answer } = asks(t);
+  event("24T10:00", "가 회의");
+  await at("24T09:55");
+  answer("join");
+  state.current = { link, leaving: false };
+  await at("24T10:00");
+  assert.equal(cards()[0].ask, "done");
+  assert.deepEqual(state.joined, []);
+  event("24T11:00", "나 회의", { location: other });
+  await at("24T10:55");
+  answer("join");
+  await at("24T11:00");
+  state.current.leaving = true;
+  await at("24T11:03");
+  assert.equal(cards()[0].ask, "approved");
+  state.current = undefined;
+  await at("24T11:04");
+  assert.deepEqual(state.joined, [other]);
+});
+
+test("what kept it out is told once", async (t) => {
+  const { state, event, cards, at, answer, reopen } = asks(t);
+  event("24T10:00", "가 회의");
+  await at("24T09:55");
+  answer("join");
+  state.ready = false;
+  await at("24T10:04");
+  assert.equal(cards()[0].ask, "approved");
+  await at("24T10:05");
+  assert.equal(cards()[0].ask, "failed");
+  assert.match(cards()[0].text, /가 회의에 들어가지 못했어요. 제시간에/);
+  // 참가를 요청하다 서버가 꺼지면 다시 요청하지 않는다.
+  state.ready = true;
+  event("24T11:00", "나 회의");
+  await at("24T10:55");
+  answer("join");
+  const [{ id }] = cards();
+  state.db.write("UPDATE meeting_asks SET state='joining' WHERE id=?", id);
+  reopen();
+  await at("24T11:01");
+  assert.match(cards()[0].text, /서버가 다시 시작됐어요/);
+  assert.deepEqual(state.joined, []);
+  const told = state.db.all("SELECT 1 FROM messages WHERE room='home'");
+  assert.equal(told.length, 2);
+});
