@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { deferred } from "@rakazo/core/test-async";
 import { deleteItemAsync } from "expo-secure-store";
 import type { ReactNode } from "react";
 import { act, createElement, useState } from "react";
@@ -109,7 +110,7 @@ afterEach(async () => {
 
 it("링크를 넣고 참가만 누르면 남에게 보이는 것은 끈 채 들어간다", async () => {
   await show();
-  expect(text()).toContain("녹화를 알려 주세요");
+  expect(text()).toContain("참가자 동의를 받았다고 확인");
   expect(button("참가")?.disabled).toBe(true);
   expect(button("내가 주최하는 회의")).toBeUndefined();
   await type(` ${LINK} `);
@@ -142,6 +143,30 @@ it("링크를 고쳐도 고른 참가 방식을 그대로 보내고 폰에 기�
   const restarted = await import("../../lib/meetings/join-choices");
   // 내가 주최하는지는 회의마다 다르므로 남기지 않는다.
   expect(await restarted.joinChoices.load()).toEqual({ proactive: true, publicOffers: true });
+});
+
+it("다른 회의로 바꾸거나 참가하고 나면 앞 회의의 주최자 선택을 끈다", async () => {
+  await show();
+  for (const next of ["https://meet.google.com/zzz-defg-hij", ""]) {
+    await type(LINK);
+    if (!button("내가 주최하는 회의")) await press("참가 방식");
+    await press("내가 주최하는 회의");
+    await press("전체 채팅으로 답장");
+    expect(text()).toContain("내가 주최, 모두에게 답장");
+    await type(next);
+    expect(text()).not.toContain("내가 주최, ");
+  }
+});
+
+it("폰에 저장한 선택을 읽기 전에는 참가할 수 없다", async () => {
+  const reading = deferred<Awaited<ReturnType<typeof joinChoices.load>>>();
+  const load = vi.spyOn(joinChoices, "load").mockReturnValueOnce(reading.promise);
+  await show();
+  await type(LINK);
+  expect(button("참가")?.disabled).toBe(true);
+  await act(async () => reading.resolve({ proactive: false, publicOffers: false }));
+  expect(button("참가")?.disabled).toBe(false);
+  load.mockRestore();
 });
 
 it("위 선택을 끄면 딸린 공개 선택은 보내지 않는다", async () => {

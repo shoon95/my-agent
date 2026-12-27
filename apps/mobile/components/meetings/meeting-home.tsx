@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { joinChoices } from "../../lib/meetings/join-choices";
 import type { Room } from "../../lib/meetings/meeting-rooms";
 import { canLeave, roomDate, roomStates } from "../../lib/meetings/meeting-rooms";
@@ -23,7 +23,9 @@ export type JoinAction = {
 };
 
 const notReady = "회의 참가 서비스가 준비 중이에요.";
-const recorded = "참가하면 음성, 화면, 채팅을 기록하고 OpenAI로 분석해요.";
+const consent =
+  "참가를 누르면 음성, 화면, 채팅 기록과 OpenAI 분석에 참가자 동의를 받았다고 확인하는 거예요. 참가자에게는 녹화 중인 비서로 보여요.";
+const meetCode = /[a-z]{3}-[a-z]{4}-[a-z]{3}/i;
 
 /** 회의 비서의 첫 화면: 참가 중인 회의나 링크 한 칸, 그 아래 회의 기록. */
 export function MeetingHome({
@@ -111,10 +113,21 @@ function JoinForm({
   onJoin: (action: JoinAction) => void;
 }) {
   const saved = useSyncExternalStore(joinChoices.subscribe, joinChoices.get);
-  useEffect(() => void joinChoices.load(), []);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => void joinChoices.load().finally(() => setLoaded(true)), []);
   const [open, setOpen] = useState(false);
   const [hostMode, setHost] = useState(false);
   const [replies, setReplies] = useState(false);
+  // 다른 회의에는 앞 회의의 주최자 선택을 쓰지 않는다. 참가해서 칸을 비울 때도 끈다.
+  const code = meetCode.exec(url)?.[0].toLowerCase();
+  const last = useRef(code);
+  useEffect(() => {
+    if (last.current && last.current !== code) {
+      setHost(false);
+      setReplies(false);
+    }
+    last.current = code;
+  }, [code]);
   const { proactive } = saved;
   // 위 선택을 끄면 딸린 선택은 감춘다. 감춘 값은 보내지 않는다.
   const publicOffers = proactive && saved.publicOffers;
@@ -130,7 +143,7 @@ function JoinForm({
     .join(", ");
   return (
     <>
-      <SettingsGroup footer="참가자에게 녹화 중인 비서로 보여요. 참가자에게 녹화를 알려 주세요.">
+      <SettingsGroup footer={consent}>
         <SettingsInputRow
           accessibilityLabel="회의 링크"
           placeholder="Google Meet 링크"
@@ -145,7 +158,7 @@ function JoinForm({
       <NativeActionButton
         label="참가"
         busy={busy}
-        disabled={busy || !url.trim()}
+        disabled={busy || !loaded || !url.trim()}
         onPress={() =>
           onJoin({
             action: "join",
@@ -158,7 +171,6 @@ function JoinForm({
           })
         }
       />
-      <SettingsFooter>{recorded}</SettingsFooter>
       <SettingsGroup
         footer={
           open
