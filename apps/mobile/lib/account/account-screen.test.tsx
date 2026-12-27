@@ -653,7 +653,7 @@ it("아침 브리핑은 오전 8시로 켜져 있고, 시각을 고르거나 끄
 it("꺼 둔 비서 알림은 한 번 눌러 다시 켜고, 챙겨 줄 것은 고친 뒤에만 저장한다", async () => {
   let day: object = { enabled: false, interests: "회의 준비" };
   personal.request.mockImplementation(async (_, __, action?: { text: string }) => {
-    if (action) day = { enabled: true, interests: action.text };
+    if (action) day = { ...action, interests: action.text.trim() };
     return day;
   });
   personal.server.mockReturnValue(true);
@@ -666,15 +666,18 @@ it("꺼 둔 비서 알림은 한 번 눌러 다시 켜고, 챙겨 줄 것은 고
     expect(button("비서 알림 다시 켜기")).toBeUndefined();
     const box = screen.querySelector<HTMLInputElement>('[aria-label="이런 걸 챙겨 주세요"]')!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), "value")!.set!.call(box, "운동");
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), "value")!.set!.call(box, "운동 ");
       box.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    // 이 화면을 연 뒤에 웹에서 비서 알림을 껐다. 저장이 다시 켜지 않는다.
+    day = { enabled: false, interests: "회의 준비" };
     await press("저장");
     await act(flush);
     expect(button("저장")).toBeUndefined();
+    expect(box.value).toBe("운동");
     expect(personal.request.mock.calls.flatMap(([, , action]) => action ?? [])).toEqual([
       { action: "preferences", enabled: true, text: "회의 준비" },
-      { action: "preferences", enabled: true, text: "운동" },
+      { action: "preferences", enabled: false, text: "운동 " },
     ]);
   } finally {
     personal.server.mockReturnValue(false);

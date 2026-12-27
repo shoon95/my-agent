@@ -21,15 +21,30 @@ const choices = [
   { key: "more", label: "자주" },
 ];
 
-/** 개인 비서의 오늘 자료와, 그 안의 설정 하나를 바꾸는 요청. 개인 비서가 없으면 묻지 않는다. */
-export function useDaySetting(label: string) {
+type Change = object | ((now: Day) => object);
+
+/**
+ * 개인 비서의 오늘 자료와, 그 안의 설정 하나를 바꾸는 요청. 개인 비서가 없으면 묻지 않는다.
+ * 다른 값도 함께 보내야 하는 요청은 함수로 주면, 다른 기기에서 바꾼 것을 덮지 않게 새로 읽어 만든다.
+ */
+export function useDaySetting(label: string, onSaved?: () => void) {
   const generation = currentSessionGeneration();
   const read = accountQuery("personal-today", () => requestPersonal<Day>(generation, "today"));
   const { data } = useScreenQuery(read, { enabled: personalServer() });
   const save = useSave({
     target: ACCOUNT_SETTINGS,
-    save: (action: object) => requestPersonal<Day>(generation, "today", action),
-    onSaved: (day) => queryClient.setQueryData(read.queryKey, day),
+    save: async (change: Change) =>
+      requestPersonal<Day>(
+        generation,
+        "today",
+        typeof change === "function"
+          ? change(await requestPersonal<Day>(generation, "today"))
+          : change,
+      ),
+    onSaved: (day) => {
+      queryClient.setQueryData(read.queryKey, day);
+      onSaved?.();
+    },
     onFailed: () => Alert.alert(label, "바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요."),
   });
   return { data, save };
