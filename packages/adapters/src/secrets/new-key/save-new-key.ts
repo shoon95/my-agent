@@ -36,9 +36,10 @@ const StoredPage = z.object({
 });
 
 /**
- * 누른 뒤 이만큼 더 읽는다. 키가 늦게 그려지거나 ID가 먼저 보일 수 있어, 하나를 찾아도 끝까지 본다.
+ * 누른 뒤 적어도 3.5초, 화면이 아직 불러오는 중이면 12초까지 읽는다. 키가 늦게 그려지거나 ID가 먼저 보일 수 있어, 하나를 찾아도 끝까지 본다.
  */
-const LATE_READS = { intervalMs: 700, timeoutMs: 3_500 };
+const LATE_READS = { intervalMs: 700, timeoutMs: 12_000 };
+const READ_AT_LEAST_MS = 3_500;
 const LEAVE_MS = 20_000;
 
 const NOT_READY =
@@ -199,17 +200,18 @@ export const newKeyTools: ToolHandlers = {
       );
       pressed = result.ok || result.uncertain !== false || result.completed > 0;
       let page: BrowserActResult | BrowserSnapshotResult = result;
+      const started = Date.now();
       let fresh = true;
       let lastReadOk = false;
       const look = async () => {
         if (!fresh) page = await browser.snapshot(computer, { signal: context.signal }, context);
         fresh = false;
         // 도우미는 못 읽은 화면을 예외가 아니라 오류가 담긴 결과로 돌려주기도 한다.
-        lastReadOk = !page.error && !page.fallback;
+        lastReadOk = !page.error && !page.fallback && !page.loading;
         // 다른 사이트로 옮겨 갔으면 거기 보이는 값은 이 사이트의 키가 아니다.
         if (URL.parse(page.url)?.origin === now.origin)
           for (const key of newKeys(known, page, input.data.starts_with)) found.add(key);
-        return false;
+        return lastReadOk && Date.now() - started >= READ_AT_LEAST_MS;
       };
       if (pressed)
         await pollUntil(look, {

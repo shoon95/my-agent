@@ -174,6 +174,7 @@ describe("save_new_key", () => {
 
   it.each([
     ["예외", () => Promise.reject(new Error("no answer"))],
+    ["계속 불러오는 중", async () => ({ url: `${site}/keys`, title: "", tree: "", loading: true })],
     ["오류 결과", async () => ({ url: "", title: "", error: "x", fallback: "computer_act" })],
   ])("ID만 본 뒤 화면을 더 읽지 못하면(%s) 저장하지 않는다", async (_name, fail) => {
     const { approve, run, db, browser } = setup([`id_${"9z8Y".repeat(6)}`]);

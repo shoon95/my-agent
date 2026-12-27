@@ -19,7 +19,7 @@ const MAX_SELECTED_TEXT = 2_000;
 const CHECKABLE = new Set(["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"]);
 /** 만들거나 보여 준다는 말. 여기 없는 말이면 누르지 않고 사용자에게 받는 길로 간다. */
 const MAKES =
-  /\b(?:create|generate|add|issue|make|reveal|show|view|crear|generar|mostrar|criar|gerar|créer|générer|afficher|erstellen|generieren|erzeugen|anzeigen)\b|만들기|만들|생성하기|생성|발급받기|발급|추가|보기|표시|作成|生成|発行|追加|表示|创建|新建|添加|显示|建立|新增|顯示/gi;
+  /\b(?:create|generate|issue|make|reveal|show|view|crear|generar|mostrar|criar|gerar|créer|générer|afficher|erstellen|generieren|erzeugen|anzeigen)\b|만들기|만들|생성하기|생성|발급받기|발급|보기|표시|作成|生成|発行|表示|创建|新建|显示|建立|顯示/gi;
 /** 만드는 것이 키라는 말. */
 const KEY_WORD =
   /\b(?:keys?|tokens?|secrets?|credentials?|passwords?|claves?|chaves?|clés?|jetons?|schlüssel)\b|키|토큰|암호|비밀번호|시크릿|キー|トークン|シークレット|パスワード|密钥|令牌|密码|金鑰|密鑰|權杖|密碼/i;
@@ -28,12 +28,13 @@ const FILLER = /\b(?:a|an|the|new|now|it|my)\b|새로|새|[^\p{L}\p{N}]/giu;
 /** "Create key"나 "만들기"처럼 키를 만들거나 보여 주는 단추. "Create project"는 아니다. */
 function makesKey(name: string): boolean {
   const rest = name.replace(MAKES, "");
-  return rest !== name && (KEY_WORD.test(name) || !rest.replace(FILLER, ""));
+  if (KEY_WORD.test(name)) return rest !== name || /\bnew\b|새/i.test(name);
+  return rest !== name && !rest.replace(FILLER, "");
 }
 
-/** 만든다는 말이 함께 있어도 이미 쓰는 키를 없애거나 돈이 드는 단추. */
+/** 만든다는 말이 함께 있어도 이미 쓰는 키를 없애거나, 가진 키를 등록하거나, 돈이 드는 단추. */
 const UNSAFE_BUTTON =
-  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|reset|replace|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|교체|초기화|결제|구매|구독|업그레이드|削除|再生成|再発行|删除|重新|刪除/i;
+  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|reset|replace|ssh|gpg|public|existing|import|upload|pay|buy|purchase|subscribe|upgrade)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|교체|초기화|공개\s*키|기존|가져오기|등록|결제|구매|구독|업그레이드|削除|再生成|再発行|删除|重新|刪除/i;
 const PRESSABLE = new Set(["button", "link", "menuitem"]);
 // 단어 전체가 키 모양일 때만 읽는다. 줄여 보여 준 값("sk-ab…", "sk-ab...yz")과 주소는 맞지 않는다.
 const KEY = /^(?:\d+:)?(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])(?!.*\.\.)[A-Za-z0-9_\-.~+/=|]{16,512}$/;
