@@ -285,7 +285,7 @@ export function SlashPicker({
           type="button"
           role="option"
           aria-selected={index === activeIndex}
-          aria-label={t`Skill ${skill.name}`}
+          aria-label={t`Skill ${skillDisplay(skill).name}`}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onSkill(skill)}
           onMouseMove={() => onHighlight(`skill:${skill.id}`)}
@@ -296,7 +296,7 @@ export function SlashPicker({
           <Box size={16} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />
           <span className="min-w-0">
             <span dir="auto" className="block text-body text-foreground">
-              {skill.name}
+              {skillDisplay(skill).name}
             </span>
             <span dir="auto" className="block truncate text-body-sm text-muted-foreground">
               {truncateSlashDescription(skillDisplay(skill).description)}

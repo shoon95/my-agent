@@ -95,7 +95,7 @@ function SkillEditor({ id }: { id?: string }) {
     Alert.alert(
       skill.source === "builtin"
         ? t`Remove ${ph({ name: name! })}?`
-        : t`Delete ${ph({ name: skill.name })}?`,
+        : t`Delete ${ph({ name: skillDisplay(skill).name })}?`,
       undefined,
       [
         { text: t`Cancel`, style: "cancel" },

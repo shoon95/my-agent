@@ -4,7 +4,8 @@ import { i18n } from "@lingui/core";
  * 서버가 영어로만 주는 이름과 설명을 한국어 화면에서 읽을 수 있게 바꾼다. 봇과 서버가 쓰는 원래
  * 값은 그대로 두고 보여 줄 때만 바꾸며, 여기 없는 말(직접 만든 스킬, 외부 앱)은 받은 그대로 보여 준다.
  */
-const korean = () => i18n.locale === "ko";
+const inKorean = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined =>
+  i18n.locale === "ko" && Object.hasOwn(table, key) ? table[key] : undefined;
 
 /** 기본 도구의 이름. 새 도구를 넣으면 시험이 빠진 이름을 알려 준다. */
 export const KOREAN_TOOL_NAMES: Readonly<Record<string, string>> = {
@@ -269,23 +270,23 @@ export const KOREAN_TEMPLATE_PARTS: Readonly<Record<string, string>> = {
 };
 
 export function templatePartName(name: string): string {
-  return (korean() && KOREAN_TEMPLATE_PARTS[name]) || name;
+  return inKorean(KOREAN_TEMPLATE_PARTS, name) ?? name;
 }
 
 /** 도구 이름. `fallback`은 한국어 이름이 없거나 다른 언어일 때 보여 줄 이름이다. */
 export function toolDisplayName(name: string, fallback: string): string {
-  return (korean() && KOREAN_TOOL_NAMES[name.toLowerCase()]) || fallback;
+  return inKorean(KOREAN_TOOL_NAMES, name.toLowerCase()) ?? fallback;
 }
 
 /** 앱 연동의 설명. */
 export function catalogDescription(description: string): string {
-  return (korean() && KOREAN_DESCRIPTIONS[description]) || description;
+  return inKorean(KOREAN_DESCRIPTIONS, description) ?? description;
 }
 
-/** 목록에 보여 줄 스킬의 이름과 설명. */
-export function skillDisplay(skill: { name: string; description: string }): {
+/** 보여 줄 스킬의 이름과 설명. 직접 만들었거나 플러그인이 더한 스킬은 설명이 같아도 그대로 둔다. */
+export function skillDisplay(skill: { name: string; description: string; source: string }): {
   name: string;
   description: string;
 } {
-  return (korean() && KOREAN_SKILLS[skill.description]) || skill;
+  return (skill.source === "builtin" && inKorean(KOREAN_SKILLS, skill.description)) || skill;
 }

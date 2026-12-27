@@ -1,3 +1,4 @@
+import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import type {
   ActionApprovalRule,
@@ -55,7 +56,7 @@ export function leftOutReasons(outcomes: ApprovalAnswerOutcome[]): string {
 export function localizedRuleChoices(choices: ApprovalRuleChoice[]): ApprovalRuleChoice[] {
   return choices
     .map((choice) => ({ ...choice, label: toolDisplayName(choice.matchValue, choice.label) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => a.label.localeCompare(b.label, i18n.locale || undefined));
 }
 
 /** A saved rule's name in the approval settings. */

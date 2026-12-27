@@ -337,6 +337,7 @@ export function ThreadComposer({
           (action) => slashActionLabel(action.id),
           selectedSkills,
           hiddenSlashActions,
+          skillDisplay,
         )
       : { skills: [], actions: [] };
   const pickerScroll = useRef<ScrollViewInstance>(null);
@@ -604,7 +605,7 @@ export function ThreadComposer({
             <Pressable
               accessibilityRole="button"
               key={skill.id}
-              accessibilityLabel={t`Skill ${ph({ name: skill.name })}`}
+              accessibilityLabel={t`Skill ${ph({ name: skillDisplay(skill).name })}`}
               onPress={() => insertSkill(skill)}
               accessibilityState={{ selected: index === activePickerIndex }}
               onLayout={(event) => {
@@ -626,7 +627,9 @@ export function ThreadComposer({
                 color={tokens.mutedForeground}
               />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: tokens.foreground, fontSize: 14 }}>{skill.name}</Text>
+                <Text style={{ color: tokens.foreground, fontSize: 14 }}>
+                  {skillDisplay(skill).name}
+                </Text>
                 <Text
                   numberOfLines={1}
                   style={{ color: tokens.mutedForeground, fontSize: 12.5, marginTop: 2 }}
@@ -748,11 +751,11 @@ export function ThreadComposer({
                   numberOfLines={1}
                   style={{ color: tokens.foreground, fontSize: 13, flexShrink: 1 }}
                 >
-                  {selectedSkill.name}
+                  {skillDisplay(selectedSkill).name}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t`Remove skill ${ph({ name: selectedSkill.name })}`}
+                  accessibilityLabel={t`Remove skill ${ph({ name: skillDisplay(selectedSkill).name })}`}
                   hitSlop={8}
                   onPress={() => removeSkill(selectedSkill)}
                 >

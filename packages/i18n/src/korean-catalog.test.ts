@@ -6,6 +6,7 @@ import { approvalRuleTitle, localizedRuleChoices } from "./approval-action.js";
 import {
   catalogDescription,
   KOREAN_DESCRIPTIONS,
+  KOREAN_SKILLS,
   KOREAN_TEMPLATE_PARTS,
   KOREAN_TOOL_NAMES,
   skillDisplay,
@@ -48,14 +49,22 @@ describe("한국어 화면", () => {
       "이메일 보내기",
     );
     const labels = choices.map(({ label }) => label);
-    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, "ko")));
   });
   it("모르는 도구, 앱, 직접 만든 스킬은 받은 그대로 둔다", () => {
     use("ko");
     expect(approvalRuleTitle(rule("my_tool"))).toBe("My tool");
     expect(catalogDescription("Something new")).toBe("Something new");
-    const own = { name: "Rakazo", description: "내가 쓴 설명" };
-    expect(skillDisplay(own)).toBe(own);
+    const [description] = Object.keys(KOREAN_SKILLS);
+    for (const source of ["user", "plugin"]) {
+      const copied = { name: "내 질문 스킬", description: description!, source };
+      expect(skillDisplay(copied)).toBe(copied);
+    }
+    expect(skillDisplay({ name: "x", description: description!, source: "builtin" })).toBe(
+      KOREAN_SKILLS[description!],
+    );
+    const odd = { name: "x", description: "toString", source: "builtin" };
+    expect(skillDisplay(odd)).toBe(odd);
   });
 });
 

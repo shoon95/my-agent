@@ -24,16 +24,17 @@ export default function AddApprovalRule() {
   const { spaceId } = useLocalSearchParams<{ spaceId?: string }>();
   const target = useMemo(() => settingsTarget(spaceId), [spaceId]);
   const scope = target.scope;
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const router = useRouter();
   const navigation = useNavigation();
   const styles = useThemedStyles(createStyles);
   const rulesRead = targetRpcQuery(target, "approvalRules/list", { scope });
   // Shows the list the rules screen holds, and reads it again as the picker opens.
   const rulesQuery = useScreenQuery(rulesRead);
+  // 이름과 순서가 보이는 언어를 따르므로 언어가 바뀌면 다시 만든다.
   const choices = useMemo(
     () => (rulesQuery.data ? localizedRuleChoices(approvalRuleChoices(rulesQuery.data)) : null),
-    [rulesQuery.data],
+    [rulesQuery.data, i18n.locale],
   );
   const [query, setQuery] = useState("");
   const add = useSave({

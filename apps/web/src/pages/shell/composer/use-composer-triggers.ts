@@ -16,6 +16,7 @@ import {
   mentionChipKey,
   removeComposerSlashQuery,
 } from "@rakazo/core";
+import { skillDisplay } from "@rakazo/i18n/korean-catalog";
 import type { RefObject } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { subscribeReturnedSkills, takeReturnedSkills } from "../../../lib/composer/composer-draft";
@@ -187,6 +188,7 @@ export function useComposerTriggers({
             (action) => slashActionLabel(action.id),
             selectedSkills,
             hiddenSlashActions,
+            skillDisplay,
           ),
     [agentSkills, selectedSkills, hiddenSlashActions, slashQuery],
   );
