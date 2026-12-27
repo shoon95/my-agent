@@ -680,3 +680,21 @@ test("a copy in another calendar keeps the approval, but a different time there 
     t.mock.timers.reset();
   }
 });
+
+test("a change in the approved calendar counts, though an old copy is left in another", async (t) => {
+  for (const change of [
+    { meeting: "https://zoom.us/j/1" },
+    { start: "2026-12-24T10:40:00+09:00" },
+  ]) {
+    const { state, cards, at, answer } = asks(t);
+    const mine = google("24T10:00", { calendar: "a" });
+    const copy = google("24T10:00", { calendar: "b" });
+    state.google.events = [mine, copy];
+    await at("24T09:55");
+    answer("join");
+    state.google = { events: [{ ...mine, ...change }, copy], missed: false };
+    await at("24T10:00");
+    assert.deepEqual([state.joined, cards()], [[], []]);
+    t.mock.timers.reset();
+  }
+});

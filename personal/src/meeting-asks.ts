@@ -92,15 +92,16 @@ function kept(ask: Ask, own: Upcoming[], google?: Meetings) {
   if (isGoogle(ask) && google && !google.connections.includes(connection))
     return false;
   const events = isGoogle(ask) ? (google?.events ?? []) : own;
-  const same = (e: { key: string; event: string }) =>
-    e.key === ask.key && copies(e.event, ask.event);
-  if (events.flatMap(askable).some(same)) return true;
-  // 그 달력에서 그 일정을 읽었는데 시각이나 주소가 다르면, 구글의 나머지를 읽지 못했어도 바뀐 것이다.
+  const intact = (event: Upcoming) =>
+    askable(event).some(({ key }) => key === ask.key);
+  // 승인한 그 일정을 읽었으면 그것으로 정하고, 읽지 못했을 때만 사본을 본다.
   const seen = events.filter((e) => numbered(e) === ask.event);
-  const unsure = !seen.length && isGoogle(ask) && (google?.unsure ?? true);
-  return unsure || seen.some(({ values }) => values === null)
-    ? undefined
-    : false;
+  if (seen.some(intact)) return true;
+  if (seen.length)
+    return seen.some(({ values }) => values === null) ? undefined : false;
+  if (events.some((e) => copies(numbered(e), ask.event) && intact(e)))
+    return true;
+  return isGoogle(ask) && (google?.unsure ?? true) ? undefined : false;
 }
 
 function finish(db: Store, id: string, from: State, to: State) {
