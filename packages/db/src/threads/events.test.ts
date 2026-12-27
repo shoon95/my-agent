@@ -3,7 +3,7 @@ import {
   BOT_SECRET_VALUE_MAX_LENGTH,
   connectionToolRuleValue,
   encodeLoginSecret,
-  STEP_SCREENSHOT_MIME_TYPES,
+  REPLY_IMAGE_MIME_TYPES,
 } from "@rakazo/contracts";
 import {
   TAKEOVER_COMPUTER_DONE_STATE,
@@ -627,7 +627,12 @@ describe("thread lock transaction budget", () => {
           })
           .mockResolvedValue({ nextEventSeq: 1 }),
       },
-      run: { findMany: vi.fn().mockResolvedValue([]) },
+      run: {
+        // One stopped after it kept a photo and before it posted the card.
+        findMany: vi.fn(async (query: { where: { status: { in: string[] } } }) =>
+          query.where.status.in.includes("failed") ? [{ id: "run-stopped" }] : [],
+        ),
+      },
       computerExecutionLease: { updateMany: vi.fn() },
       message: {
         deleteMany: vi.fn(),
@@ -658,8 +663,8 @@ describe("thread lock transaction budget", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           spaceId: "workspace-1",
-          mimeType: { in: STEP_SCREENSHOT_MIME_TYPES },
-          runId: { in: ["run-1"] },
+          mimeType: { in: REPLY_IMAGE_MIME_TYPES },
+          runId: { in: ["run-1", "run-stopped"] },
         }),
       }),
     );

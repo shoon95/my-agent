@@ -18,6 +18,8 @@ vi.mock("@rakazo/db", async (importOriginal) => ({
   memberHasModelAccess: vi.fn(async () => true),
 }));
 
+const NOON = new Date("2026-11-02T12:00:00.000Z");
+
 function publisher() {
   const enqueue = vi.fn(async () => undefined);
   const jobs: JobPublisher = {
@@ -46,6 +48,9 @@ function strategicPrisma(options: {
   uniqueOnCreate?: boolean;
   eligible?: boolean;
   member?: boolean;
+  timezone?: string;
+  /** The owner wrote to the bot in the last day. */
+  chatted?: boolean;
   routinesPaused?: boolean;
 }) {
   const tasks: Array<{ prompt: string }> = [];
@@ -54,6 +59,7 @@ function strategicPrisma(options: {
     runs.push({ id: "run-existing", clientNonce: options.existingNonce, trigger: "routine" });
   }
   const run = {
+    findFirst: vi.fn(async () => (options.chatted ? { id: "run-chat" } : null)),
     findUnique: vi.fn(
       async ({ where }: { where: { spaceId_clientNonce: { clientNonce: string } } }) => {
         const nonce = where.spaceId_clientNonce.clientNonce;
@@ -85,11 +91,15 @@ function strategicPrisma(options: {
       ),
       findFirst: vi.fn(async () => (options.eligible === false ? null : { id: "bot-1" })),
     },
+    user: { findUnique: vi.fn(async () => ({ timezone: options.timezone ?? null })) },
     spaceMember: {
       findUnique: vi.fn(async () =>
         options.member === false
           ? null
-          : { id: "member-1", routinesPausedAt: options.routinesPaused ? new Date(0) : null },
+          : {
+              id: "member-1",
+              routinesPausedAt: options.routinesPaused ? new Date(0) : null,
+            },
       ),
     },
     scratchpadItem: { updateMany: vi.fn(async () => ({ count: 2 })) },
@@ -228,7 +238,7 @@ describe("reconcileStrategicInitiatives", () => {
     await reconcileStrategicInitiatives({
       prisma,
       jobs: publisher().jobs,
-      now: new Date(),
+      now: NOON,
       pageSize: 10,
     });
     expect(prisma.bot.findMany).toHaveBeenCalledWith(
@@ -386,9 +396,7 @@ const candidate = {
 it("filters disabled bots in the database", async () => {
   const { prisma } = strategicPrisma({ bots: [{ ...candidate, dailyCheckIns: false }] });
   const { jobs, enqueue } = publisher();
-  expect(await reconcileStrategicInitiatives({ prisma, jobs, now: new Date(), pageSize: 10 })).toBe(
-    0,
-  );
+  expect(await reconcileStrategicInitiatives({ prisma, jobs, now: NOON, pageSize: 10 })).toBe(0);
   expect(prisma.bot.findMany).toHaveBeenCalledWith(
     expect.objectContaining({
       where: expect.objectContaining({
@@ -406,9 +414,7 @@ it.each([{ eligible: false }, { member: false }, { routinesPaused: true }])(
   async (options) => {
     const { prisma } = strategicPrisma({ bots: [candidate], ...options });
     const { jobs, enqueue } = publisher();
-    expect(
-      await reconcileStrategicInitiatives({ prisma, jobs, now: new Date(), pageSize: 10 }),
-    ).toBe(0);
+    expect(await reconcileStrategicInitiatives({ prisma, jobs, now: NOON, pageSize: 10 })).toBe(0);
     expect(enqueue).not.toHaveBeenCalled();
   },
 );
@@ -421,7 +427,7 @@ it("uses routine model-access gating when billing is enabled", async () => {
     await reconcileStrategicInitiatives({
       prisma,
       jobs,
-      now: new Date(),
+      now: NOON,
       pageSize: 10,
       billingEnabled: true,
     }),
@@ -436,7 +442,7 @@ it("uses routine model-access gating when billing is enabled", async () => {
 it("escapes scratchpad data and keeps instructions outside its wrapper", async () => {
   const { prisma, tasks } = strategicPrisma({ bots: [candidate] });
   const { jobs } = publisher();
-  await reconcileStrategicInitiatives({ prisma, jobs, now: new Date(), pageSize: 1 });
+  await reconcileStrategicInitiatives({ prisma, jobs, now: NOON, pageSize: 1 });
   expect(tasks[0]?.prompt).toContain("&lt;/scratchpad_items&gt;");
   expect(tasks[0]?.prompt).toContain("&lt;tool&gt;shell&lt;/tool&gt;");
   expect(tasks[0]?.prompt?.match(/<\/scratchpad_items>/g)).toHaveLength(1);
@@ -445,7 +451,7 @@ it("escapes scratchpad data and keeps instructions outside its wrapper", async (
 it("names only the tool a check-in has and keeps the exact silence sentinel", async () => {
   const { prisma, tasks } = strategicPrisma({ bots: [candidate] });
   const { jobs } = publisher();
-  await reconcileStrategicInitiatives({ prisma, jobs, now: new Date(), pageSize: 1 });
+  await reconcileStrategicInitiatives({ prisma, jobs, now: NOON, pageSize: 1 });
   const prompt = tasks[0]?.prompt ?? "";
   expect(prompt).toContain("exactly NO_RESPONSE");
   expect(prompt).toContain("ask_user");
@@ -478,9 +484,7 @@ it("walks past a page of ineligible owners instead of starving later bots", asyn
     .mockResolvedValueOnce([{ ...candidate, id: "bot-b" }] as never);
   vi.mocked(prisma.spaceMember.findUnique).mockResolvedValueOnce(null);
   const { jobs, enqueue } = publisher();
-  expect(await reconcileStrategicInitiatives({ prisma, jobs, now: new Date(), pageSize: 1 })).toBe(
-    1,
-  );
+  expect(await reconcileStrategicInitiatives({ prisma, jobs, now: NOON, pageSize: 1 })).toBe(1);
   expect(prisma.bot.findMany).toHaveBeenNthCalledWith(
     2,
     expect.objectContaining({ where: expect.objectContaining({ id: { gt: "bot-a" } }) }),
@@ -494,9 +498,7 @@ it("queues every eligible bot across pages in one sweep", async () => {
     .mockResolvedValueOnce([{ ...candidate, id: "bot-a" }] as never)
     .mockResolvedValueOnce([{ ...candidate, id: "bot-b" }] as never);
   const { jobs, enqueue } = publisher();
-  expect(await reconcileStrategicInitiatives({ prisma, jobs, now: new Date(), pageSize: 1 })).toBe(
-    2,
-  );
+  expect(await reconcileStrategicInitiatives({ prisma, jobs, now: NOON, pageSize: 1 })).toBe(2);
   expect(enqueue).toHaveBeenCalledTimes(2);
 });
 
@@ -625,4 +627,49 @@ it("reads the worker model-credit billing flag from deployment settings", async 
     select: { modelCreditsEnabled: true },
   });
   expect(enqueue).not.toHaveBeenCalled();
+});
+
+it("looks over a chat its owner wrote in today, only by day", async () => {
+  const queued = async (chatted: boolean, timezone?: string) => {
+    const { prisma, tasks } = strategicPrisma({
+      timezone,
+      chatted,
+      bots: [{ ...candidate, scratchpadItems: [] }],
+    });
+    await reconcileStrategicInitiatives({
+      prisma,
+      jobs: publisher().jobs,
+      now: NOON,
+      pageSize: 10,
+    });
+    expect(prisma.run.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ botId: "bot-1", userId: "user-1" }),
+      }),
+    );
+    return tasks.length;
+  };
+  expect(await queued(true)).toBe(1);
+  expect(await queued(false)).toBe(0);
+  // Noon UTC is 21:00 in Seoul.
+  expect(await queued(true, "Asia/Seoul")).toBe(0);
+});
+
+it("counts what the user wrote while the bot was busy, but not another bot's hand-off", async () => {
+  const { prisma } = strategicPrisma({ bots: [] });
+  await reconcileStrategicInitiatives({ prisma, jobs: publisher().jobs, now: NOON, pageSize: 10 });
+  const wrote = (since: string) => ({
+    OR: [{ trigger: "user" }, { trigger: "follow_up", sourceMessage: { role: "user" } }],
+    thread: { botId: { not: null } },
+    createdAt: { gt: new Date(since) },
+  });
+  expect(prisma.bot.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([{ runs: { some: wrote("2026-11-01T12:00:00.000Z") } }]),
+        // Whatever it would look at, it waits until the chat has been quiet for two hours.
+        NOT: { runs: { some: wrote("2026-11-02T10:00:00.000Z") } },
+      }),
+    }),
+  );
 });

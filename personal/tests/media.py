@@ -65,6 +65,7 @@ class Minutes(unittest.TestCase):
                                 "sources": ["A1"],
                             }
                         ],
+                        "research": ["행사장 대관 요금"],
                     }
                 )
 
@@ -93,12 +94,19 @@ class Minutes(unittest.TestCase):
                 if label.endswith("2/2"):
                     raise OSError("interrupted")
 
+            offered = []
             with self.assertRaises(OSError):
                 meeting.run(root, parts, lambda _: Analysis(), interrupt, checkpoint)
             self.assertEqual(list(cache), [0])
             result = meeting.run(
-                root, parts, lambda _: Analysis(), progress.append, checkpoint
+                root,
+                parts,
+                lambda _: Analysis(),
+                progress.append,
+                checkpoint,
+                offered.extend,
             )
+        self.assertEqual(offered, ["행사장 대관 요금"])
         self.assertIn("다음 주 확정", result)
         self.assertEqual(calls, [meeting.MINUTES] * 3)
         self.assertEqual(

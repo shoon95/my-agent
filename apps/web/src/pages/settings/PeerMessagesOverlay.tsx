@@ -237,7 +237,7 @@ export function PeerMessagesOverlay({
                             data={block.data}
                           />
                         ) : block.kind === "products" ? (
-                          <ProductsBlockView key={index} items={block.items} />
+                          <ProductsBlockView key={index} items={block.items} target={{ botId }} />
                         ) : block.kind === "page" ? (
                           <PageBlockCard
                             key={index}

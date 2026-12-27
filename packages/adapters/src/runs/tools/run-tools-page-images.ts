@@ -37,7 +37,8 @@ export function parsePageImageSources(value: unknown): PageImageSources | string
   return sources;
 }
 
-async function addressGiven(ctx: RunContext, url: string, site: string): Promise<boolean> {
+/** Whether this run may already fetch the address, so fetching it again tells its site nothing new. */
+export async function addressGiven(ctx: RunContext, url: string, site: string): Promise<boolean> {
   const rules = await ctx.trust.loadApprovalRules();
   if (resolveActionApprovalDetail({ toolName: "web_fetch", site, rules }).decision !== "allow")
     return false;

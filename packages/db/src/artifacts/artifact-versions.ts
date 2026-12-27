@@ -1,4 +1,4 @@
-import { MCP_APP_MIME_TYPE, STEP_SCREENSHOT_MIME_TYPES } from "@rakazo/contracts";
+import { MCP_APP_MIME_TYPE, REPLY_IMAGE_MIME_TYPES } from "@rakazo/contracts";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { isUniqueViolation } from "../database/prisma-errors.js";
@@ -6,9 +6,9 @@ import { storedText } from "../database/text-sanitization.js";
 
 /**
  * Files people and bots see. An MCP app's HTML is kept as an artifact only for its chat card, and
- * a reply's kept screenshot only for the bot's later turns.
+ * a reply's kept screenshot only for the bot's later turns. A listing's photo belongs to its card.
  */
-export const HIDDEN_ARTIFACT_MIME_TYPES = [MCP_APP_MIME_TYPE, ...STEP_SCREENSHOT_MIME_TYPES];
+export const HIDDEN_ARTIFACT_MIME_TYPES = [MCP_APP_MIME_TYPE, ...REPLY_IMAGE_MIME_TYPES];
 export const LISTED_ARTIFACT = {
   mimeType: { notIn: HIDDEN_ARTIFACT_MIME_TYPES },
 } satisfies Prisma.ArtifactWhereInput;
@@ -18,6 +18,38 @@ export const LISTED_ARTIFACT = {
  */
 function storedArtifactName(name: string): string {
   return storedText(name, "name");
+}
+
+/**
+ * A reply's kept screenshots and listing photos belong to its messages, so clearing those deletes
+ * them. A stopped run may have kept one before it posted anything. Returns the rows it deleted.
+ */
+export async function deleteReplyImages(
+  tx: Prisma.TransactionClient,
+  spaceId: string,
+  cleared: { threadId: { in: string[] } },
+) {
+  const replied = await tx.message.findMany({
+    where: { ...cleared, runId: { not: null } },
+    select: { runId: true },
+    distinct: ["runId"],
+  });
+  const stopped = await tx.run.findMany({
+    where: { ...cleared, status: { in: ["cancelled", "failed"] } },
+    select: { id: true },
+  });
+  const runIds = [...replied.map((message) => message.runId!), ...stopped.map((run) => run.id)];
+  const images = await tx.artifact.findMany({
+    where: {
+      spaceId,
+      mimeType: { in: REPLY_IMAGE_MIME_TYPES },
+      runId: { in: [...new Set(runIds)] },
+    },
+    select: { id: true, storageKey: true },
+  });
+  if (images.length > 0)
+    await tx.artifact.deleteMany({ where: { id: { in: images.map((row) => row.id) } } });
+  return images;
 }
 
 type ArtifactVersionRow = {

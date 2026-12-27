@@ -1,10 +1,6 @@
 import type { ProductAnalytics, RealtimeFanout } from "@rakazo/adapter-kit";
 import type { ChatAlert, MessageBlock, ProductEvent, SpaceChangeKind } from "@rakazo/contracts";
-import {
-  hasThinkingActivityMarker,
-  STEP_SCREENSHOT_MIME_TYPES,
-  ThreadActivityPayloadSchema,
-} from "@rakazo/contracts";
+import { hasThinkingActivityMarker, ThreadActivityPayloadSchema } from "@rakazo/contracts";
 import {
   callIdFromClientNonce,
   isConversationalRun,
@@ -17,6 +13,7 @@ import {
   splitToolHistory,
 } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
+import { deleteReplyImages } from "../artifacts/artifact-versions.js";
 import { assertBotChatOpen } from "../bots/member-threads.js";
 import type { RosterChange, RosterSignal } from "../bots/roster-changes.js";
 import {
@@ -374,22 +371,7 @@ export async function clearThread(
       // Expire as tombstones so a still-open provider screen claim cannot reset fencing to 1.
       await expireComputerExecutionLeases(tx, { runId: { in: runIds } });
       const cleared = { threadId: { in: [...threadIds, ...helperThreadIds] } };
-      // A reply's kept screenshots belong to its messages, so they go with them.
-      const clearedRuns = await tx.message.findMany({
-        where: { ...cleared, runId: { not: null } },
-        select: { runId: true },
-        distinct: ["runId"],
-      });
-      const screenshots = await tx.artifact.findMany({
-        where: {
-          spaceId: input.spaceId,
-          mimeType: { in: STEP_SCREENSHOT_MIME_TYPES },
-          runId: { in: clearedRuns.flatMap((message) => (message.runId ? [message.runId] : [])) },
-        },
-        select: { id: true, storageKey: true },
-      });
-      if (screenshots.length > 0)
-        await tx.artifact.deleteMany({ where: { id: { in: screenshots.map((row) => row.id) } } });
+      const screenshots = await deleteReplyImages(tx, input.spaceId, cleared);
       // The anchor cascade deletes side threads and runs before their source messages.
       const ownThreadIds = [input.threadId, ...helperThreadIds];
       const temporaryChatOwners = await endingTemporaryChatOwners(tx, input.threadId);

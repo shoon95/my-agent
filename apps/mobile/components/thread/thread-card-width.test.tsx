@@ -197,7 +197,11 @@ vi.mock("../../lib/platform/app-foreground", () => ({
   useAppForeground: () => true,
 }));
 vi.mock("../../lib/api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
+const keptPhoto = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/artifacts/artifact-open", () => ({
+  imageArtifactPreview: keptPhoto,
+  peekImageArtifactPreview: () => undefined,
+  subscribeImageArtifactPreview: () => () => undefined,
   openMobileArtifact: vi.fn(),
   textMobileArtifact: async () => "<p>Example app</p>",
 }));
@@ -1154,6 +1158,30 @@ describe("thread cards", () => {
       decelerationRate: "fast",
       showsHorizontalScrollIndicator: false,
     });
+  });
+
+  it("shows the photo our server kept at once, and the web's own only when it is gone", async () => {
+    i18n.load("en", {});
+    i18n.activate("en");
+    const show = async (photoId: string) => {
+      renderBlocks([
+        {
+          kind: "products",
+          items: [{ title: "Jacket", images: ["https://img.example.test/j.png"], photoId }],
+        },
+      ]);
+      // The photo arrives, then the card redraws with it or without it.
+      for (let step = 0; step < 3; step++) await act(async () => flush());
+    };
+    keptPhoto.mockResolvedValueOnce({ uri: "file:///kept.webp", size: { width: 1, height: 1 } });
+    await show("photo-1");
+    expect(keptPhoto).toHaveBeenCalledWith({ botId: "bot-1" }, "photo-1", "image/webp");
+    expect(container.querySelector("img")!.getAttribute("src")).toBe("file:///kept.webp");
+    keptPhoto.mockRejectedValueOnce(new Error("gone"));
+    await show("photo-2");
+    expect(container.querySelector("img")!.getAttribute("src")).toBe(
+      "https://img.example.test/j.png",
+    );
   });
 
   it("shows every detail on a product card, including a zero rating", () => {

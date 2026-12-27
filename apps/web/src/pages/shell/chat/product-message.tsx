@@ -30,6 +30,7 @@ export function ProductMessage({
   return (
     <ProductsBlockView
       items={items}
+      target={target}
       onBuy={(item) => offer(productBuyText(item))}
       onNotifyRestock={(item) => offer(restockNotifyText(item))}
       onPriceAlert={priceAlert}

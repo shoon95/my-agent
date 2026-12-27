@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 import type { ArtifactTarget } from "./artifact-open";
 import { fetchArtifactBlob } from "./artifact-open";
 
@@ -124,8 +124,11 @@ export function useArtifactImage(
   artifactId: string,
   enabled = true,
   keeper?: ArtifactImageKeeper,
+  /** Called when the picture could not be read, which leaves `src` null as while it loads. */
+  onFail?: () => void,
 ) {
   const [src, setSrc] = useState<string | null>(null);
+  const failed = useEffectEvent(() => onFail?.());
   const botId = target && "botId" in target ? target.botId : undefined;
   const groupId = target && "groupId" in target ? target.groupId : undefined;
   useEffect(() => {
@@ -140,7 +143,9 @@ export function useArtifactImage(
         keeper?.keep(download.key, download.entry);
         setSrc(objectUrl);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) failed();
+      });
     return () => {
       cancelled = true;
       download.release();

@@ -340,6 +340,24 @@ describe("loadRunHistoryMessages", () => {
     ]);
   });
 
+  it("reads by the owner's rule for a check-in too, which has no routine of its own", async () => {
+    const quoted = { id: "m-1", seq: 1, replyToMessageId: "m-0", replyQuote: "from someone else" };
+    const findMany = vi.fn().mockResolvedValue([quoted]);
+    const queryRaw = vi.fn().mockResolvedValue([{ id: "m-1" }]);
+    const prisma = { $queryRaw: queryRaw, message: { findMany } } as unknown as PrismaClient;
+    const loaded = await loadRunHistoryMessages(
+      prisma,
+      { id: "run-2", threadId: "t-1", botId: "bot-1", userId: "user-1" },
+      10,
+      undefined,
+      { ownerMessages: 10 },
+      { includeToolHistory: false },
+    );
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(findMany.mock.calls[0]![0].where.id).toEqual({ in: ["m-1"] });
+    expect(loaded).toMatchObject([{ id: "m-1", replyToMessageId: null, replyQuote: null }]);
+  });
+
   it("selects toolHistory and filters owners by default", async () => {
     const findMany = vi.fn().mockResolvedValue([
       {
