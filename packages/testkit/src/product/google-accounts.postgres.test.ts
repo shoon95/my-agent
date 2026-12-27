@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunRequest, AgentRuntime, ConnectorTool } from "@rakazo/adapter-kit";
-import { ComposioConnector, FakeComposioClient } from "@rakazo/adapters";
+import { ComposioConnector, FakeComposioClient, readGoogleCalendars } from "@rakazo/adapters";
 import type { createApp } from "@rakazo/api/app";
 import type { ActionApprovalRule, McpServer, RpcOutput, ThreadSnapshot } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
@@ -49,6 +49,37 @@ const TOOLS: Record<string, object[]> = {
     { name: "create_event", inputSchema: { type: "object", properties: { title: text } } },
   ],
 };
+
+const event = (id: string, start: object, end: object, more = {}) => ({
+  ...{ id, summary: id, status: "confirmed", start, end },
+  ...more,
+});
+const [ten, eleven] = ["10", "11"].map((hour) => ({ dateTime: `2026-12-23T${hour}:00:00+09:00` }));
+const [today, tomorrow] = [{ date: "2026-12-23" }, { date: "2026-12-24" }];
+const me = { email: "me@example.test", self: true };
+const guests = [me, { email: "Kim@example.test" }, { email: "room@example.test", resource: true }];
+/** 실제 응답처럼 일정이 없으면 events 칸이 없고, 구독한 달력은 reader다. */
+const CALENDARS: Record<string, object> = {
+  "home@example.test": {
+    accessRole: "owner",
+    events: [
+      event("회의", ten!, eleven!, { description: "견적", attendees: guests }),
+      event("휴가", today!, tomorrow!),
+      event("거절", ten!, eleven!, { attendees: [{ ...me, responseStatus: "declined" }] }),
+      event("취소", ten!, eleven!, { status: "cancelled" }),
+    ],
+  },
+  "holiday@example.test": { accessRole: "reader", events: [event("공휴일", today!, tomorrow!)] },
+  "empty@example.test": { accessRole: "writer" },
+};
+/** 달력을 읽는 도구의 답. 회사 계정의 달력 하나는 읽지 못한다. */
+function calendarAnswer(account: string, name: string, args: { calendarId?: string }) {
+  if (name === "list_calendars") {
+    const ids = account.startsWith("work") ? ["broken@example.test"] : Object.keys(CALENDARS);
+    return { calendars: ids.map((id) => ({ id })) };
+  }
+  return name === "list_events" ? CALENDARS[args.calendarId!] : undefined;
+}
 
 const body = async (request: IncomingMessage) => {
   let sent = "";
@@ -95,6 +126,7 @@ function fakeGoogle() {
     const { id, method, params } = JSON.parse(await body(request));
     if (id === undefined) return response.writeHead(202).end();
     if (method === "tools/call") calls.push(`${account}:${params.name}`);
+    const read = method === "tools/call" && calendarAnswer(account, params.name, params.arguments);
     json({
       jsonrpc: "2.0",
       id,
@@ -107,7 +139,7 @@ function fakeGoogle() {
             }
           : method === "tools/list"
             ? { tools: TOOLS[host] }
-            : { content: [{ type: "text", text: "ok" }] },
+            : { content: [{ type: "text", text: read ? JSON.stringify(read) : "ok" }] },
     });
   });
   return { server, calls, revoked };
@@ -149,6 +181,31 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
   let handles: Awaited<ReturnType<typeof createApp>>;
   let cookie: string;
   let botId: string;
+
+  const clients = {
+    [`${ISSUER}/`]: {
+      client_id: "fixture",
+      client_secret: "fixture-secret",
+      servers: [new URL(GMAIL).origin, new URL(CALENDAR).origin],
+    },
+  };
+  const encryptionKey = "offline-google-accounts-encryption-key";
+  const network: NonNullable<Parameters<typeof createApp>[0]>["remoteConnectors"] = {
+    resolveHostname: async () => [{ address: "203.0.113.10", family: 4 }],
+    fetch: (input, init) => {
+      const { port } = google.server.address() as AddressInfo;
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      const headers = new Headers(request.headers);
+      headers.set("x-real-host", url.host);
+      return fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, {
+        method: request.method,
+        headers,
+        body: init?.body,
+        signal: request.signal,
+      });
+    },
+  };
 
   const post = (url: string, value: unknown) =>
     handles.app.request(url, {
@@ -228,7 +285,6 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
 
   beforeAll(async () => {
     await new Promise<void>((resolve) => google.server.listen(0, "127.0.0.1", resolve));
-    const { port } = google.server.address() as AddressInfo;
     dataDir = await mkdtemp(path.join(tmpdir(), "google-accounts-"));
     const { createApp } = await import("@rakazo/api/app");
     handles = await createApp({
@@ -239,29 +295,9 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
       signupsEnabled: "true",
       runtime,
       composio: new ComposioConnector({ client: apps }),
-      encryptionKey: "offline-google-accounts-encryption-key",
-      mcpOAuthDefaultClients: {
-        [`${ISSUER}/`]: {
-          client_id: "fixture",
-          client_secret: "fixture-secret",
-          servers: [new URL(GMAIL).origin, new URL(CALENDAR).origin],
-        },
-      },
-      remoteConnectors: {
-        resolveHostname: async () => [{ address: "203.0.113.10", family: 4 }],
-        fetch: (input, init) => {
-          const request = new Request(input, init);
-          const url = new URL(request.url);
-          const headers = new Headers(request.headers);
-          headers.set("x-real-host", url.host);
-          return fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, {
-            method: request.method,
-            headers,
-            body: init?.body,
-            signal: request.signal,
-          });
-        },
-      },
+      encryptionKey,
+      mcpOAuthDefaultClients: clients,
+      remoteConnectors: network,
     });
     cookie = sessionCookieHeader(
       await post("/api/auth/sign-up/email", {
@@ -437,6 +473,51 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     // 새 계정에도 "항상 허용"을 누르면 그때부터 묻지 않는다.
     expect(await ask("call create_event", "always")).toEqual(work);
     expect(await ask("call create_event")).toEqual({ ...work, cards: [] });
+  }, 90_000);
+
+  it("reads the person's own calendars for the briefing, and what is left when an account ends", async () => {
+    for (const server of await servers()) await rpc("mcp/servers/remove", { id: server.id });
+    const system = asSystem(handles.prisma);
+    const { userId } = await system.bot.findUniqueOrThrow({ where: { id: botId } });
+    const source = {
+      ENCRYPTION_KEY: encryptionKey,
+      MCP_OAUTH_DEFAULT_CLIENTS: JSON.stringify(clients),
+    };
+    const range = { from: new Date("2026-12-22T15:00Z"), to: new Date("2026-12-23T15:00Z") };
+    const read = () => {
+      const signal = AbortSignal.timeout(20_000);
+      return readGoogleCalendars(handles.prisma, userId!, range, signal, source, network);
+    };
+    expect(await read()).toEqual({ events: [], missed: false });
+
+    const home = await connect("Google Calendar", CALENDAR);
+    await signIn(home.signIn, "home-calendar");
+    const plain = { allDay: false, notes: "", people: [] };
+    const events = [
+      {
+        ...{ id: "회의", title: "회의", start: ten!.dateTime, end: eleven!.dateTime },
+        ...{ ...plain, notes: "견적", people: ["kim@example.test"] },
+      },
+      { id: "휴가", title: "휴가", start: "2026-12-23", end: "2026-12-24", ...plain, allDay: true },
+    ];
+    expect(await read()).toEqual({ events, missed: false });
+
+    // 한 계정을 읽지 못해도 다른 계정의 일정은 온다.
+    await addAccount(home.server, "회사", "work-calendar");
+    expect(await read()).toEqual({ events, missed: true });
+
+    // 구글에서 접근을 끊으면 앱에도 다시 로그인하라고 나온다.
+    google.revoked.add("home-calendar");
+    expect(await read()).toEqual({ events: [], missed: true });
+    expect(await connection()).toContain("Google Calendar: reconnect");
+    await signInAgain(home.server.id, "home-calendar");
+    expect((await read()).events).toEqual(events);
+
+    // 멈춘 공간의 것은 읽지 않는다.
+    const { spaceId } = await system.bot.findUniqueOrThrow({ where: { id: botId } });
+    await system.space.update({ where: { id: spaceId }, data: { pausedAt: new Date() } });
+    expect(await read()).toEqual({ events: [], missed: false });
+    await system.space.update({ where: { id: spaceId }, data: { pausedAt: null } });
   }, 90_000);
 
   it("asks again once an app is signed in to again, as it may be another account", async () => {

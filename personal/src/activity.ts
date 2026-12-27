@@ -8,7 +8,7 @@ import { type Cell, openCells, runInCore } from "./core-text";
 import { wake } from "./settings";
 
 const execute = promisify(execFile);
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+export const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 // The core names its runs with cuids, not UUIDs.
 const runId = /^[0-9a-z-]{20,40}$/i;
 export type Activity = {
@@ -47,6 +47,8 @@ type Core = Activity & {
   nearby?: Upcoming[];
   /** 봇의 일이 시작되거나 멈추거나 끝나면 달라지는 번호. 일이 없으면 null이다. */
   runsMark?: string | null;
+  /** 구글 캘린더를 연결했는지. 읽을지 정하는 데만 쓴다. */
+  google?: boolean;
 } & Quiet;
 // 본체는 이유를 문장으로만 남긴다.
 export const signedOutMessage = "MCP authorization expired.";
@@ -159,9 +161,10 @@ export async function readCore(
  from runs r join private p on p.id=r."spaceId" where r.status in ('queued','leased','running','waiting_input','waiting_takeover')
  or r.id=(select f.id from runs f join private p on p.id=f."spaceId" where f.status in ('completed','failed')
  order by f."completedAt" desc nulls last,f.id limit 1))`;
+  const google = `exists(select 1 from mcp_servers c where c."userId"='${account}' and c.enabled and c.endpoint like 'https://calendarmcp.googleapis.com/%')`;
   const soon =
     run === undefined
-      ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},'runsMark',${mark},`
+      ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},'runsMark',${mark},'google',${google},`
       : "";
   const gap = `interval '${nearGap / 60_000} minutes'`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
@@ -284,6 +287,8 @@ export type CalendarEntry = {
   at: number;
   end: number | null;
   allDay: boolean;
+  /** 본체가 이름을 저장하지 않는 회의. 제목은 "회의"다. */
+  unnamed?: true;
 };
 // 본체의 시험도 이 파일을 부른다. 거기에는 개인 비서의 패키지(zod)가 없다.
 const isEntry = (value: Partial<CalendarEntry> | null) =>

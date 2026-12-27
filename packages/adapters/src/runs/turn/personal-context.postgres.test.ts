@@ -16,7 +16,7 @@ import {
   createWorkspaceCalendarEntry,
   runAsTenant,
 } from "@rakazo/db";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { updateOwnBotFromTool } from "../../tools/fleet-tools.js";
 import { personalContext } from "./personal-context.js";
 
@@ -25,6 +25,8 @@ const describePostgres = process.env.VERIFY_DATABASE === "1" && url ? describe :
 /** The assistant reads the core's database as its owner, past row-level security. */
 const ownerUrl = process.env.DATABASE_MIGRATION_URL ?? url!;
 const assistant = new URL("../../../../../personal/src/activity.ts", import.meta.url).href;
+const googleCalendar = new URL("../../../../../personal/src/google-calendar.ts", import.meta.url)
+  .href;
 const personalFolder = fileURLToPath(new URL("../../../../../personal", import.meta.url));
 const apiFolder = fileURLToPath(new URL("../../../../../apps/api", import.meta.url));
 
@@ -37,6 +39,7 @@ type Core = {
   upcoming: Upcoming[];
   nearby: Upcoming[];
   runsMark?: string | null;
+  google?: boolean;
 } | null;
 type Upcoming = {
   id: string;
@@ -63,6 +66,11 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
   let asked: number;
   let readCore: (root: string, code: string, account: string, run?: string) => Promise<Core>;
   let readCalendar: (root: string, code: string, account: string) => Calendar;
+  let readGoogle: (
+    root: string,
+    code: string,
+    account: string,
+  ) => (from: number, to: number) => Promise<object>;
   let me: string;
   let other: string;
   let own: string;
@@ -73,6 +81,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     db = createDb(url!);
     system = asSystem(db.prisma);
     ({ readCore, readCalendar } = await import(assistant));
+    ({ readGoogle } = await import(googleCalendar));
     dir = await mkdtemp(path.join(tmpdir(), "notes-"));
     await mkdir(path.join(dir, "rakazo-core"));
     await writeFile(path.join(dir, "rakazo-core/compose.yaml"), "");
@@ -566,12 +575,29 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
         allDay: false,
       },
       { title: "휴가", at: from, end: to, allDay: true },
-      { title: "회의", at: soon.getTime(), end: null, allDay: false },
+      { title: "회의", at: soon.getTime(), end: null, allDay: false, unnamed: true },
       { title: "치과", at: Date.parse("2026-12-24T14:59Z"), end: null, allDay: false },
     ]);
     await join(own, other);
     await expect(read()).resolves.toEqual([]);
   }, 30_000);
+
+  it("knows whether a Google calendar is connected, and asks none when there is not", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const root = path.join(dir, "personal");
+    const google = async () => (await readCore(root, personalFolder, me))?.google;
+    const day = [Date.parse("2026-12-23T15:00Z"), Date.parse("2026-12-24T15:00Z")] as const;
+    await expect(google()).resolves.toBe(false);
+    // 고정 코드가 본체의 함수를 부르지 못하면 경고를 남긴다.
+    const read = readGoogle(root, personalFolder, me)(...day);
+    await expect(read).resolves.toEqual({ events: [], missed: false });
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+    const endpoint = "https://calendarmcp.googleapis.com/mcp/v1";
+    const server = { slug: "calendar", name: "캘린더", transport: "streamable_http", endpoint };
+    await system.mcpServer.create({ data: { spaceId: own, userId: me, ...server } });
+    await expect(google()).resolves.toBe(true);
+  }, 60_000);
 
   it("reads only the person's own events that start within half an hour, sealed or plain", async () => {
     const read = async () => {

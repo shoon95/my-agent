@@ -335,7 +335,7 @@ test("the morning briefing and a meeting that comes near share one look at the m
   const event = { ...at0830, titleFields: ["title"], placeIsText: true };
   const values = JSON.stringify({ title: "알파 견적" });
   const prepare = () =>
-    prepareMeetings(state.db, mail, [{ ...event, values }], Date.now());
+    prepareMeetings(state.db, mail, [{ ...event, values }]);
   const sent = { id: "a", to: "lee@example.com", title: "계약서", excerpt: "" };
   state.sent = [{ ...sent, at: korea("16T10:00") }];
   state.mail = [["kim@example.com", "알파 견적서"]];
