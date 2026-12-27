@@ -521,10 +521,17 @@ it("목표는 줄을 눌러 펼친 뒤 고치고, 지우기와 다시 확인 취
     expect(sent()).toEqual({ action: "progress", id: "g", value: 100 });
     vi.mocked(requestPersonal).mockClear();
     await press("운동하기 삭제");
+    expect(requestPersonal).not.toHaveBeenCalled();
+    await agree();
+    expect(sent()).toEqual({ action: "removeGoal", id: "g" });
+    vi.mocked(requestPersonal).mockClear();
     await press("항공권 값");
     expect(requestPersonal).not.toHaveBeenCalled();
     await agree();
     expect(sent()).toEqual({ action: "cancelLater", id: "f" });
+    writeComposerDraft.mockClear();
+    await press("비서에게 부탁하기");
+    expect(writeComposerDraft.mock.lastCall?.[1]).toContain("다시 봐 줘");
     // 빈 칸에는 더하기 단추가 없다.
     expect(button("목표 추가")).toBeUndefined();
     act(() => host.querySelector<HTMLElement>('[aria-label="새 목표"]')!.click());

@@ -4,6 +4,7 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { SettingsGroup, SettingsInputRow, SettingsRow } from "../settings/settings-group";
+import { useAssistantChat } from "./assistant-chat";
 import type { Day, Save } from "./today-data";
 import { when } from "./today-data";
 
@@ -14,6 +15,7 @@ type Props = { data: Pick<Day, "goals" | "followups">; busy: boolean; save: Save
 export function Goals({ data, busy, save }: Props) {
   const [text, edit] = useState("");
   const [opened, open] = useState("");
+  const chat = useAssistantChat();
   const { goals, followups } = data;
   return (
     <>
@@ -47,7 +49,11 @@ export function Goals({ data, busy, save }: Props) {
       </SettingsGroup>
       <SettingsGroup
         label="다시 확인할 일"
-        footer="“내일 저녁에 항공권 값 다시 봐 줘”처럼 비서에게 말하면 여기에 들어와요."
+        footer={
+          chat
+            ? undefined
+            : "“내일 저녁에 항공권 값 다시 봐 줘”처럼 비서에게 말하면 여기에 들어와요."
+        }
       >
         {followups.map(({ id, title, at, automatic }) => (
           <SettingsRow
@@ -68,6 +74,15 @@ export function Goals({ data, busy, save }: Props) {
             }
           />
         ))}
+        {chat ? (
+          <SettingsRow
+            key="ask"
+            tinted
+            title="비서에게 부탁하기"
+            detail="예) 내일 저녁에 항공권 값 다시 봐 줘"
+            onPress={() => chat("내일 저녁에 [볼 것] 다시 봐 줘")}
+          />
+        ) : null}
       </SettingsGroup>
     </>
   );
