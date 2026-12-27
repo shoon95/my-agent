@@ -37,7 +37,6 @@ export function useDeviceSignIn() {
     /** 브라우저를 열어도 되는지. 떠난 화면 위로는 열지 않는다. */
     inView: () => boolean = () => true,
   ): Promise<boolean> {
-    if (signal.aborted) return false;
     const started = await untilAborted(send("capabilities/deviceFlow/begin", { presetId }), signal);
     if (!started || signal.aborted || !inView()) return false;
     setPrompt({ userCode: started.userCode, verificationUri: started.verificationUri });

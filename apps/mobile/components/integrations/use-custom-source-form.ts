@@ -133,8 +133,13 @@ export function useCustomSourceForm({
   });
   // 목록은 연결됐을 때만 다시 읽는다. 멈춘 로그인이 새로 연 폼을 붙잡지 않는다.
   const connect = useSave({
-    save: (attempt: { presetId: string; signal: AbortSignal; focused: () => boolean }, send) =>
-      deviceSignIn.signIn(send, attempt.presetId, attempt.signal, attempt.focused),
+    save: async (press: { presetId: string; opened: number; focused: () => boolean }, send) => {
+      // 여기는 받아들인 저장만 온다. 연달아 누른 두 번째가 멈출 대상을 바꾸지 못한다.
+      if (formOpened.current !== press.opened) return false;
+      const attempt = new AbortController();
+      deviceAttempt.current = attempt;
+      return deviceSignIn.signIn(send, press.presetId, attempt.signal, press.focused);
+    },
     onSaved: (connected) => {
       if (!connected) return;
       closeAdding();
@@ -246,12 +251,9 @@ export function useCustomSourceForm({
         add.reset();
         connect.reset();
         if (sourceAuth === "device" && sourcePreset) {
-          // 요청을 보내기 전에 멈춰도 듣도록, 누른 그때 만든다.
-          const attempt = new AbortController();
-          deviceAttempt.current = attempt;
           connect.run({
             presetId: sourcePreset.id,
-            signal: attempt.signal,
+            opened: formOpened.current,
             focused: captureFocus(),
           });
         } else add.run(sourceKind);

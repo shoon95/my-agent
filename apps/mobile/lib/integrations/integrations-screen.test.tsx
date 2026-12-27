@@ -1433,7 +1433,15 @@ it("never opens the sign-in page once another form took its place", async () => 
   await act(async () => catalog.resolve([]));
   await settle();
   await press("Connect");
-  await press("Sign in to GitHub");
+  // 버튼이 잠기기 전에 두 번 눌러도 먼저 시작한 로그인을 멈출 수 있다.
+  const start = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Sign in to GitHub",
+  );
+  await act(async () => {
+    start?.click();
+    start?.click();
+  });
+  await settle();
   await pick("From GitHub");
   await press("Back");
   await press("Connect");
