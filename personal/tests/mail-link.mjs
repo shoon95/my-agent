@@ -67,6 +67,7 @@ try {
   const attach = { action: "attachMail", mail, password, keep: "phone" };
   assert.equal((await today(attach)).status, 200);
   const { guidance, data } = JSON.parse((await link("/turn")).data);
+  assert.match(guidance, /^너는 이 사람을 오래 도운 개인 비서다/);
   assert.match(guidance, /open_mail_attachment/);
   const file = data.updates[0].files[0].id;
 
