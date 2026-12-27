@@ -411,7 +411,7 @@ test("group chats share every context-menu action", async ({ page }, testInfo) =
     "Pin",
     "Move to",
     "Mark as Unread",
-    "Edit Profile",
+    "Group settings",
     "Duplicate",
     "Export chat",
     "Clear conversation",
@@ -487,7 +487,7 @@ test("group chats share every context-menu action", async ({ page }, testInfo) =
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await group.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Edit Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Group settings", exact: true }).click();
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "group-settings");
 });
 

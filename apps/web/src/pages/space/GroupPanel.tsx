@@ -75,10 +75,10 @@ function MemberPicker({
         <span className="text-body text-muted-foreground">
           <Trans>Members ({selected.length})</Trans>
         </span>
-        {/* 고른 봇이 없으면 접어도 보여 줄 것이 없다. */}
+        {/* 고른 적 있는 봇이 없으면 접어도 보여 줄 것이 없다. */}
         <Button
           variant="text"
-          disabled={expanded && selected.length === 0}
+          disabled={expanded && everPicked.size === 0}
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => setExpanded((value) => !value)}

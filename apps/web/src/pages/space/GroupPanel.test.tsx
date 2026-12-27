@@ -315,6 +315,22 @@ describe("GroupSettings", () => {
     expect(rowNames()).toEqual(["Researcher", "Writer"]);
   });
 
+  it("모두 해제해도 골랐던 봇만 다시 볼 수 있다", async () => {
+    await render();
+    await click("Add bots");
+    for (const name of ["Researcher", "Writer"])
+      await act(async () =>
+        container
+          .querySelector<HTMLElement>(
+            `[role="checkbox"][aria-label="Remove ${name} from the group"]`,
+          )!
+          .click(),
+      );
+    expect(button("Show selected").disabled).toBe(false);
+    await click("Show selected");
+    expect(rowNames()).toEqual(["Researcher", "Writer"]);
+  });
+
   it("filters the expanded roster by name", async () => {
     await render();
     await click("Add bots");

@@ -183,6 +183,16 @@ export function SidebarRoster({
                 icon: <Pencil />,
                 run: () => setRenameSectionTarget({ section, spaceId: group.spaceId }),
               },
+              // 첫 제목이 섹션이면 공간 설정 단추가 들어갈 자리가 여기뿐이다.
+              ...(settingsLabel
+                ? [
+                    {
+                      label: settingsLabel,
+                      icon: <Settings />,
+                      run: () => openSpaceSettings(group.spaceId),
+                    },
+                  ]
+                : []),
               {
                 label: t`Delete section`,
                 icon: <Trash2 />,
@@ -289,7 +299,7 @@ export function SidebarRoster({
                   ) : null}
                 </ContextMenu>
                 {section ? (
-                  // 오른쪽 클릭으로만 열리던 섹션 메뉴. 공간 설정은 섹션이 없는 묶음 제목에 남는다.
+                  // 오른쪽 클릭으로만 열리던 섹션 메뉴.
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       render={<Button variant="ghost" size="icon-xs" className={headerButton} />}
