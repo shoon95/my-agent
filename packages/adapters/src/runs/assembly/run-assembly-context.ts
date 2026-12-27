@@ -6,6 +6,7 @@ import {
   formatSkillsCatalogInstruction,
   HELPER_RESULT_TRIGGER,
   isLiveCallClientNonce,
+  isOneShotRoutineCron,
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
@@ -220,6 +221,9 @@ export async function createRunContext(
       cloudAgent,
     },
     run,
+    // A resumed run whose routine is gone counts as one-time: nothing says that it repeated.
+    oneTimeRoutine:
+      run.trigger === "routine" && (!run.routine || run.routine.crons.some(isOneShotRoutineCron)),
     runId,
     workerId,
     fence,

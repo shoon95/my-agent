@@ -230,8 +230,10 @@ describe("schedule tools on another bot's routines", () => {
     ownerStartedRun?: boolean;
     outsideMessage?: boolean;
     trigger?: string;
+    oneTimeRoutine?: boolean;
   }) {
     const ctx = {
+      oneTimeRoutine: input.oneTimeRoutine ?? false,
       deps: {
         prisma: {
           steeringMessage: { findFirst: async () => null },
@@ -279,6 +281,26 @@ describe("schedule tools on another bot's routines", () => {
       await expect(own.prepared).resolves.toBeUndefined();
     },
   );
+
+  it.each([
+    ["schedule_create", { name: "Check again", prompt: "Look for the reply", delayMinutes: 60 }],
+    ["schedule_update", { routineId: "r", runAt: "2100-01-01T09:00:00" }],
+    ["create_child_routine", { bot_id: "child", name: "Check", prompt: "Look", delaySeconds: 60 }],
+  ])("keeps a one-time routine from setting another one with %s", async (name, args) => {
+    const once = managedRoutineCall({ trigger: "routine", oneTimeRoutine: true });
+    await expect(once(name, args).prepared).resolves.toEqual({
+      error: expect.stringContaining("A one-time routine cannot set another one."),
+    });
+  });
+
+  it("still lets a one-time routine pause one, and a repeating one set a follow-up", async () => {
+    const once = managedRoutineCall({ trigger: "routine", oneTimeRoutine: true });
+    const pause = once("schedule_update", { routineId: "r", active: false });
+    await expect(pause.prepared).resolves.toBeUndefined();
+    const repeats = managedRoutineCall({ trigger: "routine" });
+    const later = repeats("schedule_update", { routineId: "r", runAt: "2100-01-01T09:00:00" });
+    await expect(later.prepared).resolves.toBeUndefined();
+  });
 
   it("acts on the named bot's id, and treats passing its own id as its own routines", async () => {
     const byName = managedRoutineCall({})("schedule_cancel", { bot_name: "Child", name: "r" });

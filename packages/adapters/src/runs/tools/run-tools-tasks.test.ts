@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
-import { scheduleCreateRefusal, taskTools } from "./run-tools-tasks.js";
+import { taskTools } from "./run-tools-tasks.js";
 
 type Row = {
   id: string;
@@ -309,20 +309,4 @@ describe("routine tools on a bot this bot manages", () => {
     });
     expect(deleteMany).not.toHaveBeenCalled();
   });
-});
-
-it("keeps a one-time routine from setting another one, before approval and when it runs", async () => {
-  const ctx = {
-    run: { spaceId: "s", userId: "u", trigger: "routine", routineId: "routine-1" },
-    computer: { graphical: false },
-    bot: { id: "b" },
-    thread: { id: "t" },
-    deps: { prisma: { routine: { findUnique: vi.fn(async () => ({ crons: ["@once"] })) } } },
-  } as unknown as RunContext;
-  const args = { name: "Check again", prompt: "Look for the reply", delayMinutes: 60 };
-  const refused = { error: expect.stringContaining("A one-time routine cannot set another one.") };
-  expect(await scheduleCreateRefusal(ctx, args)).toEqual(refused);
-  const finish = vi.fn((result: unknown) => result);
-  const call = { name: "schedule_create", args, finish } as unknown as ToolCall;
-  expect(await taskTools.schedule_create!(ctx, call)).toEqual(refused);
 });
