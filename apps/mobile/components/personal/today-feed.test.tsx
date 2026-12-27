@@ -226,11 +226,12 @@ it("카드에 답하면 내 비서의 대화를 그 카드의 내용으로 열�
     expect(sent()).toEqual([]);
     // 여럿이 쓰는 공간의 비서라면 대화만 열고 카드의 글은 옮기지 않는다.
     writeComposerDraft.mockClear();
+    vi.mocked(router.push).mockClear();
     home.shared = true;
     await press("발표를 연습해요. 비서에게 답하기");
     home.shared = false;
     expect(writeComposerDraft).not.toHaveBeenCalled();
-    expect(router.push).toHaveBeenLastCalledWith(thread);
+    expect(vi.mocked(router.push).mock.calls).toEqual([[thread]]);
   }));
 
 it("끝나지 않은 할 일은 세 개까지 보이고, 누르면 끝낸다", async () => {
