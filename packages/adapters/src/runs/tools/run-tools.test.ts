@@ -516,7 +516,7 @@ describe("daily check-in dispatch restriction", () => {
   });
 });
 
-it.each(["open_mail_attachment", "set_proactive_frequency"])(
+it.each(["open_mail_attachment", "set_proactive_frequency", "attend_meeting"])(
   "refuses %s in a run that was not offered it, whatever name the runtime emits",
   async (name) => {
     const ctx = {

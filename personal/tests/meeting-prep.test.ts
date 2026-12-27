@@ -440,3 +440,18 @@ test("the phone hears only an id, until the meeting starts or the card is hidden
   planAction(state.db, { action: "hide", id });
   assert.equal(signal("24T09:40"), null);
 });
+test("a meeting's address goes once the meeting is over", () => {
+  const db = new Store(":memory:"),
+    room = db.createMeeting("test", true, false, false, false);
+  const links = () => db.all("SELECT link FROM meeting_links").length;
+  db.write(
+    "INSERT INTO meeting_links VALUES(?,?)",
+    room,
+    "https://meet.google.com/abc-defg-hij",
+  );
+  for (const status of ["waiting", "joined", "leaving"])
+    db.status(room, status);
+  assert.equal(links(), 1);
+  db.status(room, "processing");
+  assert.equal(links(), 0);
+});

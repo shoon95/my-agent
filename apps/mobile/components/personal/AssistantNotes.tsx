@@ -34,7 +34,7 @@ export function AssistantNotes({ data, busy, save }: Props) {
           key={note.id}
           note={note}
           busy={busy}
-          reply={chat && (() => chat(replyPrompt(note)))}
+          reply={chat && (() => chat(replyPrompt(note), true))}
           hide={() => void save({ action: "hide", id: note.id })}
         />
       ))}

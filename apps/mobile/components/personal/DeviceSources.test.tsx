@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { deferred } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ActionError } from "../../lib/meetings/personal-api";
 import { DeviceSources } from "./DeviceSources";
 import type { MailKeeper } from "./MailConnect";
 
@@ -76,7 +78,9 @@ vi.mock(
   "../settings/settings-group",
   async () => (await import("./settings-rows.test-support")).settingsRows,
 );
-vi.mock("./MailBrowser", () => ({ MailBrowser: () => null }));
+vi.mock("./MailBrowser", () => ({
+  MailBrowser: ({ connected }: { connected: boolean }) => (connected ? null : "메일 설정 맡기기"),
+}));
 vi.mock("./MailConnect", () => ({
   MailConnect: (props: object) => {
     phone.connect(props);
@@ -163,8 +167,28 @@ it("다른 곳에서 해제한 메일은 연결 목록만 열어도 이 폰에�
   expect(host.textContent).toBe("");
 });
 
+it("목록이 늦게 받은 옛 상태로는 상세에서 막 끝낸 연결을 지우지 않는다", async () => {
+  const late = deferred<object>();
+  phone.today.mockReturnValueOnce(late.promise);
+  await act(async () => root.render(<DeviceSources part="list" />));
+  const detail = createRoot(document.createElement("div"));
+  phone.mailPasswordKept.mockResolvedValue(false);
+  phone.today.mockResolvedValue({
+    enabled: true,
+    mailbox: { connected: false, keeper: null, busy: true },
+  });
+  await act(async () => detail.render(<DeviceSources part="naver" />));
+  const { onBusy } = phone.connect.mock.lastCall![0];
+  await act(async () => onBusy(true));
+  await act(async () => onBusy(false));
+  await act(async () => late.resolve({ mailbox: { connected: false, keeper: null } }));
+  expect(phone.keepMailPassword).not.toHaveBeenCalled();
+  expect(phone.enableMailAlerts).not.toHaveBeenCalled();
+  act(() => detail.unmount());
+});
+
 it("연락처를 고른 뒤 다른 글로 바꾸면 문자로 보내 인증과 금융 검사를 받는다", async () => {
-  phone.assistantContact.mockResolvedValue("김민지\n010-0000-0000");
+  phone.assistantContact.mockResolvedValue("김민지(회사)\n010-0000-0000");
   phone.today.mockResolvedValue({});
   await act(async () => root.render(<DeviceSources part="phone" />));
   expect(phone.today).not.toHaveBeenCalled();
@@ -184,6 +208,7 @@ it("연락처를 고른 뒤 다른 글로 바꾸면 문자로 보내 인증과 �
     );
   };
   await sends("김민지", "contact");
+  await sends("김민지 01000000000", "contact");
   await sends("은행 입금 안내", "sms");
 });
 
@@ -226,6 +251,14 @@ it("폰에 둔 비밀번호로 확인할 때는 실시간 연결을 먼저 켜�
     { action: "checkMail", query: "" },
     70000,
   );
+});
+
+it("메일을 확인하지 못하면 화면을 다시 열지 않아도 메일 설정을 맡길 수 있다", async () => {
+  await open({ connected: true, keeper: "phone" });
+  expect(host.textContent).not.toContain("메일 설정 맡기기");
+  phone.today.mockRejectedValueOnce(new ActionError("네이버 메일 설정을 확인해 주세요."));
+  await click("메일 확인");
+  expect(host.textContent).toContain("메일 설정 맡기기");
 });
 
 it("연결을 해제하면 이 폰의 비밀번호를 지우고 중요 메일 알림도 끈다", async () => {
