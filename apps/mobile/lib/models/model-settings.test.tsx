@@ -106,7 +106,9 @@ vi.mock("../api/api", () => ({
   ) => {
     rpcCalls.push([procedure, input, options]);
     if (saved.held) await saved.held;
-    if (saved.failing.includes(procedure)) throw new Error("offline");
+    const role = (input as { role?: string } | undefined)?.role;
+    if (saved.failing.includes(procedure) || saved.failing.includes(`${procedure}:${role}`))
+      throw new Error("offline");
     if (saved.failMe && procedure === "me") throw new Error("offline");
     if (procedure === "me")
       return {
@@ -1301,6 +1303,21 @@ it("shows one error and one retry when only the model rows fail together", async
     await act(async () => retries()[0]!.click());
     expect(retries()).toHaveLength(0);
     expect(container.textContent).toContain("Main model");
+    expect(container.textContent).toContain("Approval model");
+  } finally {
+    saved.failing = [];
+  }
+});
+
+it("counts a failed organization model list with a failed model row", async () => {
+  await openModels();
+  saved.failing = ["models/organizationConnections/available", "models/role:approval"];
+  try {
+    await openModels();
+    expect(retries()).toHaveLength(1);
+    saved.failing = [];
+    await act(async () => retries()[0]!.click());
+    expect(retries()).toHaveLength(0);
     expect(container.textContent).toContain("Approval model");
   } finally {
     saved.failing = [];

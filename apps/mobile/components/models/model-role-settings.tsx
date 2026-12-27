@@ -156,11 +156,6 @@ export function ModelRoleSettings({
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
   const repeated = screenFailed && (state.stale || !state.settings);
   const error = repeated ? null : state.error;
-  const loadFailure = state.stale ? state.error : null;
-  useEffect(() => {
-    onLoadFailure?.(role, loadFailure);
-    return () => onLoadFailure?.(role, null);
-  }, [onLoadFailure, role, loadFailure]);
   useEffect(() => {
     if (error) AccessibilityInfo.announceForAccessibility(error);
   }, [error]);
@@ -235,6 +230,15 @@ export function ModelRoleSettings({
   const organizationFailure = role === "main" ? organizationQuery.error : null;
   const overridesFailure = role === "main" && scope === "account" ? overridesQuery.error : null;
   const sharedFailure = organizationFailure ?? overridesFailure;
+  const sharedMessage = sharedFailure
+    ? errorText(sharedFailure, t`Could not load organization models`)
+    : null;
+  // 이 칸이 보여 줄 불러오기 오류는 어느 조회에서 났든 화면이 함께 센다.
+  const loadFailure = state.stale ? (state.error ?? sharedMessage) : sharedMessage;
+  useEffect(() => {
+    onLoadFailure?.(role, loadFailure);
+    return () => onLoadFailure?.(role, null);
+  }, [onLoadFailure, role, loadFailure]);
   const retryShared = () => {
     if (organizationFailure) void organizationQuery.refetch();
     if (overridesFailure) void overridesQuery.refetch();
@@ -639,11 +643,11 @@ export function ModelRoleSettings({
           onPress={() => pick("add")}
         />
       ) : null}
-      {!screenFailed && !state.error && sharedFailure ? (
+      {!screenFailed && !state.error && sharedMessage ? (
         <SettingsRow
           key="organization-retry"
           title={t`Retry`}
-          detail={errorText(sharedFailure, t`Could not load organization models`)}
+          detail={sharedMessage}
           onPress={retryShared}
         />
       ) : null}
