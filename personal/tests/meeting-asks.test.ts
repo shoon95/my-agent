@@ -45,7 +45,12 @@ function asks(t: TestContext) {
     google: { events: [], missed: false } as Google,
     connections: ["home/1"],
   };
-  const google = async () => state.google;
+  const google = async (from: number, to: number) => {
+    const events = state.google.events.filter(
+      ({ start, end }) => Date.parse(start) < to && Date.parse(end) >= from,
+    );
+    return { ...state.google, events };
+  };
   const soon = googleSoon(google);
   t.after(() => {
     state.db.db.close();
@@ -69,9 +74,9 @@ function asks(t: TestContext) {
       ready: () => state.ready,
       current: () => state.current,
       calendar: async (withGoogle) => {
-        const slow = async () => {
+        const slow = async (from: number, to: number) => {
           state.whileReading();
-          return state.google;
+          return google(from, to);
         };
         const core = async () => {
           const upcoming = state.readable ? read() : undefined;
@@ -660,23 +665,19 @@ test("a Google meeting seen moved or relinked is asked again, though another acc
   }
 });
 
-test("a copy in another calendar keeps the approval, but a different time there says nothing", async (t) => {
-  for (const [start, ask, joined] of [
-    ["24T10:10", "done", [link]],
-    ["24T10:40", "approved", []],
-  ] as const) {
+test("another calendar says nothing about a meeting whose own calendar cannot be read", async (t) => {
+  for (const start of ["24T10:10", "24T10:40"]) {
     const { state, cards, at, answer } = asks(t);
     state.google.events = [google("24T10:10", { calendar: "a" })];
     await at("24T09:55");
     await at("24T10:00");
     answer("join");
-    // 승인한 일정이 있는 달력만 읽지 못한다.
     const events = [google(start, { calendar: "b" })];
     state.google = { events, missed: true };
-    await at("24T10:05");
-    assert.equal(cards()[0].ask, "approved");
-    await at("24T10:10");
-    assert.deepEqual([cards()[0].ask, state.joined], [ask, joined]);
+    for (const time of ["24T10:05", "24T10:10"]) {
+      await at(time);
+      assert.deepEqual([cards()[0].ask, state.joined], ["approved", []]);
+    }
     t.mock.timers.reset();
   }
 });
@@ -684,7 +685,8 @@ test("a copy in another calendar keeps the approval, but a different time there 
 test("a change in the approved calendar counts, though an old copy is left in another", async (t) => {
   for (const change of [
     { meeting: "https://zoom.us/j/1" },
-    { start: "2026-12-24T10:40:00+09:00" },
+    // 들어가기 직전에 읽는 범위 밖으로 옮겨 조회 결과에서 빠진다.
+    google("24T10:40", { calendar: "a" }),
   ]) {
     const { state, cards, at, answer } = asks(t);
     const mine = google("24T10:00", { calendar: "a" });

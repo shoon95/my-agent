@@ -62,18 +62,14 @@ export function eventLink({ values, placeIsText }: Upcoming) {
 const isGoogle = ({ event }: Pick<Ask, "event">) =>
   event.startsWith(fromGoogle);
 /**
- * 어느 일정인지 적는 번호. 구글 일정이면 "google/연결 id/revision/일정/달력"이다. 연결이 바뀌었는지 볼 수 있고, 시각은
+ * 어느 일정인지 적는 번호. 구글 일정이면 앞에 연결("google/연결 id/revision/")을 적어 연결이 바뀌었는지 보고, 시각은
  * 넣지 않아 옮긴 일정도 알아본다.
  */
-function numbered(event: Upcoming) {
-  if (!event.id.startsWith(fromGoogle)) return eventId(event);
-  const [, connection, revision, calendar, id] = event.id.split("/");
-  const hashed = [id, calendar].map((id) => eventId({ id, at: 0 }));
-  return fromGoogle + [connection, revision, ...hashed].join("/");
+function numbered({ id, at }: Upcoming) {
+  if (!id.startsWith(fromGoogle)) return eventId({ id, at });
+  const [, connection, revision] = id.split("/");
+  return `${fromGoogle}${connection}/${revision}/${eventId({ id, at: 0 })}`;
 }
-/** 한 계정의 두 달력에 있는 같은 일정은 사본이라, 달력을 빼고 견준다. */
-const copies = (a: string, b: string) =>
-  a.split("/").slice(0, 4).join() === b.split("/").slice(0, 4).join();
 
 /** 주소와 시각이 같으면 같은 회의다. 두 일정에 함께 적혀 있어도 한 번만 묻고, 어느 쪽이든 바뀌면 새로 묻는다. */
 const askable = (event: Upcoming) => {
@@ -94,13 +90,11 @@ function kept(ask: Ask, own: Upcoming[], google?: Meetings) {
   const events = isGoogle(ask) ? (google?.events ?? []) : own;
   const intact = (event: Upcoming) =>
     askable(event).some(({ key }) => key === ask.key);
-  // 승인한 그 일정을 읽었으면 그것으로 정하고, 읽지 못했을 때만 사본을 본다.
+  // 다른 달력에 남은 사본은 옛 것일 수 있어 보지 않는다. 물었던 그 일정을 읽을 때까지 기다린다.
   const seen = events.filter((e) => numbered(e) === ask.event);
   if (seen.some(intact)) return true;
   if (seen.length)
     return seen.some(({ values }) => values === null) ? undefined : false;
-  if (events.some((e) => copies(numbered(e), ask.event) && intact(e)))
-    return true;
   return isGoogle(ask) && (google?.unsure ?? true) ? undefined : false;
 }
 
