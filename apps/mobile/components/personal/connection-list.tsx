@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { currentSessionGeneration } from "../../lib/api/session";
+import { useRunningMailReviews } from "../../lib/integrations/mail-reviews";
 import { requestPersonal } from "../../lib/meetings/personal-api";
 import type { BirthdayDay } from "../../lib/phone-data/birthdays";
 import { birthdayPhone } from "../../lib/phone-data/birthdays";
@@ -23,6 +24,7 @@ export function ServiceList() {
   const router = useRouter();
   const chat = useAssistantChat();
   const google = useGoogle();
+  const reviews = useRunningMailReviews();
   const generation = currentSessionGeneration();
   const day = useScreenQuery(
     accountQuery("personal-today", () =>
@@ -51,8 +53,10 @@ export function ServiceList() {
     const again = row?.accounts.find(
       (server) => server.enabled && server.oauthStatus === "reconnect",
     );
-    // 처음 잇는 구글은 한 번 눌러 바로 로그인한다. 나머지는 상세에서 정한다.
-    const direct = on === false && row && row.accounts.length === 0;
+    // 처음 잇는 구글은 한 번 눌러 바로 로그인한다. 나머지는 상세에서 정한다. 다른 공간에서 메일과 일정을
+    // 자동으로 확인하고 있으면 상세에서 끌 수 있어야 한다.
+    const review = item.id !== "google-drive" && (!reviews.ready || reviews.running.length > 0);
+    const direct = on === false && row && row.accounts.length === 0 && !review;
     return [
       {
         group: on ? "연결됨" : item.group,
@@ -82,6 +86,7 @@ export function ServiceList() {
   const typed = query.trim();
   return (
     <>
+      <DeviceSources part="list" />
       <ListSearchInput
         query={query}
         setQuery={setQuery}

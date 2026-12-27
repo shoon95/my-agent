@@ -47,9 +47,9 @@ type Status = {
 type Result = { mailbox: Status; enabled?: boolean };
 /** 이 폰의 앱이 고른 앱의 알림을 읽을 수 있는지. */
 export const readsAppAlerts = Boolean(device?.assistantApps);
-type DevicePart = "naver" | "alerts" | "phone";
+type DevicePart = "naver" | "alerts" | "phone" | "list";
 
-/** 네이버 메일, 고른 앱의 알림, 휴대폰 자료 가운데 하나를 연결하고 관리한다. */
+/** 네이버 메일, 고른 앱의 알림, 휴대폰 자료 가운데 하나를 관리한다. "list"는 해제된 네이버 메일을 이 폰에서도 정리만 한다. */
 export function DeviceSources({ part }: { part: DevicePart }) {
   const c = useMobileTokens(),
     generation = currentSessionGeneration();
@@ -64,7 +64,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
   const [busy, lock] = useState(false),
     [message, show] = useState("");
   const [body, write] = useState(""),
-    [kind, select] = useState("sms");
+    [picked, pick] = useState({ kind: "sms", text: "" });
   const [events, display] = useState<string[]>([]);
   const current = () => generation === currentSessionGeneration();
   async function access() {
@@ -76,6 +76,16 @@ export function DeviceSources({ part }: { part: DevicePart }) {
   useEffect(() => {
     let mounted = true;
     const read = async () => {
+      if (part === "alerts" || part === "phone") {
+        if (part === "phone" || !device?.assistantApps) return;
+        try {
+          const state = await device.assistantApps(...(await access()));
+          if (mounted && current()) set(state);
+        } catch {
+          if (mounted && current()) show("이 기기의 알림 설정을 확인해 주세요.");
+        }
+        return;
+      }
       const at = linking.current;
       let here = false;
       // 오프라인에서도 알림을 끌 수 있도록 이 기기의 상태를 먼저 읽는다.
@@ -92,10 +102,6 @@ export function DeviceSources({ part }: { part: DevicePart }) {
         if (mounted && current()) show("이 기기의 알림 설정을 확인해 주세요.");
       }
       try {
-        if (part === "alerts" && device?.assistantApps) {
-          const state = await device.assistantApps(...(await access()));
-          if (mounted && current()) set(state);
-        }
         const day = await requestPersonal<Result>(generation, "today");
         // 연결하는 동안 읽은 상태는 곧 달라지므로 쓰지 않는다.
         if (!mounted || !current() || at % 2 || at !== linking.current) return;
@@ -215,6 +221,10 @@ export function DeviceSources({ part }: { part: DevicePart }) {
   else if (!mailbox.connected) alertHint = "메일 연결이 끊겨 알림이 멈췄어요.";
   else if (!automatic) alertHint = "오늘에서 자동 제안을 켜 주세요.";
   const mail = part === "naver";
+  // 고른 것에 없던 글을 넣으면 문자로 보낸다. 연락처에는 인증과 금융 문자 검사가 없다.
+  const kind = body.split("\n").every((line) => picked.text.includes(line.trim()))
+    ? picked.kind
+    : "sms";
   let mailState = mailbox?.last
     ? "최근 확인: " + new Date(mailbox.last).toLocaleString("ko-KR")
     : "연결됨";
@@ -222,6 +232,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
   if (mailbox?.keeper === "phone" && kept === false)
     mailState =
       "앱 비밀번호가 이 폰에 없어 메일을 확인할 수 없어요. 연결한 폰을 쓰거나, 연결을 해제한 뒤 이 폰에서 다시 연결해 주세요.";
+  if (part === "list") return null;
   return (
     <>
       {mail && device?.enableMailAlerts && (mailbox?.connected || push) ? (
@@ -283,7 +294,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
           />
         )
       ) : null}
-      {mail ? <MailBrowser connected={!!mailbox?.connected} /> : null}
+      {mail ? <MailBrowser connected={!!mailbox?.connected && !mailbox.error} /> : null}
       {part === "alerts" && device?.assistantApps && selection ? (
         <>
           <SettingsGroup>
@@ -360,7 +371,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
                   void run(async () => {
                     const v = await device.assistantContact();
                     if (v && current()) {
-                      select("contact");
+                      pick({ kind: "contact", text: v });
                       write(v);
                       display([]);
                     }
@@ -403,7 +414,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
                 title={v}
                 tinted
                 onPress={() => {
-                  select("calendar");
+                  pick({ kind: "calendar", text: v });
                   write(v);
                   display([]);
                 }}
@@ -418,10 +429,7 @@ export function DeviceSources({ part }: { part: DevicePart }) {
               multiline
               maxLength={700}
               value={body}
-              onChangeText={(text) => {
-                if (!body || !text) select("sms");
-                write(text);
-              }}
+              onChangeText={write}
               placeholder="문자를 붙여 넣거나 위에서 골라 주세요"
               accessibilityLabel="비서에게 줄 내용"
             />

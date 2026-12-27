@@ -25,9 +25,10 @@ const linkedScreens = new Map([
 ]);
 const chats = new Set(["thread", "group-thread"]);
 
-/** '오늘' 화면의 탭. 오늘과 목표는 한 부품이 그려서 서로 바꿔도 적던 글이 남고, 나머지는 사라진다. */
-function tabOf(params: object | undefined): unknown {
-  const section = params && "section" in params ? params.section : undefined;
+/** '오늘' 화면의 탭. 오늘과 목표는 한 부품이 그려서 서로 바꿔도 적던 글이 남고, 나머지는 사라진다. 연결은 서비스마다 다른 화면이다. */
+function tabOf(params: { section?: unknown; service?: unknown } | undefined): unknown {
+  const { section, service } = params ?? {};
+  if (section === "connections" && service) return `connections/${service}`;
   return section === "connections" || section === "miniapps" ? section : undefined;
 }
 
