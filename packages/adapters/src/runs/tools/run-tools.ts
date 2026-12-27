@@ -19,6 +19,7 @@ import {
 import { phoneAppUsage } from "../../devices/tools/phone-app-usage.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { directionsToolHandlers } from "../../directions/directions-tools.js";
+import { meetingAttendanceTools } from "../../meetings/attend-meeting.js";
 import { listChatTranscripts, readChatMeeting } from "../../meetings/meeting-chat.js";
 import {
   meetingTranscriptArgs,
@@ -142,6 +143,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   [USER_COMPUTER_ACT_TOOL, userComputerAct],
   ...Object.entries(purchaseTools),
   ...Object.entries(preferenceTools),
+  ...Object.entries(meetingAttendanceTools),
   ...Object.entries(feedbackTools),
   ...Object.entries(approvalRuleTools),
   ...Object.entries(emailTools),
