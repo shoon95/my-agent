@@ -569,11 +569,13 @@ it("다시 확인할 일이 없어도, 비서가 내 자료를 볼 수 있을 �
     home.shared = true;
     await goals((text) => {
       expect(text).not.toContain(row);
+      expect(text).toContain("혼자 쓰는 공간의 비서에게");
     });
     home.shared = false;
     Object.assign(day, { linkChief: false });
     await goals((text) => {
       expect(text).not.toContain(row);
+      expect(text).toContain("내 비서가 참고하기");
     });
   } finally {
     home.shared = false;

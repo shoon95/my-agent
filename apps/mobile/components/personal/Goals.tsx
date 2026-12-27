@@ -90,7 +90,10 @@ export function Goals({ data, busy, save }: Props) {
             detail="예) 내일 저녁에 항공권 값 다시 봐 줘"
             onPress={() => chat("내일 저녁에 [볼 것] 다시 봐 줘")}
           />
-        ) : null}
+        ) : followups.length ? null : (
+          // 줄이 없으면 묶음이 통째로 사라져 아래 안내도 보이지 않는다.
+          <SettingsRow key="none" title="예약한 일이 없어요" />
+        )}
       </SettingsGroup>
     </>
   );
