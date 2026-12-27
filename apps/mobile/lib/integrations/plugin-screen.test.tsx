@@ -11,13 +11,10 @@ import PluginRoute from "../../app/(settings)/plugin";
 import { queryClient } from "../query/query";
 
 const SOURCE = "https://plugins.example.test/notes";
-vi.mock("../spaces/organizations", () => ({
-  useOrganizations: () => ({}),
-  activeOrganization: () => undefined,
-}));
+vi.mock("../settings/personal-server", () => ({ personalServer: () => state.personal }));
 vi.mock("../../components/settings/settings-group", () => ({
-  SettingsGroup: () => null,
-  SettingsSwitch: () => null,
+  SettingsGroup: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  SettingsSwitch: ({ label }: { label: string }) => <span>{label}</span>,
 }));
 
 const state = vi.hoisted(() => ({
@@ -27,6 +24,8 @@ const state = vi.hoisted(() => ({
   signIn: vi.fn(),
   params: {} as Record<string, string>,
   botId: "",
+  personal: false,
+  organization: undefined as unknown,
   focused: true,
   header: undefined as undefined | (() => ReactElement<{ label: string; onPress: () => void }>),
 }));
@@ -48,7 +47,7 @@ vi.mock("../api/api", () => ({
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../spaces/organizations", () => ({
   useOrganizations: () => ({ data: undefined }),
-  activeOrganization: () => undefined,
+  activeOrganization: () => state.organization,
 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("../inbox/last-bot", () => ({ loadLastBotId: async () => state.botId }));
@@ -209,6 +208,8 @@ beforeEach(() => {
   queryClient.clear();
   state.params = { source: SOURCE, installedSource: SOURCE, name: "Notes" };
   state.botId = "";
+  state.personal = false;
+  state.organization = undefined;
   state.focused = true;
   state.header = undefined;
   answers = {
@@ -285,6 +286,16 @@ it("keeps an install that succeeded when the reload after it fails", async () =>
   await refocus();
   expect(headerLabel()).toBe("Remove");
   expect(container.textContent).not.toContain("Could not load plugin");
+});
+
+it.each([
+  [false, true],
+  [true, false],
+])("개인 서버가 %s이면 조직에 설치하는 선택지를 보이는지는 %s이다", async (personal, shown) => {
+  state.personal = personal;
+  state.organization = { id: "org-1", name: "Team", role: "owner", memberCount: 2 };
+  await render();
+  expect(container.textContent?.includes("Install for organization")).toBe(shown);
 });
 
 it("reports an install that failed", async () => {
