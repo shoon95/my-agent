@@ -1,3 +1,4 @@
+import { adoptLeft, askSchema } from "./meeting-asks";
 import {
   captureTurn,
   resolveTurn,
@@ -72,6 +73,7 @@ export class Store {
         ...promiseSchema,
         ...nudgeSchema,
         ...travelSchema,
+        ...askSchema,
         ...continuitySchema,
         "CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)",
       ].join(";") + ";",
@@ -130,8 +132,10 @@ export class Store {
       id,
     );
     // 회의 주소는 참가 중인 회의를 알아보는 데만 쓴다.
-    if (!["joining", "waiting", "joined", "leaving"].includes(status))
+    if (!["joining", "waiting", "joined", "leaving"].includes(status)) {
+      adoptLeft(this, id);
       this.write("DELETE FROM meeting_links WHERE room=?", id);
+    }
   }
   add(room: string, role: string, text: string, source: string | null = null) {
     return this.write(

@@ -131,6 +131,7 @@ export const signals = (...between: unknown[]) => [
   ["", null],
   ...between,
   ["meeting:", null],
+  ["attend:", null],
   ["morning:", null],
 ];
 

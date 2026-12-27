@@ -7,7 +7,7 @@ import { NativeActionButton } from "../native/native-action-button";
 import { Chevron } from "../ui/row-accessories";
 import { useAssistantChat } from "./assistant-chat";
 import type { Day, Note, Save } from "./today-data";
-import { noteCard, replyPrompt, when } from "./today-data";
+import { askStates, noteCard, replyPrompt, when } from "./today-data";
 
 const shown = 3;
 type Props = { data: Pick<Day, "feed" | "working" | "enabled">; busy: boolean; save: Save };
@@ -35,7 +35,7 @@ export function AssistantNotes({ data, busy, save }: Props) {
           note={note}
           busy={busy}
           reply={chat && (() => chat(replyPrompt(note), true))}
-          hide={() => void save({ action: "hide", id: note.id })}
+          act={(action) => void save({ ...action, id: note.id })}
         />
       ))}
       {!all && feed.length > shown ? (
@@ -50,12 +50,15 @@ export function AssistantNotes({ data, busy, save }: Props) {
   );
 }
 
-type CardProps = { note: Note; busy: boolean; reply?: () => void; hide: () => void };
-function NoteCard({ note, busy, reply, hide }: CardProps) {
+type CardProps = { note: Note; busy: boolean; reply?: () => void; act: (action: object) => void };
+function NoteCard({ note, busy, reply, act }: CardProps) {
   const c = useMobileTokens();
   const router = useRouter();
   const [expanded, expand] = useState(false);
   const { title, reason } = noteCard(note);
+  const { ask, link } = note;
+  const state = ask ? askStates[ask] : undefined;
+  const button = { fill: false, style: styles.action, disabled: busy };
   return (
     <View style={[styles.card, { backgroundColor: native.groupedCell }]}>
       <Pressable
@@ -88,36 +91,65 @@ function NoteCard({ note, busy, reply, hide }: CardProps) {
           <Text style={[typeScale.footnote, { color: c.mutedForeground }]}>{when(note.at)}</Text>
         ) : null}
       </Pressable>
-      <View style={styles.actions}>
-        {note.kind === "connection" ? (
+      {ask && link ? (
+        <Text selectable style={[typeScale.secondary, { color: c.foreground }]}>
+          {link.replace("https://", "")}
+        </Text>
+      ) : null}
+      {state ? (
+        <Text style={[typeScale.footnote, { color: c.mutedForeground }]}>{state}</Text>
+      ) : null}
+      {ask === "asked" || ask === "approved" ? (
+        <View style={styles.actions}>
+          {ask === "asked" ? (
+            <NativeActionButton
+              {...button}
+              label="참가"
+              prominence="secondary"
+              onPress={() => act({ action: "attend", to: "join" })}
+            />
+          ) : null}
           <NativeActionButton
-            label="다시 연결"
-            prominence="secondary"
+            {...button}
+            label={ask === "asked" ? "건너뛰기" : "참가 취소"}
+            prominence="plain"
+            onPress={() => act({ action: "attend", to: "skip" })}
+          />
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          {note.kind === "connection" ? (
+            <NativeActionButton
+              label="다시 연결"
+              prominence="secondary"
+              fill={false}
+              style={styles.action}
+              onPress={() =>
+                router.push({ pathname: "/today", params: { section: "connections" } })
+              }
+            />
+          ) : null}
+          {reply ? (
+            <NativeActionButton
+              label="비서에게 답하기"
+              accessibilityLabel={`${title} 비서에게 답하기`}
+              prominence={note.kind === "connection" ? "plain" : "secondary"}
+              fill={false}
+              style={styles.action}
+              onPress={reply}
+            />
+          ) : null}
+          <NativeActionButton
+            label="숨기기"
+            accessibilityLabel={`${title} 숨기기`}
+            prominence="plain"
             fill={false}
             style={styles.action}
-            onPress={() => router.push({ pathname: "/today", params: { section: "connections" } })}
+            disabled={busy}
+            onPress={() => act({ action: "hide" })}
           />
-        ) : null}
-        {reply ? (
-          <NativeActionButton
-            label="비서에게 답하기"
-            accessibilityLabel={`${title} 비서에게 답하기`}
-            prominence={note.kind === "connection" ? "plain" : "secondary"}
-            fill={false}
-            style={styles.action}
-            onPress={reply}
-          />
-        ) : null}
-        <NativeActionButton
-          label="숨기기"
-          accessibilityLabel={`${title} 숨기기`}
-          prominence="plain"
-          fill={false}
-          style={styles.action}
-          disabled={busy}
-          onPress={hide}
-        />
-      </View>
+        </View>
+      )}
     </View>
   );
 }

@@ -43,6 +43,14 @@ internal enum class NoticeKind(
     action = "준비물 보기",
     link = "shoonagent://today",
   ),
+  ATTEND(
+    wire = "attend",
+    channel = "회의 참가 질문",
+    title = "곧 시작할 회의에 들어갈까요?",
+    text = "시작하기 전에 답하지 않으면 들어가지 않아요.",
+    action = "답하기",
+    link = "shoonagent://today",
+  ),
 }
 
 /** id가 없으면 그 종류의 알림을 거둔다. */

@@ -4,7 +4,15 @@ import type { Payments } from "./RecurringPayments";
 import type { WorkspaceData } from "./Workspace";
 
 type Row = { id: string; title: string };
-export type Note = { id: string; text: string; at: number; kind: string };
+/** ask는 참가할지 물은 회의의 상태이고, link는 그 회의의 주소다. 옛 서버에는 없다. */
+export type Note = {
+  id: string;
+  text: string;
+  at: number;
+  kind: string;
+  ask?: string | null;
+  link?: string | null;
+};
 export type Day = WorkspaceData & {
   today: string;
   nextCheck: number;
@@ -55,6 +63,15 @@ const noteTitles: Record<string, string> = {
   connection: "연결 끊김",
   morning: "아침 브리핑",
   meeting: "회의 전 준비물",
+  attend: "회의 참가",
+};
+/** 참가할지 묻는 카드에서 상태마다 보이는 말. */
+export const askStates: Record<string, string> = {
+  asked:
+    "참가를 누르면 음성, 화면, 채팅 기록과 OpenAI 분석에 참가자 동의를 받았다고 확인하는 거예요. 시작할 때까지 답이 없으면 들어가지 않아요.",
+  approved: "시작 시각에 들어가요. Meet에서 입장을 허용해 주세요.",
+  joining: "참가를 요청하고 있어요.",
+  done: "참가를 요청했어요. Meet에서 입장을 허용해 주세요.",
 };
 /** 카드의 제목과 까닭. 이름이 정해지지 않은 카드는 첫 문장이 제목이다. */
 export function noteCard({ kind, text }: Note) {

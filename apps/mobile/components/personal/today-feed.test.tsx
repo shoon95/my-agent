@@ -305,6 +305,37 @@ it("새 소식이 없으면 다음에 할 일을 하나 말해 준다", async ()
   Object.assign(day, { feed, enabled: true });
 });
 
+it("참가할지 묻는 카드에서 참가하고, 참가를 요청하기 전까지 그만둘 수 있다", async () => {
+  const { feed } = day;
+  const show = (ask: string | null, work: Parameters<typeof visit>[1]) => {
+    const text = "오전 10:00 주간 회의에 들어갈까요?";
+    const link = "https://meet.google.com/abc-defg-hij";
+    Object.assign(day, { feed: [{ id: "m", text, at: 0, kind: "attend", link, ask }] });
+    return visit(undefined, work);
+  };
+  const attend = (to: string) => ["today", { action: "attend", id: "m", to }];
+  await show("asked", async ({ host, press }) => {
+    expect(host.textContent).toMatch(
+      /회의 참가.*들어갈까요\?meet.google.com\/abc-defg-hij.*참가자 동의.*답이 없으면 들어가지 않아요/,
+    );
+    expect(host.textContent).not.toMatch(/숨기기|비서에게 답하기/);
+    await press("참가");
+    await press("건너뛰기");
+    expect(sent()).toEqual([attend("join"), attend("skip")]);
+  });
+  await show("approved", async ({ host, press }) => {
+    expect(host.textContent).not.toMatch(/건너뛰기|숨기기/);
+    await press("참가 취소");
+    expect(sent()).toEqual([attend("skip")]);
+  });
+  for (const ask of ["done", "failed", null])
+    await show(ask, async ({ host }) => {
+      expect(host.textContent).toContain("숨기기");
+      expect(host.textContent).not.toMatch(/건너뛰기|참가 취소/);
+    });
+  Object.assign(day, { feed });
+});
+
 it("하겠다고 한 일은 남았을 때만 한 줄을 보이고, 마지막 것을 끝낸 뒤에도 목록에서 되살린다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.createElement("div");

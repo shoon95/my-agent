@@ -4,6 +4,7 @@ import "./frequency.test";
 import "./google-calendar.test";
 import { signals } from "./morning.test";
 import "./mail-browser.test";
+import "./meeting-asks.test";
 import "./meeting-prep.test";
 import "./naver-connect.test";
 import "./overlaps.test";
