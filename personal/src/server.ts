@@ -1281,7 +1281,7 @@ if (accountId.test(owner)) {
           if (req.url === "/meeting")
             return respond(res, await space.meeting(request));
           const changed = changePlan(space.db, request);
-          space.emit();
+          if (request.action !== "list") space.emit();
           return respond(res, changed);
         } catch (e) {
           if (!(e instanceof Problem)) throw e;

@@ -286,8 +286,11 @@ export function planAction(
         if (typeof b.enabled !== "boolean" || typeof b.text !== "string")
           throw new Problem("확인 설정을 다시 선택해 주세요.");
         const interest = b.text.trim() ? clean(b.text, 500) : "";
+        const stopped = setting(db, "proactive") === "off";
         storeSetting(db, "interests", interest);
         storeSetting(db, "proactive", b.enabled ? "on" : "off");
+        // 이미 꺼 둔 채 관심사만 바꿀 때는 직접 부탁한 소식 확인을 취소하지 않는다.
+        if (!b.enabled && stopped) break;
         if (!b.enabled) {
           db.write("DELETE FROM followups WHERE automatic=1");
           db.write("DELETE FROM mail_notices");

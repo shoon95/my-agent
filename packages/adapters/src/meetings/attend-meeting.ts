@@ -31,7 +31,7 @@ const JOIN_WORDS =
 const LEAVE_WORDS =
   /나가(?!지)|나와|나오세|나올래|빠져(?!나)|퇴장\s?(?:해|하자|부탁|시켜)|그만(?!두지)|멈춰|중지해|종료해|끝내(?!지)|(?<!(?:not|n't) )\b(?:leave|stop)\b/i;
 // A question about the meeting is not a request, unless it asks the bot to do it.
-const FAVOR = /줘|줄|주[세시실]|(?<!원)래|\b(?:can|could|please)\b/i;
+const FAVOR = /줘|줄|주[세실]|주시(?!는)|(?<!원)래|\b(?:can|could|please)\b/i;
 const asks = (words: RegExp, text: string) =>
   (text.match(/[^.!?\n]+\??/g) ?? []).some(
     (sentence) => words.test(sentence) && (!sentence.endsWith("?") || FAVOR.test(sentence)),

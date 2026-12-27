@@ -73,6 +73,23 @@ describe("update_personal_plan", () => {
     expect((await update(said, { action: "remove_goal", said })).asked).toEqual([]);
   });
 
+  it("changes a setting only for words about it, and searches the web only for the owner's words", async () => {
+    const summary = "오늘 온 메일 요약해 줘";
+    const news = "로봇 청소기 소식 알려 줘";
+    const asked = async (owner: string, args: object) =>
+      (await update(owner, { said: owner, ...args })).asked.length;
+    const off = { action: "set_speaks_first", on: false };
+    const topic = (text: string) => ({ action: "set_news_topic", text });
+    expect(await asked(summary, off)).toBe(0);
+    expect(await asked(summary, { action: "set_interests", text: "" })).toBe(0);
+    expect(await asked(summary, topic("메일"))).toBe(0);
+    expect(await asked("메일에 나온 회사 소식 알려 줘", topic("한빛상사 인수"))).toBe(0);
+    expect(await asked("이제 먼저 말 걸지 마", off)).toBe(1);
+    expect(await asked(news, topic("로봇 청소기"))).toBe(1);
+    // The assistant named the topic, and the owner agreed.
+    expect(await asked("응", topic("한빛상사"))).toBe(1);
+  });
+
   it("looks at the plan without being asked to change it", async () => {
     const { asked } = await update("오늘 뭐 해야 해?", { action: "list" });
     expect(asked).toEqual([["/plan", { account: "user-1", run: "run-1", action: "list" }]]);

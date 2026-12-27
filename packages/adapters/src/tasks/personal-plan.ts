@@ -17,14 +17,39 @@ import {
 
 const PLAN_TIMEOUT_MS = 10_000;
 
-/** Whether the owner wrote this in the turn. A short quote counts only as their whole message. */
-async function saidByOwner(ctx: RunContext, said: string) {
+/** What a request for each setting names. Any other quote is about something else. */
+const SETTING_WORDS: Partial<Record<z.infer<typeof personalPlanArgs>["action"], RegExp>> = {
+  set_interests: /관심|챙겨|앞으로|좋아|싫어|interest/i,
+  set_news_topic: /소식|뉴스|기사|news/i,
+  set_speaks_first: /먼저|조용|말\s?걸|알림|제안|방해|speak|quiet|notif/i,
+  set_morning_briefing: /브리핑|아침|briefing|morning/i,
+};
+
+/**
+ * Whether the owner wrote this in the turn, about the setting it changes. A short quote counts only
+ * as their whole message, which agrees to what the assistant just proposed to them.
+ */
+async function askedByOwner(
+  ctx: RunContext,
+  { action, said = "", text = "" }: z.infer<typeof personalPlanArgs>,
+) {
   const quote = plainWords(said);
-  const written = [await ctx.trust.loadOwnerWords(), await ctx.trust.loadJoinedOwnerWords()];
-  const short = quote.replaceAll(" ", "").length < MIN_SAID_LETTERS;
-  return written
-    .map(plainWords)
-    .some((text) => (short ? quote !== "" && text === quote : text.includes(quote)));
+  const written = [await ctx.trust.loadOwnerWords(), await ctx.trust.loadJoinedOwnerWords()].map(
+    plainWords,
+  );
+  if (quote.replaceAll(" ", "").length < MIN_SAID_LETTERS)
+    return quote !== "" && written.includes(quote);
+  if (!written.some((words) => words.includes(quote))) return false;
+  if (!(SETTING_WORDS[action]?.test(quote) ?? true)) return false;
+  // The topic goes to a public web search, so nothing from private mail or notes may enter it.
+  const own = written.join(" ").toLowerCase();
+  return (
+    action !== "set_news_topic" ||
+    plainWords(text)
+      .toLowerCase()
+      .split(" ")
+      .every((word) => own.includes(word))
+  );
 }
 
 /**
@@ -34,10 +59,10 @@ async function saidByOwner(ctx: RunContext, said: string) {
 async function updatePersonalPlan(ctx: RunContext, call: ToolCall) {
   const input = personalPlanArgs.safeParse(call.args);
   if (!input.success) return call.finish({ error: PERSONAL_PLAN_ARGS_ERROR });
-  const { said, ...asked } = input.data;
+  const { said: _, ...asked } = input.data;
   if (
     isSubagentToolExecution(call.executionId) ||
-    (asked.action !== "list" && !(await saidByOwner(ctx, said ?? "")))
+    (asked.action !== "list" && !(await askedByOwner(ctx, input.data)))
   )
     return call.finish({ error: PERSONAL_PLAN_NOT_ASKED });
   try {

@@ -41,6 +41,16 @@ test("a task said in chat is added once, finished and reopened by its id", () =>
   assert.equal(seen().tasks.length, 2);
 });
 
+test("a finished task is found by its words behind a hundred open ones", () => {
+  const { db, say } = plan();
+  db.finishTask(say({ action: "add_task", text: "여권 갱신" }).task.id, true);
+  for (let i = 0; i < 100; i++) db.saveTask(`할 일 ${i}`, "");
+  const all = say({ action: "list" });
+  assert.deepEqual([all.tasks.length, all.moreTasks], [100, 1]);
+  const [found] = say({ action: "list", text: "여권" }).tasks;
+  assert.deepEqual([found.title, found.done], ["여권 갱신", 1]);
+});
+
 test("a goal said in chat moves from one progress to the next", () => {
   const { db, say, seen } = plan();
   const { goal } = say({ action: "add_goal", text: "책 쓰기" });
@@ -76,6 +86,11 @@ test("one setting changes and the others stay", () => {
   assert.equal(quiet.after.interests, "등산");
   say({ action: "set_interests", text: "등산, 커피" });
   assert.deepEqual([seen().enabled, seen().interests], [false, "등산, 커피"]);
+  // 꺼 둔 채 관심사를 바꿔도 직접 부탁한 소식 확인은 남는다.
+  const news = () => db.one("SELECT count(*) n FROM jobs WHERE kind='news'").n;
+  say({ action: "set_news_topic", text: "로봇" });
+  say({ action: "set_interests", text: "등산, 커피" });
+  assert.equal(news(), 1);
   say({ action: "set_speaks_first", on: true });
   say({ action: "set_morning_briefing", hour: "off" });
   say({ action: "set_news_topic", text: "로봇 청소기" });

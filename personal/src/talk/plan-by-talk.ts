@@ -36,13 +36,17 @@ export function changePlan(db: Store, asked: Asked, now = Date.now()) {
   const changeSettings = (request: Asked) =>
     change(() => assistantSettings(db), request);
   switch (action) {
-    case "list":
+    case "list": {
+      const words = typeof text === "string" ? text.trim() : "";
+      const found = db.tasks().filter(({ title }) => title.includes(words));
       return {
-        tasks: db.tasks().slice(0, 100),
+        tasks: found.slice(0, 100),
+        moreTasks: Math.max(0, found.length - 100),
         goals: db.all("SELECT id,title,progress FROM plans ORDER BY progress"),
         checks: db.all("SELECT title,at FROM followups ORDER BY at"),
         settings: assistantSettings(db),
       };
+    }
     // 비서가 답을 받지 못해 다시 불러도 같은 것이 둘이 되지 않게 한다.
     case "add_task": {
       const title = clean(text, 180);
