@@ -19,11 +19,11 @@ vi.mock("../search/search-inbox", () => ({ removeFromSearchInbox }));
 vi.mock("react-native", () => ({ Alert: { alert } }));
 vi.mock("../api/user-error", () => ({ errorText: () => "Try again." }));
 
-const holds = vi.hoisted(() => ({ open: 0, dismissed: 0 }));
+const holds = vi.hoisted(() => ({ open: 0, dropped: [] as string[] }));
 vi.mock("../inbox/archived/archive-notice", () => ({
   announceArchived: vi.fn(),
-  dismissArchiveNotice: () => {
-    holds.dismissed += 1;
+  dropArchiveNoticeOf: (ids: string[]) => {
+    holds.dropped.push(...ids);
   },
   holdArchiveNotice: () => {
     holds.open += 1;
@@ -48,7 +48,7 @@ beforeEach(() => {
   session.generation = 2;
   session.account = undefined;
   holds.open = 0;
-  holds.dismissed = 0;
+  holds.dropped = [];
   vi.resetAllMocks();
   rpc.mockResolvedValue([]);
   captureApiRequestContext.mockResolvedValue({
@@ -462,13 +462,14 @@ it.each(["cancel", "dismiss", "success", "failure", "stale"] as const)(
     else if (outcome === "dismiss") alert.mock.calls[0]![3].onDismiss();
     else if (outcome === "success" || outcome === "failure") {
       if (outcome === "failure") rpc.mockRejectedValueOnce(new Error("offline"));
+      else rpc.mockResolvedValueOnce({ ok: true, removedGroupIds: ["removed-group"] });
       alert.mock.calls[0]![2][1].onPress();
     }
     await vi.waitFor(() => expect(finished).toHaveBeenCalledOnce());
     expect(holds.open).toBe(0);
     await vi.waitFor(() => expect(hasPendingBotDeletion()).toBe(false));
-    // 지우기를 고르면 시작할 때와 끝날 때 안내를 없애고, 그만두면 그대로 둔다.
-    expect(holds.dismissed).toBe(outcome === "success" || outcome === "failure" ? 2 : 0);
+    // 실제로 지워진 봇과 그룹의 안내만 없앤다.
+    expect(holds.dropped).toEqual(outcome === "success" ? ["fixture", "removed-group"] : []);
   },
 );
 

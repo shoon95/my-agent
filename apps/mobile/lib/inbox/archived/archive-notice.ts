@@ -11,6 +11,7 @@ export const ARCHIVE_NOTICE_MS = 8_000;
 
 export type ArchiveNotice = {
   kind: InboxChatKind;
+  id: string;
   name: string;
   /** 봇과 함께 보관함으로 옮겨진 그룹 수. */
   groups: number;
@@ -35,6 +36,11 @@ function show(notice: ArchiveNotice | null) {
 export function dismissArchiveNotice() {
   latest += 1;
   show(null);
+}
+
+/** 지워진 대화의 안내만 없앤다. 다른 대화의 안내는 그대로 둔다. */
+export function dropArchiveNoticeOf(removedIds: readonly string[]) {
+  if (shown && removedIds.includes(shown.id)) show(null);
 }
 
 /** 봇 지우기를 묻는 동안 안내를 감춘다. 그사이 되돌리면 함께 지워진다고 알린 그룹이 달라진다. */
@@ -79,6 +85,7 @@ export async function announceArchived(
       return;
     const notice: ArchiveNotice = {
       kind,
+      id: chat.id,
       name: chat.name,
       groups,
       spaceId,

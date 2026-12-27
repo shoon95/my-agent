@@ -9,6 +9,7 @@ import {
   ARCHIVE_NOTICE_MS,
   announceArchived,
   dismissArchiveNotice,
+  dropArchiveNoticeOf,
   holdArchiveNotice,
   useArchiveNotice,
 } from "./archive-notice";
@@ -169,4 +170,12 @@ it("hides a notice that arrives while a deletion is being asked about", async ()
     release();
   });
   expect(notice?.name).toBe("가족");
+});
+
+it("drops only the notice of a chat that was deleted", async () => {
+  await announce("group", { id: "g", name: "가족" }, { session: 1 });
+  act(() => dropArchiveNoticeOf(["other"]));
+  expect(notice?.name).toBe("가족");
+  act(() => dropArchiveNoticeOf(["other", "g"]));
+  expect(notice).toBeNull();
 });

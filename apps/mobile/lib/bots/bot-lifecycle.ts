@@ -8,7 +8,7 @@ import { currentSessionAccountGeneration, currentSessionGeneration } from "../ap
 import { errorText } from "../api/user-error";
 import {
   announceArchived,
-  dismissArchiveNotice,
+  dropArchiveNoticeOf,
   holdArchiveNotice,
 } from "../inbox/archived/archive-notice";
 import { notifyArchivedChatsChanged } from "../inbox/archived/archived-chats";
@@ -152,8 +152,6 @@ export async function confirmDeleteBot(
     history.startedBySpace.set(spaceId, history.latest);
     // The dialog has closed. The request is now guarded by the bot ID.
     for (const listener of deletionListeners) listener();
-    // 지우면 안내한 봇이나 그룹이 없어질 수 있어, 감춘 안내를 다시 보여 주지 않는다.
-    dismissArchiveNotice();
     onConfirmationClosed();
     try {
       const result = await rpc(
@@ -165,6 +163,7 @@ export async function confirmDeleteBot(
       history.uncertainByBot.delete(bot.id);
       removeFromSearchInbox(bot.id);
       const removedGroupIds = result.removedGroupIds ?? [];
+      dropArchiveNoticeOf([bot.id, ...removedGroupIds]);
       for (const [active, listener] of observers) {
         // Keep the initiating caller's refresh even if its screen lost focus.
         if (listener.session !== currentSessionGeneration() || (listener !== observer && !active()))
@@ -188,8 +187,6 @@ export async function confirmDeleteBot(
       remaining.delete(bot.id);
       if (remaining.size) pendingDeletions.set(account, remaining);
       else pendingDeletions.delete(account);
-      // 지우는 사이에 뜬 안내도 사라진 그룹을 가리킬 수 있다. 되돌리기는 보관함에서 할 수 있다.
-      if (accountCurrent()) dismissArchiveNotice();
       for (const listener of deletionListeners) listener();
     }
   };
