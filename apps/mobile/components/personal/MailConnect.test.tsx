@@ -42,6 +42,10 @@ vi.mock("../native/native-action-button", () => ({
   NativeActionButton: (p: { label: string; onPress: () => void; disabled: boolean }) =>
     createElement("button", { type: "button", onClick: p.onPress, disabled: p.disabled }, p.label),
 }));
+vi.mock(
+  "../settings/settings-group",
+  async () => (await import("./settings-rows.test-support")).settingsRows,
+);
 vi.mock("../../lib/meetings/personal-api", () => ({
   ActionError: class extends Error {},
   mailTimeout: 70000,
@@ -113,7 +117,15 @@ async function render(withKeeper = true) {
 it("tells what is read before connecting, whoever keeps the password", async () => {
   for (const withKeeper of [true, false]) {
     await render(withKeeper);
+    expect(host.textContent).toContain("AI 모델 회사로 전달돼요");
+    expect(host.textContent).not.toContain(mailReading);
+    const row = Array.from(host.querySelectorAll("button")).find((item) =>
+      item.textContent?.startsWith("비서가 메일에서 보는 것"),
+    );
+    await act(async () => row!.click());
     expect(host.textContent).toContain(mailReading);
+    expect(host.textContent?.includes("비밀번호는 이 폰에만")).toBe(withKeeper);
+    await act(async () => root.render(null));
   }
 });
 

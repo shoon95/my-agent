@@ -13,7 +13,9 @@ import { openLinkedScreen, registerLinkNavigation } from "../../lib/navigation/l
 import { refreshBirthdays } from "../../lib/phone-data/birthdays";
 import { openMailDraft } from "../../lib/platform/open-url";
 
-const { day } = vi.hoisted(() => ({
+const { day, home, writeComposerDraft } = vi.hoisted(() => ({
+  home: { id: "home", shared: false },
+  writeComposerDraft: vi.fn(),
   day: {
     today: "2026-12-22",
     enabled: true,
@@ -37,10 +39,12 @@ type Button = {
   title?: string;
   accessibilityLabel?: string;
   detail?: string;
+  value?: string;
   trailing?: ReactNode;
   disabled?: boolean;
   onPress?: () => void;
 };
+type Toggle = { label: string; value: boolean; onChange: (value: boolean) => void };
 type Sheet = { subtitle: string; onClose: () => void; children: ReactNode };
 type Group = { label?: string; footer?: string; children: ReactNode };
 type Input = { value: string; accessibilityLabel: string; onChangeText: (text: string) => void };
@@ -53,7 +57,8 @@ const box = vi.hoisted(
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   Alert: { alert: vi.fn() },
-  Pressable: box("div"),
+  Pressable: ({ onPress, children }: { onPress: () => void; children?: ReactNode }) =>
+    createElement("button", { type: "button", onClick: onPress }, children),
   RefreshControl: () => null,
   ScrollView: box("div"),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -73,14 +78,23 @@ vi.mock("react-native", () => ({
 vi.mock("./PersonalTabs", () => ({ PersonalTabs: () => null }));
 vi.mock("./MiniApps", () => ({ MiniApps: () => null }));
 vi.mock("./Birthdays", () => ({ Birthdays: () => null }));
-vi.mock("./DeviceSources", () => ({ DeviceSources: () => null }));
-vi.mock("./GoogleConnections", () => ({ GoogleConnections: () => null }));
-vi.mock("./ConnectionVault", () => ({ ConnectionVault: () => null }));
-vi.mock("./PeopleConnections", () => ({ PeopleConnections: () => null, phone: () => null }));
+vi.mock("./Connections", () => ({ Connections: () => null, connectionTitle: () => "연결" }));
+vi.mock("./PeopleConnections", () => ({ phone: () => null }));
 vi.mock("./PersonMatches", () => ({ TodayMatches: () => null }));
-vi.mock("./RecurringPayments", () => ({ RecurringPayments: () => null }));
-vi.mock("./Workspace", () => ({ Workspace: box("section") }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../ui/row-accessories", () => ({ Chevron: () => null }));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("../../lib/bots/main-bot", () => {
+  const main = { id: "mine", name: "비서", spaceId: "home", threadId: "talk" };
+  return {
+    useMainBot: () => ({ me: { userId: "me" }, spaces: { data: { spaces: [home] } }, main }),
+  };
+});
+vi.mock("../../lib/composer/composer-draft", () => ({
+  composerDraftScope: (...ids: unknown[]) => ids.join("/"),
+  readComposerDraft: () => undefined,
+  writeComposerDraft,
+}));
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: ({ label, accessibilityLabel, disabled, onPress }: Button) =>
     createElement(
@@ -114,19 +128,22 @@ vi.mock("../settings/settings-group", () => ({
       value,
       onClick: () => onChangeText("고친 글"),
     }),
-  SettingsRow: ({ title, detail, trailing, onPress }: Button) =>
+  SettingsSwitch: ({ label, value, onChange }: Toggle) =>
+    createElement("button", { type: "button", onClick: () => onChange(!value) }, label),
+  SettingsRow: ({ title, detail, value, trailing, onPress }: Button) =>
     createElement(
       "div",
       {},
       createElement("button", { type: "button", "aria-label": title, onClick: onPress }, title),
       detail,
+      value,
       trailing,
     ),
 }));
 vi.mock("expo-clipboard", () => ({ setStringAsync: vi.fn(async () => true) }));
 vi.mock("../../lib/platform/open-url", () => ({ openMailDraft: vi.fn(async () => true) }));
 vi.mock("../../lib/layout/side-insets", () => ({ useSideInsets: () => ({}) }));
-vi.mock("../../lib/native/native", () => ({ useMobileTokens: () => ({}) }));
+vi.mock("../../lib/native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
 vi.mock("../../lib/navigation/screen-header", () => ({ useScreenHeader: () => {} }));
 vi.mock("../../lib/api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../../lib/meetings/recording-device", () => ({ useRecordingAccount: () => "account" }));
@@ -143,79 +160,190 @@ vi.mock("../../lib/phone-data/birthdays", () => ({ refreshBirthdays: vi.fn(async
 vi.mock("../../lib/settings/personal-server", () => ({ personalServer: () => true }));
 vi.mock("../../lib/platform/app-foreground", () => ({ useAppForeground: () => true }));
 
-it("끊긴 연결 카드에서만 연결 화면을 열 수 있다", async () => {
+type Screen = { host: HTMLElement; press: (name: string) => Promise<void> };
+/** 화면을 열고 글이나 이름으로 누른다. 끝나면 닫는다. */
+async function visit(section: string | undefined, work: (screen: Screen) => Promise<void>) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(requestPersonal).mockClear();
+  vi.mocked(useLocalSearchParams).mockReturnValue(section ? { section } : {});
   const host = document.createElement("div");
   const root = createRoot(host);
+  const press = (name: string) =>
+    act(async () => {
+      const buttons = [...host.querySelectorAll("button")];
+      buttons.find((x) => x.ariaLabel === name || x.textContent === name)!.click();
+    });
   try {
     await act(async () => root.render(<TodayScreen />));
-    expect(host.textContent).toContain("연결 끊김 ·");
-    expect(host.textContent).toContain("비서의 제안 ·");
-    expect(host.textContent).toMatch(/아침 브리핑 · .*오늘 일정\n- 종일 휴가/);
-    expect(host.textContent).toMatch(/회의 전 준비물 · .*오전 10:00 치과 준비물/);
-    const reconnect = [...host.querySelectorAll("button")].filter(
-      (button) => button.textContent === "다시 연결",
-    );
-    expect(reconnect).toHaveLength(1);
-    act(() => reconnect[0]!.click());
+    await work({ host, press });
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+}
+const sent = () => vi.mocked(requestPersonal).mock.calls.map(([, path, action]) => [path, action]);
+
+it("끊긴 연결 카드에서만 연결 화면을 열 수 있고, 카드는 세 개부터 보인다", () =>
+  visit(undefined, async ({ host, press }) => {
+    expect(host.textContent).toContain("연결 끊김메일을 확인하지 못해요.");
+    expect(host.textContent).toContain("발표를 연습해요.");
+    expect(host.textContent).toContain("아침 브리핑오늘 일정\n- 종일 휴가");
+    expect(host.textContent).not.toContain("치과");
+    await press("1개 더 보기");
+    expect(host.textContent).toContain("회의 전 준비물오전 10:00 치과 준비물");
+    expect(host.textContent!.match(/다시 연결/g)).toHaveLength(1);
+    await press("다시 연결");
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/today",
       params: { section: "connections" },
     });
-  } finally {
-    act(() => root.unmount());
-    vi.unstubAllGlobals();
-  }
+    await press("발표를 연습해요. 숨기기");
+    expect(sent()).toEqual([["today", { action: "hide", id: "2" }]]);
+  }));
+
+it("카드에 답하면 내 비서의 대화를 그 카드의 내용으로 열고, 보내지는 않는다", () =>
+  visit(undefined, async ({ press }) => {
+    const thread = {
+      pathname: "/thread",
+      params: { botId: "mine", spaceId: "home", name: "비서" },
+    };
+    const draft = () => writeComposerDraft.mock.lastCall;
+    writeComposerDraft.mockClear();
+    await press("비서에게 말하기");
+    expect(writeComposerDraft).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenLastCalledWith(thread);
+    await press("발표를 연습해요. 비서에게 답하기");
+    expect(draft()).toEqual([
+      "me/mine//talk",
+      "오늘 화면의 카드 “발표를 연습해요.”에 답할게요. ",
+      [],
+    ]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([[thread], [thread]]);
+    // 브리핑의 생일과 결제는 모델 회사로 보내지 않기로 했다.
+    await press("아침 브리핑 비서에게 답하기");
+    expect(draft()?.[1]).toMatch(/아침 브리핑에 답할게요/);
+    expect(draft()?.[1]).not.toContain("휴가");
+    expect(sent()).toEqual([]);
+    // 여럿이 쓰는 공간의 비서라면 대화만 열고 카드의 글은 옮기지 않는다.
+    writeComposerDraft.mockClear();
+    vi.mocked(router.push).mockClear();
+    home.shared = true;
+    await press("발표를 연습해요. 비서에게 답하기");
+    home.shared = false;
+    expect(writeComposerDraft).not.toHaveBeenCalled();
+    expect(vi.mocked(router.push).mock.calls).toEqual([[thread]]);
+  }));
+
+it("끝나지 않은 할 일은 세 개까지 보이고, 누르면 끝낸다", async () => {
+  const task = (id: string, due = "", done = 0) => ({ id, title: `할 일 ${id}`, due, done });
+  const tasks = [task("a", "2026-12-21"), task("b", "2026-12-22"), task("c"), task("d")];
+  Object.assign(day, { tasks: [...tasks, task("e", "", 1)] });
+  await visit(undefined, async ({ host, press }) => {
+    expect(host.textContent).toContain("할 일 a기한 지남할 일 b오늘까지할 일 c할 일 모두 보기4건");
+    expect(host.textContent).not.toMatch(/할 일 [de]/);
+    await press("할 일 b");
+    expect(sent()).toEqual([
+      ["action", { action: "done", id: "b", done: true }],
+      ["today", undefined],
+    ]);
+    await press("할 일 모두 보기");
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/moa", params: { record: "tasks" } });
+  });
+  Object.assign(day, { tasks: [] });
 });
 
-it("참가할지 묻는 카드에서 참가하고, 시작 전에는 그만둘 수 있다", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.mocked(requestPersonal).mockClear();
-  const host = document.createElement("div");
-  const root = createRoot(host);
-  const { feed } = day;
-  const show = async (ask: string | null) => {
-    const note = {
-      id: "m",
-      text: "오전 10:00 주간 회의에 들어갈까요?",
-      at: 0,
-      kind: "attend",
-      link: "https://meet.google.com/abc-defg-hij",
-      ask,
-    };
-    Object.assign(day, { feed: [note] });
-    await act(async () => root.render(<TodayScreen />));
-  };
-  const labels = () => [...host.querySelectorAll("button")].map((button) => button.textContent);
-  const press = (label: string) =>
-    act(async () =>
-      [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.click(),
+it("챙길 것은 값이 있는 줄만 보인다", async () => {
+  const payment = { id: 1, name: "음악", detail: "매달 9,900원", basis: "12월 5일 메일" };
+  await visit(undefined, async ({ host }) => expect(host.textContent).not.toContain("챙길 것"));
+  Object.assign(day, { payments: { total: "", regular: [payment], maybe: [], hidden: [] } });
+  await visit(undefined, async ({ host, press }) => {
+    expect(host.textContent).toContain("챙길 것정기 결제1건");
+    expect(host.textContent).not.toMatch(/하겠다고 한 일|답을 기다리는 메일/);
+    await press("정기 결제");
+    await press("음악 숨기기");
+    expect(sent()).toEqual([["today", { action: "hidePayment", id: 1, hidden: true }]]);
+  });
+  Object.assign(day, { payments: undefined });
+});
+
+it("더 보기의 줄은 하나씩 따로 열리고, 개인정보를 알리는 말은 그 안에 있다", async () => {
+  Object.assign(day, { meetings: [{ id: "m", title: "주간 회의", created: 0 }] });
+  await visit(undefined, async ({ host, press }) => {
+    expect(host.textContent).not.toMatch(/Codex|3일간 참고해요/);
+    const sections = { 자료: "library", 아이디어: "ideas", 작업: "work", 기억: "memory" };
+    const more = { ...sections, "최근 회의": "meetings", "비서가 알리는 방법": "notice" };
+    for (const [name, section] of Object.entries({ ...more, 미니앱: "miniapps" })) {
+      await press(name);
+      expect(router.push).toHaveBeenLastCalledWith({ pathname: "/today", params: { section } });
+    }
+    await press("지난 개인 대화");
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/moa", params: { record: "home" } });
+    await press("결과물");
+    expect(router.push).toHaveBeenLastCalledWith("/artifacts");
+  });
+  await visit("memory", async ({ host }) => {
+    expect(host.textContent).toContain("최근 자료는 3일간 참고해요.");
+    expect(host.textContent).not.toMatch(/비서에게 말하기|더 보기/);
+  });
+  await visit("meetings", async ({ press }) => {
+    await press("주간 회의");
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/moa", params: { record: "m" } });
+  });
+  await visit("notice", async ({ host, press }) => {
+    expect(host.textContent).toMatch(
+      /서버에서 Codex로 검토해요.*장소 이름을 AI 모델 회사로 보내요/,
     );
-  try {
-    await show("asked");
-    expect(host.textContent).toMatch(/회의 참가 · .*참가자 동의.*답이 없으면 들어가지 않아요/);
-    expect(host.textContent).toContain("들어갈까요?meet.google.com/abc-defg-hij");
-    expect(labels()).not.toContain("숨기기");
+    await press("자동 제안");
+    await act(async () => host.querySelector<HTMLElement>("textarea")!.click());
+    await press("관심사 저장");
+    expect(sent()).toEqual([
+      ["today", { action: "preferences", enabled: false, text: "" }],
+      ["today", { action: "preferences", enabled: true, text: "고친 글" }],
+    ]);
+  });
+  Object.assign(day, { meetings: [] });
+});
+
+it("새 소식이 없으면 다음에 할 일을 하나 말해 준다", async () => {
+  const { feed } = day;
+  Object.assign(day, { feed: [] });
+  await visit(undefined, async ({ host }) => expect(host.textContent).toContain("말해 보세요"));
+  Object.assign(day, { enabled: false });
+  await visit(undefined, async ({ host }) =>
+    expect(host.textContent).toContain("자동 제안이 꺼져 있어요"),
+  );
+  Object.assign(day, { feed, enabled: true });
+});
+
+it("참가할지 묻는 카드에서 참가하고, 참가를 요청하기 전까지 그만둘 수 있다", async () => {
+  const { feed } = day;
+  const show = (ask: string | null, work: Parameters<typeof visit>[1]) => {
+    const text = "오전 10:00 주간 회의에 들어갈까요?";
+    const link = "https://meet.google.com/abc-defg-hij";
+    Object.assign(day, { feed: [{ id: "m", text, at: 0, kind: "attend", link, ask }] });
+    return visit(undefined, work);
+  };
+  const attend = (to: string) => ["today", { action: "attend", id: "m", to }];
+  await show("asked", async ({ host, press }) => {
+    expect(host.textContent).toMatch(
+      /회의 참가.*들어갈까요\?meet.google.com\/abc-defg-hij.*참가자 동의.*답이 없으면 들어가지 않아요/,
+    );
+    expect(host.textContent).not.toMatch(/숨기기|비서에게 답하기/);
     await press("참가");
     await press("건너뛰기");
-    await show("approved");
-    expect(labels()).not.toContain("참가");
+    expect(sent()).toEqual([attend("join"), attend("skip")]);
+  });
+  await show("approved", async ({ host, press }) => {
+    expect(host.textContent).not.toMatch(/건너뛰기|숨기기/);
     await press("참가 취소");
-    expect(vi.mocked(requestPersonal).mock.calls.map(([, , action]) => action)).toEqual([
-      { action: "attend", id: "m", to: "join" },
-      { action: "attend", id: "m", to: "skip" },
-      { action: "attend", id: "m", to: "skip" },
-    ]);
-    for (const ask of ["done", "failed", null]) {
-      await show(ask);
-      expect(labels()).toContain("숨기기");
-      expect(labels()).not.toContain("참가");
-    }
-  } finally {
-    Object.assign(day, { feed });
-    act(() => root.unmount());
-    vi.unstubAllGlobals();
-  }
+    expect(sent()).toEqual([attend("skip")]);
+  });
+  for (const ask of ["done", "failed", null])
+    await show(ask, async ({ host }) => {
+      expect(host.textContent).toContain("숨기기");
+      expect(host.textContent).not.toMatch(/건너뛰기|참가 취소/);
+    });
+  Object.assign(day, { feed });
 });
 
 it("하겠다고 한 일은 남았을 때만 한 줄을 보이고, 마지막 것을 끝낸 뒤에도 목록에서 되살린다", async () => {
@@ -239,9 +367,10 @@ it("하겠다고 한 일은 남았을 때만 한 줄을 보이고, 마지막 것
     }
     const left = [row("a", "견적서 보낼게요"), row("b", "시안 보낼게요")];
     await show({ summary: "2개, 오늘까지 2개", left, removed });
-    expect(host.textContent).toContain("하겠다고 한 일2개, 오늘까지 2개");
+    expect(host.textContent).toContain("하겠다고 한 일2건");
     expect(host.textContent).not.toContain("견적서");
     await press("하겠다고 한 일");
+    expect(host.querySelector("dialog")?.textContent).toMatch(/^2개, 오늘까지 2개/);
     await show({ summary: "2개, 오늘까지 2개", left, removed: [] });
     expect(host.textContent).not.toContain("목록에서 뺀 일");
     await press("견적서 보낼게요 끝냈어요");

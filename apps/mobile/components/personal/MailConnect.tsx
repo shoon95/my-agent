@@ -1,4 +1,5 @@
 import { bestEffort } from "@rakazo/logging/best-effort";
+import { mobileRadius, typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
@@ -6,7 +7,7 @@ import { openNaver, requestNaver } from "../../lib/meetings/naver";
 import { ActionError, mailTimeout, requestPersonal } from "../../lib/meetings/personal-api";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeActionButton as Button } from "../native/native-action-button";
-import { mailReading } from "./mail-reading";
+import { MailReading } from "./mail-reading";
 
 /** 앱 비밀번호를 맡는 이 폰. */
 export type MailKeeper = {
@@ -180,10 +181,9 @@ export function MailConnect<T>({
     <View style={s.box}>
       <Text style={muted}>
         {keeper
-          ? "네이버 로그인과 본인 확인만 해 주세요. 메일 접근 켜기와 앱 비밀번호 만들기는 비서가 대신해요. 비밀번호는 이 폰에만 암호화해 두고, 서버는 메일을 확인하거나 첨부를 열 때만 잠깐 받아 써요."
+          ? "네이버 로그인과 본인 확인만 해 주세요. 메일 접근 켜기와 앱 비밀번호 만들기는 비서가 대신해요."
           : "IMAP 설정이 끝나면 네이버 보안설정 → 2단계 인증 → 관리에서 앱 비밀번호를 발급해 아래에 한 번만 입력하세요. 서버가 암호화해 저장해요."}
       </Text>
-      <Text style={muted}>{mailReading}</Text>
       <TextInput
         accessibilityLabel="네이버 메일 주소"
         autoCapitalize="none"
@@ -258,11 +258,22 @@ export function MailConnect<T>({
           onPress={() => setManual(true)}
         />
       )}
+      <MailReading
+        keep={
+          keeper &&
+          "비밀번호는 이 폰에만 암호화해 두고, 서버는 메일을 확인하거나 첨부를 열 때만 잠깐 받아 써요."
+        }
+      />
     </View>
   );
 }
 const s = StyleSheet.create({
-  note: { fontSize: 14, lineHeight: 21 },
+  note: typeScale.secondary,
   box: { gap: 12 },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 14, fontSize: 15 },
+  input: {
+    ...typeScale.body,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: mobileRadius.input,
+    padding: 14,
+  },
 });

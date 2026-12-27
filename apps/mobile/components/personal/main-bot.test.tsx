@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
@@ -14,6 +15,7 @@ import { mailReviewName } from "../../lib/integrations/mail-reviews";
 import { queryClient } from "../../lib/query/query";
 import { GoogleConnections } from "./GoogleConnections";
 import { MiniApps } from "./MiniApps";
+import { TalkBar } from "./TalkBar";
 
 const fake = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -71,8 +73,13 @@ vi.mock("../../lib/integrations/mcp-oauth", () => ({}));
 vi.mock("../../lib/messages/message-action-sheet", () => ({ presentMessageActionSheet: vi.fn() }));
 vi.mock("../../lib/pages/use-paged-pages", () => ({ usePagedPages: fake.pages }));
 vi.mock("../bots/ask-bot-button", () => ({ AskBotButton: () => null }));
+vi.mock("../../lib/composer/composer-draft", () => ({}));
 vi.mock("../bots/bot-avatar", () => ({ BotAvatar: () => null }));
 vi.mock("../integrations/plugin-icon", () => ({ PluginIcon: () => null }));
+vi.mock("../ui/row-accessories", () => ({
+  Chevron: () => null,
+  Checkmark: () => null,
+}));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: (props: { label: string; disabled?: boolean; onPress: () => void }) => (
@@ -98,6 +105,7 @@ let prompt: string;
 let root: Root;
 let host: HTMLElement;
 
+const Gmail = () => <GoogleConnections service="gmail" />;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   me = { userId: "me", spaceId: "home", mainBotId: null };
@@ -182,16 +190,34 @@ it.each([
 ])("mail check and mini apps use %s", async (_case, name, mainBotId, expected) => {
   spaces[0]!.bots[1]!.name = name;
   me.mainBotId = mainBotId;
-  await open(GoogleConnections);
+  await open(Gmail);
   expect(host.textContent).toContain(`결과는 ${name}의 대화에 남고`);
   expect(button("하루 네 번 확인하기")?.disabled).toBe(false);
   await open(MiniApps);
   expect(fake.pages).toHaveBeenLastCalledWith({ botId: expected });
 });
 
+it.each([
+  ["the bot chosen, in another Space", "far", "far", "work"],
+  ["Chief until one is chosen", null, "mine", "home"],
+])("the bar on Today opens the chat of %s", async (_case, mainBotId, botId, spaceId) => {
+  spaces.push({ id: "work", name: "Work", bots: [bot("far", "비서", "work")] });
+  me.mainBotId = mainBotId;
+  await open(TalkBar);
+  await press("비서에게 말하기");
+  const params = expect.objectContaining({ botId, spaceId });
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/thread", params });
+});
+
+it("the bar on Today is absent while no bot is known to be mine, even when there is only one", async () => {
+  spaces[0]!.bots = [bot("only", "비서")];
+  await open(TalkBar);
+  expect(button("비서에게 말하기")).toBeUndefined();
+});
+
 it("checks nobody while the only bot is not Chief, and saves it when tapped", async () => {
   spaces[0]!.bots = [bot("only", "비서")];
-  await open(GoogleConnections);
+  await open(Gmail);
   expect(host.textContent).toContain("결과는 비서의 대화에 남고");
   await open(MiniApps);
   expect(fake.pages).toHaveBeenLastCalledWith({ botId: "only" });
@@ -219,7 +245,7 @@ it("checks the Chief of a Space nobody else is in, wherever it is", async () => 
 it("keeps the check on the earlier bot, and offers it to the new one only once that is off", async () => {
   me.mainBotId = "helper";
   reviewing = new Set(["mine"]);
-  await open(GoogleConnections);
+  await open(Gmail);
   expect(host.textContent).toContain("결과는 Chief의 대화에 남고");
   expect(host.textContent).toContain("다른 비서에게 맡기려면 먼저 꺼 주세요");
   expect(button("하루 네 번 확인하기")).toBeUndefined();
@@ -235,7 +261,7 @@ it("finds a check running in another Space, and turns it off there", async () =>
   spaces.push({ id: "closed", name: "Closed", paused: true, bots: [bot("x", "X", "closed")] });
   me.mainBotId = "helper";
   reviewing = new Set(["old", "helper"]);
-  await open(GoogleConnections);
+  await open(Gmail);
   // Two bots run it, so both can be turned off.
   expect(host.textContent!.match(/자동 확인 끄기/g)).toHaveLength(2);
   reviewing.delete("helper");
@@ -252,7 +278,7 @@ it("has a check in another Space read every account once there are two", async (
   reviewing = new Set(["old"]);
   accounts = ["Gmail", "Gmail (Work)"];
   prompt = singleAccountMailReviewPrompt;
-  await open(GoogleConnections);
+  await open(Gmail);
   const [, input, sent] = fake.rpc.mock.calls.find(([proc]) => proc === "routines/update")!;
   expect(input).toEqual({ routineId: "on-old", prompt: mailReviewPrompt });
   expect(sent.requestContext.headers["x-rakazo-space-id"]).toBe("work");
@@ -267,7 +293,7 @@ it.each([
   spaces.push({ id: "work", name: "Work", bots: [bot("assistant", name, "work")] });
   me.mainBotId = mainBotId;
   reviewing = new Set(["assistant"]);
-  await open(GoogleConnections);
+  await open(Gmail);
   expect(host.textContent).toContain(`결과는 ${name}의 대화에 남고`);
   expect(button("자동 확인 끄기")?.disabled).toBe(false);
   expect(host.textContent).not.toContain("먼저 꺼 주세요");
@@ -285,14 +311,14 @@ it("says the bot chosen cannot be shown, as in another organization, whose Space
 it("counts only my own check, even on a bot that runs another member's", async () => {
   spaces.push({ id: "team", name: "Team", shared: true, bots: [bot("crew", "Crew", "team")] });
   theirs = new Set(["mine", "crew"]);
-  await open(GoogleConnections);
+  await open(Gmail);
   expect(host.textContent).toContain("결과는 Chief의 대화에 남고");
   expect(host.textContent).not.toContain("Crew");
   expect(button("하루 네 번 확인하기")?.disabled).toBe(false);
   await open(MainBotSettings);
   expect(host.textContent).not.toContain("still runs");
   // Theirs is on for the same bot, and mine still starts.
-  await open(GoogleConnections);
+  await open(Gmail);
   await press("하루 네 번 확인하기");
   await act(async () => fake.alert.mock.lastCall![2][1].onPress());
   await settled();
@@ -303,7 +329,7 @@ it("counts only my own check, even on a bot that runs another member's", async (
   await act(() => queryClient.refetchQueries());
   await settled();
   expect(host.textContent!.match(/still runs/g)).toHaveLength(1);
-  await open(GoogleConnections);
+  await open(Gmail);
   await press("자동 확인 끄기");
   expect([reviewing.size, theirs.size]).toEqual([0, 2]);
   expect(button("하루 네 번 확인하기")?.disabled).toBe(false);
@@ -311,7 +337,7 @@ it("counts only my own check, even on a bot that runs another member's", async (
 
 it("does not start a check while another Space's cannot be read", async () => {
   failing("routines/listForMentions");
-  await open(GoogleConnections);
+  await open(Gmail);
   expect(button("하루 네 번 확인하기")?.disabled).toBe(true);
   expect(host.textContent).toContain("자동 실행 상태를 확인할 수 없어요");
 });
@@ -319,7 +345,7 @@ it("does not start a check while another Space's cannot be read", async () => {
 it("turns off a running check while another Space's cannot be read", async () => {
   reviewing = new Set(["mine"]);
   failing("routines/listForMentions");
-  await open(GoogleConnections);
+  await open(Gmail);
   await press("자동 확인 끄기");
   expect(reviewing.size).toBe(0);
 });
