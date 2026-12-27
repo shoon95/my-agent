@@ -237,6 +237,21 @@ test("already in it counts as joined, and another meeting is waited out", async 
   assert.deepEqual(state.joined, [other]);
 });
 
+test("an approval still waiting after the start can be cancelled", async (t) => {
+  const { state, event, cards, at, answer } = asks(t);
+  event("24T10:00", "가 회의");
+  await at("24T09:55");
+  answer("join");
+  state.current = { link: other, leaving: false };
+  await at("24T10:02");
+  assert.equal(cards()[0].ask, "approved");
+  answer("skip");
+  assert.equal(cards().length, 0);
+  state.current = undefined;
+  await at("24T10:03");
+  assert.deepEqual(state.joined, []);
+});
+
 test("what kept it out is told once", async (t) => {
   const { state, event, cards, at, answer, reopen } = asks(t);
   event("24T10:00", "가 회의");

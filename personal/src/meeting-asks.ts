@@ -146,7 +146,7 @@ export function askMeetings(
   });
 }
 
-/** 카드의 버튼. 참가(join)는 시작하기 전에만 되고, 승인한 뒤에도 시작하기 전에는 그만둘(skip) 수 있다. */
+/** 카드의 버튼. 참가(join)는 시작하기 전에만 되고, 승인한 뒤에는 참가를 요청하기 전까지 그만둘(skip) 수 있다. */
 export function answerAsk(db: Store, id: unknown, to: unknown, now: number) {
   const ask: Ask | undefined = db.one(
     "SELECT * FROM meeting_asks WHERE id=?",
@@ -156,7 +156,8 @@ export function answerAsk(db: Store, id: unknown, to: unknown, now: number) {
     throw new Problem("그 회의를 찾지 못했어요. 화면을 다시 열어 주세요.");
   if (to === "join" && ask.state === "approved") return;
   if (to === "skip" && ask.state === "skipped") return;
-  if (ask.at <= now || !["asked", "approved"].includes(ask.state))
+  const open = ask.state === "asked" && ask.at > now;
+  if (!open && !(to === "skip" && ask.state === "approved"))
     throw new Problem(
       "이미 시작했거나 바뀐 회의예요. 지금 들어가려면 비서에게 Meet 링크를 보내 주세요.",
     );
