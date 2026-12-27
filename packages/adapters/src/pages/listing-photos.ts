@@ -30,7 +30,7 @@ async function listingPhoto(
   ctx: RunContext,
   href: string,
   io: ReturnType<typeof live>,
-): Promise<Uint8Array | undefined> {
+): Promise<{ bytes: Uint8Array; url: string } | undefined> {
   const url = normalizedHttpUrl(href);
   const site = url ? urlSite(url) : undefined;
   if (!url || !site || !(await addressGiven(ctx, url, site))) return undefined;
@@ -58,7 +58,7 @@ async function listingPhoto(
   const bytes = await io.readPhoto(photo, { signal, allowRedirect: siteAllowed });
   if (typeof bytes === "string") return undefined;
   const image = await io.encode(bytes);
-  return typeof image === "string" ? undefined : image.bytes;
+  return typeof image === "string" ? undefined : { bytes: image.bytes, url: photo };
 }
 
 /** The items with each photo the server could keep. One it could not leaves its item as given. */
@@ -75,8 +75,8 @@ export function withListingPhotos(
       if (!artifacts || !item.href) return item;
       if (!ctx.tools.offered.some((tool) => tool.name === "web_fetch")) return item;
       try {
-        const bytes = await listingPhoto(ctx, item.href, io);
-        if (!bytes) return item;
+        const photo = await listingPhoto(ctx, item.href, io);
+        if (!photo) return item;
         const photoId = await io.store(
           { prisma: deps.prisma, artifacts },
           {
@@ -86,10 +86,10 @@ export function withListingPhotos(
             groupId: conversationGroupId(ctx) ?? undefined,
             runId: run.id,
             operationId: `${call.effectKey}:photo-${index}`,
-            bytes,
+            bytes: photo.bytes,
           },
         );
-        return { ...item, photoId };
+        return { ...item, photoId, photoOf: item.images.find((image) => image === photo.url) };
       } catch (error) {
         ctx.context.signal.throwIfAborted();
         // The address names what the user is shopping for, so only the kind of failure is logged.

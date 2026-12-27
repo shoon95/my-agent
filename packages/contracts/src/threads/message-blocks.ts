@@ -76,6 +76,8 @@ export const ProductsInputSchema = z.strictObject({
 const ShownProductSchema = ProductItemSchema.extend({
   /** The listing's own photo, kept by the server, so showing it contacts no other site. */
   photoId: Id.optional(),
+  /** The one of `images` that the kept photo is a copy of, when it is one. */
+  photoOf: z.string().optional(),
 });
 export const ProductsBlock = z.strictObject({
   kind: z.literal("products"),

@@ -93,3 +93,8 @@ it("goes to no site the user blocked, for the photo or by a redirect", async () 
     expect(allowRedirect(new URL("https://cdn.example.com/1.jpg"))).toBe(true);
   }
 });
+
+it("says which of the bot's photos the kept one is a copy of", async () => {
+  readPage.mockResolvedValueOnce(page(jacket.images[0]!));
+  expect(await show()).toEqual([{ ...jacket, photoId: "photo-1", photoOf: jacket.images[0] }]);
+});

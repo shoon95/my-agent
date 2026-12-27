@@ -78,7 +78,7 @@ export function ProductsBlockView({
   const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
   const keeps = (item: ProductItem) => Boolean(target && item.photoId && !lost.has(item.photoId));
   const held = items
-    .flatMap((item) => (keeps(item) ? productPhotos(item).slice(1) : productPhotos(item)))
+    .flatMap((item) => productPhotos(item).filter((src) => !keeps(item) || src !== item.photoOf))
     .filter((src) => !loads(src));
   const measure = useCallback(() => {
     const element = row.current;
@@ -250,10 +250,10 @@ function ProductCard({
   const [active, setActive] = useState(0);
   // The listing's photo comes from our server, so it needs no choice about web images.
   const kept = useArtifactImage(target, item.photoId ?? "", Boolean(target), undefined, onLost);
-  // It stands in for the first of the item's own, and the others follow once it is here.
-  const webPhotos = productPhotos(item)
-    .slice(target ? 1 : 0)
-    .filter(loads);
+  // The item's own follow once it is here, without the one it is a copy of.
+  const webPhotos = productPhotos(item).filter(
+    (src) => loads(src) && !(target && src === item.photoOf),
+  );
   const photos = (target ? (kept ? [kept, ...webPhotos] : []) : webPhotos).filter(
     (src) => !failed.has(src),
   );

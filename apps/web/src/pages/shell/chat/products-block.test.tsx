@@ -116,7 +116,7 @@ it("holds photos from other hosts until Show photos, which loads the whole row",
 });
 
 it("shows the photo our server kept, and the web's own only once that one is lost", () => {
-  const items = [{ ...tumbler, photoId: "photo-1" }];
+  const items = [{ ...tumbler, photoId: "photo-1", photoOf: photo("side") }];
   const sources = () => [...container.querySelectorAll("img")].map((image) => image.src);
   const draw = (loadRemote: boolean) =>
     act(() =>
@@ -132,9 +132,9 @@ it("shows the photo our server kept, and the web's own only once that one is los
   keptPhoto.src = "blob:kept";
   draw(false);
   expect(sources()).toEqual(["blob:kept"]);
-  // Its other photos follow the kept one, which stands in for the first.
+  // Its other photos follow the kept one, without the one it is a copy of.
   draw(true);
-  expect(sources()).toEqual(["blob:kept", photo("side"), photo("lid")]);
+  expect(sources()).toEqual(["blob:kept", photo("front"), photo("lid")]);
   draw(false);
   act(() => keptPhoto.fail());
   expect(sources()).toEqual([]);
