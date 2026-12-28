@@ -89,8 +89,17 @@ export default function Computer() {
     botId,
     name: nameParam,
     fromMail,
-  } = useLocalSearchParams<{ botId?: string; name?: string; fromMail?: string }>();
+    takeControl: takeControlParam,
+  } = useLocalSearchParams<{
+    botId?: string;
+    name?: string;
+    fromMail?: string;
+    takeControl?: string;
+  }>();
   const mail = fromMail === "1";
+  // The bot asked for help and the person tapped its card: the screen opens ready to use, and
+  // closing it returns to the chat.
+  const fromRequest = takeControlParam === "1";
   const name = displayName(nameParam, t`Bot`);
   const foreground = useAppForeground();
   const {
@@ -119,6 +128,7 @@ export default function Computer() {
   const [releasing, setReleasing] = useState(false);
   const autoBooted = useRef<string | null>(null);
   const screenWebViewRef = useRef<WebView<object>>(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const keyboardBarRef = useRef<ComputerKeyboardBarHandle>(null);
   const keyboardGate = useRef({
     key: "",
@@ -215,12 +225,19 @@ export default function Computer() {
 
   useEffect(() => {
     if (!botId || readyBotId !== botId || switching) return;
-    if (computer?.state === "booting" || computer?.state === "suspended") return;
+    // A link alone never takes control: the server must say the bot is waiting for this person.
+    const openForRequest = fromRequest && computer?.takeoverRequested === true;
+    if (computer?.state === "booting") return;
+    if (computer?.state === "suspended" && !openForRequest) return;
     if (autoBooted.current === botId) return;
     autoBooted.current = botId;
     // The verified mail launch already acquired control. An ordinary deep link never takes it.
     if (mail && hasControl && computer.controlLeaseId && computer.mode === "dedicated") {
       setComputerOpen(true);
+      return;
+    }
+    if (openForRequest) {
+      void openComputer({ takeControl: true });
       return;
     }
     void bootComputer({
@@ -232,8 +249,10 @@ export default function Computer() {
     readyBotId,
     botId,
     computer?.state,
+    computer?.takeoverRequested,
     switching,
     mail,
+    fromRequest,
     hasControl,
     computer?.controlLeaseId,
     computer?.mode,
@@ -415,7 +434,7 @@ export default function Computer() {
 
   function closeScreen() {
     setComputerOpen(false);
-    if (mail && router.canGoBack()) router.back();
+    if ((mail || fromRequest) && router.canGoBack()) router.back();
   }
 
   async function releaseComputer(reason?: ComputerReleaseReason) {
@@ -473,6 +492,7 @@ export default function Computer() {
   const keyboardBar = hasControl ? (
     <ComputerKeyboardBar
       ref={keyboardBarRef}
+      onOpenChange={setKeyboardOpen}
       active={computerOpen && !releasing}
       screen={keyboardSession}
       onCommand={(command) => {
@@ -718,7 +738,7 @@ export default function Computer() {
                     fontWeight: "500",
                   }}
                 >
-                  {label}
+                  {t`${ph({ name })}’s screen`}
                 </Text>
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -741,6 +761,18 @@ export default function Computer() {
                     }
                   />
                 )}
+                {hasControl ? (
+                  // Tapping a text field opens the keyboard; this is for a field that was missed.
+                  <GlassIconButton
+                    accessibilityLabel={keyboardOpen ? t`Hide keyboard` : t`Show keyboard`}
+                    onPress={() => keyboardBarRef.current?.toggle()}
+                    ios="keyboard"
+                    android="keypad-outline"
+                    size={36}
+                    iconSize={16}
+                    selected={keyboardOpen}
+                  />
+                ) : null}
                 <GlassIconButton
                   accessibilityLabel={t`Close computer`}
                   onPress={closeScreen}

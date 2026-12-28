@@ -35,6 +35,7 @@ vi.mock("../../../components/teach/TeachRecordingChrome", () => ({
 }));
 
 import { ComputerOverlay } from "./computer-overlay";
+import { computerFitsBeside } from "./use-computer-beside";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -63,7 +64,13 @@ function computer(state: ComputerStatus["state"]): ComputerStatus {
 async function render(
   state: ComputerStatus["state"],
   onStart = vi.fn(),
-  options: { hasControl?: boolean; shared?: boolean; error?: string; ownMachine?: boolean } = {},
+  options: {
+    onBesideChange?: (beside: boolean) => void;
+    hasControl?: boolean;
+    shared?: boolean;
+    error?: string;
+    ownMachine?: boolean;
+  } = {},
 ) {
   await act(async () => {
     root.render(
@@ -92,6 +99,7 @@ async function render(
         onTakeControl={() => undefined}
         onStart={onStart}
         onRefreshTeaching={async () => undefined}
+        onBesideChange={options.onBesideChange}
         onClose={() => undefined}
       />,
     );
@@ -113,6 +121,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  localStorage.clear();
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
@@ -161,4 +170,27 @@ it("offers to save a screenshot of a running computer, whatever its frame is doi
 it("offers no screenshot of the user's own machine, which has no screen in the app", async () => {
   await render("running", vi.fn(), { ownMachine: true });
   expect(container.querySelector('[data-testid="save-screenshot"]')).toBeNull();
+});
+
+it("sits beside the chat only where both stay readable", () => {
+  expect(computerFitsBeside(1440, 312)).toBe(true);
+  expect(computerFitsBeside(1280, 312)).toBe(false);
+  expect(computerFitsBeside(1280, 64)).toBe(true);
+});
+
+it("remembers a computer the user made fill the window", async () => {
+  vi.stubGlobal("innerWidth", 1600);
+  const onBesideChange = vi.fn();
+  const toggle = (name: string) =>
+    container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  await render("running", vi.fn(), { onBesideChange });
+  expect(onBesideChange).toHaveBeenLastCalledWith(true);
+  await act(async () => toggle("Fill the window")?.click());
+  expect(onBesideChange).toHaveBeenLastCalledWith(false);
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render("running", vi.fn(), { onBesideChange });
+  expect(toggle("Fill the window")).toBeNull();
+  await act(async () => toggle("Show beside the chat")?.click());
+  expect(onBesideChange).toHaveBeenLastCalledWith(true);
 });

@@ -832,6 +832,10 @@ msgstr "{name}: intussen aangezet of gewijzigd"
 msgid "{name}’s computer"
 msgstr "de computer van {name}"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "Scherm van {name}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4485,6 +4489,14 @@ msgstr "Chatorganisatie sluiten"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "Computer sluiten"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "Naast de chat tonen"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "Venster vullen"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

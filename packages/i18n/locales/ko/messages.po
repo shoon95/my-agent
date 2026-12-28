@@ -831,6 +831,10 @@ msgstr "{name}: 그사이 켜졌거나 바뀌었어요"
 msgid "{name}’s computer"
 msgstr "{name}의 컴퓨터"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "{name}의 화면"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4488,6 +4492,14 @@ msgstr "채팅 정리 닫기"
 msgid "Close computer"
 msgstr "컴퓨터 닫기"
 
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "대화 옆에 보기"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "창에 꽉 채우기"
+
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"
 msgstr "이미지 닫기"
@@ -4755,7 +4767,7 @@ msgstr "컴퓨터가 절전 상태입니다. 열어 깨우세요."
 
 #: packages/i18n/src/computer-preview.ts
 msgid "Computer is asleep. Take control to wake it."
-msgstr "컴퓨터가 절전 상태입니다. 제어권을 가져와 깨우세요."
+msgstr "컴퓨터가 절전 상태입니다. 직접 조작하기를 눌러 깨우세요."
 
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 #: packages/i18n/src/computer-preview.ts
@@ -9665,7 +9677,7 @@ msgstr "게스트"
 #: apps/mobile/app/computer.tsx
 #: apps/web/src/pages/shell/computers/computer-release-actions.tsx
 msgid "Hand back control"
-msgstr "제어권 돌려주기"
+msgstr "봇에게 돌려주기"
 
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Hands-free Live on this device"
@@ -9984,7 +9996,7 @@ msgstr "https://example.com/openapi.json"
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/computers/computer-release-actions.tsx
 msgid "I’m done"
-msgstr "조작 끝내기"
+msgstr "다 했어요"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -12007,7 +12019,7 @@ msgstr "로그인 필요"
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
 msgid "Needs takeover"
-msgstr "제어권 가져오기 필요"
+msgstr "직접 해야 할 일"
 
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
@@ -13139,7 +13151,7 @@ msgstr "{0}과(와) 채팅 열기"
 #: apps/mobile/app/computer.tsx
 #: apps/mobile/components/cards/ComputerCard.tsx
 msgid "Open computer"
-msgstr "컴퓨터 열기"
+msgstr "화면 열기"
 
 #: apps/web/src/components/computers/ComputersUnavailableHint.tsx
 msgid "Open computer settings"
@@ -14330,7 +14342,7 @@ msgstr "{app} 앱을 여는 QR 코드"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Questions, approvals, takeover"
-msgstr "질문, 승인, 제어권 가져오기"
+msgstr "질문, 승인, 직접 해야 할 일"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
@@ -17941,7 +17953,7 @@ msgstr "표"
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Take control"
-msgstr "제어권 가져오기"
+msgstr "직접 조작하기"
 
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 msgid "Talk hands-free"

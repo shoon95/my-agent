@@ -46,6 +46,7 @@ import { useComposerMentions } from "./shell/composer/use-composer-mentions";
 import { useComposerModelShortcuts } from "./shell/composer/use-composer-model-shortcuts";
 import { ComputerPanel } from "./shell/computers/computer-panel";
 import { useComputerControls, useComputerState } from "./shell/computers/use-computer";
+import { usePanelInPlaceOfComputer } from "./shell/computers/use-computer-beside";
 import { HostComputerPrompt } from "./shell/host-computer-prompt";
 import { usePointAsk } from "./shell/point-ask/use-point-ask";
 import { rightPanelStorageKey, writeRightPanelState } from "./shell/right-panel-state";
@@ -165,7 +166,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
   const { snapshot } = thread;
   const botsSidebarDensity = botsSidebarDensityPreference.use();
   const rightPanel = useRightPanel({ searchParams, setSearchParams });
-  const { panel, setPanel, modelFocusRequest, setModelFocusRequest } = rightPanel;
+  const { panel, modelFocusRequest, setModelFocusRequest } = rightPanel;
   const [peerConversation, setPeerConversation] = usePreloadRecoveryState<{
     peerBotId: string;
     peerBotName: string;
@@ -216,7 +217,8 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
     [navigate, setMobileSidebarOpen],
   );
   const computerState = useComputerState({ rpc, panel, activeId: active?.id, activeBotId });
-  const { computerOpen, setComputerOpen, commitComputer } = computerState;
+  const { computerOpen, setComputerOpen, computerCovers, commitComputer } = computerState;
+  const setPanel = usePanelInPlaceOfComputer(computerState, rightPanel.setPanel);
   useReportedUiLocale(rpc, bootstrapMe?.locale);
   const dialogs = useShellDialogs();
   const rosterSignals = useSpaceBootstrap({
@@ -353,7 +355,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
     panel,
     setPanel,
     panelOverlays,
-    computerOpen,
+    computer: computerState,
     isMobileSidebar,
     mobileSidebarOpen,
     setMobileSidebarOpen,
@@ -572,7 +574,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
     replyToMessage: composer.replyToMessage,
     addQuote: composer.addQuote,
     focusComposer,
-    quoteBlocked: computerOpen || mobileSidebarOpen || Boolean(isMobileSidebar && panel),
+    quoteBlocked: computerCovers || mobileSidebarOpen || Boolean(isMobileSidebar && panel),
     markBotUnread: read.markBotUnread,
     markGroupUnreadFrom: read.markGroupUnreadFrom,
   });
@@ -708,7 +710,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
       collapsed={sidebar.collapsed}
       onCollapsedChange={sidebar.setCollapsedPref}
       onPreviewCollapsedChange={sidebar.setCollapsed}
-      computerOpen={computerOpen}
+      computerCovers={computerCovers}
       data-testid="shell-root"
       data-ready={shellReady}
       className="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-background text-foreground/90 [&[data-resizing-sidebar]_*[data-slot=sidebar-gap]]:transition-none [&[data-resizing-sidebar]_*[data-slot=sidebar-container]]:transition-none"
@@ -871,6 +873,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
         onCoversChat={setPanelCoversChat}
         onOverlays={setPanelOverlays}
         computerOpen={computerOpen}
+        computerBeside={computerOpen && !computerCovers}
         computerPanel={
           active ? (
             <ComputerPanel
@@ -968,9 +971,8 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
       />
       {computerOpen && computerBot ? (
         <ComputerOverlay
-          {...computerControls.screenProps}
+          {...computerControls.overlayProps}
           bot={computerBot}
-          computerViewport={computerState.computerViewport}
           recordingSkill={recordingSkill}
           teachBusy={teachBusy}
           hasControl={computerControls.hasControl}
@@ -983,7 +985,6 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
           onTakeControl={() => void openComputer(computerBot.id, true)}
           onStart={() => void openComputer(computerBot.id)}
           onRefreshTeaching={refreshActiveTeaching}
-          onClose={() => setComputerOpen(false)}
         />
       ) : null}
     </BotsSidebarLayout>

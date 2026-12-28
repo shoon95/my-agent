@@ -24,6 +24,7 @@ const screens = vi.hoisted(() => ({
   mounts: 0,
   error: undefined as undefined | (() => void),
   tapped: vi.fn(),
+  toggle: vi.fn(),
   onMessage: undefined as
     | ((event: { nativeEvent: { data: string; url?: string } }) => void)
     | undefined,
@@ -121,7 +122,7 @@ vi.mock("react-native-keyboard-controller", () => ({
 }));
 vi.mock("../../components/computers/computer-keyboard-bar", () => ({
   ComputerKeyboardBar: (props: { active: boolean; ref?: Ref<unknown> }) => {
-    useImperativeHandle(props.ref, () => ({ tapped: screens.tapped }));
+    useImperativeHandle(props.ref, () => ({ tapped: screens.tapped, toggle: screens.toggle }));
     return createElement("div", {
       "data-keyboard-bar": true,
       "data-active": String(props.active),
@@ -168,12 +169,18 @@ vi.mock("react-native-safe-area-context", () => {
 const routeParams = vi.hoisted(() => ({
   botId: "bot-1" as string | undefined,
   fromMail: undefined as string | undefined,
+  takeControl: undefined as string | undefined,
 }));
 const routerPush = vi.hoisted(() => vi.fn());
+const routerBack = vi.hoisted(() => vi.fn());
 vi.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ ...routeParams, name: "Basil" }),
   useNavigation: () => ({ setOptions: () => undefined }),
-  useRouter: () => ({ push: routerPush, canGoBack: () => false }),
+  useRouter: () => ({
+    push: routerPush,
+    back: routerBack,
+    canGoBack: () => Boolean(routeParams.takeControl),
+  }),
 }));
 
 vi.mock("../layout/fold-regions", () => ({ useFoldRegions: () => folds.regions }));
@@ -285,6 +292,8 @@ describe("computer screen", () => {
     rpc.mockReset();
     routeParams.botId = "bot-1";
     routeParams.fromMail = undefined;
+    routeParams.takeControl = undefined;
+    routerBack.mockReset();
     textScale.fontScale = 1;
     picker.mounts = 0;
     picker.props = undefined;
@@ -614,6 +623,38 @@ describe("computer screen", () => {
     ]);
   });
 
+  it("opens ready to use from the bot's request, even asleep, and closes back to the chat", async () => {
+    for (const state of ["running", "suspended"] as const) {
+      routeParams.takeControl = "1";
+      respondTakingControl({ takeoverRequested: true, state });
+      const view = await render();
+      expect(calls("computer/takeover")).toHaveLength(1);
+      const modal = view.querySelector("section");
+      expect(modal?.textContent).toContain("Basil’s screen");
+      await act(async () =>
+        modal!.querySelector<HTMLButtonElement>('[aria-label="Show keyboard"]')!.click(),
+      );
+      expect(screens.toggle).toHaveBeenCalledTimes(1);
+      await act(async () =>
+        modal!.querySelector<HTMLButtonElement>('[aria-label="Close computer"]')!.click(),
+      );
+      expect(routerBack).toHaveBeenCalledTimes(1);
+      act(() => root?.unmount());
+      container?.remove();
+      rpc.mockReset();
+      screens.toggle.mockReset();
+      routerBack.mockReset();
+    }
+  });
+
+  it("takes no control from a link when the bot asked this person for nothing", async () => {
+    routeParams.takeControl = "1";
+    respond(botWorking);
+    const view = await render();
+    expect(calls("computer/takeover")).toEqual([]);
+    expect(view.querySelector("section")).toBeNull();
+  });
+
   it("does not take over a machine from a mail deep link", async () => {
     routeParams.fromMail = "1";
     respond({ ...botWorking, mode: "dedicated" });
@@ -884,7 +925,7 @@ describe("computer screen", () => {
   });
 
   /** Control this screen takes with Take control; the server's status names its lease. */
-  function respondTakingControl() {
+  function respondTakingControl(before: Partial<ComputerStatus> = {}) {
     let held = false;
     rpc.mockImplementation(async (method: string) => {
       if (method === "computer/takeover") {
@@ -900,7 +941,7 @@ describe("computer screen", () => {
               controlLeaseId: "lease-1",
               busyBotName: null,
             }
-          : { ...botWorking, busyBotName: null };
+          : { ...botWorking, busyBotName: null, ...before };
       }
       if (method === "computer/screenUrl") return { url: "https://screen.example.test/embed" };
       return {};

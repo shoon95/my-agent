@@ -832,6 +832,10 @@ msgstr "{name}: bu arada açıldı veya değiştirildi"
 msgid "{name}’s computer"
 msgstr "{name} adlı kişinin bilgisayarı"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "{name} ekranı"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4485,6 +4489,14 @@ msgstr "Sohbet düzenlemeyi kapat"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "Bilgisayarı kapat"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "Sohbetin yanında göster"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "Pencereyi doldur"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

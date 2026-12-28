@@ -48,8 +48,8 @@ vi.mock("../messages/message-caption", () => ({
 vi.mock("../../lib/pages/page-card", () => ({ PageCard: () => null }));
 vi.mock("./mcp-app-card", () => ({ McpAppCard: () => null }));
 vi.mock("../cards/ComputerCard", () => ({
-  ComputerCard: ({ onOpen }: { onOpen: () => void }) => {
-    onOpen();
+  ComputerCard: ({ onOpen }: { onOpen: (takeControl: boolean) => void }) => {
+    onOpen(false);
     return null;
   },
 }));
@@ -212,7 +212,7 @@ it.each(["text", "image"] as const)(
 );
 
 it("keeps the bot name when opening a computer without a sender label", () => {
-  const opened: string[][] = [];
+  const opened: unknown[][] = [];
   renderToStaticMarkup(
     <Bubble
       botId="bot-a"
@@ -229,7 +229,7 @@ it("keeps the bot name when opening a computer without a sender label", () => {
       actionProps={{}}
     />,
   );
-  expect(opened).toEqual([["bot-a", "Sender"]]);
+  expect(opened).toEqual([["bot-a", "Sender", false]]);
 });
 
 it.each(["text", "image"] as const)(

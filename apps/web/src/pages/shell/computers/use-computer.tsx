@@ -94,6 +94,8 @@ export function useComputerState({
   }, []);
   const [screenUrlLoadedBotId, setScreenUrlLoadedBotId] = useState<string | null>(null);
   const [computerOpen, setComputerOpen] = useState(false);
+  /** 열린 화면이 창을 가득 채우지 않고 대화 옆에 있다. */
+  const [computerBeside, setComputerBeside] = useState(false);
   const [computerBotId, setComputerBotId] = useState<string | undefined>();
   // Switching bots renders once before the new bot's screen is set, and the opened computer's bot
   // follows the chat only after that render. A frame that mounts on the previous bot's screen can
@@ -615,6 +617,10 @@ export function useComputerState({
     setScreenUrlLoadedBotId,
     computerOpen,
     setComputerOpen,
+    computerBeside,
+    setComputerBeside,
+    /** 열린 화면이 창을 가득 채운다. */
+    computerCovers: computerOpen && !computerBeside,
     computerBotId,
     setComputerBotId,
     computerOpenRef,

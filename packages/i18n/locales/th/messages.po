@@ -826,6 +826,10 @@ msgstr "{name}: ถูกเปิดหรือเปลี่ยนแปล�
 msgid "{name}’s computer"
 msgstr "คอมพิวเตอร์ของ {name}"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "หน้าจอของ {name}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4479,6 +4483,14 @@ msgstr "ปิดการจัดระเบียบแชท"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "ปิดคอมพิวเตอร์"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "แสดงข้างแชต"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "แสดงเต็มหน้าต่าง"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

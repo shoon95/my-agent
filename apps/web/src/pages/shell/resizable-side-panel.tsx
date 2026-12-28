@@ -33,6 +33,7 @@ function readPreferredWidth() {
 
 export function ResizableSidePanel({
   open,
+  hidden = false,
   panel,
   children,
   onCoversChat,
@@ -40,6 +41,8 @@ export function ResizableSidePanel({
   onEscape,
 }: {
   open: boolean;
+  /** Keeps an open panel and its input, but gives its place to something else. */
+  hidden?: boolean;
   panel: string;
   /** Tells the shell when the open panel covers nearly all of the chat, so it can make the chat inert. */
   onCoversChat?: (covers: boolean) => void;
@@ -100,7 +103,7 @@ export function ResizableSidePanel({
     event.preventDefault();
     onEscape();
   });
-  const covering = open && overlay && chatWidth - panelWidth < MAX_VISIBLE_CHAT_WIDTH;
+  const covering = open && !hidden && overlay && chatWidth - panelWidth < MAX_VISIBLE_CHAT_WIDTH;
   useEffect(() => {
     if (!covering) return;
     const focused = document.activeElement;
@@ -112,7 +115,7 @@ export function ResizableSidePanel({
     onCoversChat?.(covering);
     return () => onCoversChat?.(false);
   }, [covering, onCoversChat]);
-  const overlays = open && overlay;
+  const overlays = open && !hidden && overlay;
   useEffect(() => {
     onOverlays?.(overlays);
     return () => onOverlays?.(false);
@@ -136,9 +139,10 @@ export function ResizableSidePanel({
       tabIndex={-1}
       data-testid="side-panel"
       data-panel={panel}
+      hidden={hidden}
       data-overlay={overlay || undefined}
       style={{ "--panel-width": `${width}px` } as CSSProperties}
-      className={`absolute inset-y-0 end-0 z-20 flex min-h-0 shrink-0 flex-col overflow-hidden bg-background focus:outline-none ${overlay ? "md:absolute" : "md:relative"} ${dragging ? "" : "transition-[width] duration-150 ease-out motion-reduce:transition-none"} ${open ? "w-full max-w-[384px] border-s border-sidebar-border md:w-(--panel-width) md:max-w-none" : "pointer-events-none w-0"}`}
+      className={`absolute inset-y-0 end-0 z-20 ${hidden ? "hidden" : "flex"} min-h-0 shrink-0 flex-col overflow-hidden bg-background focus:outline-none ${overlay ? "md:absolute" : "md:relative"} ${dragging ? "" : "transition-[width] duration-150 ease-out motion-reduce:transition-none"} ${open ? "w-full max-w-[384px] border-s border-sidebar-border md:w-(--panel-width) md:max-w-none" : "pointer-events-none w-0"}`}
     >
       {open ? (
         <hr

@@ -24,12 +24,18 @@ const DELETE_KEY_PRESS_MS = 50;
 export type ComputerKeyboardBarHandle = {
   /** A tap on the computer's screen landed on text to type into, or on something else. */
   tapped: (isTextField: boolean) => void;
+  toggle: () => void;
 };
 
+/**
+ * Types into the computer with the phone's own keyboard. Its row of extra keys shows only while
+ * the keyboard is open, so nothing takes room from the screen before that.
+ */
 export function ComputerKeyboardBar({
   active,
   screen,
   onCommand,
+  onOpenChange,
   ref,
 }: {
   ref?: Ref<ComputerKeyboardBarHandle>;
@@ -38,6 +44,7 @@ export function ComputerKeyboardBar({
   /** Changes whenever the bar starts typing into another connection of the screen. */
   screen: string;
   onCommand: (command: ComputerKeyboardCommand) => void;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -131,7 +138,12 @@ export function ComputerKeyboardBar({
       inputRef.current?.focus();
       return;
     }
-    setOpen(false);
+    changeOpen(false);
+  }
+
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    onOpenChange?.(next);
   }
 
   async function paste() {
@@ -156,6 +168,7 @@ export function ComputerKeyboardBar({
   }
 
   useImperativeHandle(ref, () => ({
+    toggle,
     tapped(isTextField) {
       if (!active) return;
       if (!isTextField) {
@@ -193,11 +206,11 @@ export function ComputerKeyboardBar({
   return (
     <View
       style={[
-        styles.bar,
+        open ? styles.bar : null,
         {
           borderTopColor: tokens.border,
           backgroundColor: tokens.background,
-          paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 8),
+          paddingBottom: open && keyboardVisible ? 8 : Math.max(insets.bottom, open ? 8 : 0),
         },
       ]}
     >
@@ -208,7 +221,7 @@ export function ComputerKeyboardBar({
         onSelectionChange={(event) =>
           onSelectionChange(event.nativeEvent.selection.start, event.nativeEvent.selection.end)
         }
-        onFocus={() => setOpen(true)}
+        onFocus={() => changeOpen(true)}
         onBlur={onBlur}
         onSubmitEditing={() => press("Return")}
         submitBehavior="submit"
@@ -222,59 +235,53 @@ export function ComputerKeyboardBar({
         accessibilityLabel={t`Computer keyboard`}
         style={styles.input}
       />
-      <NativeActionButton
-        accessibilityLabel={open ? t`Hide keyboard` : t`Show keyboard`}
-        icon={{ ios: "keyboard", android: "keypad-outline" }}
-        size="compact"
-        prominence="secondary"
-        fill
-        selected={open}
-        onPress={toggle}
-        style={styles.toggle}
-      />
-      {keys.slice(0, 2).map((key) => (
-        <NativeActionButton
-          key={key.name}
-          label={key.label}
-          accessibilityLabel={key.accessibilityLabel}
-          size="compact"
-          prominence="secondary"
-          fill
-          onPress={() => press(key.name)}
-          style={styles.key}
-        />
-      ))}
-      <NativeActionButton
-        label="Ctrl"
-        accessibilityLabel={t`Control`}
-        size="compact"
-        prominence="secondary"
-        fill
-        selected={controlLatched}
-        onPress={() => latch(!control.current)}
-        style={styles.key}
-      />
-      {keys.slice(2).map((key) => (
-        <NativeActionButton
-          key={key.name}
-          label={key.label}
-          accessibilityLabel={key.accessibilityLabel}
-          size="compact"
-          prominence="secondary"
-          fill
-          onPress={() => press(key.name)}
-          style={styles.key}
-        />
-      ))}
-      <NativeActionButton
-        accessibilityLabel={t`Paste`}
-        icon={{ ios: "doc.on.clipboard", android: "clipboard-outline" }}
-        size="compact"
-        prominence="secondary"
-        fill
-        onPress={() => void paste()}
-        style={styles.key}
-      />
+      {open ? (
+        <>
+          {keys.slice(0, 2).map((key) => (
+            <NativeActionButton
+              key={key.name}
+              label={key.label}
+              accessibilityLabel={key.accessibilityLabel}
+              size="compact"
+              prominence="secondary"
+              fill
+              onPress={() => press(key.name)}
+              style={styles.key}
+            />
+          ))}
+          <NativeActionButton
+            label="Ctrl"
+            accessibilityLabel={t`Control`}
+            size="compact"
+            prominence="secondary"
+            fill
+            selected={controlLatched}
+            onPress={() => latch(!control.current)}
+            style={styles.key}
+          />
+          {keys.slice(2).map((key) => (
+            <NativeActionButton
+              key={key.name}
+              label={key.label}
+              accessibilityLabel={key.accessibilityLabel}
+              size="compact"
+              prominence="secondary"
+              fill
+              onPress={() => press(key.name)}
+              style={styles.key}
+            />
+          ))}
+          <NativeActionButton
+            accessibilityLabel={t`Paste`}
+            icon={{ ios: "doc.on.clipboard", android: "clipboard-outline" }}
+            size="compact"
+            prominence="secondary"
+            fill
+            onPress={() => void paste()}
+            style={styles.key}
+          />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -296,6 +303,5 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
   },
-  toggle: { width: 40 },
   key: { flex: 1, minWidth: 0 },
 });

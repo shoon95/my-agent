@@ -30,7 +30,7 @@ export function useShellShortcutActions({
   panel,
   setPanel,
   panelOverlays,
-  computerOpen,
+  computer: { computerOpen, computerCovers },
   isMobileSidebar,
   mobileSidebarOpen,
   setMobileSidebarOpen,
@@ -56,7 +56,8 @@ export function useShellShortcutActions({
   panel: Panel;
   setPanel: (panel: Panel) => void;
   panelOverlays: boolean;
-  computerOpen: boolean;
+  /** Covers: the open computer fills the window instead of sitting beside the chat. */
+  computer: { computerOpen: boolean; computerCovers: boolean };
   isMobileSidebar: boolean;
   mobileSidebarOpen: boolean;
   setMobileSidebarOpen: Dispatch<SetStateAction<boolean>>;
@@ -70,9 +71,12 @@ export function useShellShortcutActions({
   refreshThread: (botId: string) => Promise<unknown>;
 }) {
   const inGroup = Boolean(groupId);
-  const chatPanelOpen = inGroup
-    ? panel === "group-settings"
-    : panel === "routines" || panel === "pages" || panel === "settings" || panel === "routine";
+  // A computer beside the chat takes the panel's place, so the panel waits hidden under it.
+  const chatPanelOpen =
+    !(computerOpen && !computerCovers) &&
+    (inGroup
+      ? panel === "group-settings"
+      : panel === "routines" || panel === "pages" || panel === "settings" || panel === "routine");
   const cycleBots = useMemo(
     () =>
       groupBotsForSidebar(
@@ -125,7 +129,7 @@ export function useShellShortcutActions({
           return true;
       }
       // The full-screen computer covers the sidebar and takes the keyboard.
-      if (computerOpen) return false;
+      if (computerCovers) return false;
       if (shortcut.type === "toggle-sidebar") {
         if (isMobileSidebar) setMobileSidebarOpen((open) => !open);
         else setSidebarCollapsed(!sidebarCollapsed);

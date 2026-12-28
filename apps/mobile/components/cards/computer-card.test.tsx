@@ -139,6 +139,26 @@ it("leaves another member the screen and Open computer, not Skip or I'm done", a
   expect(button("Open computer")).toBeDefined();
 });
 
+it("opens the screen ready to use only for the person the bot asked", async () => {
+  mocks.rpc.mockImplementation(async () => ({ image: null }));
+  for (const canRelease of [true, false]) {
+    const onOpen = vi.fn();
+    await act(async () =>
+      root.render(
+        <ComputerCard
+          block={block}
+          botId="bot-1"
+          runId="run-1"
+          canRelease={canRelease}
+          onOpen={onOpen}
+        />,
+      ),
+    );
+    await act(async () => button("Open computer")?.click());
+    expect(onOpen.mock.calls).toEqual([[canRelease]]);
+  }
+});
+
 it("says why an answer failed and offers it again", async () => {
   mocks.rpc.mockImplementation(async (path: string) => {
     if (path === "computer/preview") return { image: null };

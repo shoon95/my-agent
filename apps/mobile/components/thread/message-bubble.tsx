@@ -304,7 +304,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     remember?: false,
   ) => Promise<void>;
   onOpenBot: (botId: string, name: string) => void;
-  onOpenComputer: (botId: string, name: string) => void;
+  onOpenComputer: (botId: string, name: string, takeControl: boolean) => void;
   onChoiceDismissed?: (question: string) => void;
   /** Opens a file the app can show; other types go to the share sheet. */
   onPreviewFile: (artifactId: string) => void;
@@ -894,7 +894,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
           canRelease={canAnswer}
           runId={message.runId}
           onOpen={
-            computerBotId ? () => onOpenComputer(computerBotId, speaker ?? t`Bot`) : undefined
+            computerBotId
+              ? (takeControl) => onOpenComputer(computerBotId, speaker ?? t`Bot`, takeControl)
+              : undefined
           }
           accessibilityActions={actionProps.accessibilityActions}
           onAccessibilityAction={actionProps.onAccessibilityAction}

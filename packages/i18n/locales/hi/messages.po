@@ -832,6 +832,10 @@ msgstr "{name}: इस बीच चालू किया गया या ब�
 msgid "{name}’s computer"
 msgstr "{name} का कंप्यूटर"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "{name} की स्क्रीन"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4485,6 +4489,14 @@ msgstr "चैट व्यवस्था बंद करें"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "कंप्यूटर बंद करें"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "चैट के बगल में दिखाएँ"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "पूरी विंडो में दिखाएँ"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"
