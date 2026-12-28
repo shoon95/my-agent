@@ -165,10 +165,23 @@ export function readRestockPage(
   return clean(structured);
 }
 
-/** The photo a listing's page gives for itself, as an absolute address. */
+/**
+ * The photo a listing's page gives for itself, as an absolute address. A page that fills in its
+ * listing by script can carry the tags of the whole site instead: they name the site's front page
+ * as the page's address, and their photo is the site's logo, so that page gives none.
+ */
 export function pagePhotoUrl(html: string, pageUrl: string): string | undefined {
-  const image = scanHtml(html).meta.get("og:image")?.trim();
+  const { meta } = scanHtml(html);
+  const about = meta.get("og:url")?.trim();
+  if (about && isFrontPage(about, pageUrl) && !isFrontPage(pageUrl)) return undefined;
+  const image = meta.get("og:image")?.trim();
   return image && URL.canParse(image, pageUrl) ? new URL(image, pageUrl).href : undefined;
+}
+
+function isFrontPage(url: string, base?: string): boolean {
+  if (!URL.canParse(url, base)) return false;
+  const { pathname, search } = new URL(url, base);
+  return pathname === "/" && !search;
 }
 
 /** The one product that `matches`, or none when no product or several do. */

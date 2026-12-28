@@ -14,9 +14,9 @@ const jacket = {
   href: listing,
   images: ["https://evil.example.net/x.png?mail=secret-plan"],
 };
-const page = (image: string) => ({
+const page = (image: string, about = listing) => ({
   url: listing,
-  body: `<html><head><meta property="og:image" content="${image}"></head></html>`,
+  body: `<html><head><meta property="og:url" content="${about}"><meta property="og:image" content="${image}"></head></html>`,
 });
 
 function show(options: { opened?: boolean; tools?: string[]; blocked?: string } = {}) {
@@ -79,6 +79,16 @@ it("shows the card as given when the page or its photo cannot be used", async ()
   readPhoto.mockResolvedValueOnce("too large");
   expect(await show()).toEqual([jacket]);
   expect(store).not.toHaveBeenCalled();
+});
+
+it("takes no photo from a page whose tags describe the whole site, not the listing", async () => {
+  for (const front of ["http://market.example.com", "https://market.example.com/", "/"]) {
+    readPage.mockResolvedValueOnce(page("/site-logo.webp", front));
+    expect(await show()).toEqual([jacket]);
+  }
+  expect(readPhoto).not.toHaveBeenCalled();
+  readPage.mockResolvedValueOnce(page("/1.jpg", "https://market.example.com/?item=1"));
+  expect(await show()).toEqual([{ ...jacket, photoId: "photo-1" }]);
 });
 
 it("goes to no site the user blocked, for the photo or by a redirect", async () => {
