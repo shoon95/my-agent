@@ -2597,8 +2597,9 @@ HIDE_CARD_FRAMES = 200
 
 
 def hide_typed_cards(port: int) -> dict[str, Any]:
-    """화면 사진을 찍기 전에 모든 탭의 카드 칸을 가린다. `cardsHidden`: 지금 보이는 탭을 빠짐없이 가렸다."""
-    done: list[bool] = []
+    """화면 사진을 찍기 전에 모든 탭의 카드 칸을 가린다. 사진에는 뒤에 있는 창도 함께 보일 수 있으므로,
+    `cardsHidden`은 모든 탭을 빠짐없이 가렸을 때만 참이다."""
+    complete = True
     for tab in [] if browser_closed(port) else page_tabs(port):
         complete = internal(str(tab.get("url") or ""))
         if not complete:
@@ -2610,10 +2611,9 @@ def hide_typed_cards(port: int) -> dict[str, Any]:
                     purchases.close()
             except Exception:  # noqa: BLE001
                 complete = False
-        done.append(complete)
-        if not done[0]:
+        if not complete:
             break
-    return {"ok": True, "url": "", "title": "", "site": "", "purchase": None, "cardsHidden": all(done[:1])}
+    return {"ok": True, "url": "", "title": "", "site": "", "purchase": None, "cardsHidden": complete}
 
 
 class Purchases:

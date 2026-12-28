@@ -400,7 +400,9 @@ EVAL_HELPERS = r"""
     if (boxes.length === 1) return boxes;
     const words = (text) => (text || "").replace(/[^\p{L}]+/gu, "").toLowerCase();
     const names = (box) => [box.name, box.id, box.placeholder, box.title, box.getAttribute("aria-label"),
-      box.getAttribute("autocomplete"), ...[...(box.labels || [])].map((label) => label.textContent)].map(words);
+      box.getAttribute("autocomplete"), ...[...(box.labels || [])].map((label) => label.textContent),
+      ...(box.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean)
+        .map((id) => box.getRootNode().getElementById?.(id)?.textContent)].map(words);
     const first = names(el).filter(Boolean);
     if (boxes.slice(1).some((box) => names(box).some((name) => !first.includes(name) && !CARD_WORDS.test(name)))) return [el];
     const between = document.createRange();
@@ -412,9 +414,10 @@ EVAL_HELPERS = r"""
     let group = el.parentElement;
     while (group && !boxes.every((box) => group.contains(box))) group = group.parentElement;
     if (!group) return [el];
-    // 이름으로 알 수 없으면 마지막 칸 뒤, 다음 입력칸이나 이름표 전까지의 글도 카드 번호와 관계없는 것이 아니어야 한다.
+    // 이름으로 알 수 없으면 마지막 칸 뒤, 다음 입력칸이나 그 이름표 전까지의 글도 카드 번호와 관계없는 것이 아니어야 한다.
     const next = [...group.querySelectorAll("input,select,textarea,button,label")]
-      .find((field) => boxes[3].compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING);
+      .find((field) => boxes[3].compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
+        && (!(field instanceof HTMLLabelElement) || (field.control && !boxes.includes(field.control))));
     const after = document.createRange();
     after.setStartAfter(boxes[3]);
     if (next) after.setEndBefore(next); else after.setEndAfter(group.lastChild);

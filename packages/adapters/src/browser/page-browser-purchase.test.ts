@@ -37,7 +37,7 @@ function nameOf(el: Element) {
 }
 
 /** The live page helper's isolated-world script, run here against a page. */
-function page(html: string) {
+function page(html: string, framed = false) {
   const source = readFileSync(
     new URL("../../../../infra/sandboxes/computer/rakazo-page-browser", import.meta.url),
     "utf8",
@@ -61,7 +61,11 @@ function page(html: string) {
       return this.textContent ?? "";
     },
   });
-  vm.runInContext(script, dom.getInternalVMContext());
+  // jsdom does not let window.top be replaced, so a framed document is told so in the script.
+  vm.runInContext(
+    framed ? script.replaceAll("window.top !== window", "true") : script,
+    dom.getInternalVMContext(),
+  );
   const helper = (win as unknown as { __rakazoPurchase: Helper }).__rakazoPurchase;
   return {
     win,
@@ -342,6 +346,18 @@ describe("purchase detection in the page helper", () => {
     const number = `<label>Card number<input value="4242"></label>`;
     expect(hide(`${number}<iframe></iframe>`)).toEqual(["4242"]);
     expect(hide(number)).toEqual([]);
+  });
+
+  it("tells whether a document holds the card number, alone only inside a frame", () => {
+    const holds = (html: string, framed = false) => {
+      const { helper } = page(html, framed);
+      return (helper as unknown as { holdsCard(): boolean }).holdsCard();
+    };
+    const number = `<label>Card number<input></label>`;
+    expect(holds(`${number}<label>CVC<input></label>`)).toBe(true);
+    expect(holds(number)).toBe(false);
+    expect(holds(number, true)).toBe(true);
+    expect(holds(`<label>보안 코드<input></label><label>수량<input></label>`, true)).toBe(false);
   });
 
   it("still finds a card form by its security code, or by the words credit card", () => {

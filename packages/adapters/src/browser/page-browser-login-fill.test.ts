@@ -120,11 +120,15 @@ describe("live page helper card number over four boxes", () => {
     expect(fieldValue(domWindow, names[0]!)).toBe("");
   });
 
-  it("does not spread the number when other words follow the last unnamed box", () => {
+  it.each([
+    `<input maxlength="4" /><span>포인트</span>`,
+    `<input maxlength="4" /><label>포인트</label>`,
+    `<input maxlength="4" aria-labelledby="points" /><label id="points">포인트</label>`,
+  ])("does not spread the number when the last box is captioned after it: %s", (last) => {
     const box = `<input maxlength="4" />`;
     const { domWindow, browser } = installPageHelper(
       `${origin}/pay`,
-      `<form><input aria-label="${names[0]}" maxlength="4" />${box}${box}${box}<span>포인트</span></form>`,
+      `<form><input aria-label="${names[0]}" maxlength="4" />${box}${box}${last}</form>`,
     );
     expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/told apart/);
     expect(fieldValue(domWindow, names[0]!)).toBe("");

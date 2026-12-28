@@ -249,9 +249,9 @@ class SnapshotTest(unittest.TestCase):
         # 한 문서에 카드 번호 칸이 있으면 다른 문서의 보안 코드도 가리게 알린다.
         self.assertIn("hideCards(true)", asked)
 
-    def test_every_tab_is_hidden_and_the_one_in_front_decides(self):
+    def test_a_picture_needs_every_tab_hidden(self):
         tabs = [{"id": tab, "url": "https://shop.example.test/"} for tab in ("front", "back")]
-        for unread, answer in ((None, True), ("back", True), ("front", False)):
+        for unread, answer in ((None, True), ("back", False), ("front", False)):
             def purchases(_port, tab, unread=unread):
                 return Mock(hide_cards=Mock(return_value=(set(), tab != unread)))
             with self.subTest(unread=unread), patch.object(helper, "browser_closed", return_value=False), \
