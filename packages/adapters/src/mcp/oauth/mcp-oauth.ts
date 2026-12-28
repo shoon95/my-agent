@@ -310,10 +310,10 @@ export class McpOAuthBroker {
     const defaultClients = await this.defaultClients.load();
     const incompatibleDcrClient = dropIncompatibleDcrClient(loaded.material, input.redirectUri);
     // A client entered by hand or registered earlier takes precedence, so the mirror stays open.
-    const atIssuerOnly =
-      !loaded.material.oauthClient &&
-      !loaded.material.oauth?.clientInformation &&
-      defaultListsServer(defaultClients, server.endpoint);
+    const atIssuerOnly = loaded.material.oauthClient
+      ? loaded.material.oauthClient.issuer_only === true
+      : !loaded.material.oauth?.clientInformation &&
+        defaultListsServer(defaultClients, server.endpoint);
     // The SDK reuses saved discovery instead of discovering again. What an earlier sign-in saved
     // may have come from the MCP server's own metadata, so a default never pairs with it.
     if (atIssuerOnly && loaded.material.oauth) delete loaded.material.oauth.discoveryState;

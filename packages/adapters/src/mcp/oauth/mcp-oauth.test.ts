@@ -3989,6 +3989,19 @@ describe("MCP OAuth", () => {
         const started = await begin(broker);
 
         expect(authorizationUrlOf(started).searchParams.get("client_id")).toBe("registered-client");
+
+        // 봇이 등록한 앱의 비밀 값은, 앱 서버가 대신 알려 준 로그인 서버 정보로는 보내지 않는다.
+        const own = (issuer_only: boolean) =>
+          brokerWithMaterial({
+            oauthClient: {
+              client_id: "bot-client",
+              client_secret: "test-only-secret",
+              authorization_server: "https://auth.example.test/",
+              issuer_only,
+            },
+          }).broker;
+        expect((await begin(own(false))).status).toBe("authorization_required");
+        await expect(begin(own(true))).rejects.toThrow();
       });
 
       it("reports whether a default client covers a server's endpoint", async () => {

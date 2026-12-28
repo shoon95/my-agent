@@ -155,18 +155,23 @@ export async function isMcpPresetConnected(
 
 /** 로그인하려면 앱을 먼저 등록해야 하는 서버면, 카드 대신 봇이 할 일. */
 export async function registrationNeeded(
-  deps: Pick<ExecutorDeps, "prisma" | "inspectMcpOAuth" | "mcpOAuthRedirectUri">,
+  deps: Pick<
+    ExecutorDeps,
+    "prisma" | "inspectMcpOAuth" | "mcpOAuthRedirectUri" | "hasDefaultMcpOAuthClient"
+  >,
   context: Pick<AdapterContext, "spaceId" | "userId" | "signal">,
   endpoint: string,
   app: string,
 ) {
+  // 연결이 막힌 조직이면 서버에 묻지도 등록하지도 않고, 연결할 때의 거절을 그대로 받는다.
+  const policy = await organizationPolicyForSpace(deps.prisma, context.spaceId);
+  if (!policy.allowPersonalMcp) return undefined;
+  // 관리자가 넣은 기본 앱이 있으면 로그인할 때 그것을 쓴다.
+  if (await deps.hasDefaultMcpOAuthClient?.(endpoint)) return undefined;
   const target = await registrationTarget(deps, endpoint, context.signal);
   const redirectUri = deps.mcpOAuthRedirectUri;
   if (!target || !redirectUri) return undefined;
   if (await appRegistrationId(deps.prisma, context.userId, target.kind)) return undefined;
-  // 연결이 막힌 조직이면 헛되이 등록하지 않고, 연결할 때의 거절을 그대로 받는다.
-  const policy = await organizationPolicyForSpace(deps.prisma, context.spaceId);
-  if (!policy.allowPersonalMcp) return undefined;
   return {
     status: "registration_needed" as const,
     message: registrationSteps(target, { app, endpoint, redirectUri }),

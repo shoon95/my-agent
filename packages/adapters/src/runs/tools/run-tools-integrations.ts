@@ -3,7 +3,12 @@ import { isBackgroundRunTrigger, redactSecrets } from "@rakazo/core";
 import { normalizedHttpUrl } from "@rakazo/core/egress";
 import { getLogger } from "@rakazo/logging";
 import { executeCloudAgentTool } from "../../cloud-agents/cloud-agent-service.js";
-import { APP_NOT_LISTED, CONNECT_UNLISTED, connectApp } from "../../integrations/connect-app.js";
+import {
+  APP_NOT_LISTED,
+  CONNECT_UNLISTED,
+  connectApp,
+  registrationNeeded,
+} from "../../integrations/connect-app.js";
 import { withAllowedConnections } from "../../integrations/connection-context.js";
 import {
   redactConnectorPayload,
@@ -213,6 +218,17 @@ export const integrationTools: ToolHandlers = {
   async add_mcp_server(ctx, call) {
     const { deps, run, bot } = ctx;
     const { args, executionId } = call;
+    // 승인받았으니 이제 서버에 물어볼 수 있다. 앱 등록이 먼저면 서버를 더하지 않고 할 일을 알린다.
+    if (
+      botRegistersApps(ctx) &&
+      typeof args.endpoint === "string" &&
+      !args.secret &&
+      !args.headers
+    ) {
+      const endpoint = args.endpoint.trim();
+      const needed = await registrationNeeded(deps, ctx.context, endpoint, endpoint);
+      if (needed) return call.finish(needed);
+    }
     return call.finish(await addMcpServerFromTool(deps, run, bot.id, args, executionId));
   },
   async remove_mcp_server(ctx, call) {

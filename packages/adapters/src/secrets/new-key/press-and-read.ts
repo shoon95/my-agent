@@ -62,6 +62,8 @@ export async function pressAndRead(
   options: {
     actions: BrowserActStep[];
     find: (page: KeyPage) => string[];
+    /** 단추를 누른 뒤 읽은, 같은 사이트의 화면마다 부른다. 떠난 뒤의 화면은 주지 않는다. */
+    onPage?: (page: KeyPage) => void;
     /** 이만큼 읽었으면 그만 봐도 되는지. 적어도 `atLeastMs`는 본다. */
     enough?: (found: ReadonlySet<string>) => boolean;
     atLeastMs: number;
@@ -70,7 +72,7 @@ export async function pressAndRead(
 ): Promise<{ pressed: boolean; complete: boolean; found: ReadonlySet<string> }> {
   const { browser } = ctx.providers;
   const { signal } = ctx.context;
-  const { find, enough = () => true, actions, atLeastMs, timeoutMs } = options;
+  const { find, onPage, enough = () => true, actions, atLeastMs, timeoutMs } = options;
   const found = new Set<string>();
   let pressed = true;
   let complete = false;
@@ -96,7 +98,10 @@ export async function pressAndRead(
         settledAt = Date.now();
       }
       // 다른 사이트로 옮겨 갔으면 거기 보이는 값은 이 사이트의 키가 아니다.
-      if (URL.parse(now.url)?.origin === page.origin) for (const key of find(now)) found.add(key);
+      if (URL.parse(now.url)?.origin === page.origin) {
+        onPage?.(now);
+        for (const key of find(now)) found.add(key);
+      }
       return lastReadOk && enough(found) && Date.now() - started >= atLeastMs;
     };
     if (pressed)

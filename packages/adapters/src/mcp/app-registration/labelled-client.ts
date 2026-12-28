@@ -16,30 +16,50 @@ const SECRET_LABELS = [
 // 가리거나 줄여 보여 준 값("••••", "ab12…")은 맞지 않는다.
 const ID = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~:]{6,200}$/;
 const SECRET = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
+/** 값의 모양이지만 값이 아닌 것: 주소, 경로, 날짜, 시각, 규격 이름. */
+const NOT_VALUE = /^(?:https?:|\/|\d{4}-\d\d-\d\d|\d{1,2}:\d\d|oauth)/i;
 /** 이름표와 값 사이에 설명이나 단추가 낄 수 있는 줄의 수. */
 const LINES_TO_VALUE = 3;
 
-function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
-  const every = [...ID_LABELS, ...SECRET_LABELS];
-  const lines = pageText(page)
+const linesOf = (page: KeyPage) =>
+  pageText(page)
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+
+/** 앱 하나의 화면인지. 앱 번호와 비밀 값의 이름표가 둘 다 있다. */
+export function showsClient(page: KeyPage): boolean {
+  const names = [...linesOf(page), ...(page.elements ?? []).map(({ name }) => name.trim())];
+  return [ID_LABELS, SECRET_LABELS].every((labels) =>
+    names.some((name) => labels.some((label) => label.test(name))),
+  );
+}
+
+function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
+  const every = [...ID_LABELS, ...SECRET_LABELS];
+  const lines = linesOf(page);
+  const isValue = (word: string) => shape.test(word) && !NOT_VALUE.test(word);
+  const valueIn = (text: string) =>
+    text
+      .split(/[\s"'`<>()[\]{},;]+/)
+      .map((word) => word.replace(/^:+/, ""))
+      .find(isValue);
   for (const label of labels) {
     const found = new Set<string>();
     for (const [at, line] of lines.entries()) {
       if (!label.test(line)) continue;
       const after = lines.slice(at + 1, at + 1 + LINES_TO_VALUE);
       const next = after.findIndex((item) => every.some((other) => other.test(item)));
-      const near = [line.replace(label, ""), ...(next < 0 ? after : after.slice(0, next))];
-      const value = near
-        .flatMap((item) => item.split(/[\s"'`<>()[\]{},;]+/))
-        .map((word) => word.replace(/^:+/, ""))
-        .find((word) => shape.test(word));
+      const near = next < 0 ? after : after.slice(0, next);
+      // 설명 속의 낱말보다 한 줄을 다 차지한 값이 먼저다.
+      const value =
+        valueIn(line.replace(label, "")) ??
+        near.find(isValue) ??
+        near.map(valueIn).find((word) => word !== undefined);
       if (value) found.add(value);
     }
     for (const { name, value } of page.elements ?? [])
-      if (value && label.test(name.trim()) && shape.test(value.trim())) found.add(value.trim());
+      if (value && label.test(name.trim()) && isValue(value.trim())) found.add(value.trim());
     if (found.size) return found;
   }
   return new Set();

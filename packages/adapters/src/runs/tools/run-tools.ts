@@ -21,6 +21,7 @@ import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-d
 import { directionsToolHandlers } from "../../directions/directions-tools.js";
 import { registrationNeeded } from "../../integrations/connect-app.js";
 import { appRegistrationTools } from "../../mcp/app-registration/save-app-registration.js";
+import { mayAskServer } from "../../mcp/app-registration/server-known.js";
 import { meetingAttendanceTools } from "../../meetings/attend-meeting.js";
 import { listChatTranscripts, readChatMeeting } from "../../meetings/meeting-chat.js";
 import {
@@ -213,8 +214,12 @@ export async function applyTool(
     )
       return { error: "Remote app connections are unavailable." };
     const endpoint = args.app.trim();
-    // 서버를 더하기 전에, 로그인하려면 봇이 앱부터 등록해야 하는지 본다. 읽기만 하므로 승인받지 않는다.
-    if (args.setup_form !== true && botRegistersApps(ctx) && !locationInputRefusal(ctx, args)) {
+    // 서버를 더하기 전에, 로그인하려면 봇이 앱부터 등록해야 하는지 본다. 처음 보는 사이트면 승인받은 뒤에 본다.
+    if (
+      botRegistersApps(ctx) &&
+      !locationInputRefusal(ctx, args) &&
+      (await mayAskServer(ctx, endpoint))
+    ) {
       const needed = await registrationNeeded(ctx.deps, ctx.context, endpoint, endpoint);
       if (needed) return needed;
     }

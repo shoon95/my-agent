@@ -4,6 +4,7 @@ import {
   normalizeMcpEndpoint,
 } from "@rakazo/core";
 import { hostSite } from "@rakazo/core/egress";
+import { sensitiveQueryParameter } from "../../integrations/connector-http.js";
 import type { ExecutorDeps } from "../../runs/executor/executor-deps.js";
 import { keysOn } from "../../secrets/new-key/new-key-page.js";
 import { GOOGLE_ISSUER } from "../oauth/mcp-oauth-default-clients.js";
@@ -62,6 +63,9 @@ export async function registrationTarget(
   if (!deps.mcpOAuthRedirectUri?.startsWith("https://")) return undefined;
   const server = URL.parse(endpoint ?? "");
   if (!endpoint || server?.protocol !== "https:") return undefined;
+  // 비밀 값이 든 주소는 서버를 더할 때도 거절한다.
+  if (server.username || server.password || server.hash || sensitiveQueryParameter(server))
+    return undefined;
   if (endpoint === GOOGLE_REGISTRATION_URL || botCanRegister(endpoint)) return GOOGLE;
   const found = await deps.inspectMcpOAuth?.(endpoint, signal);
   const issuer = URL.parse(found?.authorizationServer ?? "");
@@ -89,7 +93,12 @@ export function registrationSteps(
 ): string {
   const start = `No card is shown yet: this needs an app registered with ${target.name} once, and you do that yourself. Tell the user in plain words that they only sign in and approve; don't mention clients, secrets or addresses.`;
   const end = `Call connect_app again with app ${JSON.stringify(app)} for the sign-in card.
-Only if this can't be finished, call connect_app with setup_form true, which shows the user a form to fill in instead.`;
+${
+  // 주소로 더한 서버의 카드에는 입력 칸이 없다.
+  app === endpoint
+    ? `Only if this can't be finished, connect the service another way: make a key on its site with save_new_key and call its API with secret_request, or do the work on its website in your browser.`
+    : `Only if this can't be finished, call connect_app with app ${JSON.stringify(app)} and setup_form true, which shows the user a form to fill in instead.`
+}`;
   if (target.google)
     return `${start}
 1. Open ${GOOGLE_REGISTRATION_URL} with browser_navigate. If Google asks to sign in, use request_takeover.

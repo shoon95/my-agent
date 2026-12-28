@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { registrationKind } from "./app-registrations.js";
 import { registrationSteps, registrationTarget } from "./registration-target.js";
 
 const redirectUri = "https://moa.example.test/mcp/oauth/callback";
@@ -34,6 +35,12 @@ describe("registrationTarget", () => {
     const steps = registrationSteps(target!, { app: endpoint, endpoint, redirectUri });
     expect(steps).toContain(redirectUri);
     expect(steps).toContain(`server "${endpoint}"`);
+    // 주소로 더한 서버의 카드에는 입력 칸이 없어, 다른 길을 알린다.
+    expect(steps).not.toContain("setup_form");
+    expect(registrationSteps(target!, { app: "acme", endpoint, redirectUri })).toContain(
+      "setup_form",
+    );
+    expect(registrationKind(endpoint)).not.toContain("acme");
   });
 
   it("기본 목록의 Asana, HubSpot, Slack도 서비스별 코드 없이 된다", async () => {
@@ -60,6 +67,9 @@ describe("registrationTarget", () => {
     expect(await find(endpoint, "https://acme.com", { required: false })).toBeUndefined();
     expect(await find(endpoint, null)).toBeUndefined();
     expect(await find("http://mcp.acme.com", "https://acme.com")).toBeUndefined();
+    // 비밀 값이 든 주소는 저장하지도 묻지도 않는다.
+    for (const secret of ["https://mcp.acme.com/v1?token=abc", "https://me:pw@mcp.acme.com/v1"])
+      expect(await find(secret, "https://acme.com")).toBeUndefined();
     const inspectMcpOAuth = vi.fn();
     const plain = { mcpOAuthRedirectUri: "http://192.0.2.1/callback", inspectMcpOAuth };
     expect(await registrationTarget(plain, endpoint)).toBeUndefined();

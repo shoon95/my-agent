@@ -140,7 +140,14 @@ describe("dispatchTool audit outcomes", () => {
   });
 
   it("주소로 연결할 때 앱 등록이 먼저면, 승인을 묻지 않고 할 일을 알린다", async () => {
-    const connect = async (registered: boolean, builtins = [{ name: "save_app_registration" }]) => {
+    const inspectMcpOAuth = vi.fn(async () => ({
+      oauthClientRequired: true,
+      authorizationServer: "https://auth.acme.com",
+    }));
+    const connect = async (
+      registered: boolean,
+      { builtins = [{ name: "save_app_registration" }], known = true } = {},
+    ) => {
       const ctx = dispatchContext(false);
       const offered = [{ name: "connect_app" }, { name: "add_mcp_server" }];
       Object.assign(ctx.tools, { offered, builtins });
@@ -148,14 +155,19 @@ describe("dispatchTool audit outcomes", () => {
       Object.assign(ctx.deps.prisma, {
         secret,
         space: { findUniqueOrThrow: async () => ({ organization: { allowPersonalMcp: true } }) },
+        externalEffect: { findFirst: async () => null },
       });
       Object.assign(ctx.deps, {
         mcpOAuthRedirectUri: "https://moa.example.test/mcp/oauth/callback",
-        inspectMcpOAuth: async () => ({
-          oauthClientRequired: true,
-          authorizationServer: "https://auth.acme.com",
-        }),
+        inspectMcpOAuth,
       });
+      ctx.trust = {
+        loadApprovalRules: async () => [],
+        searchResultUrls: new Set(),
+        loadSharedUrls: async () => [],
+        loadTrustedSites: async () => new Set(known ? ["acme.com"] : []),
+      } as never;
+      inspectMcpOAuth.mockClear();
       vi.mocked(gateToolCall).mockClear();
       const app = "https://mcp.acme.com/v1";
       const result = await applyTool(ctx as never, "connect_app", { app }, "call-1").catch(
@@ -169,7 +181,12 @@ describe("dispatchTool audit outcomes", () => {
     });
     // 이미 등록했거나 봇이 등록할 수 없는 실행이면 전처럼 서버를 더한다.
     expect((await connect(true)).asked).toBe(1);
-    expect((await connect(false, [])).asked).toBe(1);
+    expect((await connect(false, { builtins: [] })).asked).toBe(1);
+    // 처음 보는 사이트면 승인받기 전에는 서버에 아무것도 보내지 않는다.
+    expect((await connect(false, { known: false })).asked).toBe(1);
+    expect(vi.mocked(gateToolCall).mock.invocationCallOrder[0]).toBeLessThan(
+      inspectMcpOAuth.mock.invocationCallOrder[0]!,
+    );
   });
 
   it("stops discovery before any catalog sees one-time coordinates", async () => {

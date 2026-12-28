@@ -56,6 +56,7 @@ function boundClient(
     authorization_server: _bound,
     scope: _scope,
     authorization_params: _params,
+    issuer_only: _issuerOnly,
     ...information
   } = client;
   return information;

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { SecretStore } from "@rakazo/adapter-kit";
 import { mcpOAuthIssuerHint, normalizeMcpEndpoint } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
@@ -65,7 +65,10 @@ export function botCanRegister(endpoint: string | null | undefined): boolean {
 
 /** 이 서버의 등록을 저장하는 이름. */
 export function registrationKind(endpoint: string): string {
-  return botCanRegister(endpoint) ? GOOGLE_KIND : `${KIND}${normalizeMcpEndpoint(endpoint)}`;
+  if (botCanRegister(endpoint)) return GOOGLE_KIND;
+  // 이 이름은 암호화하지 않으므로 주소를 그대로 적지 않는다.
+  const address = normalizeMcpEndpoint(endpoint) ?? endpoint;
+  return `${KIND}${createHash("sha256").update(address).digest("hex")}`;
 }
 
 const rowsOf = (userId: string, kind: string) => ({
@@ -111,7 +114,11 @@ export async function registeredClientFor(
     getLogger().warn("a saved app registration could not be read");
     return undefined;
   }
-  const client = { client_id: saved.clientId, client_secret: saved.clientSecret };
+  const client = {
+    client_id: saved.clientId,
+    client_secret: saved.clientSecret,
+    issuer_only: true,
+  };
   const scope = scopeAt(endpoint);
   if (!scope) {
     if (!saved.issuer) return undefined;

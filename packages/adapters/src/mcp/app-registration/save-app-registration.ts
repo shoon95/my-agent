@@ -12,7 +12,7 @@ import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import type { RunContext } from "../../runs/assembly/run-context.js";
 import type { ToolHandlers } from "../../runs/tools/run-tool-gate.js";
 import { screenBlocked } from "../../runs/tools/run-tools-computer.js";
-import { keyButton } from "../../secrets/new-key/new-key-page.js";
+import { chosenOn, keyButton } from "../../secrets/new-key/new-key-page.js";
 import { pressAndRead } from "../../secrets/new-key/press-and-read.js";
 import { SAVE_APP_REGISTRATION } from "./app-registration.tool-definition.js";
 import {
@@ -20,8 +20,10 @@ import {
   GOOGLE_REGISTRATION_URL,
   saveAppRegistration,
 } from "./app-registrations.js";
+import { showsClient } from "./labelled-client.js";
 import type { RegistrationTarget } from "./registration-target.js";
 import { registrationTarget } from "./registration-target.js";
+import { mayAskServer } from "./server-known.js";
 
 const Input = z.object({
   ref: z.string().trim().min(1).max(200),
@@ -48,15 +50,24 @@ const BUTTON =
 /** 있던 앱에 비밀 값을 더하거나, 있던 비밀 값을 보여 주는 단추. */
 const ADDS_SECRET =
   /\b(?:secret|show|reveal|view)\b|시크릿|비밀|보기|표시|シークレット|表示|密钥|显示|密鑰|顯示/i;
+/** 있던 비밀 값을 보여 주기만 하는 단추의 이름 전체. */
+const REVEALS =
+  /^(?:show|reveal|view|보기|표시|표시하기|表示|显示|顯示)(?:\s+(?:the\s+)?(?:client\s+)?secret)?$/i;
 /** 다른 서비스에서 앱을 만들거나 비밀 값을 보여 주는 단추. */
 const ANY_BUTTON =
   /\b(?:create|register|generate|issue|add|new|show|reveal|view|continue|next|save|submit|done)\b|만들기|생성|등록|발급|추가|보기|표시|계속|다음|저장|완료|作成|登録|生成|発行|追加|表示|続行|次へ|保存|创建|注册|添加|显示|继续|下一步|建立|註冊|新增|顯示|繼續|儲存/i;
-/** 있던 것을 없애거나 바꾸거나, 널리 공개하거나, 돈이 드는 단추. */
+/** 이름만으로 앱을 만드는 것이 분명한 단추. */
+const MAKES_APP =
+  /\b(?:create|register|generate|add|new)\b.*\b(?:app|application|client|integration)\b|(?:앱|애플리케이션|클라이언트).*(?:만들기|생성|등록|추가)|(?:アプリ|クライアント).*(?:作成|登録|追加)|(?:创建|注册|添加|建立|註冊|新增).*(?:应用|客户端|應用|用戶端)/i;
+/** 있던 것을 없애거나 바꾸거나, 널리 공개하거나, 돈이 들거나, 계정과 사람을 다루는 단추. */
 const UNSAFE_BUTTON =
-  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|replace|publish|distribute|review|pay|payment|buy|purchase|subscribe|upgrade|billing|order)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|갱신|교체|초기화|게시|배포|심사|검토|결제|구매|구독|업그레이드|주문|削除|再生成|再発行|更新|公開|支払|購入|删除|重新|重置|发布|支付|购买|刪除|重設|發布|付款|購買/i;
-/** 로그인 결과를 받을 주소를 적는 칸. */
-const REDIRECT_FIELD =
-  /redirect|callback|리디렉션|리다이렉|콜백|リダイレクト|コールバック|重定向|回调|重新導向|回呼/i;
+  /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|replace|publish|distribute|review|pay|payment|buy|purchase|subscribe|upgrade|billing|order|ssh|gpg|passkeys?|password|security|recovery|members?|users?|invite|webhooks?|domains?|public)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|갱신|교체|초기화|게시|배포|심사|검토|결제|구매|구독|업그레이드|주문|공개\s*키|보안\s*키|패스\s*키|비밀번호|복구|멤버|구성원|사용자|초대|웹훅|도메인|削除|再生成|再発行|更新|公開|支払|購入|删除|重新|重置|发布|支付|购买|刪除|重設|發布|付款|購買/i;
+/** 로그인 결과를 받지 않는 것이 분명해, 다른 사이트의 주소를 적어도 되는 칸. */
+const OTHER_SITE_FIELD =
+  /^(?!.*(?:redirect|callback|reply|return|리디렉션|리다이렉|콜백)).*(?:home\s*page|website|privacy|terms|support|documentation|logo|icon|홈\s*페이지|웹\s*사이트|개인\s*정보|약관|로고|아이콘)/i;
+const URLS = /https?:[^\s,;"'<>|]+/gi;
+/** 도우미가 칸의 값을 자르는 길이. */
+const CUT_VALUE = 2_000;
 /** 약관에 동의하는 칸. */
 const AGREEMENT = /agree|accept|consent|policy|terms|동의|정책|약관/i;
 /** 도우미는 물은 말이 가장 많이 맞는 칸만 주므로 하나씩 묻는다. */
@@ -82,13 +93,13 @@ const TRUNCATED = /^\[controls: showing /m;
 const NOT_READY =
   "This page can't be used: open the Google Cloud page connect_app gives, enter the name and the redirect URI, take a browser_snapshot, then pass the ref of the button that creates the client and of the unticked agreement checkbox.";
 const NOT_READY_THERE =
-  "This page can't be used. Pass server as connect_app gave it, open the page on that service's own site where the app is created or its client secret is shown, fill it in without any other site's redirect URI, take a browser_snapshot, then pass the ref of the button that creates the app or shows the secret, and of the unticked agreement checkbox if there is one.";
+  "This page can't be used. Pass server as connect_app gave it, open the page on that service's own site where the app is created or its client secret is shown, fill it in without any other site's redirect URI, take a browser_snapshot, and make sure the page shows the redirect URI connect_app gave, or both the app's client ID and its client secret label, and isn't cut short; then pass the ref of the button that creates the app or shows the secret, and of the unticked agreement checkbox if there is one.";
 const NOT_PRESSED =
   "The page changed since it was read, so the button was not pressed. Take a browser_snapshot, untick the agreement if it is ticked, and call save_app_registration again.";
 const NOT_FOUND =
-  "The button was pressed, but the client's ID and secret could not both be read, so nothing was saved, and the page was closed. The client may exist: open https://console.cloud.google.com/auth/clients, open the client that has the redirect URI, and call save_app_registration with its add-secret button. If that fails too, call connect_app with setup_form true.";
+  "The button was pressed, but the client's ID and secret could not both be read, so nothing was saved, and the page was closed. The client may exist: open https://console.cloud.google.com/auth/clients, open the client that has the redirect URI, and call save_app_registration with its add-secret button. If that fails too, finish it the other way connect_app gave.";
 const NOT_FOUND_THERE =
-  "The button was pressed, but the app's client ID and secret could not both be read, so nothing was saved, and the page was closed. The app may exist now: don't create it again. Open the service's list of apps, open the page of this app that has a button showing its client secret, and call save_app_registration with that button. If that fails too, call connect_app with setup_form true.";
+  "The button was pressed, but the app's client ID and secret could not both be read, so nothing was saved, and the page was closed. The app may exist now: don't create it again. Open the service's list of apps, open the page of this app that has a button showing its client secret, and call save_app_registration with that button. If that fails too, finish it the other way connect_app gave.";
 const NOT_SAVED =
   "The client was made, but it could not be saved, and the page was closed. Tell the user, and try again later with the client's add-secret button.";
 
@@ -131,10 +142,14 @@ function registrationOn(
   // 다른 사이트로도 로그인 결과를 보내는 등록은 하지 않는다.
   const home = new URL(redirectUri).origin;
   if (
-    elements.some((item) => {
-      if (!target.google && !REDIRECT_FIELD.test(item.name)) return false;
-      const typed = URL.parse(item.value?.trim() ?? "");
-      return /^https?:$/.test(typed?.protocol ?? "") && typed?.origin !== home;
+    elements.some(({ name, value = "" }) => {
+      if (!target.google && OTHER_SITE_FIELD.test(name)) return false;
+      // 한 칸에 주소를 여럿 적기도 한다.
+      const typed = value.match(URLS) ?? [];
+      return (
+        typed.some((item) => URL.parse(item)?.origin !== home) ||
+        (typed.length > 0 && value.length >= CUT_VALUE)
+      );
     })
   )
     return undefined;
@@ -142,11 +157,26 @@ function registrationOn(
   if (target.google ? !BUTTON.test(button) : !ANY_BUTTON.test(button) || UNSAFE_BUTTON.test(button))
     return undefined;
   if (button.length > MAX_BUTTON_TEXT) return undefined;
+  // 계정 설정 같은 다른 화면의 "추가"나 "저장"은 누르지 않는다.
+  if (
+    !target.google &&
+    !MAKES_APP.test(button) &&
+    !elements.some((item) => item.value?.match(URLS)?.includes(redirectUri)) &&
+    !showsClient({ ...page, elements })
+  )
+    return undefined;
+  const ticked = elements.filter((item) => item.value === "checked").map((item) => item.name);
+  // 만드는 단추면 고른 권한과 공개 범위도 카드에 다 보여야 한다. 보여 주기만 하는 단추는 화면의 선택을 보내지 않는다.
+  const chosen =
+    target.google || REVEALS.test(button) ? ticked : chosenOn({ ...page, elements })?.selected;
+  if (!chosen) return undefined;
+  const selected = chosen.map(oneLine);
   const mark = createHash("sha256")
     .update(
       JSON.stringify([
         url.href,
         target.issuer,
+        selected,
         // 있던 앱에 비밀 값을 더할 때 짝지을 앱 번호는 본문에만 나온다.
         [...target.read({ ...page, elements }).ids].sort(),
         elements.map(({ role, name, value, options }) => [
@@ -161,11 +191,11 @@ function registrationOn(
   // 카드에 보이지 않는 동의 칸이 있으면 누르지 않는다.
   const others = elements.filter((item) => item.role === "checkbox" && AGREEMENT.test(item.name));
   if (others.some((item) => item.ref !== input.agreement_ref)) return undefined;
-  const ticked = elements.filter((item) => item.value === "checked");
-  const selected = ticked.map((item) => oneLine(item.name));
   // 카드에 다 보일 수 없는 선택은 승인받을 수 없다.
-  if (ticked.some((item) => item.name.length >= CUT_NAME)) return undefined;
-  if (selected.includes("") || selected.join(", ").length > MAX_CARD_TEXT) return undefined;
+  if (chosen.some((name) => name.length >= CUT_NAME)) return undefined;
+  // chosenOn은 이름이 없는 칸을 "?"로 준다.
+  if (selected.some((name) => !name || name === "?") || selected.join(", ").length > MAX_CARD_TEXT)
+    return undefined;
   if (!input.agreement_ref) return { button, mark, selected };
   const box = elements.find(
     (item) => item.ref === input.agreement_ref && item.role === "checkbox" && item.name.trim(),
@@ -200,7 +230,10 @@ export async function prepareAppRegistration(
   const input = Input.safeParse(args);
   const redirectUri = ctx.deps.mcpOAuthRedirectUri;
   if (!input.success || !redirectUri) return { error: NOT_READY };
-  const target = await registrationTarget(ctx.deps, input.data.server, ctx.context.signal);
+  const { server } = input.data;
+  if (server !== GOOGLE_REGISTRATION_URL && !(await mayAskServer(ctx, server)))
+    return { error: NOT_READY_THERE };
+  const target = await registrationTarget(ctx.deps, server, ctx.context.signal);
   if (!target) return { error: NOT_READY_THERE };
   const blocked = await screenBlocked(ctx, true);
   if (blocked) return { error: blocked };
@@ -259,24 +292,19 @@ export const appRegistrationTools: ToolHandlers = {
       item ? [{ kind: "click", ref: item }] : [],
     );
     const made = new Set<string>();
-    const secrets = new Set<string>();
     // 있던 앱에 비밀 값만 더했으면 앱 번호는 누르기 전부터 보였다.
     const ids = () => (made.size || !ADDS_SECRET.test(now.button) ? made : known.ids);
-    const { pressed } = await pressAndRead(
+    const { pressed, found: secrets } = await pressAndRead(
       ctx,
       computer,
       { url: before.page.url, origin: new URL(before.page.url).origin },
       {
         actions,
-        find: (page) => {
-          const seen = target.read(page);
-          const newIds = [...seen.ids].filter((value) => !known.ids.has(value));
-          const newSecrets = [...seen.secrets].filter((value) => !known.secrets.has(value));
-          for (const value of newIds) made.add(value);
-          for (const value of newSecrets) secrets.add(value);
-          return newSecrets;
+        find: (page) => [...target.read(page).secrets].filter((value) => !known.secrets.has(value)),
+        onPage: (page) => {
+          for (const value of target.read(page).ids) if (!known.ids.has(value)) made.add(value);
         },
-        enough: () => secrets.size > 0 && ids().size > 0,
+        enough: (found) => found.size > 0 && ids().size > 0,
         ...(target.google ? LATE_READS : OTHER_READS),
       },
     );

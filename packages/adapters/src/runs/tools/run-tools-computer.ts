@@ -46,6 +46,7 @@ import {
 } from "../../computers/screens/computer-tools.js";
 import { providerCodeFor, providerFillFor } from "../../credential-providers/external-login-use.js";
 import { credentialProxyEnvironment } from "../../credential-proxy/credential-proxy-shell.js";
+import { labelledClient } from "../../mcp/app-registration/labelled-client.js";
 import { purchaseApprovalOf } from "../../payments/purchase-gate.js";
 import {
   resolvePurchaseCardFill,
@@ -70,11 +71,13 @@ import {
   keyPageOf,
   navigateAwayFromKey,
 } from "../../secrets/new-key/new-key-lock.js";
+import type { KeyPage } from "../../secrets/new-key/new-key-page.js";
 import {
   LOGIN_CODE_FIELD,
   vaultCardUseOf,
   vaultLoginUseOf,
 } from "../../secrets/vault/vault-card-use.js";
+import { passwordRedactionForms } from "../../secrets/vault/vault-redaction.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { addRunSecrets, recordVaultUse } from "../assembly/run-context.js";
 import { builtinOffered } from "../assembly/run-instructions.prompt.js";
@@ -86,6 +89,7 @@ import { auditToolCall } from "./run-tool-audit.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { screenOpeningTool } from "./run-tool-selection.js";
 import { shellCwdMissingError, shellNoDisplayNotice } from "./run-tools-computer.prompt.js";
+import { botRegistersApps } from "./run-tools-integrations.js";
 
 function appendComputerCommand(ctx: RunContext, payload: ComputerCommand) {
   const { deps, run, runId, bot, thread } = ctx;
@@ -278,13 +282,17 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   // A refused step reports no address, which leaves the last one the run saw.
   const previous = ctx.state.pageUrlUncertain ? undefined : URL.parse(ctx.state.pageUrl ?? "");
   const raw = ctx.providers.browser;
-  const seen = <T extends { url?: string; ok?: boolean; uncertain?: boolean; error?: string }>(
+  const seen = <T extends Partial<KeyPage> & { ok?: boolean; uncertain?: boolean; error?: string }>(
     result: T,
   ) => {
     // A failed or unsure step may have moved the page, and reports the page it asked for, not the
     // one the browser shows; only a step that went through says where the page now is.
     const unsure = result.ok === false || result.uncertain === true || !!result.error;
     if (result.url) ctx.state.pageUrl = result.url;
+    // 가리지 않고 보여 주는 앱의 비밀 값은 봇이 읽지 못하게 가린다.
+    if (result.url && botRegistersApps(ctx))
+      for (const value of labelledClient({ ...result, url: result.url }).secrets)
+        addRunSecrets(ctx, passwordRedactionForms(value));
     if (unsure) ctx.state.pageUrlUncertain = true;
     else if (result.url) ctx.state.pageUrlUncertain = false;
     return result;

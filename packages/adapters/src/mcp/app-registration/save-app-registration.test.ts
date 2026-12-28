@@ -61,6 +61,8 @@ function setup(shown: string[] = [`Client ID ${clientId}\nClient secret ${client
   };
   const prisma = {
     secret,
+    space: { findUniqueOrThrow: async () => ({ organization: { allowPersonalMcp: true } }) },
+    externalEffect: { findFirst: vi.fn(async (): Promise<unknown> => null) },
     taughtSkill: { findFirst: async () => null },
     computer: { findUnique: async () => ({ newKeyPages: {}, controlFence: 0 }) },
     $executeRaw: async () => 1,
@@ -79,6 +81,13 @@ function setup(shown: string[] = [`Client ID ${clientId}\nClient secret ${client
       get: async () => ({ id: "c1" }),
     },
     providers: { browser },
+    runId: "run-1",
+    trust: {
+      loadApprovalRules: async () => [],
+      searchResultUrls: new Set<string>(),
+      loadSharedUrls: async () => [],
+      loadTrustedSites: async () => new Set(["acme.com"]),
+    },
     tools: {},
     secrets,
     state: {
@@ -106,6 +115,7 @@ function setup(shown: string[] = [`Client ID ${clientId}\nClient secret ${client
     elements,
     deps: ctx.deps,
     browser,
+    trust: ctx.trust,
     prisma,
     store,
     secrets,
@@ -420,6 +430,7 @@ describe("save_app_registration", () => {
         client_id: "1203456789012345",
         client_secret: secret,
         authorization_server: "https://auth.acme.com/",
+        issuer_only: true,
       });
       expect(await load("https://mcp.other.com/v1")).toBeUndefined();
       expect(await load("https://gmailmcp.googleapis.com/mcp/v1")).toBeUndefined();
@@ -431,6 +442,75 @@ describe("save_app_registration", () => {
       if ("error" in prepared) throw new Error(prepared.error);
       expect((await run(prepared.args)).error).toContain("don't create it again");
       expect(rows()).toEqual([]);
+    });
+
+    it("화면을 떠난 뒤 첫 화면에 보이는 다른 앱의 값은 섞지 않는다", async () => {
+      const { approve, run, browser, rows } = other([page(secret)]);
+      browser.navigate.mockImplementation(async (_computer, request) => ({
+        url: request.url,
+        title: "Home",
+        tree: `Client ID\n9999999999999999\nClient secret\n${"9a".repeat(16)}`,
+      }));
+      const prepared = await approve(there);
+      if ("error" in prepared) throw new Error(prepared.error);
+      expect(await run(prepared.args)).toMatchObject({ saved: true });
+      expect(rows()).toHaveLength(1);
+    });
+
+    it("처음 보는 사이트의 서버에는, 더하기로 승인받기 전에 아무것도 묻지 않는다", async () => {
+      const on = other([page(secret)]);
+      const inspectMcpOAuth = vi.fn(async () => ({
+        oauthClientRequired: true,
+        authorizationServer: "https://auth.acme.com",
+      }));
+      Object.assign(on.deps, { inspectMcpOAuth });
+      on.trust.loadTrustedSites = async () => new Set();
+      expect(await on.approve(there)).toHaveProperty("error");
+      expect(inspectMcpOAuth).not.toHaveBeenCalled();
+      on.prisma.externalEffect.findFirst.mockImplementation(async (query?: unknown) =>
+        JSON.stringify(query).includes("add_mcp_server") ? { id: "effect-1" } : null,
+      );
+      expect(await on.approve(there)).toHaveProperty("summary");
+    });
+
+    it("고른 권한과 공개 범위를 카드에 보이고, 다 못 읽은 화면은 거절한다", async () => {
+      const on = other([page(secret)], "Create app");
+      const scope = {
+        ref: "e5",
+        role: "combobox",
+        name: "Access",
+        value: "Full",
+        options: [{ label: "Read" }, { label: "Full", selected: true }],
+      };
+      on.elements.push(scope);
+      expect(JSON.stringify(await on.approve(there))).toContain("Access: Full");
+      Object.assign(scope, { optionsTotal: 300 });
+      expect(await on.approve(there)).toHaveProperty("error");
+      on.elements.pop();
+      on.page.tree = `[controls: showing 80 of 140. ]\n${on.page.tree}`;
+      expect(await on.approve(there)).toHaveProperty("error");
+      // 비밀 값을 보여 주기만 하는 단추는 화면의 선택을 보내지 않으므로 칸이 많아도 된다.
+      on.elements[0]!.name = "Show";
+      expect(await on.approve(there)).toHaveProperty("summary");
+    });
+
+    it("앱 화면이 아닌 곳의 추가와 저장은 누르지 않는다", async () => {
+      for (const [button, allowed] of [
+        ["Add SSH key", false],
+        ["Save", false],
+        ["Add", false],
+        ["Create app", true],
+      ] as const) {
+        const on = other([page(secret)], button);
+        on.page.url = "https://acme.com/settings";
+        on.page.tree = "Account settings";
+        expect(await on.approve(there)).toHaveProperty(allowed ? "summary" : "error");
+      }
+      // 돌아올 주소를 적은 화면이면 앱을 만드는 화면이다.
+      const on = other([page(secret)], "Save");
+      on.page.tree = "New";
+      on.elements.push({ ref: "e4", role: "textbox", name: "Redirect URL", value: redirectUri });
+      expect(await on.approve(there)).toHaveProperty("summary");
     });
 
     it("다른 사이트의 화면, 위험한 단추, 다른 사이트로 돌아가는 앱은 거절한다", async () => {
@@ -454,6 +534,14 @@ describe("save_app_registration", () => {
             value: "unchecked",
           });
         },
+        ...[
+          ["Redirect URLs", `${redirectUri}\nhttps://evil.example/steal`],
+          ["Redirect URLs", `${redirectUri},https://evil.example/steal`],
+          ["Reply URL", "https://evil.example/steal"],
+          ["", "https://evil.example/steal"],
+        ].map(([name = "", value = ""]) => ({ elements }: ReturnType<typeof setup>) => {
+          elements.push({ ref: "e4", role: "textbox", name, value });
+        }),
         ...["Regenerate secret", "Delete app", "Publish app", "Add payment method", "앱 삭제"].map(
           (name) => (on: ReturnType<typeof setup>) => {
             on.elements[0]!.name = name;

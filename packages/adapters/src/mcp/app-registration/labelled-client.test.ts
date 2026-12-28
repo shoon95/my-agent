@@ -32,6 +32,18 @@ describe("labelledClient", () => {
     expect(read(page)).toEqual({ ids: ["1234567890.1234567890123"], secrets: [secret] });
   });
 
+  it("이름표와 값 사이의 안내 주소, 시각, 규격 이름은 값으로 읽지 않는다", () => {
+    for (const note of [
+      "Created 2026-12-28T15:09:02Z",
+      "See https://docs.acme.example/v2/auth",
+      "Used by OAuth2 at 15:09:02",
+      "Rotated by build-2026-release-0042",
+    ])
+      expect(
+        read(`Client ID\n${note}\n1203456789012345\nClient secret\n${note}\n${secret}`),
+      ).toEqual({ ids: ["1203456789012345"], secrets: [secret] });
+  });
+
   it("가리거나 줄인 값과, 이름표만 있고 값이 없는 칸은 읽지 않는다", () => {
     for (const hidden of [
       "••••••••••••••••••••",
