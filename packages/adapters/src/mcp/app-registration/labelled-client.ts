@@ -19,6 +19,8 @@ const SECRET = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
 /** 비밀 값일 수 있는 말의 길이. 짧으면 글자와 숫자가 섞인 말만 가려, 설명의 낱말까지 가리지 않는다. */
 const MIN_SECRET = 6;
 const LONG_WORD = 16;
+/** 이름표 바로 뒤에 혼자 있는 말. 글자로만 된 짧은 비밀 값일 수 있다. */
+const ALONE = /^\S{8,}$/;
 const MIXED = /^(?=.*\d)(?=.*[a-z])/i;
 /** 도우미가 화면의 글자에 칸의 값을 줄여 적는 길이. */
 const SHOWN_VALUE = 100;
@@ -85,12 +87,18 @@ function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
 
 /** 봇에게 가릴, 비밀 값일 수 있는 말 모두. 저장할 값을 고를 때와 달리 확실하지 않아도 가린다. */
 export function shownSecrets(page: KeyPage): string[] {
+  const controls = new Set((page.elements ?? []).map(({ name }) => name.trim()));
   const shown = SECRET_LABELS.flatMap((label) => {
     const { texts, fields } = besideLabel(page, label);
     const lines = texts.flat();
+    const alone = texts.flatMap(([first = "", next = ""]) => {
+      const value = first.replace(/^[\s:]+/, "").trim() || next;
+      return ALONE.test(value) && !isNote(value) && !controls.has(value) ? [value] : [];
+    });
     // 구분 문자로 나눈 말과 나누지 않은 말을 모두 본다. 어떤 글자가 들어 있는지는 따지지 않는다.
     const words = [...lines.flatMap(wordsOf), ...lines.flatMap((line) => line.split(/\s+/))];
     return [
+      ...alone,
       // 비밀 값의 입력칸이면 모양과 상관없이 가린다. 너무 짧으면 다른 글까지 가려진다.
       ...fields
         .filter((value) => value.length >= MIN_SECRET)

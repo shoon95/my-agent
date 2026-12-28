@@ -52,6 +52,10 @@ describe("labelledClient", () => {
     for (const value of ["abcdef123,456xyz789", "Ab!defghijklmnopqrstuvwxyz$12345", "s3cr3t!"])
       expect(shown("App", [{ name: "Client secret", value }])).toEqual([value]);
     expect(shown("Client secret: s3cr3t!")).toEqual(["s3cr3t!"]);
+    for (const tree of ["Client secret: aBcDeFgHiJkL", "Client secret\naBcDeFgHiJkL"])
+      expect(shown(tree)).toEqual(["aBcDeFgHiJkL"]);
+    // 바로 뒤의 단추 이름은 가리면 봇이 단추를 찾지 못한다.
+    expect(shown("Client secret\nGenerate", [{ name: "Generate", value: "" }])).toEqual([]);
     expect(shown("Client secret\nNever share this value with anyone")).toEqual([]);
     // 화면의 글자에는 칸의 값이 앞부분만 나온다.
     const long = "aB3!".repeat(32);

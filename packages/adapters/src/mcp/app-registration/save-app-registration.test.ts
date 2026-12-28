@@ -512,6 +512,14 @@ describe("save_app_registration", () => {
       const name = "Payment success redirect URL";
       on.elements.push({ ref: "e4", role: "textbox", name, value: redirectUri });
       expect(await on.approve(there)).toHaveProperty("error");
+      // 앱을 만드는 화면의 제목이 있으면 단추 이름이 흔한 말이어도 된다. 링크나 봇이 적은 말은 제목이 아니다.
+      on.page.tree = "Settings\nNew application\nName";
+      expect(await on.approve(there)).toHaveProperty("summary");
+      on.elements.push({ ref: "e5", role: "link", name: "New application" });
+      expect(await on.approve(there)).toHaveProperty("error");
+      // 다른 서비스의 앱 번호와 비밀 값을 적는 외부 로그인 설정의 저장도 누르지 않는다.
+      on.page.tree = "Single sign-on\nClient ID\nClient secret";
+      expect(await on.approve(there)).toHaveProperty("error");
     });
 
     it("다른 사이트의 화면, 위험한 단추, 다른 사이트로 돌아가는 앱은 거절한다", async () => {

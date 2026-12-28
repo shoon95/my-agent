@@ -12,7 +12,7 @@ import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import type { RunContext } from "../../runs/assembly/run-context.js";
 import type { ToolHandlers } from "../../runs/tools/run-tool-gate.js";
 import { screenBlocked } from "../../runs/tools/run-tools-computer.js";
-import { chosenOn, keyButton } from "../../secrets/new-key/new-key-page.js";
+import { chosenOn, keyButton, pageText } from "../../secrets/new-key/new-key-page.js";
 import { pressAndRead } from "../../secrets/new-key/press-and-read.js";
 import { SAVE_APP_REGISTRATION } from "./app-registration.tool-definition.js";
 import {
@@ -59,6 +59,11 @@ const ANY_BUTTON =
 /** 이름만으로 앱을 만드는 것이 분명한 단추. */
 const MAKES_APP =
   /\b(?:create|register|generate|add|new)\b.*\b(?:app|application|client|integration)\b|(?:앱|애플리케이션|클라이언트).*(?:만들기|생성|등록|추가)|(?:アプリ|クライアント).*(?:作成|登録|追加)|(?:创建|注册|添加|建立|註冊|新增).*(?:应用|客户端|應用|用戶端)/i;
+/** 앱을 만드는 화면의 제목 한 줄 전체. */
+const NEW_APP_TITLE =
+  /^(?:create|register|add|new)\s+(?:(?:an?|new|your|oauth(?:\s*2(?:\.0)?)?|developer|web|connected|client)\s+)*(?:app|application|client)$|^(?:새\s*)?(?:oauth\s*)?(?:앱|애플리케이션|클라이언트)\s*(?:만들기|생성|등록|추가)$/i;
+/** 이미 있는 앱의 화면에서 비밀 값을 만드는 단추. 저장이나 계속은 다른 설정을 바꿀 수 있어 맞지 않는다. */
+const MAKES_SECRET = /^(?:generate|issue|생성|발급)(?:하기)?$/i;
 /** 있던 것을 없애거나 바꾸거나, 널리 공개하거나, 돈이 들거나, 계정과 사람을 다루는 단추. */
 const UNSAFE_BUTTON =
   /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|replace|publish|distribute|review|pay|payment|buy|purchase|subscribe|upgrade|billing|order|ssh|gpg|passkeys?|password|security|recovery|members?|users?|invite|webhooks?|domains?|public)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|갱신|교체|초기화|게시|배포|심사|검토|결제|구매|구독|업그레이드|주문|공개\s*키|보안\s*키|패스\s*키|비밀번호|복구|멤버|구성원|사용자|초대|웹훅|도메인|削除|再生成|再発行|更新|公開|支払|購入|删除|重新|重置|发布|支付|购买|刪除|重設|發布|付款|購買/i;
@@ -93,7 +98,7 @@ const TRUNCATED = /^\[controls: showing /m;
 const NOT_READY =
   "This page can't be used: open the Google Cloud page connect_app gives, enter the name and the redirect URI, take a browser_snapshot, then pass the ref of the button that creates the client and of the unticked agreement checkbox.";
 const NOT_READY_THERE =
-  "This page can't be used. Pass server as connect_app gave it, open the page on that service's own site where the app is created or its client secret is shown, fill it in without any other site's redirect URI, take a browser_snapshot, and make sure the button's own name says it creates an app or client, or the page shows both the app's client ID and its client secret label, and the page isn't cut short; then pass the ref of the button that creates the app or shows the secret, and of the unticked agreement checkbox if there is one.";
+  "This page can't be used. Pass server as connect_app gave it, open the page on that service's own site where the app is created or its client secret is shown, fill it in without any other site's redirect URI, take a browser_snapshot, and make sure the page isn't cut short and is one of these: the button's own name says it creates an app or client; the page is titled as the one that creates an app and has the redirect URI filled in; or the page shows both the app's client ID and its client secret label and the button shows or adds the secret; then pass the ref of the button that creates the app or shows the secret, and of the unticked agreement checkbox if there is one.";
 const NOT_PRESSED =
   "The page changed since it was read, so the button was not pressed. Take a browser_snapshot, untick the agreement if it is ticked, and call save_app_registration again.";
 const NOT_FOUND =
@@ -127,6 +132,26 @@ async function readControls(
   return { page, elements: [...elements.values()] };
 }
 
+/**
+ * 다른 서비스의 앱 화면에서 누를 단추인지. 계정이나 결제, 외부 로그인 설정 같은 화면의 "추가"나 "저장"은
+ * 누르지 않는다. 봇이 칸에 적은 것과 다른 화면으로 가는 링크는 앱을 만드는 화면이라는 근거가 되지 않는다.
+ */
+function isAppButton(page: BrowserSnapshotResult, button: string, redirectUri: string): boolean {
+  if (MAKES_APP.test(button)) return true;
+  if (ADDS_SECRET.test(button) || MAKES_SECRET.test(button)) return showsClient(page);
+  const elements = page.elements ?? [];
+  const controls = new Set(
+    elements.flatMap(({ name, value = "" }) => [oneLine(name), oneLine(value)]),
+  );
+  return (
+    elements.some(({ value }) => value?.match(URLS)?.includes(redirectUri)) &&
+    pageText(page)
+      .split("\n")
+      .map(oneLine)
+      .some((line) => NEW_APP_TITLE.test(line) && !controls.has(line))
+  );
+}
+
 /** 누를 단추와 동의 칸. 그 서비스의 앱 등록 화면이 아니거나 돌아올 주소가 다르면 없다. */
 function registrationOn(
   { page, elements }: { page: BrowserSnapshotResult; elements: BrowserSnapshotNode[] },
@@ -157,10 +182,7 @@ function registrationOn(
   if (target.google ? !BUTTON.test(button) : !ANY_BUTTON.test(button) || UNSAFE_BUTTON.test(button))
     return undefined;
   if (button.length > MAX_BUTTON_TEXT) return undefined;
-  // 계정이나 결제 설정 같은 다른 화면의 "추가"나 "저장"은 누르지 않는다. 돌아올 주소는 봇이 어느 칸에나
-  // 적을 수 있어 앱 화면이라는 근거가 되지 않는다.
-  if (!target.google && !MAKES_APP.test(button) && !showsClient({ ...page, elements }))
-    return undefined;
+  if (!target.google && !isAppButton({ ...page, elements }, button, redirectUri)) return undefined;
   const ticked = elements.filter((item) => item.value === "checked").map((item) => item.name);
   // 만드는 단추면 고른 권한과 공개 범위도 카드에 다 보여야 한다. 보여 주기만 하는 단추는 화면의 선택을 보내지 않는다.
   const chosen =
