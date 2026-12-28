@@ -124,16 +124,18 @@ export function attachMobilePaste(rfb, options = {}) {
   const onClick = async () => {
     const clipboard = options.clipboard ?? globalThis.navigator?.clipboard;
     const fallback = options.fallbackFocus;
+    // A keyboard that was already open stays open after the paste.
+    const wasFocused = Boolean(fallback) && globalThis.document?.activeElement === fallback;
     // Focus during the tap, before any await, so a denial still has a software
     // keyboard and a caret parked after the sentinel.
     focusPasteTarget(fallback);
     const text = await readHostClipboardText(clipboard);
     if (text) {
       pasteHostText(rfb, text);
-      fallback?.blur?.();
+      if (!wasFocused) fallback?.blur?.();
       return;
     }
-    if (text === "") fallback?.blur?.();
+    if (text === "" && !wasFocused) fallback?.blur?.();
   };
   button.addEventListener("click", onClick);
   return () => {

@@ -351,6 +351,12 @@ describe("shared Linux desktop lifecycle", () => {
     expect(ensureScreenCommand(0, "bot", "view")).not.toMatch(/-wait 5|-defer 5/);
   });
 
+  it("sends the pointer's shape whatever window manager runs while a person has control", () => {
+    expect(interactiveScreenCommand(true, "control")).toContain(
+      "X11VNC_AVOID_WINDOWS=never nohup x11vnc -display",
+    );
+  });
+
   it("sends keypad keys as digits while a person has control", () => {
     const control = interactiveScreenCommand(true, "control");
     expect(control).toMatch(/x11vnc -display [^\n]* -skip_lockkeys /);

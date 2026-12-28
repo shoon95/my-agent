@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   attachMobileKeyboard,
-  attachMobileTrackpad,
+  attachTouchScreen,
+  isTextCursor,
   isTouchBrowser,
   mobileInputChanges,
 } from "../../computer/mobile-keyboard.js";
@@ -18,8 +19,30 @@ type TouchEventLike = {
   defaultPrevented: boolean;
 };
 
+/** A noVNC cursor drawn from rows of `#` (opaque) and `.` (clear). */
+function cursor(rows: string[], hotx: number, hoty: number) {
+  const pixels = rows.join("").split("");
+  return {
+    rgbaPixels: pixels.flatMap((pixel) => [0, 0, 0, pixel === "#" ? 255 : 0]),
+    w: rows[0]!.length,
+    h: rows.length,
+    hotx,
+    hoty,
+  };
+}
+const TEXT = cursor(
+  ["..##.##..", ...Array.from({ length: 12 }, () => "....#...."), "..##.##.."],
+  4,
+  7,
+);
+const ARROW = cursor(
+  Array.from({ length: 12 }, (_, row) => "#".repeat(Math.min(row + 1, 8)).padEnd(8, ".")),
+  0,
+  0,
+);
+
 /** A fake noVNC surface: a 200x100 canvas at (0,100) inside a 200x300 free area. */
-function trackpadFixture() {
+function touchFixture() {
   // The surface's zoom transform moves both boxes, as a browser would.
   const style = { transform: "", transformOrigin: "" };
   const transform = (): [number, number, number] => {
@@ -43,16 +66,8 @@ function trackpadFixture() {
       target: { closest: () => ({ dataset: { view: action } }) },
     });
   const listeners = new Map<string, (event: TouchEventLike) => void>();
-  const buttonListeners = new Map<string, () => void>();
   const mouseEvents: { type: string; clientX: number; clientY: number; button?: number }[] = [];
-  const wheelDeltas: number[] = [];
-  const pointer = {
-    hidden: true,
-    style: { transform: "" },
-    toggleAttribute(name: string, hidden: boolean) {
-      if (name === "hidden") this.hidden = hidden;
-    },
-  };
+  const wheels: { clientX: number; clientY: number; deltaX: number; deltaY: number }[] = [];
   const overlay = {
     style: { display: "none" },
     events: [] as string[],
@@ -63,16 +78,21 @@ function trackpadFixture() {
     },
   };
   const canvas = {
+    clientWidth: 200,
+    // The desktop is shown at a third of its size, as on a phone.
+    width: 600,
     getBoundingClientRect: () => box(100, 100),
     dispatchEvent: (event: {
       type: string;
       clientX: number;
       clientY: number;
       button?: number;
+      deltaX?: number;
       deltaY?: number;
     }) => {
       if (event.type === "wheel") {
-        wheelDeltas.push(event.deltaY ?? 0);
+        const { clientX, clientY, deltaX = 0, deltaY = 0 } = event;
+        wheels.push({ clientX, clientY, deltaX, deltaY });
         return true;
       }
       const { type, clientX, clientY, button } = event;
@@ -86,31 +106,30 @@ function trackpadFixture() {
       listeners.set(type, listener),
     removeEventListener: () => {},
     querySelector: () => canvas,
-    classList: { toggle: () => {}, remove: () => {} },
+    classList: { add: () => {}, remove: () => {} },
     style,
     clientWidth: 200,
     clientHeight: 300,
     getBoundingClientRect: () => box(0, 300),
   };
-  const button = {
-    hidden: true,
-    addEventListener: (type: string, listener: () => void) => buttonListeners.set(type, listener),
-    removeEventListener: () => {},
-    setAttribute: () => {},
-    classList: { toggle: () => {} },
+  const rfb = {
+    viewOnly: false,
+    showDotCursor: false,
+    _cursorImage: ARROW as object,
+    _screenSize: undefined as (() => { w: number; h: number }) | undefined,
   };
-  const rfb = { viewOnly: false, showDotCursor: false };
+  const onTextField = vi.fn();
   // noVNC's mouse capture overlay is shown after a mousedown and must receive the mouseup.
   const documentTarget = {
     getElementById: (id: string) => (id === "noVNC_mouse_capture_elem" ? overlay : null),
   };
-  const detach = attachMobileTrackpad(rfb, {
-    button,
+  const onThreeFingerTap = vi.fn();
+  const detach = attachTouchScreen(rfb, {
     surface,
-    pointer,
     viewControls,
     documentTarget,
-    sensitivity: 1,
+    onTextField,
+    onThreeFingerTap,
   });
   const touch = (
     type: string,
@@ -135,19 +154,20 @@ function trackpadFixture() {
     listeners.get(type)?.(event);
     return event;
   };
-  const toggle = () => buttonListeners.get("click")?.();
   return {
     touch,
     canvas,
-    toggle,
     view,
     viewControls,
     style,
     mouseEvents,
-    wheelDeltas,
-    pointer,
+    wheels,
     overlay,
+    rfb,
+    onTextField,
+    onThreeFingerTap,
     detach,
+    mouseMove: (event: object) => listeners.get("mousemove")?.(event as TouchEventLike),
   };
 }
 
@@ -181,7 +201,12 @@ function keyButton(name: string) {
 }
 
 function keyboardFixture(
-  overrides: { pasteText?: (text: string) => boolean; nativeKeys?: boolean; keyBar?: boolean } = {},
+  overrides: {
+    pasteText?: (text: string) => boolean;
+    nativeKeys?: boolean;
+    keyBar?: boolean;
+    navigator?: { userAgent: string };
+  } = {},
 ) {
   const inputListeners = new Map<string, (event: object) => void>();
   const rootListeners = new Map<string, (event: ReturnType<typeof preventableEvent>) => void>();
@@ -203,13 +228,23 @@ function keyboardFixture(
           null,
       }
     : undefined;
+  const buttonClasses = new Set<string>();
+  const buttonListeners = new Map<string, (event: object) => void>();
   const button = {
     hidden: true,
     parentElement: { contains: (target: unknown) => target === pasteButton },
-    addEventListener: () => {},
+    addEventListener: (type: string, listener: (event: object) => void) =>
+      buttonListeners.set(type, listener),
     removeEventListener: () => {},
     setAttribute: () => {},
-    classList: { toggle: () => {} },
+    classList: {
+      toggle: (name: string, on: boolean) =>
+        on ? buttonClasses.add(name) : buttonClasses.delete(name),
+      remove: (name: string) => buttonClasses.delete(name),
+      contains: (name: string) => buttonClasses.has(name),
+    },
+    classes: buttonClasses,
+    listeners: buttonListeners,
     contains: () => false,
   };
   const inputAttributes = new Map([["aria-hidden", "true"]]);
@@ -278,8 +313,13 @@ function keyboardFixture(
         control?: boolean;
         count?: number;
       }) => void;
+      paste: (text: string) => void;
+      field: (isText: boolean) => void;
+      toggle: () => void;
     };
-  } = { __rakazoNativeKeys: overrides.nativeKeys === true };
+    ReactNativeWebView?: { postMessage: (message: string) => void };
+    navigator?: { userAgent: string };
+  } = { __rakazoNativeKeys: overrides.nativeKeys === true, navigator: overrides.navigator };
   const detach = attachMobileKeyboard(rfb, {
     button,
     input,
@@ -478,69 +518,6 @@ describe("mobile computer keyboard", () => {
     expect(isTouchBrowser({ maxTouchPoints: 0 }, {})).toBe(false);
   });
 
-  it("starts in trackpad mode and toggles back to direct touch", () => {
-    const listeners = new Map<string, () => void>();
-    const classes = new Set<string>();
-    const button = {
-      hidden: true,
-      addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
-      removeEventListener: () => {},
-      setAttribute: () => {},
-      classList: {
-        toggle: (name: string, on: boolean) => (on ? classes.add(name) : classes.delete(name)),
-      },
-    };
-    const surface = {
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      querySelector: () => null,
-      classList: { toggle: () => {}, remove: () => {} },
-      style: {},
-    };
-    const detach = attachMobileTrackpad(
-      { viewOnly: false },
-      { button, surface, documentTarget: {} },
-    );
-    expect(button.hidden).toBe(false);
-    expect(classes.has("active")).toBe(true);
-    listeners.get("click")?.();
-    expect(classes.has("active")).toBe(false);
-    detach();
-  });
-
-  it("turns the trackpad off for a moving mouse but not a still browser move", () => {
-    const classes = new Set<string>();
-    const surfaceListeners = new Map<string, (event: object) => void>();
-    const button = {
-      hidden: true,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      setAttribute: () => {},
-      classList: {
-        toggle: (name: string, on: boolean) => (on ? classes.add(name) : classes.delete(name)),
-      },
-    };
-    const surface = {
-      addEventListener: (type: string, listener: (event: object) => void) =>
-        surfaceListeners.set(type, listener),
-      removeEventListener: () => {},
-      querySelector: () => null,
-      classList: { toggle: () => {}, remove: () => {} },
-      style: {},
-    };
-    const detach = attachMobileTrackpad(
-      { viewOnly: false },
-      { button, surface, documentTarget: {} },
-    );
-    const move = surfaceListeners.get("mousemove");
-    move?.({ isTrusted: true, movementX: 0, movementY: 0 });
-    move?.({ isTrusted: false, movementX: 4, movementY: 2 });
-    expect(classes.has("active")).toBe(true);
-    move?.({ isTrusted: true, movementX: 4, movementY: 2 });
-    expect(classes.has("active")).toBe(false);
-    detach();
-  });
-
   it("ships and initializes the keyboard bridge in the computer image", () => {
     const root = path.resolve(import.meta.dirname, "../../computer");
     const dockerfile = readFileSync(path.join(root, "Dockerfile"), "utf8");
@@ -552,8 +529,7 @@ describe("mobile computer keyboard", () => {
     expect(embed).toMatch(/aria-label="Remote computer keyboard input"\s+aria-hidden="true"/);
     expect(embed).toMatch(/attachMobilePaste/);
     expect(embed).toMatch(/mobile-paste/);
-    expect(embed).toMatch(/attachMobileTrackpad/);
-    expect(embed).toMatch(/mobile-trackpad/);
+    expect(embed).toMatch(/attachTouchScreen/);
     expect(embed).toMatch(/mobile-keyboard-open #screen/);
     expect(embed).toMatch(/mobile-key-bar/);
     expect(embed).toMatch(/data-key="Escape"/);
@@ -588,6 +564,16 @@ describe("mobile computer keyboard", () => {
     expect(pasteText).toHaveBeenCalledWith("from-phone");
     expect(keys).toEqual([]);
     expect(input.value).toBe(seed);
+  });
+
+  it("pastes what the native app hands over whole, without pressing Enter", () => {
+    const { keys, pasteText, windowTarget } = keyboardFixture({
+      nativeKeys: true,
+      pasteText: vi.fn(() => true),
+    });
+    windowTarget.rakazoComputerKeyboard?.paste("첫 줄\n둘째 줄");
+    expect(pasteText).toHaveBeenCalledWith("첫 줄\n둘째 줄");
+    expect(keys).toEqual([]);
   });
 
   it("forwards typed text, Enter, and special keys through the native bridge", () => {
@@ -645,6 +631,84 @@ describe("mobile computer keyboard", () => {
     expect(keyBar?.hidden).toBe(true);
     windowTarget.rakazoComputerKeyboard?.run({ type: "key", name: "ArrowLeft" });
     expect(keys).toEqual([[0xff51, "ArrowLeft", undefined]]);
+  });
+
+  it("opens the page's keyboard for a tapped text field and closes it after a tap elsewhere", () => {
+    const { documentTarget, input, inputListeners, windowTarget, detach } = keyboardFixture();
+    input.focus = vi.fn(() => {
+      documentTarget.activeElement = input;
+    });
+    input.blur = vi.fn(() => {
+      documentTarget.activeElement = null;
+      inputListeners.get("blur")?.({});
+    });
+    documentTarget.activeElement = null;
+    const { field } = windowTarget.rakazoComputerKeyboard!;
+    field(false);
+    expect(input.blur).not.toHaveBeenCalled();
+    field(true);
+    expect(input.focus).toHaveBeenCalledTimes(1);
+    field(false);
+    expect(input.blur).toHaveBeenCalledTimes(1);
+    // A keyboard the person opened with its button stays.
+    documentTarget.activeElement = input;
+    field(false);
+    expect(input.blur).toHaveBeenCalledTimes(1);
+    detach();
+  });
+
+  it("offers its button on iOS, where only a touch on it can open the keyboard", () => {
+    const { button, documentTarget, input, inputListeners, windowTarget, detach } = keyboardFixture(
+      {
+        navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)" },
+      },
+    );
+    documentTarget.activeElement = null;
+    input.focus = vi.fn(() => {
+      documentTarget.activeElement = input;
+      inputListeners.get("focus")?.({});
+    });
+    input.blur = vi.fn(() => {
+      documentTarget.activeElement = null;
+      inputListeners.get("blur")?.({});
+    });
+    const { field, toggle } = windowTarget.rakazoComputerKeyboard!;
+    field(true);
+    expect(input.focus).not.toHaveBeenCalled();
+    expect(button.classes.has("wanted")).toBe(true);
+    field(false);
+    expect(button.classes.has("wanted")).toBe(false);
+    field(true);
+    button.listeners.get("touchend")?.({});
+    expect(input.focus).toHaveBeenCalledTimes(1);
+    expect(button.classes.has("wanted")).toBe(false);
+    // The button is gone while the keyboard is up, so a tap elsewhere is what closes it.
+    field(false);
+    expect(input.blur).toHaveBeenCalledTimes(1);
+
+    // One opened with three fingers, such as for Esc, stays until three fingers close it.
+    toggle();
+    field(false);
+    expect(input.blur).toHaveBeenCalledTimes(1);
+    toggle();
+    expect(input.blur).toHaveBeenCalledTimes(2);
+    detach();
+  });
+
+  it("tells the native app about a tapped text field instead of opening its own keyboard", () => {
+    const { documentTarget, input, windowTarget, detach } = keyboardFixture({ nativeKeys: true });
+    documentTarget.activeElement = null;
+    input.focus = vi.fn();
+    const postMessage = vi.fn();
+    windowTarget.ReactNativeWebView = { postMessage };
+    windowTarget.rakazoComputerKeyboard!.field(true);
+    windowTarget.rakazoComputerKeyboard!.field(false);
+    expect(postMessage.mock.calls).toEqual([
+      ['{"rakazoScreen":"text-field"}'],
+      ['{"rakazoScreen":"no-text-field"}'],
+    ]);
+    expect(input.focus).not.toHaveBeenCalled();
+    detach();
   });
 
   it("latches Ctrl on the key bar until the next key", () => {
@@ -754,313 +818,332 @@ describe("mobile computer keyboard", () => {
   });
 });
 
-describe("mobile trackpad touches", () => {
-  const stubMouseEvent = () => {
-    const events = globalThis as { MouseEvent?: unknown; WheelEvent?: unknown };
-    const previous = { mouse: events.MouseEvent, wheel: events.WheelEvent };
-    const Fake = class {
-      type: string;
-      clientX: number;
-      clientY: number;
-      button?: number;
-      deltaY?: number;
-      constructor(
-        type: string,
-        init: { clientX: number; clientY: number; button?: number; deltaY?: number },
-      ) {
-        this.type = type;
-        this.clientX = init.clientX;
-        this.clientY = init.clientY;
-        this.button = init.button;
-        this.deltaY = init.deltaY;
+describe("touches on the computer's screen", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    const fake = class {
+      constructor(type: string, init: object) {
+        Object.assign(this, init, { type });
       }
     };
-    events.MouseEvent = Fake;
-    events.WheelEvent = Fake;
-    return () => {
-      events.MouseEvent = previous.mouse;
-      events.WheelEvent = previous.wheel;
-    };
+    vi.stubGlobal("MouseEvent", fake);
+    vi.stubGlobal("WheelEvent", fake);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  type Fixture = ReturnType<typeof touchFixture>;
+  const tapAt = (fixture: Fixture, x: number, y: number) => {
+    fixture.touch("touchstart", 1, x, y);
+    fixture.touch("touchend", 1, x, y);
   };
-
-  const withTrackpad = (run: (fixture: ReturnType<typeof trackpadFixture>) => void) => {
-    const restore = stubMouseEvent();
-    try {
-      const fixture = trackpadFixture();
-      run(fixture);
-      fixture.detach();
-    } finally {
-      restore();
-    }
+  const drag = (fixture: Fixture, from: [number, number], to: [number, number]) => {
+    fixture.touch("touchstart", 1, ...from);
+    fixture.touch("touchmove", 1, ...to);
+    fixture.touch("touchend", 1, ...to);
   };
-  const mouseDowns = (fixture: ReturnType<typeof trackpadFixture>) =>
+  /** Two fingers side by side, `from` and then `to` pixels from the middle at (100, 150). */
+  const pinch = (fixture: Fixture, from: number, to: number) => {
+    const finger = (identifier: number, clientX: number) => ({ identifier, clientX, clientY: 150 });
+    fixture.touch("touchstart", 1, 100 - from, 150);
+    fixture.touch("touchstart", 2, 100 + from, 150, [finger(1, 100 - from)]);
+    fixture.touch("touchmove", 1, 100 - to, 150, [finger(2, 100 + to)]);
+    fixture.touch("touchend", 1, 100 - to, 150, [finger(2, 100 + to)]);
+    fixture.touch("touchend", 2, 100 + to, 150);
+  };
+  const presses = (fixture: Fixture) =>
     fixture.mouseEvents.filter((event) => event.type === "mousedown");
 
-  it("moves the pointer relative to a drag and clicks where it is on a tap", () => {
-    withTrackpad((fixture) => {
-      expect(fixture.mouseEvents.at(-1)).toEqual({ type: "mousemove", clientX: 100, clientY: 150 });
-      const start = fixture.touch("touchstart", 1, 50, 250);
-      expect(start.defaultPrevented).toBe(true);
-      fixture.touch("touchmove", 1, 70, 260);
-      fixture.touch("touchend", 1, 70, 260);
-      expect(fixture.mouseEvents.at(-1)).toEqual({ type: "mousemove", clientX: 120, clientY: 160 });
-      fixture.touch("touchstart", 2, 30, 280);
-      const end = fixture.touch("touchend", 2, 30, 280);
-      expect(end.defaultPrevented).toBe(true);
-      expect(fixture.mouseEvents.at(-1)).toEqual({ type: "mousedown", clientX: 120, clientY: 160 });
-      expect(fixture.overlay.events).toEqual(["mouseup"]);
-      expect(fixture.overlay.style.display).toBe("none");
-    });
+  it("clicks what a tap touches, through noVNC's capture overlay", () => {
+    const fixture = touchFixture();
+    expect(fixture.touch("touchstart", 1, 40, 120).defaultPrevented).toBe(true);
+    // A fingertip never holds perfectly still.
+    fixture.touch("touchmove", 1, 44, 123);
+    expect(fixture.touch("touchend", 1, 44, 123).defaultPrevented).toBe(true);
+    expect(fixture.mouseEvents).toEqual([
+      { type: "mousemove", clientX: 40, clientY: 120 },
+      { type: "mousedown", clientX: 40, clientY: 120 },
+    ]);
+    expect(fixture.overlay.events).toEqual(["mouseup"]);
+    expect(fixture.overlay.style.display).toBe("none");
   });
 
-  it("keeps touches on the desktop relative, so the finger never clicks under itself", () => {
-    withTrackpad((fixture) => {
-      const start = fixture.touch("touchstart", 1, 40, 120);
-      expect(start.defaultPrevented).toBe(true);
-      fixture.touch("touchmove", 1, 50, 125);
-      fixture.touch("touchend", 1, 50, 125);
-      expect(mouseDowns(fixture)).toHaveLength(0);
-      expect(fixture.mouseEvents.at(-1)).toEqual({ type: "mousemove", clientX: 110, clientY: 155 });
-      fixture.touch("touchstart", 2, 10, 110);
-      fixture.touch("touchend", 2, 10, 110);
-      expect(mouseDowns(fixture)).toEqual([{ type: "mousedown", clientX: 110, clientY: 155 }]);
-    });
+  it("ignores taps beside the desktop and canceled ones", () => {
+    const fixture = touchFixture();
+    tapAt(fixture, 40, 280);
+    fixture.touch("touchstart", 1, 40, 120);
+    fixture.touch("touchcancel", 1, 40, 120);
+    expect(fixture.mouseEvents).toEqual([]);
   });
 
-  it("draws the pointer at the cursor and hides it in direct touch", () => {
-    withTrackpad((fixture) => {
-      expect(fixture.pointer.hidden).toBe(false);
-      expect(fixture.pointer.style.transform).toBe("translate(100px, 150px)");
-      fixture.touch("touchstart", 1, 50, 250);
-      fixture.touch("touchmove", 1, 60, 255);
-      expect(fixture.pointer.style.transform).toBe("translate(110px, 155px)");
-      fixture.toggle();
-      expect(fixture.pointer.hidden).toBe(true);
-      const start = fixture.touch("touchstart", 2, 40, 120);
-      expect(start.defaultPrevented).toBe(false);
-    });
+  it("keeps the second tap of a double click on the first one's spot", () => {
+    const fixture = touchFixture();
+    tapAt(fixture, 60, 150);
+    tapAt(fixture, 66, 150);
+    expect(presses(fixture).map((event) => event.clientX)).toEqual([60, 60]);
+    tapAt(fixture, 140, 150);
+    expect(presses(fixture).at(-1)?.clientX).toBe(140);
   });
 
-  it("keeps the pointer on the desktop", () => {
-    withTrackpad((fixture) => {
-      fixture.touch("touchstart", 1, 100, 250);
-      fixture.touch("touchmove", 1, 400, 0);
-      expect(fixture.mouseEvents.at(-1)).toEqual({ type: "mousemove", clientX: 199, clientY: 100 });
-    });
-  });
-
-  it("scrolls with two fingers without moving or clicking", () => {
-    withTrackpad((fixture) => {
-      const first = { identifier: 1, clientX: 50, clientY: 250 };
-      fixture.touch("touchstart", 1, 50, 250);
-      fixture.touch("touchstart", 2, 90, 250, [first]);
-      fixture.touch("touchmove", 2, 90, 190, [{ ...first, clientY: 190 }]);
-      expect(fixture.wheelDeltas).toEqual([60]);
-      fixture.touch("touchend", 2, 90, 190, [first]);
-      fixture.touch("touchend", 1, 50, 190);
-      expect(mouseDowns(fixture)).toHaveLength(0);
-      expect(fixture.mouseEvents.at(-1)).toEqual({ type: "mousemove", clientX: 100, clientY: 150 });
-    });
-  });
-
-  it("does not right-click after slow scrolling or a canceled finger", () => {
-    for (const cancel of [false, true]) {
-      withTrackpad((fixture) => {
-        const first = { identifier: 1, clientX: 50, clientY: 250 };
-        fixture.touch("touchstart", 1, 50, 250);
-        fixture.touch("touchstart", 2, 90, 250, [first]);
-        if (!cancel) {
-          for (let delta = 1; delta <= 10; delta++) {
-            fixture.touch("touchmove", 2, 90, 250 - delta, [{ ...first, clientY: 250 - delta }]);
-          }
-        }
-        fixture.touch(cancel ? "touchcancel" : "touchend", 2, 90, 245, [first]);
-        fixture.touch("touchend", 1, 50, 245);
-        expect(mouseDowns(fixture)).toHaveLength(0);
-      });
+  it("clicks the same spot twice when the first tap zoomed in on a text field", () => {
+    // The field moves from 80 to the middle; the second tap follows it there or stays put.
+    for (const second of [60, 100]) {
+      const fixture = touchFixture();
+      tapAt(fixture, 60, 150);
+      fixture.rfb._cursorImage = TEXT;
+      vi.advanceTimersByTime(60);
+      expect(fixture.style.transform).toBe("translate(-20px, -150px) scale(2)");
+      tapAt(fixture, second, 150);
+      // What noVNC is told, back on the unzoomed desktop.
+      const desktopX = presses(fixture).map(({ clientX }, index) => clientX - (index ? -20 : 0));
+      expect(desktopX).toEqual([60, 60]);
     }
   });
 
-  it("does not click after slow aiming, a third finger, or remaining-finger movement", () => {
-    withTrackpad((fixture) => {
-      fixture.touch("touchstart", 1, 50, 250);
-      for (let x = 51; x <= 60; x++) fixture.touch("touchmove", 1, x, 250);
-      fixture.touch("touchend", 1, 60, 250);
-      expect(mouseDowns(fixture)).toHaveLength(0);
-    });
-    for (const thirdFinger of [false, true]) {
-      withTrackpad((fixture) => {
-        const first = { identifier: 1, clientX: 50, clientY: 250 };
-        const second = { identifier: 2, clientX: 90, clientY: 250 };
-        fixture.touch("touchstart", 1, 50, 250);
-        fixture.touch("touchstart", 2, 90, 250, [first]);
-        if (thirdFinger) {
-          fixture.touch("touchstart", 3, 100, 250, [first, second]);
-          fixture.touch("touchend", 3, 100, 250, [first, second]);
-        }
-        fixture.touch("touchend", 2, 90, 250, [first]);
-        if (!thirdFinger) fixture.touch("touchmove", 1, 60, 250);
-        fixture.touch("touchend", 1, 60, 250);
-        expect(mouseDowns(fixture)).toHaveLength(0);
-      });
-    }
+  it("keeps the desktop in view, scrolling the page past its own edge and not the band's", () => {
+    const fixture = touchFixture();
+    // Four times as large, the 100px desktop is taller than its 300px surface.
+    pinch(fixture, 10, 40);
+    drag(fixture, [100, 290], [100, 10]);
+    drag(fixture, [100, 290], [100, 10]);
+    const bounds = fixture.canvas.getBoundingClientRect();
+    expect(bounds.bottom).toBe(300);
+    expect(fixture.wheels.length).toBeGreaterThan(0);
   });
 
-  it("allows small fingertip movement during taps", () => {
-    withTrackpad((fixture) => {
-      fixture.touch("touchstart", 1, 50, 250);
-      fixture.touch("touchmove", 1, 51, 251);
-      fixture.touch("touchend", 1, 51, 251);
-      expect(mouseDowns(fixture)).toHaveLength(1);
-    });
-    withTrackpad((fixture) => {
-      const first = { identifier: 1, clientX: 50, clientY: 250 };
-      fixture.touch("touchstart", 1, 50, 250);
-      fixture.touch("touchstart", 2, 90, 250, [first]);
-      fixture.touch("touchmove", 2, 90, 251, [{ ...first, clientY: 251 }]);
-      fixture.touch("touchend", 2, 90, 251, [first]);
-      fixture.touch("touchend", 1, 50, 251);
-      expect(mouseDowns(fixture)).toHaveLength(1);
-      expect(fixture.wheelDeltas).toHaveLength(0);
-    });
+  it("scrolls by whole steps while the canvas has no width yet", () => {
+    const fixture = touchFixture();
+    fixture.canvas.clientWidth = 0;
+    drag(fixture, [100, 190], [100, 105]);
+    expect(fixture.wheels).toEqual([]);
   });
 
-  it("does not right-click for pinches or a second finger added during a drag", () => {
-    for (const pinch of [false, true]) {
-      withTrackpad((fixture) => {
-        fixture.touch("touchstart", 1, 50, 250);
-        if (!pinch) fixture.touch("touchmove", 1, 60, 250);
-        const first = { identifier: 1, clientX: pinch ? 50 : 60, clientY: 250 };
-        fixture.touch("touchstart", 2, 90, 250, [first]);
-        if (pinch) fixture.touch("touchmove", 2, 110, 250, [{ ...first, clientX: 30 }]);
-        fixture.touch("touchend", 2, 110, 250, [first]);
-        fixture.touch("touchend", 1, first.clientX, 250);
-        expect(mouseDowns(fixture)).toHaveLength(0);
-      });
-    }
+  it("opens the keyboard for a three-finger tap, not for a swipe", () => {
+    const fixture = touchFixture();
+    const at = (identifier: number, clientX: number) => ({ identifier, clientX, clientY: 150 });
+    const three = (move: boolean) => {
+      fixture.touch("touchstart", 1, 60, 150);
+      fixture.touch("touchstart", 2, 100, 150, [at(1, 60)]);
+      fixture.touch("touchstart", 3, 140, 150, [at(1, 60), at(2, 100)]);
+      if (move) fixture.touch("touchmove", 3, 140, 90, [at(1, 60), at(2, 100)]);
+      fixture.touch("touchend", 3, 140, 150, [at(1, 60), at(2, 100)]);
+      fixture.touch("touchend", 2, 100, 150, [at(1, 60)]);
+      fixture.touch("touchend", 1, 60, 150);
+    };
+    three(true);
+    expect(fixture.onThreeFingerTap).not.toHaveBeenCalled();
+    three(false);
+    expect(fixture.onThreeFingerTap).toHaveBeenCalledTimes(1);
+    expect(presses(fixture)).toEqual([]);
+    expect(fixture.style.transform).toBe("");
   });
 
-  it("ignores fingers held on separate controls", () => {
-    withTrackpad((fixture) => {
-      const control = { identifier: 2, clientX: 300, clientY: 400 };
-      const screen = { identifier: 1, clientX: 50, clientY: 250 };
-      fixture.touch("touchstart", 1, 50, 250, [control], [], [screen]);
-      fixture.touch("touchmove", 1, 70, 250, [control], [], [{ ...screen, clientX: 70 }]);
-      fixture.touch("touchend", 1, 70, 250, [control], [], []);
-      expect(fixture.mouseEvents.at(-1)).toMatchObject({ type: "mousemove", clientX: 120 });
-      expect(fixture.wheelDeltas).toHaveLength(0);
-      expect(mouseDowns(fixture)).toHaveLength(0);
-    });
+  it("knows a three-finger tap whose fingers arrive in one event", () => {
+    const at = (identifier: number, clientX: number) => ({ identifier, clientX, clientY: 150 });
+    const fixture = touchFixture();
+    fixture.touch("touchstart", 1, 60, 150, [], [at(2, 100), at(3, 140)]);
+    fixture.touch("touchend", 1, 60, 150, [], [at(2, 100), at(3, 140)]);
+    expect(fixture.onThreeFingerTap).toHaveBeenCalledTimes(1);
+    fixture.touch("touchstart", 1, 60, 150);
+    fixture.touch("touchstart", 2, 100, 150, [at(1, 60)], [at(3, 140)]);
+    fixture.touch("touchend", 1, 60, 150, [], [at(2, 100), at(3, 140)]);
+    expect(fixture.onThreeFingerTap).toHaveBeenCalledTimes(2);
+    expect(presses(fixture)).toEqual([]);
   });
 
-  it("right-clicks for a fresh batched tap after a lost drag end", () => {
-    withTrackpad((fixture) => {
-      fixture.touch("touchstart", 1, 50, 250);
-      fixture.touch("touchmove", 1, 70, 250);
-      const second = { identifier: 3, clientX: 90, clientY: 250 };
-      fixture.touch("touchstart", 2, 50, 250, [], [second]);
-      fixture.touch("touchend", 2, 50, 250, [second]);
-      fixture.touch("touchend", 3, 90, 250);
-      expect(mouseDowns(fixture)).toHaveLength(1);
-      expect(mouseDowns(fixture)[0]?.button).toBe(2);
-    });
+  it("clicks what is under the finger after the view was moved, however soon", () => {
+    const fixture = touchFixture();
+    pinch(fixture, 10, 20);
+    tapAt(fixture, 100, 150);
+    drag(fixture, [100, 150], [60, 150]);
+    tapAt(fixture, 100, 150);
+    const [first, second] = presses(fixture).map(({ clientX }) => clientX);
+    // The view went 40px to the left at twice the size: 20px further on the desktop, on a canvas
+    // whose left edge moved 40px.
+    expect(second).toBe((first ?? 0) - 20);
   });
 
-  it("right-clicks on a two-finger tap", () => {
-    withTrackpad((fixture) => {
-      const first = { identifier: 1, clientX: 50, clientY: 250 };
-      fixture.touch("touchstart", 1, 50, 250);
-      fixture.touch("touchstart", 2, 90, 250, [first]);
-      fixture.touch("touchend", 2, 90, 250, [first]);
-      expect(mouseDowns(fixture)).toHaveLength(0);
-      fixture.touch("touchend", 1, 50, 250);
-      expect(mouseDowns(fixture)).toEqual([
-        { type: "mousedown", clientX: 100, clientY: 150, button: 2 },
-      ]);
+  it("takes back a two-finger tap when the finger left over moves away or it misses the desktop", () => {
+    const fixture = touchFixture();
+    const two = (y: number, end: number) => {
+      fixture.touch("touchstart", 1, 80, y);
+      fixture.touch("touchstart", 2, 120, y, [{ identifier: 1, clientX: 80, clientY: y }]);
+      fixture.touch("touchend", 2, 120, y, [{ identifier: 1, clientX: 80, clientY: y }]);
+      fixture.touch("touchmove", 1, 80, end);
+      fixture.touch("touchend", 1, 80, end);
+    };
+    two(150, 20);
+    two(280, 280);
+    expect(presses(fixture)).toEqual([]);
+    two(150, 150);
+    expect(presses(fixture)).toHaveLength(1);
+  });
+
+  it("scrolls what is under a dragged finger, about as far as it moves", () => {
+    const fixture = touchFixture();
+    // The desktop is shown at a third of its size, so 40px here is one 120px wheel step there.
+    drag(fixture, [100, 190], [100, 105]);
+    expect(fixture.wheels).toEqual([
+      { clientX: 100, clientY: 190, deltaX: 0, deltaY: 50 },
+      { clientX: 100, clientY: 190, deltaX: 0, deltaY: 50 },
+    ]);
+    drag(fixture, [100, 150], [145, 150]);
+    expect(fixture.wheels.at(-1)).toMatchObject({ deltaX: -50, deltaY: 0 });
+    expect(presses(fixture)).toEqual([]);
+  });
+
+  it("right-clicks for a held finger and for a two-finger tap", () => {
+    const fixture = touchFixture();
+    fixture.touch("touchstart", 1, 60, 150);
+    vi.advanceTimersByTime(500);
+    fixture.touch("touchend", 1, 60, 150);
+    expect(presses(fixture)).toEqual([{ type: "mousedown", clientX: 60, clientY: 150, button: 2 }]);
+    pinch(fixture, 20, 22);
+    expect(presses(fixture)).toHaveLength(2);
+    expect(presses(fixture)[1]).toEqual({
+      type: "mousedown",
+      clientX: 100,
+      clientY: 150,
+      button: 2,
     });
+    expect(fixture.style.transform).toBe("");
+  });
+
+  it("drags what a finger holds before it moves", () => {
+    const fixture = touchFixture();
+    fixture.touch("touchstart", 1, 60, 150);
+    vi.advanceTimersByTime(500);
+    fixture.touch("touchmove", 1, 90, 160);
+    fixture.touch("touchend", 1, 90, 160);
+    expect(fixture.mouseEvents).toEqual([
+      { type: "mousemove", clientX: 60, clientY: 150 },
+      { type: "mousedown", clientX: 60, clientY: 150 },
+      { type: "mousemove", clientX: 90, clientY: 160 },
+    ]);
+    expect(fixture.overlay.events).toEqual(["mouseup"]);
+    expect(fixture.wheels).toEqual([]);
+  });
+
+  it("lets go of a held button when a second finger interrupts the drag", () => {
+    const fixture = touchFixture();
+    fixture.touch("touchstart", 1, 60, 150);
+    vi.advanceTimersByTime(500);
+    fixture.touch("touchmove", 1, 90, 160);
+    fixture.touch("touchstart", 2, 20, 150, [{ identifier: 1, clientX: 90, clientY: 160 }]);
+    expect(fixture.overlay.events).toEqual(["mouseup"]);
+  });
+
+  it("zooms with two fingers, clicking and moving in the zoomed view, never past full size", () => {
+    const fixture = touchFixture();
+    pinch(fixture, 25, 50);
+    expect(fixture.style.transform).toBe("translate(-100px, -150px) scale(2)");
+    // noVNC gets the point it would see without the zoom.
+    tapAt(fixture, 100, 150);
+    expect(presses(fixture)).toEqual([{ type: "mousedown", clientX: 0, clientY: 100 }]);
+    // A drag moves the zoomed view, and scrolls the page only once the view is at its edge.
+    drag(fixture, [100, 150], [140, 150]);
+    expect(fixture.style.transform).toBe("translate(-60px, -150px) scale(2)");
+    expect(fixture.wheels).toEqual([]);
+    drag(fixture, [20, 150], [170, 150]);
+    expect(fixture.style.transform).toBe("translate(0px, -150px) scale(2)");
+    expect(fixture.wheels).toHaveLength(1);
+    pinch(fixture, 50, 10);
+    expect(fixture.style.transform).toBe("");
+  });
+
+  it("neither clicks nor scrolls with the finger left over from a pinch", () => {
+    const fixture = touchFixture();
+    fixture.touch("touchstart", 1, 80, 150);
+    fixture.touch("touchstart", 2, 120, 150, [{ identifier: 1, clientX: 80, clientY: 150 }]);
+    fixture.touch("touchmove", 2, 160, 150, [{ identifier: 1, clientX: 80, clientY: 150 }]);
+    fixture.touch("touchend", 2, 160, 150, [{ identifier: 1, clientX: 80, clientY: 150 }]);
+    fixture.touch("touchmove", 1, 80, 40);
+    fixture.touch("touchend", 1, 80, 40);
+    expect(presses(fixture)).toEqual([]);
+    expect(fixture.wheels).toEqual([]);
   });
 
   it("starts a fresh gesture when a previous touch never reported its end", () => {
-    withTrackpad((fixture) => {
-      fixture.touch("touchstart", 1, 50, 250);
-      fixture.touch("touchmove", 1, 60, 250);
-      // No touchend for touch 1. The next touch must still drive the trackpad.
-      fixture.touch("touchstart", 2, 150, 280);
-      fixture.touch("touchmove", 2, 140, 280);
-      expect(fixture.mouseEvents.at(-1)).toEqual({ type: "mousemove", clientX: 100, clientY: 150 });
-    });
+    const fixture = touchFixture();
+    fixture.touch("touchstart", 7, 20, 150);
+    fixture.touch("touchmove", 7, 60, 150);
+    tapAt(fixture, 90, 150);
+    expect(presses(fixture)).toEqual([{ type: "mousedown", clientX: 90, clientY: 150 }]);
   });
 
-  it("scrolls at the pointer with the view buttons", () => {
-    withTrackpad((fixture) => {
-      expect(fixture.viewControls.hidden).toBe(false);
-      fixture.view("scroll-down");
-      fixture.view("scroll-up");
-      expect(fixture.wheelDeltas).toEqual([150, -150]);
-    });
+  it("offers zoom and scroll as buttons for people who cannot make the gestures", () => {
+    const fixture = touchFixture();
+    expect(fixture.viewControls.hidden).toBe(false);
+    fixture.view("zoom-in");
+    expect(fixture.style.transform).toBe("translate(-50px, -75px) scale(1.5)");
+    fixture.view("zoom-out");
+    expect(fixture.style.transform).toBe("");
+    fixture.view("scroll-down");
+    expect(fixture.wheels.map((wheel) => wheel.deltaY)).toEqual([50, 50, 50]);
+    fixture.detach();
+    expect(fixture.viewControls.hidden).toBe(true);
   });
 
-  it("preserves the desktop point after edge-follow and ignores zero-size resizes", () => {
-    let resize = () => {};
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(callback: () => void) {
-          resize = callback;
-        }
-        observe() {}
-        disconnect() {}
-      },
+  it("gives a moving mouse the whole desktop back, but not a still browser move", () => {
+    const fixture = touchFixture();
+    fixture.view("zoom-in");
+    const zoomed = fixture.style.transform;
+    fixture.mouseMove({ isTrusted: true, movementX: 0, movementY: 0 });
+    fixture.mouseMove({ isTrusted: false, movementX: 4, movementY: 2 });
+    expect(fixture.style.transform).toBe(zoomed);
+    fixture.mouseMove({ isTrusted: true, movementX: 4, movementY: 2 });
+    expect(fixture.style.transform).toBe("");
+  });
+
+  it("gives noVNC the surface's size without the zoom", () => {
+    const fixture = touchFixture();
+    fixture.view("zoom-in");
+    expect(fixture.rfb._screenSize?.()).toEqual({ w: 200, h: 300 });
+    fixture.detach();
+    expect(fixture.rfb._screenSize).toBeUndefined();
+  });
+
+  it("tells an I-beam from an arrow, a cross and an empty cursor", () => {
+    expect(isTextCursor(TEXT)).toBe(true);
+    expect(isTextCursor(ARROW)).toBe(false);
+    const cross = Array.from({ length: 11 }, (_, row) =>
+      row === 5 ? "#".repeat(11) : `${".".repeat(5)}#${".".repeat(5)}`,
     );
-    try {
-      withTrackpad((fixture) => {
-        fixture.view("zoom-in");
-        fixture.touch("touchstart", 1, 20, 150);
-        fixture.touch("touchmove", 1, 170, 150);
-        const before = fixture.pointer.style.transform;
-        resize();
-        expect(fixture.pointer.style.transform).toBe(before);
-        const box = fixture.canvas.getBoundingClientRect;
-        fixture.canvas.getBoundingClientRect = () => ({
-          left: 0,
-          top: 0,
-          width: 0,
-          height: 0,
-          right: 0,
-          bottom: 0,
-        });
-        resize();
-        fixture.canvas.getBoundingClientRect = box;
-        resize();
-        expect(fixture.pointer.style.transform).toBe(before);
-      });
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(isTextCursor(cursor(cross, 5, 5))).toBe(false);
+    expect(isTextCursor({ rgbaPixels: [], w: 0, h: 0, hotx: 0, hoty: 0 })).toBe(false);
+    expect(isTextCursor(undefined)).toBe(false);
   });
 
-  it("zooms around the pointer and keeps clicks on the same desktop point", () => {
-    withTrackpad((fixture) => {
-      fixture.view("zoom-in");
-      expect(fixture.style.transform).toBe("translate(-50px, -75px) scale(1.5)");
-      // The pointer stays put; noVNC gets the point it would see without the zoom.
-      expect(fixture.pointer.style.transform).toBe("translate(100px, 150px)");
-      expect(fixture.mouseEvents.at(-1)).toEqual({ type: "mousemove", clientX: 50, clientY: 125 });
-      fixture.view("zoom-out");
-      expect(fixture.style.transform).toBe("");
-    });
+  it("reports text as soon as the computer shows its I-beam, and zooms in on it", () => {
+    const fixture = touchFixture();
+    tapAt(fixture, 60, 150);
+    vi.advanceTimersByTime(90);
+    expect(fixture.onTextField).not.toHaveBeenCalled();
+    fixture.rfb._cursorImage = TEXT;
+    vi.advanceTimersByTime(30);
+    expect(fixture.onTextField.mock.calls).toEqual([[true]]);
+    // A third of full size is too small to read, so it is doubled around the field.
+    expect(fixture.style.transform).toBe("translate(-20px, -150px) scale(2)");
+
+    // The next field has the same shape, which the computer does not send again.
+    tapAt(fixture, 100, 160);
+    vi.advanceTimersByTime(330);
+    expect(fixture.onTextField.mock.calls).toEqual([[true], [true]]);
+
+    tapAt(fixture, 100, 180);
+    fixture.rfb._cursorImage = ARROW;
+    vi.advanceTimersByTime(330);
+    expect(fixture.onTextField).toHaveBeenLastCalledWith(false);
+    expect(fixture.style.transform).toBe("");
   });
 
-  it("pans a zoomed view to follow the pointer and never past the desktop", () => {
-    withTrackpad((fixture) => {
-      fixture.view("zoom-in");
-      fixture.touch("touchstart", 1, 20, 150);
-      fixture.touch("touchmove", 1, 170, 150);
-      expect(fixture.style.transform).toBe("translate(-100px, -75px) scale(1.5)");
-      expect(fixture.pointer.style.transform).toBe("translate(199px, 150px)");
-      fixture.toggle();
-      expect(fixture.style.transform).toBe("");
-      expect(fixture.viewControls.hidden).toBe(true);
-    });
+  it("reports nothing to type into when the pointer stays an arrow", () => {
+    const fixture = touchFixture();
+    tapAt(fixture, 60, 150);
+    vi.advanceTimersByTime(900);
+    expect(fixture.onTextField).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(200);
+    expect(fixture.onTextField.mock.calls).toEqual([[false]]);
   });
 });

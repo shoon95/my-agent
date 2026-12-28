@@ -5,8 +5,8 @@ import type { ComputerStatus } from "@rakazo/contracts";
 import { COMPUTER_ALLOWANCE_USED_ERROR } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
-import type { ReactNode } from "react";
-import { act, createElement, Fragment, useEffect } from "react";
+import type { ReactNode, Ref } from "react";
+import { act, createElement, Fragment, useEffect, useImperativeHandle } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,15 +23,18 @@ const folds = vi.hoisted(() => ({
 const screens = vi.hoisted(() => ({
   mounts: 0,
   error: undefined as undefined | (() => void),
+  tapped: vi.fn(),
   onMessage: undefined as
-    ((event: { nativeEvent: { data: string; url?: string } }) => void) | undefined,
+    | ((event: { nativeEvent: { data: string; url?: string } }) => void)
+    | undefined,
   source: "",
   onLoadStart: undefined as ((event?: { nativeEvent: { url: string } }) => void) | undefined,
 }));
 const picker = vi.hoisted(() => ({
   mounts: 0,
   props: undefined as
-    { value?: string; disabled?: boolean; onChange: (mode: string) => void } | undefined,
+    | { value?: string; disabled?: boolean; onChange: (mode: string) => void }
+    | undefined,
 }));
 
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
@@ -117,8 +120,13 @@ vi.mock("react-native-keyboard-controller", () => ({
     createElement("div", { "data-avoids-keyboard": String(enabled ?? true) }, children),
 }));
 vi.mock("../../components/computers/computer-keyboard-bar", () => ({
-  ComputerKeyboardBar: (props: { active: boolean }) =>
-    createElement("div", { "data-keyboard-bar": true, "data-active": String(props.active) }),
+  ComputerKeyboardBar: (props: { active: boolean; ref?: Ref<unknown> }) => {
+    useImperativeHandle(props.ref, () => ({ tapped: screens.tapped }));
+    return createElement("div", {
+      "data-keyboard-bar": true,
+      "data-active": String(props.active),
+    });
+  },
 }));
 
 vi.mock("react-native-webview", () => {
@@ -1000,6 +1008,17 @@ describe("computer screen", () => {
       act(async () => {
         await new Promise((resolve) => setTimeout(resolve, ms));
       });
+
+    it("tells the keyboard when a tap lands on a text field, only from the screen's own page", async () => {
+      screens.tapped.mockClear();
+      await openScreen();
+      await load();
+      await post('{"rakazoScreen":"text-field"}');
+      await post('{"rakazoScreen":"no-text-field"}');
+      expect(screens.tapped.mock.calls).toEqual([[true], [false]]);
+      await post('{"rakazoScreen":"text-field"}', "https://elsewhere.example.test/");
+      expect(screens.tapped).toHaveBeenCalledTimes(2);
+    });
 
     it("loads the screen again by itself, a second after the drop", async () => {
       const fetchStub = vi.fn(async () => ({ status: 200 }) as Response);

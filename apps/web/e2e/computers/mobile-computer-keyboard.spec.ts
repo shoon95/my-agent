@@ -88,28 +88,28 @@ test("touch users can open and dismiss the remote computer keyboard", async ({
 }, testInfo) => {
   await openComputerEmbed(page);
   const keyboardButton = page.getByRole("button", { name: "Show keyboard" });
-  // The trackpad starts on, so its toggle offers direct touch.
-  const trackpadButton = page.getByRole("button", { name: "Use direct touch" });
   const pasteButton = page.getByRole("button", { name: "Paste" });
   const keyboardInput = page.getByRole("textbox", { name: "Remote computer keyboard input" });
   const keyboardField = page.locator("#mobile-keyboard-input");
-  await expect(keyboardButton).toBeVisible();
-  await expect(trackpadButton).toBeVisible();
+  // Nothing covers the computer's screen. The buttons are there for screen readers and keyboards.
+  for (const name of ["Show keyboard", "Zoom in", "Scroll down"]) {
+    const box = await page.getByRole("button", { name }).boundingBox();
+    expect(box?.width).toBe(1);
+  }
+  await expect(pasteButton).toBeHidden();
+  await expect(page.getByRole("button", { name: "Escape" })).toBeHidden();
+  await expect(keyboardInput).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "mobile-computer-clear");
+
+  await page.keyboard.press("Tab");
+  const zoomIn = page.getByRole("button", { name: "Zoom in" });
+  await expect(zoomIn).toBeFocused();
+  expect((await zoomIn.boundingBox())?.width).toBe(48);
+  await keyboardButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(keyboardInput).toBeFocused();
   await expect(pasteButton).toBeVisible();
   await expect(page.getByRole("button", { name: "Escape" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ctrl" })).toBeVisible();
-  await expect(keyboardInput).toHaveCount(0);
-
-  await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
-  await trackpadButton.click();
-  await expect(page.getByRole("button", { name: "Use trackpad" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zoom in" })).toBeHidden();
-  await page.getByRole("button", { name: "Use trackpad" }).click();
-  await expect(trackpadButton).toBeVisible();
-
-  await keyboardButton.click();
-  await expect(page.getByRole("button", { name: "Hide keyboard" })).toBeVisible();
-  await expect(keyboardInput).toBeFocused();
   await expect(page.locator("html")).toHaveClass(/mobile-keyboard-open/);
   await expect(page.locator("#screen")).toHaveCSS("height", "420px");
   await expect
@@ -151,8 +151,8 @@ test("touch users can open and dismiss the remote computer keyboard", async ({
   await expect(page.getByRole("button", { name: "Ctrl" })).toHaveAttribute("aria-pressed", "true");
   await captureScreenshot(page, testInfo, "mobile-computer-keyboard-open");
 
-  await page.getByRole("button", { name: "Hide keyboard" }).click();
-  await expect(keyboardButton).toBeVisible();
+  await keyboardInput.blur();
+  await expect(page.getByRole("button", { name: "Escape" })).toBeHidden();
   await expect(keyboardField).not.toBeFocused();
   await expect(keyboardField).toHaveAttribute("aria-hidden", "true");
   await expect(page.locator("html")).not.toHaveClass(/mobile-keyboard-open/);
@@ -169,6 +169,7 @@ test("touch users can paste clipboard text without a keyboard chord", async ({
   page,
 }, testInfo) => {
   await openComputerEmbed(page, { clipboardText: "from-phone" });
+  await page.evaluate(() => Reflect.get(globalThis, "rakazoComputerKeyboard").field(true));
   const pasteButton = page.getByRole("button", { name: "Paste" });
   await expect(pasteButton).toBeVisible();
   await captureScreenshot(page, testInfo, "mobile-computer-paste");
@@ -176,11 +177,13 @@ test("touch users can paste clipboard text without a keyboard chord", async ({
   await expect
     .poll(() => page.evaluate(() => Reflect.get(globalThis, "__rfbClipboard")))
     .toEqual(["from-phone"]);
-  await expect(page.locator("#mobile-keyboard-input")).not.toBeFocused();
+  // The keyboard was open for typing, so it stays.
+  await expect(page.locator("#mobile-keyboard-input")).toBeFocused();
 });
 
 test("Paste focuses the keyboard when the clipboard API is denied", async ({ page }) => {
   await openComputerEmbed(page, { clipboardText: null });
+  await page.evaluate(() => Reflect.get(globalThis, "rakazoComputerKeyboard").field(true));
   await page.getByRole("button", { name: "Paste" }).click();
   const keyboardInput = page.getByRole("textbox", { name: "Remote computer keyboard input" });
   await expect(keyboardInput).toBeFocused();
@@ -205,14 +208,13 @@ test("desktop embed hides touch computer chrome", async ({ page }) => {
   await openComputerEmbed(page, { touch: false });
   await expect(page.getByRole("button", { name: "Paste" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Show keyboard" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Use direct touch" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Zoom in" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Escape" })).toHaveCount(0);
 });
 
 test("view-only previews expose no keyboard or touch controls", async ({ page }) => {
   await openComputerEmbed(page, { viewOnly: true });
-  for (const name of ["Show keyboard", "Paste", "Use direct touch", "Zoom in", "Escape", "Ctrl"]) {
+  for (const name of ["Show keyboard", "Paste", "Zoom in", "Escape", "Ctrl"]) {
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
   await expect(page.getByRole("textbox", { name: "Remote computer keyboard input" })).toHaveCount(
