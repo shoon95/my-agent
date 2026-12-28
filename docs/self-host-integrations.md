@@ -138,6 +138,15 @@ Gmail, 캘린더, 드라이브, 문서, 시트, 슬라이드, 할 일, 채팅은
 
 앱 주소(`WEB_ORIGIN`)가 HTTPS여야 하고, 주인이 앱에서 직접 쓴 대화에서만 된다. 봇이 끝내지 못하면 아래처럼 직접 입력하는 카드로 바뀐다.
 
+#### 봇이 대신 하는 다른 서비스 연결
+
+구글 말고도, 목록에 없는 서비스까지 봇이 같은 방식으로 연결한다. 서비스마다 코드를 더하지 않는다.
+
+1. 서비스의 공식 MCP 서버가 있으면 그 주소로 연결한다. 로그인하려면 앱을 미리 등록해야 하는 서버면, 서버가 표준대로 알려 주는 로그인 서버(RFC 9728)를 보고 봇이 그 서비스의 사이트에서 앱을 등록한다.
+2. MCP 서버가 없으면 봇이 API 키를 만들어 저장하고 API를 쓴다. 키도 없으면 봇 브라우저로 그 사이트에서 일한다.
+
+사용자는 봇의 화면에서 로그인하고 승인만 한다. 등록한 앱의 비밀 값은 그 MCP 서버의 로그인에만, 등록할 때 확인한 로그인 서버로만 보낸다. MCP 서버, 로그인 서버, 등록하는 화면이 한 사이트가 아니면 봇이 등록하지 않는다. 기본 목록의 서버는 로그인 서버가 다른 사이트여도 된다. 등록하지 못하면 기본 목록의 서비스는 직접 입력하는 카드로, 주소로 더한 서비스는 위 2번으로 간다. 처음 보는 사이트의 서버에는 사용자가 승인하기 전에 아무것도 보내지 않는다.
+
 Many servers offered under **Browse MCP servers** register automatically. These need an OAuth
 client you create in the provider's console first. In each, register
 `<your web origin>/mcp/oauth/callback` as the redirect URL, then paste the client ID and, if required, the secret

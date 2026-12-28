@@ -3,7 +3,7 @@ import type { ConnectionCatalogItem, McpSourcePreset, MessageBlock } from "@raka
 import { MCP_PRESET_CONNECTOR_ID } from "@rakazo/core";
 import type * as db from "@rakazo/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { connectApp } from "./connect-app.js";
+import { connectApp, registrationNeeded } from "./connect-app.js";
 
 const stored = vi.hoisted(
   () => [] as { blocks: MessageBlock[]; clientNonce: string; runId: string }[],
@@ -573,6 +573,51 @@ describe("built-in MCP presets", () => {
       message: "Connection card shown. Wait for the user to connect the app.",
       cards: 1,
     });
+    // 전용 코드가 없는 서비스는 서버가 알려 준 로그인 서버로 안내한다.
+    const f = presetFixture();
+    Object.assign(f.deps.prisma, { secret: { findFirst: async () => null } });
+    const other = await connectApp(
+      {
+        ...f.deps,
+        mcpOAuthRedirectUri: `${site}/mcp/oauth/callback`,
+        inspectMcpOAuth: async () => ({
+          oauthClientRequired: true,
+          authorizationServer: "https://auth.acme.com",
+        }),
+      },
+      [],
+      f.context,
+      f.target,
+      "acme",
+      "e-acme",
+      [{ ...docs, id: "acme", name: "Acme", url: "https://mcp.acme.com/v1" }],
+      true,
+    );
+    expect(other).toMatchObject({ status: "registration_needed" });
+    expect("message" in other && other.message).toContain("on acme.com or its subdomains");
+    // 연결이 막힌 조직이면 서버에 묻지 않고, 관리자의 기본 앱이 있으면 등록하지 않는다.
+    const inspectMcpOAuth = vi.fn();
+    for (const [allowPersonalMcp, hasDefault] of [
+      [false, false],
+      [true, true],
+    ] as const)
+      expect(
+        await registrationNeeded(
+          {
+            prisma: {
+              space: { findUniqueOrThrow: async () => ({ organization: { allowPersonalMcp } }) },
+              secret: { findFirst: async () => null },
+            } as never,
+            mcpOAuthRedirectUri: `${site}/mcp/oauth/callback`,
+            hasDefaultMcpOAuthClient: async () => hasDefault,
+            inspectMcpOAuth,
+          },
+          f.context,
+          "https://gmailmcp.googleapis.com/mcp/v1",
+          "gmail",
+        ),
+      ).toBeUndefined();
+    expect(inspectMcpOAuth).not.toHaveBeenCalled();
     // 봇이 등록할 수 없거나 구글이 받지 않는 주소면 전처럼 입력 칸이 있는 카드로 간다.
     for (const [can, origin] of [
       [false, site],

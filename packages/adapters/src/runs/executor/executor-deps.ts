@@ -32,6 +32,7 @@ import type {
 import type { BrowserEgressRouteIssuer } from "../../computers/browser-egress-run.js";
 import type { UserDeviceGateway } from "../../computers/host/user-device-protocol.js";
 import type { McpEventClient } from "../../mcp/events/event-client.js";
+import type { McpOAuthBroker } from "../../mcp/oauth/mcp-oauth.js";
 import type { RemoteTransportDependencies } from "../../mcp/remote-mcp.js";
 import type { MeetingCalendarService } from "../../meetings/calendar/calendar-service.js";
 import type { MemoryProviderResolver } from "../../memory/memory-provider-factory.js";
@@ -67,6 +68,8 @@ export interface ExecutorDeps {
   mcpSourcePresets?: () => Promise<McpSourcePreset[]>;
   /** True when the deployment has an admin-configured default OAuth client covering this endpoint. */
   hasDefaultMcpOAuthClient?: (endpoint: string) => Promise<boolean>;
+  /** 이 서버에 로그인하려면 앱을 미리 등록해야 하는지와, 서버가 알려 준 로그인 서버. */
+  inspectMcpOAuth?: McpOAuthBroker["inspectOAuthRequirements"];
   /** 앱을 등록할 때 적는, 로그인 뒤 돌아올 주소. */
   mcpOAuthRedirectUri?: string;
   /** Fallback search against the public MCP directory when managed catalogs and presets miss. */

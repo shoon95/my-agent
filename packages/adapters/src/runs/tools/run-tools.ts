@@ -19,7 +19,9 @@ import {
 import { phoneAppUsage } from "../../devices/tools/phone-app-usage.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { directionsToolHandlers } from "../../directions/directions-tools.js";
+import { registrationNeeded } from "../../integrations/connect-app.js";
 import { appRegistrationTools } from "../../mcp/app-registration/save-app-registration.js";
+import { mayAskServer } from "../../mcp/app-registration/server-known.js";
 import { meetingAttendanceTools } from "../../meetings/attend-meeting.js";
 import { listChatTranscripts, readChatMeeting } from "../../meetings/meeting-chat.js";
 import {
@@ -82,7 +84,12 @@ import { emailTools } from "./run-tools-email.js";
 import { feedbackTools } from "./run-tools-feedback.js";
 import { fileTools } from "./run-tools-files.js";
 import { fleetTools } from "./run-tools-fleet.js";
-import { cloudAgentTool, connectorTool, integrationTools } from "./run-tools-integrations.js";
+import {
+  botRegistersApps,
+  cloudAgentTool,
+  connectorTool,
+  integrationTools,
+} from "./run-tools-integrations.js";
 import { openMailAttachment } from "./run-tools-mail-attachments.js";
 import { memoryTools } from "./run-tools-memory.js";
 import { messagingTools } from "./run-tools-messaging.js";
@@ -207,6 +214,17 @@ export async function applyTool(
     )
       return { error: "Remote app connections are unavailable." };
     const endpoint = args.app.trim();
+    // 서버를 더하기 전에, 로그인하려면 봇이 앱부터 등록해야 하는지 본다. 처음 보는 사이트면 승인받은 뒤에 본다.
+    // 더하기를 승인받고 다시 부른 것이면, 승인을 먼저 쓰고 add_mcp_server 안에서 본다.
+    if (
+      botRegistersApps(ctx) &&
+      ctx.tools.approvedReplays.nextToolName() !== "add_mcp_server" &&
+      !locationInputRefusal(ctx, args) &&
+      (await mayAskServer(ctx, endpoint))
+    ) {
+      const needed = await registrationNeeded(ctx.deps, ctx.context, endpoint, endpoint);
+      if (needed) return needed;
+    }
     name = "add_mcp_server";
     args = {
       endpoint,

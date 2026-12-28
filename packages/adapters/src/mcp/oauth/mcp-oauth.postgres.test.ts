@@ -9,10 +9,15 @@ import { fakeCleanupJobs } from "../../secrets/secret-cleanup.test-support.js";
 import { withSecretPersistence } from "../../secrets/secret-persistence.js";
 import { ComposedSecretStore } from "../../secrets/secret-store-factory.js";
 import { EncryptedSecretStore } from "../../secrets/secrets.js";
-import { appRegistrationId, saveAppRegistration } from "../app-registration/app-registrations.js";
+import {
+  appRegistrationId,
+  registrationKind,
+  saveAppRegistration,
+} from "../app-registration/app-registrations.js";
 import type { OAuthMaterial } from "./mcp-oauth.js";
 import { McpOAuthBroker } from "./mcp-oauth.js";
 import { fixedMcpOAuthDefaultClients } from "./mcp-oauth-default-clients.js";
+import { McpOAuthServerMismatchError } from "./mcp-oauth-errors.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -251,8 +256,7 @@ describePostgres("MCP OAuth refresh (PostgreSQL contract)", () => {
   });
 
   /** 구글의 로그인 서버와 `endpoint`의 앱 서버를 흉내 낸다. */
-  function googleSignIn(endpoint: string) {
-    const issuer = "https://accounts.google.com";
+  function googleSignIn(endpoint: string, issuer = "https://accounts.google.com") {
     const network = rotatedOnce();
     return {
       ...network,
@@ -335,6 +339,36 @@ describePostgres("MCP OAuth refresh (PostgreSQL contract)", () => {
     await runAsTenant(other.context, () =>
       expect(begin(other.context, other.server.id)).rejects.toThrow(),
     );
+  });
+
+  it("다른 서비스에 등록한 앱은 그 서버와 그 로그인 서버에만 쓴다", async () => {
+    const endpoint = "https://mcp.acme.example/mcp/v1";
+    const issuer = "https://auth.acme.example";
+    const { server, context } = await seed({});
+    const prisma = asSystem(openDb().prisma);
+    const begin = (at: string) =>
+      new McpOAuthBroker(prisma, secrets, googleSignIn(endpoint, at)).begin({
+        ...context,
+        serverId: server.id,
+        redirectUri: "https://app.example.test/mcp/oauth/callback",
+      });
+    await runAsTenant(context, async () => {
+      await prisma.mcpServer.update({ where: { id: server.id }, data: { endpoint } });
+      await saveAppRegistration(
+        { prisma, secretStore: secrets },
+        context,
+        { clientId: "acme-app", clientSecret: "test-only-secret-value", issuer: `${issuer}/` },
+        null,
+        registrationKind(endpoint),
+      );
+      await expect(begin("https://auth.other.example")).rejects.toThrow(
+        McpOAuthServerMismatchError,
+      );
+      await prisma.mcpServer.update({ where: { id: server.id }, data: { secretId: null } });
+      const result = await begin(issuer);
+      if (result.status !== "authorization_required") throw new Error(result.status);
+      expect(new URL(result.authorizationUrl).searchParams.get("client_id")).toBe("acme-app");
+    });
   });
 
   it("keeps the refreshed sign-in when its save commits but the reply is lost", async () => {

@@ -49,6 +49,8 @@ export type PreRegisteredClient = OAuthClientInformation & {
   scope?: string;
   /** Extra authorization request parameters, query-string form. */
   authorization_params?: string;
+  /** 봇이 등록한 앱. 비밀 값을 보낼 주소는 로그인 서버가 직접 알려 준 것만 믿는다. */
+  issuer_only?: boolean;
 };
 
 /** The grant a provider holds: tokens and when they were issued. */

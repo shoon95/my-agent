@@ -3989,6 +3989,19 @@ describe("MCP OAuth", () => {
         const started = await begin(broker);
 
         expect(authorizationUrlOf(started).searchParams.get("client_id")).toBe("registered-client");
+
+        // 봇이 등록한 앱의 비밀 값은, 앱 서버가 대신 알려 준 로그인 서버 정보로는 보내지 않는다.
+        const own = (issuer_only: boolean) =>
+          brokerWithMaterial({
+            oauthClient: {
+              client_id: "bot-client",
+              client_secret: "test-only-secret",
+              authorization_server: "https://auth.example.test/",
+              issuer_only,
+            },
+          }).broker;
+        expect((await begin(own(false))).status).toBe("authorization_required");
+        await expect(begin(own(true))).rejects.toThrow();
       });
 
       it("reports whether a default client covers a server's endpoint", async () => {
@@ -5676,6 +5689,18 @@ describe("McpOAuthBroker.inspectOAuthRequirements", () => {
       oauthClientRequired: true,
       authorizationServer: ISSUER,
     });
+  });
+
+  it("sends nothing to an authorization server the caller does not allow", async () => {
+    stubDiscovery({ issuer: ISSUER });
+    const mayContact = vi.fn(() => false);
+    expect(await makeBroker().inspectOAuthRequirements(ENDPOINT, undefined, mayContact)).toEqual({
+      oauthClientRequired: false,
+      authorizationServer: null,
+    });
+    expect(mayContact).toHaveBeenCalledWith(new URL(ISSUER));
+    const asked = vi.mocked(fetch).mock.calls.map(([input, init]) => logicalHref(input, init));
+    expect(asked.some((url) => url.startsWith(ISSUER))).toBe(false);
   });
 
   it("reports oauthClientRequired when registration auth methods are all unsupported", async () => {

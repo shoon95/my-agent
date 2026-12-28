@@ -72,7 +72,7 @@ function setup(shown: string[] = [`Copy it now ${key}`]) {
       get: async () => computer,
     },
     providers: { browser },
-    tools: {},
+    tools: { builtins: [] },
     secrets,
     state: {
       reply: { pendingProgress: "", redactor: { finish: () => "" } },
@@ -294,5 +294,26 @@ describe("save_new_key", () => {
     for (const [, request] of browser.navigate.mock.calls)
       expect(request).toMatchObject({ downloads: undefined });
     expect(row.newKeyPages).toEqual({});
+  });
+
+  it("앱의 비밀 값을 가리지 않고 보여 주는 화면을 열어도 봇에게는 가린다", async () => {
+    const { browser, ctx } = setup();
+    Object.assign(ctx, { tools: { builtins: [{ name: "save_app_registration" }] } });
+    const secret = "f3a9c1d27b8e4f60a1b2c3d4e5f60718";
+    browser.navigate.mockResolvedValueOnce({
+      url: `${site}/apps/1`,
+      title: "App",
+      ...{ tree: `Client ID\n1203456789012345\nClient secret\n${secret}` },
+    });
+    const result = await pageBrowserTool(
+      ctx as never,
+      {
+        name: "browser_navigate",
+        args: { url: `${site}/apps/1` },
+        finish: async (value: unknown) => value,
+      } as never,
+    );
+    expect(JSON.stringify(result)).toContain("1203456789012345");
+    expect(JSON.stringify(result)).not.toContain(secret);
   });
 });

@@ -44,8 +44,8 @@ const KEY = /^(?:\d+:)?(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])(?!.*\.\.)[A-Za-z0-9_\-
 const CONTROL_LINE = /^\s*- \S.*\[([^\]]*)\bref=(e\d+)/;
 const TEXT_CUT = /^\[page text: showing first (\d+) of \d+ characters\]$/;
 
-/** 화면에 보이는 키 모양의 값들. 모양을 아는 키는 `shape`로 찾는다. */
-export function keysOn(page: KeyPage, shape = KEY): Set<string> {
+/** 도우미가 붙인 단추와 칸의 줄을 뺀 본문. 잘린 본문의 마지막 단어는 키의 앞부분일 수 있어 버린다. */
+export function pageText(page: KeyPage): string {
   const lines = (page.tree ?? "").split("\n");
   let head = 0;
   let cut: number | undefined;
@@ -58,8 +58,12 @@ export function keysOn(page: KeyPage, shape = KEY): Set<string> {
   const body = cut === undefined ? shown.filter((line) => !CONTROL_LINE.test(line)) : shown;
   const rest = [...body.join("\n")];
   const text = rest.slice(0, cut).join("");
-  // 잘린 본문의 마지막 단어는 키의 앞부분일 수 있어 버린다.
-  const words = (cut === undefined ? text : text.replace(/\S*$/, "")).split(/[\s"'`<>()[\]{},;]+/);
+  return cut === undefined ? text : text.replace(/\S*$/, "");
+}
+
+/** 화면에 보이는 키 모양의 값들. 모양을 아는 키는 `shape`로 찾는다. */
+export function keysOn(page: KeyPage, shape = KEY): Set<string> {
+  const words = pageText(page).split(/[\s"'`<>()[\]{},;]+/);
   for (const { value } of page.elements ?? []) if (value) words.push(value.trim());
   return new Set(words.filter((word) => shape.test(word) && !/^[/.]/.test(word)));
 }
@@ -80,6 +84,29 @@ export function newKeyPage(page: KeyPage, button: BrowserSnapshotNode): NewKeyPa
   const name = button.name.replace(/\s+/g, " ").trim();
   if (url?.protocol !== "https:" || !name) return undefined;
   if (!makesKey(name) || UNSAFE_BUTTON.test(name)) return undefined;
+  const chosen = chosenOn(page);
+  if (!chosen) return undefined;
+  const { selected, lines } = chosen;
+  if (selected.join(", ").length > MAX_SELECTED_TEXT) return undefined;
+  const controls = (page.elements ?? []).map(({ ref, role, name, value, options }) => [
+    ref,
+    role,
+    name,
+    value,
+    options?.filter((option) => option.selected).map((option) => option.label),
+  ]);
+  return {
+    origin: url.origin,
+    mark: createHash("sha256")
+      .update(JSON.stringify([url.href, controls, lines]))
+      .digest("hex"),
+    button: name,
+    selected,
+  };
+}
+
+/** 화면에서 켜져 있는 칸과 고른 값. 다 읽지 못한 화면이면 없다. `lines`는 화면의 칸을 적은 줄이다. */
+export function chosenOn(page: KeyPage): { selected: string[]; lines: string[] } | undefined {
   // 도우미가 칸을 다 읽지 못했으면 무엇이 켜져 있는지 알 수 없다.
   if (/^\[controls: showing /m.test(page.tree ?? "")) return undefined;
   const elements = page.elements ?? [];
@@ -101,22 +128,7 @@ export function newKeyPage(page: KeyPage, button: BrowserSnapshotNode): NewKeyPa
       return chosen.map((option) => (item.name ? `${item.name}: ${option.label}` : option.label));
     })
     .map((text) => text.replace(/\s+/g, " ").trim());
-  if (selected.join(", ").length > MAX_SELECTED_TEXT) return undefined;
-  const controls = elements.map(({ ref, role, name, value, options }) => [
-    ref,
-    role,
-    name,
-    value,
-    options?.filter((option) => option.selected).map((option) => option.label),
-  ]);
-  return {
-    origin: url.origin,
-    mark: createHash("sha256")
-      .update(JSON.stringify([url.href, controls, lines]))
-      .digest("hex"),
-    button: name,
-    selected,
-  };
+  return { selected, lines };
 }
 
 export function sameKeyPage(left: NewKeyPage, right: NewKeyPage): boolean {

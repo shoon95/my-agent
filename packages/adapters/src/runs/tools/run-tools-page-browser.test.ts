@@ -110,7 +110,7 @@ async function runPageTool(name: string, args: Record<string, unknown> = {}) {
       checkpoint: { markDirty: () => {} },
       get: async () => computer,
     },
-    tools: { disabled: new Set<string>() },
+    tools: { disabled: new Set<string>(), builtins: [] },
     providers: { browser },
     secrets: new Set([secret]),
     state: { screen: freshScreen() },
@@ -129,6 +129,59 @@ describe("page tools hide the run's secrets, also where a snapshot quotes them",
     const seen = await runPageTool(name, { url });
     expect(seen).not.toContain("xv");
     expect(seen).toContain("[redacted]");
+  });
+});
+
+describe("앱의 비밀 값 이름표 옆의 말", () => {
+  it("화면 결과에서 가리고, 비밀 값의 모양일 때만 답장에서도 가린다", async () => {
+    const page = { url: "https://acme.example/apps/1", title: "App", tree: "" };
+    const secrets: string[] = [];
+    const ctx = {
+      deps: { prisma: { taughtSkill: { findFirst: async () => null }, computer: freeComputer } },
+      run: { spaceId: "space", botId: "b1" },
+      bot: { id: "b1" },
+      context,
+      computer: {
+        heldForTakeover: false,
+        stored: { id: "c1" },
+        graphicalToolsAllowed: false,
+        mode: "private",
+        checkpoint: { markDirty: () => {} },
+        get: async () => computer,
+      },
+      tools: { disabled: new Set<string>(), builtins: [{ name: "save_app_registration" }] },
+      providers: {
+        browser: { describe: () => ({ capabilities: {} }), snapshot: async () => ({ ...page }) },
+      },
+      secrets,
+      state: {
+        screen: freshScreen(),
+        reply: { pendingProgress: "", redactor: createStreamingRedactor([]) },
+      },
+    };
+    const look = async (tree: string, more = {}) => {
+      Object.assign(page, { tree }, more);
+      const call = { name: "browser_snapshot", args: {}, finish: async (r: unknown) => r };
+      return JSON.stringify(await pageBrowserTool(ctx as never, call as never));
+    };
+    const seen = await look(
+      "Client secret\nCopy to clipboard: Abcdefghijkl\nHidden for security\ns3cr3tValue",
+    );
+    expect(seen).toContain("Copy to clipboard");
+    for (const word of ["Abcdefghijkl", "security", "s3cr3tValue"])
+      expect(seen).not.toContain(word);
+    expect(secrets).toContain("s3cr3tValue");
+    expect(secrets).not.toContain("security");
+    // 이름표가 없는 화면을 다시 읽어도 가리고, 다른 사이트에서는 가리지 않는다.
+    expect(await look("Abcdefghijkl")).not.toContain("Abcdefghijkl");
+    page.url = "https://news.example/";
+    expect(await look("security")).toContain("security");
+    // 돌아오면 다시 가린다.
+    page.url = "https://acme.example/apps";
+    expect(await look("Abcdefghijkl")).not.toContain("Abcdefghijkl");
+    // 이동에 실패하면 가려고 한 주소를 알려 주지만, 화면은 그대로일 수 있다.
+    page.url = "https://news.example/";
+    expect(await look("Copy Abcdefghijkl", { uncertain: true })).toContain("Copy [redacted]");
   });
 });
 
@@ -183,7 +236,7 @@ describe("page tools save a page's file downloads in the calling bot's own folde
         checkpoint: { markDirty },
         get: async () => ({ ...computer, kind: "docker" }),
       },
-      tools: { disabled: new Set<string>() },
+      tools: { disabled: new Set<string>(), builtins: [] },
       providers: { browser },
       secrets: new Set([nameSecret]),
       state: { screen: freshScreen() },
@@ -384,7 +437,7 @@ describe("a run remembers the sites it typed an approved wallet purchase into", 
         checkpoint: { markDirty: () => {} },
         get: async () => computer,
       },
-      tools: { disabled: new Set<string>() },
+      tools: { disabled: new Set<string>(), builtins: [] },
       providers: { browser },
       secrets: [],
       state: { walletHosts, screen: freshScreen() },
@@ -475,7 +528,7 @@ describe("browser_act types a saved card only where the user approved it", () =>
         checkpoint: { markDirty: () => {} },
         get: async () => computer,
       },
-      tools: { disabled: new Set<string>() },
+      tools: { disabled: new Set<string>(), builtins: [] },
       providers: { browser },
       secrets,
       state: {
@@ -654,7 +707,7 @@ describe("browser_act signs in with a login that asks first only as the user app
         checkpoint: { markDirty: () => {} },
         get: async () => computer,
       },
-      tools: { disabled: new Set<string>() },
+      tools: { disabled: new Set<string>(), builtins: [] },
       providers: { browser },
       secrets,
       state: {
@@ -796,7 +849,7 @@ describe("browser_act fill_code", () => {
         checkpoint: { markDirty: () => {} },
         get: async () => computer,
       },
-      tools: { disabled: new Set<string>() },
+      tools: { disabled: new Set<string>(), builtins: [] },
       providers: { browser },
       secrets: [] as string[],
       state: {
@@ -1194,7 +1247,7 @@ describe("a saved login's authenticator key in what a run reads", () => {
         checkpoint: { markDirty: () => {} },
         get: async () => computer,
       },
-      tools: { disabled: new Set<string>() },
+      tools: { disabled: new Set<string>(), builtins: [] },
       providers: { browser },
       secrets: new Set(secrets),
       state: { screen: freshScreen() },
@@ -1293,7 +1346,7 @@ describe("browser_act fill_code with a saved login's authenticator key", () => {
         checkpoint: { markDirty: () => {} },
         get: async () => computer,
       },
-      tools: { disabled: new Set<string>() },
+      tools: { disabled: new Set<string>(), builtins: [] },
       providers: { browser },
       secrets: [] as string[],
       state: {

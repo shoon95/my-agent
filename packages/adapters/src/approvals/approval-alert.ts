@@ -35,7 +35,7 @@ const KOREAN_NAMES: Partial<Record<BuiltinToolName, string>> = {
   remove_mcp_server: "MCP 서버 지우기",
   request_shared_time: "약속 시간 묻기",
   respond_agent_connection: "에이전트 연결에 답하기",
-  save_app_registration: "구글에 앱 등록하기",
+  save_app_registration: "서비스에 앱 등록하기",
   save_new_key: "새 키 만들어 저장하기",
   save_page: "공유 페이지 바꾸기",
   schedule_create: "자동 실행 만들기",

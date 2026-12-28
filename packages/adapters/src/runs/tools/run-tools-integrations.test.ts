@@ -2,7 +2,7 @@ import type { ConnectorEvent } from "@rakazo/adapter-kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
-import { connectorTool } from "./run-tools-integrations.js";
+import { connectorTool, integrationTools } from "./run-tools-integrations.js";
 
 const executed: Array<{ withApp?: boolean }> = [];
 const publishMessage = vi.fn(async (..._args: unknown[]) => null);
@@ -154,5 +154,33 @@ describe("connector tool with an MCP app", () => {
     );
     await connectorTool(ctx, call);
     expect(storeMcpAppHtml).not.toHaveBeenCalled();
+  });
+});
+
+describe("add_mcp_server", () => {
+  it("승인받은 뒤에 서버에 묻고, 앱 등록이 먼저면 더하지 않고 할 일을 알린다", async () => {
+    const { ctx, call } = setup([]);
+    Object.assign(ctx, { tools: { builtins: [{ name: "save_app_registration" }] } });
+    Object.assign(ctx.deps, {
+      mcpOAuthRedirectUri: "https://moa.example.test/mcp/oauth/callback",
+      inspectMcpOAuth: async () => ({
+        oauthClientRequired: true,
+        authorizationServer: "https://auth.acme.com",
+      }),
+    });
+    Object.assign(ctx.deps.prisma, {
+      space: { findUniqueOrThrow: async () => ({ organization: { allowPersonalMcp: true } }) },
+      secret: { findFirst: async () => null },
+    });
+    const args = {
+      name: "Acme",
+      transport: "streamable_http",
+      endpoint: "https://mcp.acme.com/v1",
+    };
+    const add = (more: object = {}) =>
+      integrationTools.add_mcp_server!(ctx, { ...call, args: { ...args, ...more } } as ToolCall);
+    expect(await add()).toMatchObject({ status: "registration_needed" });
+    // 키를 함께 받은 서버는 로그인할 일이 없다.
+    expect(await add({ secret: "test-only" })).toHaveProperty("error");
   });
 });

@@ -285,6 +285,8 @@ export interface RunState {
    * changed: Auto Review treats what a page action types as going to a site the run was not given.
    */
   pageUrlUncertain?: boolean;
+  /** 사이트마다, 비밀 값의 이름표 옆에서 본 긴 말. 설명의 낱말일 수도 있어 그 사이트의 화면 결과에서만 가린다. */
+  secretLikeWords?: Map<string, Set<string>>;
   locationSecrets?: string[];
   /** The model holds health records, so what it thinks from here on is stored nowhere. */
   readHealth?: true;

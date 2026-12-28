@@ -120,13 +120,11 @@ export class McpOAuthBroker {
     return this.defaultClients.secrets();
   }
 
-  /**
-   * Inspects a remote MCP server's RFC 9728 / RFC 8414 OAuth metadata to learn whether signing in
-   * needs a pre-registered OAuth client. Degrades safely on any network, timeout or parse failure.
-   */
+  /** Whether signing in needs a pre-registered client; see the function in mcp-oauth-network.ts. */
   async inspectOAuthRequirements(
     endpoint: string,
     signal?: AbortSignal,
+    mayContact?: (authorizationServer: URL) => boolean,
   ): Promise<{ oauthClientRequired: boolean; authorizationServer: string | null }> {
     return inspectOAuthRequirements(
       this.defaultClients,
@@ -134,6 +132,7 @@ export class McpOAuthBroker {
       this.allowPrivateEndpoint,
       endpoint,
       signal,
+      mayContact,
     );
   }
 
@@ -310,10 +309,10 @@ export class McpOAuthBroker {
     const defaultClients = await this.defaultClients.load();
     const incompatibleDcrClient = dropIncompatibleDcrClient(loaded.material, input.redirectUri);
     // A client entered by hand or registered earlier takes precedence, so the mirror stays open.
-    const atIssuerOnly =
-      !loaded.material.oauthClient &&
-      !loaded.material.oauth?.clientInformation &&
-      defaultListsServer(defaultClients, server.endpoint);
+    const atIssuerOnly = loaded.material.oauthClient
+      ? loaded.material.oauthClient.issuer_only === true
+      : !loaded.material.oauth?.clientInformation &&
+        defaultListsServer(defaultClients, server.endpoint);
     // The SDK reuses saved discovery instead of discovering again. What an earlier sign-in saved
     // may have come from the MCP server's own metadata, so a default never pairs with it.
     if (atIssuerOnly && loaded.material.oauth) delete loaded.material.oauth.discoveryState;
