@@ -16,6 +16,7 @@ import { getLogger } from "@rakazo/logging";
 import { wakeRun } from "../../runs/wakeups/wake-run.js";
 import { isAbandonedLifecycleClaim } from "../computer-execution-lease.js";
 import { isSandboxGoneError } from "../sandbox/sandbox-errors.js";
+import { syncSharedSignIns } from "../shared-sign-ins.js";
 import { toComputerRef } from "./computer-support.js";
 
 // Who holds a computer's user control is decided in one place, next to the computer rows.
@@ -132,6 +133,13 @@ export async function releaseComputerControlLease(
     reason,
   });
   if (!released) return false;
+  // What the person just signed in to is for their other bots too. It never holds up the hand back.
+  if (botId && computer.providerRef)
+    void syncSharedSignIns(
+      deps,
+      { computer: toComputerRef(computer), computerId: computer.id, botId },
+      context,
+    );
   await deps.jobs
     .cancel(computerControlExpireJobKey(computer.id, leaseId))
     .catch((error) => getLogger().error("computer control expiry cancellation", error));

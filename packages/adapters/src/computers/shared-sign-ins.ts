@@ -1,0 +1,138 @@
+import { createHash } from "node:crypto";
+import type { AdapterContext, ComputerRef, SandboxProvider } from "@rakazo/adapter-kit";
+import type { PrismaClient } from "@rakazo/db";
+import { isAloneInSpace } from "@rakazo/db";
+import { bestEffort, getLogger } from "@rakazo/logging";
+import type { VaultItemUse } from "../secrets/vault/vault-access.js";
+import { teamBrowserProfileName } from "./computer-workspace.js";
+import { sandboxKindCapabilities } from "./sandbox/sandbox-kind-capabilities.js";
+import { SHARED_SIGN_INS_SCRIPT } from "./shared-sign-ins.script.js";
+
+const SYNC_TIMEOUT_MS = 20_000;
+/** The script's exit code when this bot's browser is not running. */
+const NO_BROWSER = 3;
+
+/** Tools that open or read the bot's own browser, so its sign-ins must be in place first. */
+export const SIGNED_IN_BROWSER_TOOLS: ReadonlySet<string> = new Set([
+  "browser_navigate",
+  "browser_snapshot",
+  "browser_act",
+  "computer_observe",
+  "computer_act",
+  "open_path",
+  "launch_app",
+]);
+
+/**
+ * The file this bot shares website sign-ins through, or null when it shares none. Only bots one
+ * person alone can reach share: same owner, same Team Computer, nobody else in the Space, and no
+ * outside chat such as a Slack channel, where other people would act with the owner's accounts.
+ */
+async function sharedSignInsFile(prisma: PrismaClient, computerId: string, botId: string) {
+  const bot = await prisma.bot.findFirst({
+    where: {
+      id: botId,
+      computerId,
+      archivedAt: null,
+      conversationMode: "shared",
+      computer: { scope: "team" },
+      externalConversations: { none: {} },
+      messagingInstallations: { none: {} },
+    },
+    select: { userId: true, spaceId: true },
+  });
+  if (!bot || !(await isAloneInSpace(prisma, bot))) return null;
+  const owner = createHash("sha256").update(bot.userId).digest("hex").slice(0, 32);
+  return `shared-sign-ins-${owner}`;
+}
+
+type SignInSync = {
+  computer: ComputerRef;
+  computerId: string;
+  botId: string;
+  /** Origins whose sign-in stays with this bot. */
+  keepHere?: readonly string[];
+  /** Start the bot's browser if it is not running yet. */
+  startBrowser?: boolean;
+};
+
+/**
+ * Bring this bot's browser and the sign-ins its owner's other bots share up to date with each other.
+ * Bank and payment sites are never shared. A failure is logged and leaves the browser as it was;
+ * the result says whether `keepHere` is recorded, or needs no record because this bot shares nothing.
+ */
+export async function syncSharedSignIns(
+  deps: { prisma: PrismaClient; sandbox: SandboxProvider },
+  sync: SignInSync,
+  given: AdapterContext,
+): Promise<boolean> {
+  const { kind } = sync.computer;
+  const { runsOnUserMachine, unavailable } = sandboxKindCapabilities(kind);
+  const profile = teamBrowserProfileName(sync.botId);
+  if (kind === "fake" || runsOnUserMachine || unavailable || !profile) return true;
+  const done = await bestEffort(
+    "share website sign-ins between bots",
+    (async () => {
+      const file = await sharedSignInsFile(deps.prisma, sync.computerId, sync.botId);
+      if (!file) return true;
+      // It also runs as a run ends, when the run's own signal may already be aborted.
+      const signal = AbortSignal.timeout(SYNC_TIMEOUT_MS * 2);
+      const context = { ...given, botId: sync.botId, signal };
+      const config = JSON.stringify({
+        profile,
+        file,
+        private: (sync.keepHere ?? []).map((origin) => new URL(origin).hostname),
+      });
+      const attempt = () => runScript(deps.sandbox, sync.computer, config, context);
+      let result = await attempt();
+      if (result.code === NO_BROWSER && sync.startBrowser) {
+        await deps.sandbox.observe(sync.computer, context);
+        result = await attempt();
+      }
+      if (result.code !== 0 && result.code !== NO_BROWSER)
+        throw new Error(result.stderr.trim().split("\n").at(-1) || "sign-in sharing failed");
+      if (result.code === 0)
+        getLogger().info("computer.sign_ins_shared", JSON.parse(result.stdout));
+      return result.code === 0;
+    })(),
+  );
+  return done ?? false;
+}
+
+async function runScript(
+  sandbox: SandboxProvider,
+  computer: ComputerRef,
+  config: string,
+  context: AdapterContext,
+) {
+  const result = { code: 1, stdout: "", stderr: "" };
+  for await (const event of sandbox.execute(
+    computer,
+    {
+      argv: ["python3", "-I", "-c", SHARED_SIGN_INS_SCRIPT, config],
+      cwd: ".",
+      timeoutMs: SYNC_TIMEOUT_MS,
+    },
+    context,
+  )) {
+    if (event.type === "exit") result.code = event.code;
+    else result[event.type] += event.data;
+  }
+  return result;
+}
+
+/**
+ * Whether a login the bot is about to type is for this bot alone: one the owner chose not to save,
+ * asks about every time, or limited to chosen bots.
+ */
+export async function loginStaysWithBot(
+  prisma: PrismaClient,
+  spaceId: string,
+  used: Pick<VaultItemUse, "id"> | undefined,
+): Promise<boolean> {
+  if (!used) return true;
+  const open = await prisma.vaultCredential.count({
+    where: { id: used.id, policy: "allow", limits: { none: { spaceId } } },
+  });
+  return open === 0;
+}

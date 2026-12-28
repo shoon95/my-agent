@@ -39,6 +39,7 @@ import {
   releaseComputerExecutionLease,
 } from "../../computers/computer-lifecycle.js";
 import { withComputerScreenAvailability } from "../../computers/screens/computer-screens.js";
+import { syncSharedSignIns } from "../../computers/shared-sign-ins.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
 import { VaultKeyUnavailableError } from "../../secrets/bot-secrets.js";
@@ -720,6 +721,11 @@ export async function finishRunAttempt(
   }
   await removeMailAttachments(deps, computerUse);
   if (!lease.retainComputer) {
+    if (computerLease && computerUse.screenRelease && computerUse.signInsReady && lease.valid) {
+      const { computer, context } = computerUse.screenRelease;
+      const { computerId, botId } = computerLease;
+      await syncSharedSignIns(deps, { computer, computerId, botId }, context);
+    }
     if (computerUse.screenRelease) {
       const releaseContext = computerUse.screenRelease.keepWarm
         ? { ...computerUse.screenRelease.context, keepScreenWarm: true }

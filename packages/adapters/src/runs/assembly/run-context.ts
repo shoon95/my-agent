@@ -106,6 +106,8 @@ export interface RunComputerUseState {
   tool: string | undefined;
   /** Set once the computer started, so cleanup releases its screen. */
   screenRelease: ScreenRelease | undefined;
+  /** Set once this attempt used the bot's browser: its owner's shared website sign-ins came in. */
+  signInsReady?: Promise<boolean>;
   /** Where this attempt put opened mail attachments, removed when it ends. */
   mailAttachments?: string;
 }
