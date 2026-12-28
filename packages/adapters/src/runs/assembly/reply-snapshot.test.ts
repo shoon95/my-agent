@@ -53,10 +53,11 @@ describe("a reply saved with a handed-back turn", () => {
     expect(after.latestScreenshot).toEqual(before.latestScreenshot);
   });
 
-  it("streams the whole resumed answer and redacts a secret split by the quota wait", async () => {
-    const before = await freshReply();
-    before.assembled = before.currentTextSegment = "The key is abc";
-    const reply = await freshReply(["abcdef"]);
+  /** What the chat shows once a turn paused at `before` resumes and writes `rest`. */
+  async function resumedText(before: string, rest: string, secret: string) {
+    const saved = await freshReply();
+    saved.assembled = saved.currentTextSegment = before;
+    const reply = await freshReply([secret]);
     const append = vi.fn();
     const ctx = {
       deps: { events: { append } },
@@ -74,16 +75,43 @@ describe("a reply saved with a handed-back turn", () => {
       pendingToolCallId: "",
       messages: [],
       executionMode: "sequential",
-      quotaContinuation: { text: before.assembled },
-      reply: snapshotReply(before),
+      quotaContinuation: { text: before },
+      reply: snapshotReply(saved),
     });
     expect(restoreTurnCheckpointEffects(ctx, blob, { provider: "fixture", id: "second" })).toBe(
       blob,
     );
-    reply.pendingProgress += reply.redactor.push("def and more text");
+    const shown = () =>
+      append.mock.calls.map(([event]) => event.payload.text ?? event.payload.delta).join("");
     await flushProgress(ctx);
-    expect(append.mock.calls[0]?.[0].payload.text).toBe("The key is [redacted] and more");
+    const resumed = shown();
+    reply.pendingProgress += reply.redactor.push(rest);
+    await flushProgress(ctx);
+    const written = shown();
+    reply.pendingProgress += reply.redactor.finish();
+    await flushProgress(ctx);
+    return { resumed, written, finished: shown() };
+  }
+
+  it("streams the whole resumed answer and redacts a secret split by the quota wait", async () => {
+    const { written } = await resumedText("The key is abc", "def and more text", "abcdef");
+    // The last word can still grow, so it waits.
+    expect(written).toBe("The key is [redacted] and more ");
   });
+
+  it.each(["abcdef", "abc def  ghi"])(
+    "shows no part of a secret wherever the quota wait splits the answer (%s)",
+    async (secret) => {
+      const answer = `The key is ${secret} and more text`;
+      const redacted = "The key is [redacted] and more text";
+      for (let at = 1; at < answer.length; at += 1) {
+        const text = await resumedText(answer.slice(0, at), answer.slice(at), secret);
+        expect(redacted.startsWith(text.resumed)).toBe(true);
+        expect(redacted.startsWith(text.written)).toBe(true);
+        expect(text.finished).toBe(redacted);
+      }
+    },
+  );
 
   it("keeps the answer allowance, steering limits and turn clock of the saved turn", async () => {
     const before = await freshReply();
