@@ -360,6 +360,8 @@ describePostgres("chat replies during screen takeover (PostgreSQL)", () => {
     expect((await fixture.call("takeover")).status).toBe(200);
     await look(fixture, first);
     expect(await state()).toMatchObject({ status: "waiting_takeover", checkpoint: null });
+    // Only the closing itself starts the next wait, so nothing is pending while it is open.
+    expect(returnedJobs(fixture)).toEqual([first]);
 
     // The check of the first closing never answers for the second one; it only waits again.
     expect((await fixture.call("release")).status).toBe(200);
@@ -386,6 +388,26 @@ describePostgres("chat replies during screen takeover (PostgreSQL)", () => {
     }
     expect(await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } })).toMatchObject({
       status: "waiting_takeover",
+    });
+  });
+
+  it("never replaces the check of a later request of the same run", async () => {
+    const fixture = await setup();
+    await fixture.call("release");
+    const [first] = returnedJobs(fixture);
+    // The bot asks again: the run waits anew, and the person opens and closes the screen for it.
+    await system.run.update({ where: { id: fixture.run.id }, data: { wakeAt: null } });
+    expect((await fixture.call("takeover")).status).toBe(200);
+    expect((await fixture.call("release")).status).toBe(200);
+    const second = returnedJobs(fixture)[1]!;
+    expect(second.replaceKey).not.toBe(first!.replaceKey);
+
+    await look(fixture, first!);
+    expect(returnedJobs(fixture)).toEqual([first, second]);
+    await look(fixture, second);
+    expect(await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } })).toMatchObject({
+      status: "queued",
+      checkpoint: "takeover-returned",
     });
   });
 

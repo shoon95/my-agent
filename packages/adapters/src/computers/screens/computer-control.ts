@@ -11,7 +11,7 @@ import {
 } from "@rakazo/adapter-kit";
 import { COMPUTER_CONTROL_LEASE_MS, RELEASED_CONTROL, stoppedComputer } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { recordComputerRunEnd, runsOnComputer } from "@rakazo/db";
+import { holdsUserControl, recordComputerRunEnd, runsOnComputer } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { wakeRun } from "../../runs/wakeups/wake-run.js";
 import { isAbandonedLifecycleClaim } from "../computer-execution-lease.js";
@@ -186,26 +186,41 @@ export async function continueReturnedTakeover(
 ): Promise<void> {
   const run = await deps.prisma.run.findUnique({
     where: { id: returned.runId },
-    select: { spaceId: true, botId: true },
+    select: { spaceId: true, botId: true, userId: true, status: true, updatedAt: true },
   });
-  if (!run) return;
+  const waitingSince = new Date(returned.waitingSince);
+  // A request that was answered since has nothing left to check.
+  if (run?.status !== "waiting_takeover" || run.updatedAt.getTime() !== waitingSince.getTime())
+    return;
   const answered = await deps.events.answerTakeoverRequest({
-    ...run,
+    spaceId: run.spaceId,
+    botId: run.botId,
     runId: returned.runId,
     reason: "returned",
-    returned: {
-      waitingSince: new Date(returned.waitingSince),
-      controlFence: returned.controlFence,
-    },
+    returned: { waitingSince, controlFence: returned.controlFence },
   });
   if (answered) return enqueueTakeoverContinuation(deps.jobs, returned.runId);
-  // The screen was used again since: wait as long once more, counted from now.
   const computer = await deps.prisma.computer.findUnique({
     where: { id: returned.computerId },
-    select: { controlFence: true },
+    select: {
+      controlFence: true,
+      controlLeaseId: true,
+      controlBotId: true,
+      controlUserId: true,
+      userId: true,
+    },
   });
-  if (computer && computer.controlFence !== returned.controlFence)
-    await enqueueTakeoverReturn(deps.jobs, { ...returned, controlFence: computer.controlFence });
+  if (!computer || computer.controlFence === returned.controlFence) return;
+  // Still open for this request: its own closing starts the wait. A check made now would carry
+  // the same fence as that closing and could answer the moment the screen closes.
+  if (
+    computer.controlLeaseId &&
+    computer.controlBotId === run.botId &&
+    holdsUserControl(computer, run.userId)
+  )
+    return;
+  // The screen was used again and closed since: wait as long once more, counted from now.
+  await enqueueTakeoverReturn(deps.jobs, { ...returned, controlFence: computer.controlFence });
 }
 
 /**

@@ -10,12 +10,15 @@ export const takeoverReturnSchema = z.object({
 });
 export type TakeoverReturn = z.infer<typeof takeoverReturnSchema>;
 
-/** Keyed to the run, so opening and closing the screen again moves the one pending check. */
+/**
+ * Keyed to the request, so opening and closing the screen again moves its one pending check and
+ * never the check of a later request of the same run.
+ */
 export function takeoverReturnedJob(payload: TakeoverReturn, availableAt: Date): BackgroundJob {
   return {
     name: "takeover.returned",
     payload,
     availableAt,
-    replaceKey: `takeover.returned:${payload.runId}`,
+    replaceKey: `takeover.returned:${payload.runId}:${payload.waitingSince}`,
   };
 }
