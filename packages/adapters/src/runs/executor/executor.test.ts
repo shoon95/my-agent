@@ -3435,7 +3435,7 @@ describe("createRunExecutor", () => {
     expect(updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          checkpoint: { in: ["takeover", "takeover-skipped"] },
+          checkpoint: { in: ["takeover", "takeover-skipped", "takeover-returned"] },
         }),
         data: expect.objectContaining({ status: "queued" }),
       }),

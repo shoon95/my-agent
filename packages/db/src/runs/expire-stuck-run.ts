@@ -14,7 +14,10 @@ import {
 } from "../threads/events.js";
 import { createThreadMessageInTransaction } from "../threads/messages.js";
 import { createPendingSteeringRun, discardAnsweredSteering } from "../threads/thread-steering.js";
-import { settleReleasedTakeoverCardsInTransaction } from "../threads/thread-takeover.js";
+import {
+  settleReleasedTakeoverCardsInTransaction,
+  userHasTakeoverScreen,
+} from "../threads/thread-takeover.js";
 import { clearEndedRunState } from "./run-secrets.js";
 
 export interface ExpireStuckRunInput {
@@ -203,45 +206,4 @@ export async function endTakeoverWaits(
     await publishSpaceChange(realtime, wait.spaceId, "runs");
   }
   return ended;
-}
-
-/**
- * Whether the person the run asked has taken the screen the run works on: in a member's private
- * chat, their own computer's. Any lease of theirs still on the row counts, even an expired one or
- * one mid-release: they may still be finishing the step the run waits on, so it is not cancelled
- * under them. Locks the computer row, so a concurrent takeover
- * grant either lands first and is seen here, or waits for this cancel.
- */
-async function userHasTakeoverScreen(
-  tx: Prisma.TransactionClient,
-  runId: string,
-): Promise<boolean> {
-  const [computer] = await tx.$queryRaw<
-    Array<{
-      botId: string;
-      userId: string;
-      controlBotId: string | null;
-      controlLeaseId: string | null;
-      controlUserId: string | null;
-      computerUserId: string;
-    }>
-  >`
-    SELECT r."botId", r."userId", c."controlBotId", c."controlLeaseId", c."controlUserId",
-      c."userId" AS "computerUserId"
-    FROM runs r
-    JOIN bots b ON b.id = r."botId"
-    JOIN threads t ON t.id = r."threadId"
-    LEFT JOIN messages sm ON sm.id = r."sourceMessageId" AND t."helperBotId" IS NOT NULL
-    LEFT JOIN threads st ON st.id = sm."threadId"
-    LEFT JOIN computers m ON b."conversationMode" = 'private' AND m.scope = 'member'
-      AND m."memberBotId" = b.id AND m."userId" = COALESCE(t."memberUserId", st."memberUserId")
-    JOIN computers c ON c.id = COALESCE(m.id, b."computerId")
-    WHERE r.id = ${runId}
-    FOR UPDATE OF c`;
-  // Only the person the run asked counts: another member on the screen is not doing its step.
-  return Boolean(
-    computer?.controlLeaseId &&
-      computer.controlBotId === computer.botId &&
-      (computer.controlUserId ?? computer.computerUserId) === computer.userId,
-  );
 }

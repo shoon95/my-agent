@@ -8,6 +8,7 @@ import {
   acquireComputerExecutionLease,
   ComputerBusyError,
   cancelComputerRunWorkArgv,
+  continueReturnedTakeover,
   createRunExecutor,
   EncryptedSecretStore,
   FakeBrowserProvider,
@@ -20,7 +21,9 @@ import {
 import type { Actor } from "@rakazo/contracts";
 import {
   stuckWorkStatusMessage,
+  TAKEOVER_COMPUTER_DONE_STATE,
   TAKEOVER_COMPUTER_PENDING_STATE,
+  TAKEOVER_COMPUTER_SKIPPED_STATE,
   TAKEOVER_WAIT_EXPIRE_AFTER_MS,
 } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
@@ -76,6 +79,12 @@ describePostgres("chat replies during screen takeover (PostgreSQL)", () => {
 
   const endWaits = (runIds: string[]) =>
     runAsSystem("test takeover wait", () => endTakeoverWaits(prisma, runIds));
+
+  async function cardState(threadId: string) {
+    const messages = await system.message.findMany({ where: { threadId, role: "bot" } });
+    const blocks = messages.flatMap(({ blocks }) => blocks as Array<Record<string, unknown>>);
+    return blocks.find((block) => block.kind === "computer")?.state;
+  }
 
   async function setup(mode: "opened" | "unopened" = "opened", trigger = "user") {
     const id = randomUUID();
@@ -325,6 +334,79 @@ describePostgres("chat replies during screen takeover (PostgreSQL)", () => {
       checkpoint: null,
     });
     expect(fixture.queuedStates).toEqual([]);
+  });
+
+  it("lets the bot look for itself after the screen closes without an answer, unless they came back", async () => {
+    const fixture = await setup();
+    expect((await fixture.call("release")).status).toBe(200);
+    const job = fixture.enqueue.mock.calls
+      .map(([queued]) => queued)
+      .find((queued) => queued.name === "takeover.returned")!;
+    expect(job.payload).toMatchObject({ runId: fixture.run.id });
+    expect(job.availableAt!.getTime()).toBeGreaterThan(Date.now() + 60_000);
+    const look = () =>
+      runAsSystem("test takeover return", () =>
+        continueReturnedTakeover(
+          { prisma, jobs: fixture.jobs, events: fixture.events },
+          {
+            runId: fixture.run.id,
+            waitingSince: new Date((job.payload as { waitingSince: string }).waitingSince),
+          },
+        ),
+      );
+    const state = () => system.run.findUniqueOrThrow({ where: { id: fixture.run.id } });
+
+    expect((await fixture.call("takeover")).status).toBe(200);
+    await look();
+    expect(await state()).toMatchObject({ status: "waiting_takeover", checkpoint: null });
+
+    expect((await fixture.call("release")).status).toBe(200);
+    await look();
+    expect(await state()).toMatchObject({ status: "queued", checkpoint: "takeover-returned" });
+    expect(fixture.queuedStates).toHaveLength(1);
+    expect(await cardState(fixture.thread.id)).toBe(TAKEOVER_COMPUTER_DONE_STATE);
+  });
+
+  it("leaves a later request of the same run open, and one Done already answered", async () => {
+    const fixture = await setup();
+    await fixture.call("release");
+    const before = await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } });
+    await system.run.update({ where: { id: fixture.run.id }, data: { wakeAt: null } });
+    const look = (waitingSince: Date) =>
+      runAsSystem("test takeover return", () =>
+        continueReturnedTakeover(
+          { prisma, jobs: fixture.jobs, events: fixture.events },
+          { runId: fixture.run.id, waitingSince },
+        ),
+      );
+    await look(before.updatedAt);
+    expect(fixture.queuedStates).toEqual([]);
+    expect(await cardState(fixture.thread.id)).toBe(TAKEOVER_COMPUTER_PENDING_STATE);
+
+    expect((await fixture.release("done")).status).toBe(200);
+    await look((await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } })).updatedAt);
+    expect(await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } })).toMatchObject({
+      status: "queued",
+      checkpoint: "takeover",
+    });
+    expect(fixture.queuedStates).toHaveLength(1);
+  });
+
+  it("stops asking for the person once the waiting run is stopped", async () => {
+    const fixture = await setup();
+    const { response } = await new RPCHandler(createRouter(fixture.deps)).handle(
+      new Request("http://127.0.0.1/rpc/threads/stop", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ json: { botId: fixture.bot.id } }),
+      }),
+      { prefix: "/rpc", context: { actor: fixture.actor } },
+    );
+    expect(response?.status).toBe(200);
+    expect(await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } })).toMatchObject({
+      status: "cancelled",
+    });
+    expect(await cardState(fixture.thread.id)).toBe(TAKEOVER_COMPUTER_SKIPPED_STATE);
   });
 
   it("lets one person at a time control the screen, renewed while their page checks in", async () => {

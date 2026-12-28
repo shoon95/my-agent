@@ -1,17 +1,24 @@
 import { takeoverResumeFromRelease } from "./takeover-resume.prompt.js";
 
-export type TakeoverResumeCheckpoint = "takeover" | "takeover-skipped";
-
-export const TAKEOVER_RESUME_CHECKPOINTS: readonly TakeoverResumeCheckpoint[] = [
+export const TAKEOVER_RESUME_CHECKPOINTS = [
   "takeover",
   "takeover-skipped",
-];
+  "takeover-returned",
+] as const;
+
+export type TakeoverResumeCheckpoint = (typeof TAKEOVER_RESUME_CHECKPOINTS)[number];
 
 export function takeoverCheckpointOf(
   checkpoint: string | null | undefined,
 ): TakeoverResumeCheckpoint | null {
-  return checkpoint === "takeover" || checkpoint === "takeover-skipped" ? checkpoint : null;
+  return TAKEOVER_RESUME_CHECKPOINTS.find((known) => known === checkpoint) ?? null;
 }
+
+const RELEASE_REASONS = {
+  takeover: "done",
+  "takeover-skipped": "skipped",
+  "takeover-returned": "returned",
+} as const;
 
 export type TakeoverContinuePlan = {
   resumeCheckpoint: TakeoverResumeCheckpoint | null;
@@ -29,7 +36,7 @@ export function takeoverContinuePlan(run: {
     resumeCheckpoint,
     heldForTakeover,
     takeoverResume: resumeCheckpoint
-      ? takeoverResumeFromRelease(resumeCheckpoint === "takeover-skipped" ? "skipped" : "done")
+      ? takeoverResumeFromRelease(RELEASE_REASONS[resumeCheckpoint])
       : null,
   };
 }

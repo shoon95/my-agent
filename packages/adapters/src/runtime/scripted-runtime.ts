@@ -201,7 +201,7 @@ export function inferScript(
       },
     ];
   }
-  if (resumeFromCheckpoint === "takeover") {
+  if (resumeFromCheckpoint === "takeover" || resumeFromCheckpoint === "takeover-returned") {
     return [
       {
         assistant:

@@ -1,8 +1,12 @@
 import type { AdapterContext, JobPublisher, SandboxProvider } from "@rakazo/adapter-kit";
-import { computerControlExpireJob, computerControlExpireJobKey } from "@rakazo/adapter-kit";
+import {
+  computerControlExpireJob,
+  computerControlExpireJobKey,
+  takeoverReturnedJob,
+} from "@rakazo/adapter-kit";
 import { COMPUTER_CONTROL_LEASE_MS, RELEASED_CONTROL, stoppedComputer } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { recordComputerRunEnd } from "@rakazo/db";
+import { recordComputerRunEnd, runsOnComputer } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { wakeRun } from "../../runs/wakeups/wake-run.js";
 import { isAbandonedLifecycleClaim } from "../computer-execution-lease.js";
@@ -18,6 +22,12 @@ export {
 } from "@rakazo/db";
 
 export const CONTROL_LEASE_MS = COMPUTER_CONTROL_LEASE_MS;
+
+/**
+ * How long after closing the screen without an answer the bot looks for itself. Long enough to
+ * fetch a code from another app and open the screen again.
+ */
+const TAKEOVER_RETURN_GRACE_MS = 2 * 60_000;
 
 export function controlLeaseExpiresAt(now = new Date()): Date {
   return new Date(now.getTime() + CONTROL_LEASE_MS);
@@ -101,7 +111,8 @@ type ControlDeps = {
 /** End this lease: the provider stops taking its input, then the holder row is cleared. */
 export async function releaseComputerControlLease(
   deps: ControlDeps,
-  computer: Parameters<typeof revokeScreenControl>[1] & { spaceId: string },
+  computer: Parameters<typeof revokeScreenControl>[1] &
+    Parameters<typeof runsOnComputer>[0] & { spaceId: string; controlUserId: string | null },
   botId: string | null,
   leaseId: string,
   context: AdapterContext,
@@ -119,7 +130,57 @@ export async function releaseComputerControlLease(
   await deps.jobs
     .cancel(computerControlExpireJobKey(computer.id, leaseId))
     .catch((error) => getLogger().error("computer control expiry cancellation", error));
+  if (botId && (reason === "released" || reason === "expired")) {
+    // Control has ended either way; without this check the wait ends at its usual expiry.
+    await scheduleTakeoverReturn(deps, computer, botId).catch((error) =>
+      getLogger().error("takeover return check", error),
+    );
+  }
   return true;
+}
+
+async function scheduleTakeoverReturn(
+  deps: Pick<ControlDeps, "prisma" | "jobs">,
+  computer: Parameters<typeof runsOnComputer>[0] & { controlUserId: string | null },
+  botId: string,
+): Promise<void> {
+  const waiting = await deps.prisma.run.findFirst({
+    where: {
+      botId,
+      status: "waiting_takeover",
+      // Anyone in the Space can use the screen; only the person the bot asked moves it on.
+      userId: computer.controlUserId ?? computer.userId,
+      AND: [runsOnComputer(computer)],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, updatedAt: true },
+  });
+  if (!waiting) return;
+  await deps.jobs.enqueue(
+    takeoverReturnedJob(
+      waiting.id,
+      waiting.updatedAt,
+      new Date(Date.now() + TAKEOVER_RETURN_GRACE_MS),
+    ),
+  );
+}
+
+/** Continue a run whose person closed the screen without Done or Skip and has not come back. */
+export async function continueReturnedTakeover(
+  deps: Pick<ControlDeps, "prisma" | "jobs" | "events">,
+  input: { runId: string; waitingSince: Date },
+): Promise<void> {
+  const run = await deps.prisma.run.findUnique({
+    where: { id: input.runId },
+    select: { spaceId: true, botId: true },
+  });
+  if (!run) return;
+  const answered = await deps.events.answerTakeoverRequest({
+    ...run,
+    ...input,
+    reason: "returned",
+  });
+  if (answered) await enqueueTakeoverContinuation(deps.jobs, input.runId);
 }
 
 /**

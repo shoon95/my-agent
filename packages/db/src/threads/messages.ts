@@ -2,7 +2,9 @@ import type { MessageAuthor, MessageBlock, ReplyQuote, ToolHistory } from "@raka
 import {
   APPROVAL_REDO_NONCE_PREFIX,
   CHAT_MOVED_ERROR_CODE,
+  hasThinkingActivityMarker,
   ReplyQuotesSchema,
+  ThreadActivityPayloadSchema,
 } from "@rakazo/contracts";
 import { ClientError, splitToolHistory } from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
@@ -12,6 +14,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withTransactionRetry,
 } from "../database/transaction-retry.js";
+import type { AppendEventInput } from "./events.js";
 import { markThreadReadForAuthor, markThreadUnreadForMembers } from "./thread-reads.js";
 
 /** Find a newer message that supersedes a failed reply. Saved peer updates carry no work. */
@@ -561,4 +564,12 @@ export async function assertRunIsCancelled(tx: Prisma.TransactionClient, runId?:
     throw new RunHistoryWriteError();
   }
   return run;
+}
+
+/** Thinking markers come only from the run's current lease holder. */
+export function isActivityEvent(input: AppendEventInput): boolean {
+  if (input.type !== "thread.meta" || !hasThinkingActivityMarker(input.payload)) return false;
+  ThreadActivityPayloadSchema.parse(input.payload);
+  if (!input.runId || !input.lease) throw new RunHistoryWriteError();
+  return true;
 }

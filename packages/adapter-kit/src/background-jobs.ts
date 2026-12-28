@@ -22,6 +22,8 @@ export interface BackgroundJobPayloads {
   "task.callback": { taskId: string };
   "computer.update": { updateId: string };
   "computer.control-expire": { computerId: string; leaseId: string };
+  /** The person closed the screen a run asked them to use, without an answer; the bot goes on. */
+  "takeover.returned": { runId: string; waitingSince: string };
   "skill.teaching-expire": { skillId: string };
   /** Drop the run-only logins and codes of a run still waiting on someone after the expiry. */
   "run.forget-secrets": { runId: string };
@@ -305,6 +307,10 @@ const payloadSchemas = {
   "computer.control-expire": z.object({
     computerId: z.string().min(1),
     leaseId: z.string().min(1),
+  }),
+  "takeover.returned": z.object({
+    runId: z.string().min(1),
+    waitingSince: z.string().datetime({ offset: true }),
   }),
   "skill.teaching-expire": z.object({ skillId: z.string().min(1) }),
   "run.forget-secrets": z.object({ runId: z.string().min(1) }),
@@ -623,6 +629,16 @@ export function computerControlExpireJob(
     payload: { computerId, leaseId },
     availableAt,
     replaceKey: computerControlExpireJobKey(computerId, leaseId),
+  };
+}
+
+/** Keyed to the run, so opening and closing the screen again moves the one pending check. */
+export function takeoverReturnedJob(runId: string, since: Date, availableAt: Date): BackgroundJob {
+  return {
+    name: "takeover.returned",
+    payload: { runId, waitingSince: since.toISOString() },
+    availableAt,
+    replaceKey: `takeover.returned:${runId}`,
   };
 }
 
