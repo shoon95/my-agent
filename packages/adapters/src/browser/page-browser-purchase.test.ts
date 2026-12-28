@@ -1524,7 +1524,7 @@ describe("sending and submitting", () => {
     // 받는 사람과 제목이 있어도 보낼 금액이 있으면 송금이다.
     const transfer = `<label>받는 사람<input value="김하나"></label><label>제목<input value="회비"></label>
       <p>이체금액 50,000원</p><button>보내기</button>`;
-    for (const text of [transfer, transfer.replace("금액", "금액 (수수료 포함)")])
+    for (const text of [transfer, transfer.replace("금액", "금액 (수수료 1% 포함)")])
       expect(send(text, "보내기")).toMatchObject({ reason: "final_step", amount: "50,000원" });
     // 받는 사람 칸이 접혀 주소만 글자로 남은 화면.
     const folded = gmail.replace(
@@ -1542,6 +1542,12 @@ describe("sending and submitting", () => {
       `${drawn}<button>신청하기</button>`,
     ])
       expect(send(html, "신청하기")?.fields).toEqual(["강좌: 수영", "동의: ✓"]);
+    // 그림 단추는 옆의 글로 부르고, 이름을 끝내 모르더라도 고른 것으로 본다.
+    const pictured = (rest: string) =>
+      `<form><div role="radiogroup" aria-label="강좌"><div><span role="radio" aria-checked="true"><img></span>${rest}</div></div>
+        <button>신청하기</button></form>`;
+    expect(send(pictured("<b>수영</b>"), "신청하기")?.fields).toEqual(["강좌: 수영"]);
+    expect(send(pictured(""), "신청하기")?.fields).toEqual(["강좌: ✓"]);
     const branch = (value: string) =>
       send(
         form(`<select><option value="${value}">오전반</option></select>`, "신청하기"),
@@ -1566,6 +1572,10 @@ describe("sending and submitting", () => {
       `${naver()}<div class="layer"><p>제목 없이 메일을 보내시겠습니까?</p><button>확인</button></div>`,
       "확인",
     ],
+    ...["radio", "checkbox"].map((type) => [
+      `<form><label>요가<input type="${type}" name="c" checked></label><input type="password" value="1"><button>신청하기</button></form>`,
+      "신청하기",
+    ]),
     ...["카드 신청하기", "계좌 개설 신청", "전자서명 접수"].map((name) => [form("", name), name]),
     [`<form>${pick()}<button>신청하기</button></form>`, "신청하기"],
     [`<form><input aria-label="인원" type="number" value="2"><button>신청</button></form>`, "신청"],

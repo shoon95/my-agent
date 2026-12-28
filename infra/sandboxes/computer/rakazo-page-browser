@@ -2473,9 +2473,11 @@ PURCHASE_HELPERS = r"""
       .map((id) => document.getElementById(id)?.textContent || "").join(" ");
     const cell = (el.closest("td") || el.closest("dd"))?.previousElementSibling;
     let head = cell;
+    // 그림만 있는 고르기 단추의 이름은 바로 옆의 글이다.
+    const beside = el.parentElement?.querySelectorAll(`${FIELD}, ${DRAWN}`).length === 1 ? el.parentElement.textContent : "";
     while (head && !head.matches("th, dt")) head = head.previousElementSibling;
     return [el.getAttribute("aria-label"), Array.from(el.labels || [], own).join(" "), by, el.getAttribute("placeholder"),
-      el.getAttribute("title"), el.matches(DRAWN) ? el.textContent : "", cell?.matches("th, td, dt") ? cell.textContent : "", head?.textContent, el.getAttribute("name")]
+      el.getAttribute("title"), el.matches(DRAWN) ? wordsOf(el)[0] || beside : "", cell?.matches("th, td, dt") ? cell.textContent : "", head?.textContent, el.getAttribute("name")]
       .map(tidy).filter((name) => /[\p{L}\p{N}]/u.test(name));
   }
   const fieldName = (el) => cut((namesOf(el)[0] || "").replace(/[\s:：*]+$|\s*\(?필수\)?$/g, ""), 24);
@@ -2552,7 +2554,7 @@ PURCHASE_HELPERS = r"""
       const text = [to ? chipsBeside(el, button) : "", clean(fieldValue(el))].filter(Boolean).join(", ");
       const radios = el.type === "radio" || el.matches("[role=radio]") ? el.closest("fieldset, [role=radiogroup]") : null;
       const group = tidy(radios?.querySelector("legend")?.textContent || radios?.getAttribute("aria-label") || (el.type === "radio" ? el.name : ""));
-      return { el, to, text: group && text ? name : text, name: group || name,
+      return { el, to, text: group && text ? name || text : text, name: group || name,
         rank: to ? 0 : SUBJECT.test(name) ? 1 : isBox(el) || el instanceof HTMLSelectElement ? 3 : 2,
         // 고르는 칸은 처음부터 값이 있기 쉬워, 쓴 칸과 나누고 처음과 달라졌는지를 함께 본다.
         changed: isBox(el) ? isOn(el) !== Boolean(el.defaultChecked) : el instanceof HTMLSelectElement
@@ -2575,7 +2577,8 @@ PURCHASE_HELPERS = r"""
     // 신청서의 고르는 칸은 처음 값 그대로도 나간다. form 밖에서는 목록을 거르는 칸일 수 있다.
     const chosen = entries.some((entry) => !entry.writes && entry.text && (entry.changed || root !== document));
     return { entries, texts, filled: chosen || texts.some((entry) => entry.text), codeOnly: asksCode && texts.length <= 2,
-      login: all.some((el) => el.type === "password") && texts.every(({ el, name }) => el && LOGIN_FIELD.test(`${namingOf(el)} ${name}`)) };
+      login: all.some((el) => el.type === "password") && entries.every(({ el, name, writes }) => el
+        && (writes ? LOGIN_FIELD.test(`${namingOf(el)} ${name}`) : el.matches("[type=checkbox], [role=checkbox], [role=switch]"))) };
   }
   // 카드에 보일 줄: 받는 사람, 제목, 쓴 칸, 고른 칸 순서로 8줄, 모두 400자까지.
   function outgoingLines(entries) {
@@ -2631,23 +2634,23 @@ PURCHASE_HELPERS = r"""
     const last = says(korean, SUBMIT_KO, NOT_SENT_KO) || says(english, SUBMIT_EN, NOT_SENT_EN) || /제출|submit/i.test(agreed);
     if (!last && !out.filled && !(loose && !agreed && out.texts.length)) return null;
     if (!agreed) {
-      if (out.login || (out.codeOnly && [...korean, ...english].some((text) => /^(?:전송|발송|보내기|send)(?:하기)?$/.test(text)))) return null;
+      // 조회용 비밀번호를 받는 신청서가 있어, 신청이라고 적힌 단추는 로그인으로 보지 않는다.
+      if ((out.login && !korean.some((text) => /신청|접수|제출|지원|응모/.test(text))) || (out.codeOnly && [...korean, ...english].some((text) => /^(?:전송|발송|보내기|send)(?:하기)?$/.test(text)))) return null;
       if (applies && !out.texts.some((entry) => entry.el && (entry.el.matches("textarea, [type=email], [type=tel], [type=file]")
         || APPLICANT.test(`${namingOf(entry.el)} ${entry.name}`)))) return null;
     }
     return { reason: "send_step", purpose: "send", label: cut(words[0] || "", 80), amount: "", amountFrom: "page",
       fields: outgoingLines(out.entries), whole: out.entries.map((entry) => [entry.name, entry.text, entry.value]) };
   }
-  const MONEY_OUT = new RegExp(`(?:${ANY_TOTAL.source})[^\\d]{0,40}(?:${PRICE})`, "i");
   // 받는 사람과 제목이 있는 메일 화면의 "보내기". 본문에 적힌 금액을 이 단추가 쓰는 돈으로 읽지 않는다.
   function sendsMail(el) {
     if (!koreanTexts(wordsOf(el), el).some((text) => /^(?:보내기|전송)$/.test(phrase(text)))) return false;
     const { entries } = outgoing(el);
     if (![0, 1].every((rank) => entries.some((entry) => entry.rank === rank))) return false;
-    // 송금 화면에도 받는 사람과 제목이 있다. 본문 밖에 보낼 금액이 있으면 메일이 아니다.
+    // 송금 화면에도 받는 사람과 제목이 있다. 본문 밖에 금액의 이름이 하나라도 있으면 메일로 보지 않는다.
     const root = el.closest(DIALOG) || document.body;
     const text = [...root.querySelectorAll("[contenteditable]")].reduce((all, editor) => all.replace(editor.innerText || "\0", ""), root.innerText || "");
-    return !entries.some((entry) => /금액|송금|이체|계좌/.test(entry.name)) && !MONEY_OUT.test(text);
+    return !entries.some((entry) => /금액|송금|이체|계좌/.test(entry.name)) && !ANY_TOTAL.test(text);
   }
   // 이 칸에서 Enter를 누르면 나가는 것. 여러 줄 칸의 Enter는 줄바꿈이고, 목록이 뜨는 칸에서는 고르기다.
   function sentByEnter(el) {
