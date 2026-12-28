@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- Without this a phone lays the page out 980px wide and shrinks every control to fit. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
     <title>Rakazo computer</title>
     <style>
       html,
@@ -15,14 +17,20 @@
       }
       #mobile-controls {
         position: fixed;
-        right: max(12px, env(safe-area-inset-right));
+        left: max(8px, env(safe-area-inset-left));
+        right: max(8px, env(safe-area-inset-right));
+        justify-content: flex-end;
+        pointer-events: none;
         top: calc(
           var(--mobile-visual-top, 0px) + var(--mobile-visual-height, 100dvh) - 60px -
             env(safe-area-inset-bottom)
         );
         z-index: 2;
         display: flex;
-        gap: 8px;
+        gap: 6px;
+      }
+      #mobile-controls button {
+        pointer-events: auto;
       }
       #mobile-paste,
       #mobile-keyboard,
@@ -30,9 +38,10 @@
       #mobile-view-controls button {
         touch-action: manipulation;
         box-sizing: border-box;
-        width: 48px;
-        height: 48px;
-        padding: 11px;
+        flex: 0 1 44px;
+        min-width: 0;
+        height: 44px;
+        padding: 10px;
         border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
         border-radius: 12px;
         background: Canvas;
@@ -69,15 +78,9 @@
       #mobile-pointer[hidden] {
         display: none;
       }
-      /* Zoom and scroll buttons, on the right edge, centered in the visible area. */
+      /* Zoom and scroll buttons share the bottom row, clear of the desktop they act on. */
       #mobile-view-controls {
-        position: fixed;
-        right: calc(48px + env(safe-area-inset-right));
-        top: calc(var(--mobile-visual-top, 0px) + var(--mobile-visual-height, 100dvh) / 2);
-        transform: translateY(-50%);
-        display: grid;
-        grid-template-columns: repeat(2, 60px);
-        gap: 10px;
+        display: contents;
       }
       .mobile-keyboard-open #mobile-view-controls,
       #mobile-view-controls[hidden] {
@@ -85,14 +88,6 @@
       }
       #mobile-view-controls svg {
         pointer-events: none;
-      }
-      /* Bigger than the corner buttons: they are pressed often, mid-gesture. */
-      #mobile-view-controls button {
-        touch-action: manipulation;
-        width: 60px;
-        height: 60px;
-        padding: 14px;
-        border-radius: 16px;
       }
       #mobile-key-bar {
         position: fixed;
@@ -221,6 +216,7 @@
           surface: document.getElementById("screen"),
           pointer: document.getElementById("mobile-pointer"),
           viewControls: document.getElementById("mobile-view-controls"),
+          onTextField: (isText, inTouch) => window.rakazoComputerKeyboard?.field(isText, inTouch),
         });
       }
     </script>

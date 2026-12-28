@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
-import { act, createElement, forwardRef, useImperativeHandle } from "react";
+import { act, createElement, createRef, forwardRef, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NativeActionButtonProps } from "../../lib/native/native-controls";
+import type { ComputerKeyboardBarHandle } from "./computer-keyboard-bar";
 import { ComputerKeyboardBar } from "./computer-keyboard-bar";
 
 type InputProps = {
@@ -27,6 +28,7 @@ const input = vi.hoisted(() => ({
   blur: (() => {}) as () => void,
   setNativeProps: (() => {}) as () => void,
   setSelection: (() => {}) as (start: number, end: number) => void,
+  keyboardVisible: false,
   appState: undefined as ((state: string) => void) | undefined,
 }));
 vi.mock("react-native", () => ({
@@ -49,7 +51,9 @@ vi.mock("react-native", () => ({
     return null;
   }),
 }));
-vi.mock("react-native-keyboard-controller", () => ({ useKeyboardState: () => false }));
+vi.mock("react-native-keyboard-controller", () => ({
+  useKeyboardState: () => input.keyboardVisible,
+}));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({}),
@@ -74,6 +78,8 @@ async function renderBar() {
   const view = document.createElement("div");
   const root = createRoot(view);
   const onCommand = vi.fn();
+  const ref = createRef<ComputerKeyboardBarHandle>();
+  input.keyboardVisible = false;
   // A focused field: focus() and blur() report back the way the native input does.
   input.focus = vi.fn(() => input.props.onFocus());
   input.blur = vi.fn(() => input.props.onBlur());
@@ -83,7 +89,7 @@ async function renderBar() {
   vi.spyOn(Date, "now").mockImplementation(() => now);
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
   const render = (active: boolean) =>
-    act(async () => root.render(createElement(ComputerKeyboardBar, { active, onCommand })));
+    act(async () => root.render(createElement(ComputerKeyboardBar, { active, onCommand, ref })));
   await render(true);
   const button = (name: string) => view.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
   // Whatever the field starts with; typed values below are what it holds after each keystroke.
@@ -91,6 +97,7 @@ async function renderBar() {
   return {
     view,
     onCommand,
+    tapped: async (isTextField: boolean) => act(async () => ref.current!.tapped(isTextField)),
     button,
     click: async (name: string) => act(async () => button(name)!.click()),
     type: async (...values: string[]) => {
@@ -154,6 +161,51 @@ describe("computer keyboard accessory", () => {
         control: true,
       });
       expect(bar.button("Control")!.getAttribute("aria-pressed")).toBe("false");
+    } finally {
+      await bar.unmount();
+    }
+  });
+
+  it("opens for a tapped text field and closes after a tap elsewhere", async () => {
+    const bar = await renderBar();
+    try {
+      await bar.tapped(false);
+      expect(input.blur).not.toHaveBeenCalled();
+      await bar.tapped(true);
+      expect(input.focus).toHaveBeenCalledTimes(1);
+      expect(bar.button("Hide keyboard")).not.toBeNull();
+      // The keyboard is up now, so the next field needs nothing.
+      input.keyboardVisible = true;
+      await bar.setActive(true);
+      await bar.tapped(true);
+      expect(input.focus).toHaveBeenCalledTimes(1);
+      await bar.tapped(false);
+      expect(bar.button("Show keyboard")).not.toBeNull();
+    } finally {
+      await bar.unmount();
+    }
+  });
+
+  it("keeps a keyboard opened by its button through taps elsewhere", async () => {
+    const bar = await renderBar();
+    try {
+      await bar.click("Show keyboard");
+      await bar.tapped(false);
+      expect(input.blur).not.toHaveBeenCalled();
+      expect(bar.button("Hide keyboard")).not.toBeNull();
+    } finally {
+      await bar.unmount();
+    }
+  });
+
+  it("brings back a keyboard that Android's Back hid from the focused field", async () => {
+    const bar = await renderBar();
+    try {
+      await bar.tapped(true);
+      await bar.tapped(true);
+      expect(input.blur).toHaveBeenCalledTimes(1);
+      expect(input.focus).toHaveBeenCalledTimes(2);
+      expect(bar.button("Hide keyboard")).not.toBeNull();
     } finally {
       await bar.unmount();
     }

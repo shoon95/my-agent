@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
 import { StyleSheet, TextInput, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
@@ -18,10 +19,17 @@ import { NativeActionButton } from "../native/native-action-button";
 // Some Android keyboards report a Backspace key press just after the change that deleted with it.
 const DELETE_KEY_PRESS_MS = 50;
 
+export type ComputerKeyboardBarHandle = {
+  /** A tap on the computer's screen landed on text to type into, or on something else. */
+  tapped: (isTextField: boolean) => void;
+};
+
 export function ComputerKeyboardBar({
   active,
   onCommand,
+  ref,
 }: {
+  ref?: Ref<ComputerKeyboardBarHandle>;
   /** False once the screen is closing; the bar can stay mounted while it animates away. */
   active: boolean;
   onCommand: (command: ComputerKeyboardCommand) => void;
@@ -39,6 +47,8 @@ export function ComputerKeyboardBar({
   const backspacePressed = useRef(false);
   // On from the keyboard toggle until an explicit close; while on, a blur gives focus straight back.
   const keepOpen = useRef(false);
+  // The keyboard a tapped text field opened closes on a tap elsewhere; one opened by its button stays.
+  const openedByTap = useRef(false);
   const control = useRef(false);
   const [open, setOpen] = useState(false);
   const [controlLatched, setControlLatched] = useState(false);
@@ -112,6 +122,7 @@ export function ComputerKeyboardBar({
 
   function toggle() {
     if (!active) return;
+    openedByTap.current = false;
     if (open) {
       keepOpen.current = false;
       inputRef.current?.blur();
@@ -120,6 +131,26 @@ export function ComputerKeyboardBar({
     keepOpen.current = true;
     inputRef.current?.focus();
   }
+
+  useImperativeHandle(ref, () => ({
+    tapped(isTextField) {
+      if (!active) return;
+      if (!isTextField) {
+        if (!openedByTap.current) return;
+        openedByTap.current = false;
+        keepOpen.current = false;
+        inputRef.current?.blur();
+        return;
+      }
+      if (open && keyboardVisible) return;
+      if (!open) openedByTap.current = true;
+      keepOpen.current = true;
+      // Android's Back hides the keyboard but leaves the field focused, and focusing it again does
+      // nothing. The blur gives focus straight back, which shows the keyboard.
+      if (open) inputRef.current?.blur();
+      else inputRef.current?.focus();
+    },
+  }));
 
   function press(name: ComputerKeyName) {
     if (!active) return;

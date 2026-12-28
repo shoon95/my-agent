@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   attachMobileKeyboard,
   attachMobileTrackpad,
+  isTextCursor,
   isTouchBrowser,
   mobileInputChanges,
 } from "../../computer/mobile-keyboard.js";
@@ -17,6 +18,28 @@ type TouchEventLike = {
   stopPropagation: () => void;
   defaultPrevented: boolean;
 };
+
+/** A noVNC cursor drawn from rows of `#` (opaque) and `.` (clear). */
+function cursor(rows: string[], hotx: number, hoty: number) {
+  const pixels = rows.join("").split("");
+  return {
+    rgbaPixels: pixels.flatMap((pixel) => [0, 0, 0, pixel === "#" ? 255 : 0]),
+    w: rows[0]!.length,
+    h: rows.length,
+    hotx,
+    hoty,
+  };
+}
+const TEXT = cursor(
+  ["..##.##..", ...Array.from({ length: 12 }, () => "....#...."), "..##.##.."],
+  4,
+  7,
+);
+const ARROW = cursor(
+  Array.from({ length: 12 }, (_, row) => "#".repeat(Math.min(row + 1, 8)).padEnd(8, ".")),
+  0,
+  0,
+);
 
 /** A fake noVNC surface: a 200x100 canvas at (0,100) inside a 200x300 free area. */
 function trackpadFixture() {
@@ -63,6 +86,9 @@ function trackpadFixture() {
     },
   };
   const canvas = {
+    clientWidth: 200,
+    // The desktop is shown at a third of its size, as on a phone.
+    width: 600,
     getBoundingClientRect: () => box(100, 100),
     dispatchEvent: (event: {
       type: string;
@@ -99,7 +125,13 @@ function trackpadFixture() {
     setAttribute: () => {},
     classList: { toggle: () => {} },
   };
-  const rfb = { viewOnly: false, showDotCursor: false };
+  const rfb = {
+    viewOnly: false,
+    showDotCursor: false,
+    _cursorImage: ARROW as object,
+    _screenSize: undefined as (() => { w: number; h: number }) | undefined,
+  };
+  const onTextField = vi.fn();
   // noVNC's mouse capture overlay is shown after a mousedown and must receive the mouseup.
   const documentTarget = {
     getElementById: (id: string) => (id === "noVNC_mouse_capture_elem" ? overlay : null),
@@ -111,6 +143,7 @@ function trackpadFixture() {
     viewControls,
     documentTarget,
     sensitivity: 1,
+    onTextField,
   });
   const touch = (
     type: string,
@@ -147,6 +180,8 @@ function trackpadFixture() {
     wheelDeltas,
     pointer,
     overlay,
+    rfb,
+    onTextField,
     detach,
   };
 }
@@ -278,7 +313,10 @@ function keyboardFixture(
         control?: boolean;
         count?: number;
       }) => void;
+      field: (isText: boolean, inTouch: boolean) => void;
     };
+    ReactNativeWebView?: { postMessage: (message: string) => void };
+    navigator?: { userAgent: string };
   } = { __rakazoNativeKeys: overrides.nativeKeys === true };
   const detach = attachMobileKeyboard(rfb, {
     button,
@@ -647,6 +685,46 @@ describe("mobile computer keyboard", () => {
     expect(keys).toEqual([[0xff51, "ArrowLeft", undefined]]);
   });
 
+  it("opens the page's keyboard for a tapped text field and closes it after a tap elsewhere", () => {
+    const { documentTarget, input, inputListeners, windowTarget, detach } = keyboardFixture();
+    input.focus = vi.fn(() => {
+      documentTarget.activeElement = input;
+    });
+    input.blur = vi.fn(() => {
+      documentTarget.activeElement = null;
+      inputListeners.get("blur")?.({});
+    });
+    documentTarget.activeElement = null;
+    const { field } = windowTarget.rakazoComputerKeyboard!;
+    field(false, false);
+    expect(input.blur).not.toHaveBeenCalled();
+    field(true, false);
+    expect(input.focus).toHaveBeenCalledTimes(1);
+    field(false, false);
+    expect(input.blur).toHaveBeenCalledTimes(1);
+    // A keyboard the person opened with its button stays.
+    documentTarget.activeElement = input;
+    field(false, false);
+    expect(input.blur).toHaveBeenCalledTimes(1);
+    detach();
+  });
+
+  it("tells the native app about a tapped text field instead of opening its own keyboard", () => {
+    const { documentTarget, input, windowTarget, detach } = keyboardFixture({ nativeKeys: true });
+    documentTarget.activeElement = null;
+    input.focus = vi.fn();
+    const postMessage = vi.fn();
+    windowTarget.ReactNativeWebView = { postMessage };
+    windowTarget.rakazoComputerKeyboard!.field(true, false);
+    windowTarget.rakazoComputerKeyboard!.field(false, false);
+    expect(postMessage.mock.calls).toEqual([
+      ['{"rakazoScreen":"text-field"}'],
+      ['{"rakazoScreen":"no-text-field"}'],
+    ]);
+    expect(input.focus).not.toHaveBeenCalled();
+    detach();
+  });
+
   it("latches Ctrl on the key bar until the next key", () => {
     const { keys, keyBarListeners, buttons, input, inputListeners } = keyboardFixture({
       keyBar: true,
@@ -813,7 +891,7 @@ describe("mobile trackpad touches", () => {
     });
   });
 
-  it("keeps touches on the desktop relative, so the finger never clicks under itself", () => {
+  it("clicks what a tap touches, and what the pointer aims at after a drag", () => {
     withTrackpad((fixture) => {
       const start = fixture.touch("touchstart", 1, 40, 120);
       expect(start.defaultPrevented).toBe(true);
@@ -824,6 +902,124 @@ describe("mobile trackpad touches", () => {
       fixture.touch("touchstart", 2, 10, 110);
       fixture.touch("touchend", 2, 10, 110);
       expect(mouseDowns(fixture)).toEqual([{ type: "mousedown", clientX: 110, clientY: 155 }]);
+      fixture.touch("touchstart", 3, 40, 180);
+      fixture.touch("touchend", 3, 40, 180);
+      expect(mouseDowns(fixture).at(-1)).toEqual({ type: "mousedown", clientX: 40, clientY: 180 });
+      // Off the desktop there is nothing under the finger, so the pointer clicks where it is.
+      fixture.touch("touchstart", 4, 10, 280);
+      fixture.touch("touchend", 4, 10, 280);
+      expect(mouseDowns(fixture).at(-1)).toEqual({ type: "mousedown", clientX: 40, clientY: 180 });
+    });
+  });
+
+  it("keeps the second tap of a double click on the first one's spot", () => {
+    withTrackpad((fixture) => {
+      for (const [id, x] of [
+        [1, 60],
+        [2, 66],
+      ] as const) {
+        fixture.touch("touchstart", id, x, 150);
+        fixture.touch("touchend", id, x, 150);
+      }
+      expect(mouseDowns(fixture).map((event) => event.clientX)).toEqual([60, 60]);
+      fixture.touch("touchstart", 3, 140, 150);
+      fixture.touch("touchend", 3, 140, 150);
+      expect(mouseDowns(fixture).at(-1)?.clientX).toBe(140);
+    });
+  });
+
+  describe("taps on text fields", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const tapAt = (fixture: ReturnType<typeof trackpadFixture>, x: number, y: number) => {
+      fixture.touch("touchstart", 1, x, y);
+      fixture.touch("touchend", 1, x, y);
+    };
+
+    it("tells an I-beam from an arrow, a cross and an empty cursor", () => {
+      expect(isTextCursor(TEXT)).toBe(true);
+      expect(isTextCursor(ARROW)).toBe(false);
+      const cross = Array.from({ length: 11 }, (_, row) => (row === 5 ? "#" : ".").repeat(11));
+      expect(
+        isTextCursor(
+          cursor(
+            cross.map((row) => `${row.slice(0, 5)}#${row.slice(6)}`),
+            5,
+            5,
+          ),
+        ),
+      ).toBe(false);
+      expect(isTextCursor({ rgbaPixels: [], w: 0, h: 0, hotx: 0, hoty: 0 })).toBe(false);
+      expect(isTextCursor(undefined)).toBe(false);
+    });
+
+    it("reports text as soon as the computer shows its I-beam, and zooms in on it", () => {
+      withTrackpad((fixture) => {
+        tapAt(fixture, 60, 150);
+        vi.advanceTimersByTime(90);
+        expect(fixture.onTextField).not.toHaveBeenCalled();
+        fixture.rfb._cursorImage = TEXT;
+        vi.advanceTimersByTime(30);
+        expect(fixture.onTextField.mock.calls).toEqual([[true, false]]);
+        // A third of full size is too small to read, so it is doubled around the field.
+        expect(fixture.style.transform).toBe("translate(-20px, -150px) scale(2)");
+        // The large arrow leaves the text being typed uncovered.
+        expect(fixture.pointer.hidden).toBe(true);
+
+        // The next field has the same shape, which the computer does not send again.
+        tapAt(fixture, 100, 160);
+        vi.advanceTimersByTime(330);
+        expect(fixture.onTextField).toHaveBeenCalledTimes(2);
+        expect(fixture.onTextField).toHaveBeenLastCalledWith(true, false);
+
+        tapAt(fixture, 100, 180);
+        fixture.rfb._cursorImage = ARROW;
+        vi.advanceTimersByTime(330);
+        expect(fixture.onTextField).toHaveBeenLastCalledWith(false, false);
+        expect(fixture.style.transform).toBe("");
+        expect(fixture.pointer.hidden).toBe(false);
+      });
+    });
+
+    it("reports nothing to type into when the pointer stays an arrow", () => {
+      withTrackpad((fixture) => {
+        tapAt(fixture, 60, 150);
+        vi.advanceTimersByTime(900);
+        expect(fixture.onTextField).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(200);
+        expect(fixture.onTextField.mock.calls).toEqual([[false, false]]);
+      });
+    });
+
+    it("answers within the touch when the pointer was already on the field", () => {
+      withTrackpad((fixture) => {
+        fixture.touch("touchstart", 1, 50, 250);
+        fixture.touch("touchmove", 1, 80, 250);
+        fixture.touch("touchend", 1, 80, 250);
+        fixture.rfb._cursorImage = TEXT;
+        tapAt(fixture, 20, 280);
+        expect(fixture.onTextField.mock.calls).toEqual([[true, true]]);
+      });
+    });
+
+    it("notices taps that noVNC handles while the trackpad is off", () => {
+      withTrackpad((fixture) => {
+        fixture.toggle();
+        tapAt(fixture, 60, 150);
+        fixture.rfb._cursorImage = TEXT;
+        vi.advanceTimersByTime(30);
+        expect(fixture.onTextField.mock.calls).toEqual([[true, false]]);
+        expect(fixture.style.transform).toBe("");
+      });
+    });
+  });
+
+  it("gives noVNC the surface's size without the zoom", () => {
+    withTrackpad((fixture) => {
+      fixture.view("zoom-in");
+      expect(fixture.rfb._screenSize?.()).toEqual({ w: 200, h: 300 });
+      fixture.detach();
+      expect(fixture.rfb._screenSize).toBeUndefined();
     });
   });
 

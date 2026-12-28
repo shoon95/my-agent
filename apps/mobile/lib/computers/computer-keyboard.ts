@@ -95,6 +95,13 @@ export function computerKeyboardScript(command: ComputerKeyboardCommand): string
   return `window.rakazoComputerKeyboard?.run(${json});true;`;
 }
 
+/** What a tap on the screen landed on: true for text to type into, null for any other message. */
+export function computerTextFieldMessage(data: string): boolean | null {
+  if (data === '{"rakazoScreen":"text-field"}') return true;
+  if (data === '{"rakazoScreen":"no-text-field"}') return false;
+  return null;
+}
+
 export const COMPUTER_KEYBOARD_READY_MESSAGE = "rakazo-computer-keyboard-ready";
 
 const COMPUTER_KEYBOARD_READY_POLLS = 300;

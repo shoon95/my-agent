@@ -37,6 +37,7 @@ import {
   SafeAreaView,
 } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+import type { ComputerKeyboardBarHandle } from "../components/computers/computer-keyboard-bar";
 import { ComputerKeyboardBar } from "../components/computers/computer-keyboard-bar";
 import { ComputerModePicker } from "../components/computers/computer-mode-picker";
 import { GlassIconButton } from "../components/native/glass-icon-button";
@@ -61,6 +62,7 @@ import type { ComputerKeyboardCommand } from "../lib/computers/computer-keyboard
 import {
   computerKeyboardReadyProbe,
   computerKeyboardScript,
+  computerTextFieldMessage,
   createComputerKeyboardBridge,
   isComputerKeyboardReadyMessage,
   NATIVE_COMPUTER_KEYBOARD_BOOT,
@@ -117,6 +119,7 @@ export default function Computer() {
   const [releasing, setReleasing] = useState(false);
   const autoBooted = useRef<string | null>(null);
   const screenWebViewRef = useRef<WebView<object>>(null);
+  const keyboardBarRef = useRef<ComputerKeyboardBarHandle>(null);
   const keyboardGate = useRef({
     key: "",
     session: 0,
@@ -469,6 +472,7 @@ export default function Computer() {
 
   const keyboardBar = hasControl ? (
     <ComputerKeyboardBar
+      ref={keyboardBarRef}
       active={computerOpen && !releasing}
       onCommand={(command) => {
         injectKeyboardCommands(keyboardGate.current.bridge.push(command));
@@ -763,6 +767,7 @@ export default function Computer() {
                   onInput={() => {
                     inputLease.current = computer?.controlLeaseId;
                   }}
+                  onTextField={(isTextField) => keyboardBarRef.current?.tapped(isTextField)}
                   nativeKeyboard={hasControl}
                   keyboardSession={keyboardSession}
                   webViewRef={screenWebViewRef}
@@ -855,6 +860,7 @@ function ScreenWebView({
   webViewRef,
   onKeyboardMessage,
   onInput,
+  onTextField,
   onScreenState,
   onLoadStart,
   onRendererLost,
@@ -867,6 +873,7 @@ function ScreenWebView({
   webViewRef?: RefObject<WebView<object> | null>;
   onKeyboardMessage?: (data: string) => void;
   onInput?: () => void;
+  onTextField?: (isTextField: boolean) => void;
   onScreenState?: (state: ScreenPageState) => void;
   onLoadStart?: () => void;
   onRendererLost?: () => void;
@@ -913,6 +920,11 @@ function ScreenWebView({
         );
         if (trusted && interactive && event.nativeEvent.data === '{"rakazoScreen":"input"}') {
           onInput?.();
+          return;
+        }
+        const textField = computerTextFieldMessage(event.nativeEvent.data);
+        if (textField !== null) {
+          if (trusted && interactive) onTextField?.(textField);
           return;
         }
         const state = trusted ? screenPageState(event.nativeEvent.data) : null;

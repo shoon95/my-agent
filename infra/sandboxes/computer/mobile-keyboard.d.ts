@@ -9,9 +9,18 @@ export function isTouchBrowser(
   windowLike?: object,
 ): boolean;
 
+export function isTextCursor(
+  image:
+    | { rgbaPixels: ArrayLike<number>; w: number; h: number; hotx: number; hoty: number }
+    | null
+    | undefined,
+): boolean;
+
 export function attachMobileTrackpad(
   rfb: {
     viewOnly?: boolean;
+    _cursorImage?: unknown;
+    _screenSize?: () => { w: number; h: number };
     addEventListener?: (type: string, listener: () => void) => void;
     removeEventListener?: (type: string, listener: () => void) => void;
   },
@@ -22,6 +31,7 @@ export function attachMobileTrackpad(
     viewControls?: unknown;
     documentTarget?: unknown;
     sensitivity?: number;
+    onTextField?: (isText: boolean, inTouch: boolean) => void;
   },
 ): () => void;
 

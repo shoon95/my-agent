@@ -10,10 +10,12 @@ export function controlX11vncLines(
   layout: { display: string; displayNumber: string | number },
   socket: string,
 ): string[] {
+  // x11vnc stops reading the display's pointer shape when it does not recognise the window manager,
+  // and then sends one shape for good. The screen page needs it to tell text fields apart.
   // Shorter polling and batching show a person's input sooner.
   return [
     `led=$(xset -display ${layout.display} q | sed -n 's/.*LED mask:[[:space:]]*//p' | head -n 1)`,
     `if [ "$((16#\${led:-0} & 2))" -ne 0 ]; then DISPLAY=${layout.display} xdotool key --clearmodifiers Num_Lock; fi`,
-    `nohup x11vnc -display ${layout.display} -forever -shared -nopw -rfbport 0 -unixsock ${socket} -xkb -skip_lockkeys -ncache 0 -wait 5 -defer 5 8>&- 9>&- </dev/null >/tmp/rakazo/x11vnc-control-${layout.displayNumber}.log 2>&1 &`,
+    `X11VNC_AVOID_WINDOWS=never nohup x11vnc -display ${layout.display} -forever -shared -nopw -rfbport 0 -unixsock ${socket} -xkb -skip_lockkeys -ncache 0 -wait 5 -defer 5 8>&- 9>&- </dev/null >/tmp/rakazo/x11vnc-control-${layout.displayNumber}.log 2>&1 &`,
   ];
 }

@@ -49,7 +49,44 @@ export function isTouchBrowser(navigatorLike = globalThis.navigator, windowLike 
   return Boolean(navigatorLike?.maxTouchPoints > 0 || "ontouchstart" in windowLike);
 }
 
+/**
+ * True for the I-beam the computer shows over text. It is a tall, narrow shape held by its middle:
+ * an arrow or a hand is held by its tip, and a cross or a wait shape is as wide as it is tall.
+ * `image` is noVNC's cursor: RGBA pixels with the hot spot.
+ */
+export function isTextCursor(image) {
+  const { rgbaPixels, w, h, hotx, hoty } = image ?? {};
+  if (!rgbaPixels?.length || !(w > 0) || !(h > 0)) return false;
+  let left = w;
+  let right = -1;
+  let top = h;
+  let bottom = -1;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if (rgbaPixels[(y * w + x) * 4 + 3] < 128) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  const width = right - left + 1;
+  const height = bottom - top + 1;
+  if (width <= 0 || height < 8 || width > height * 0.7) return false;
+  const middle = (value, start, size) => Math.abs(value - start - (size - 1) / 2) <= size / 4 + 1;
+  return middle(hotx, left, width) && middle(hoty, top, height);
+}
+
 const ZOOM_STEPS = [1, 1.5, 2, 3];
+// Text on the computer is readable on a phone from about this scale up.
+const READABLE_SCALE = 0.6;
+// After a tap, how long to wait for the computer's new pointer shape. An unchanged shape is not
+// sent again, so it counts once the shorter time is up.
+const CURSOR_SETTLE_MS = 300;
+const CURSOR_WAIT_MS = 1000;
+// A second tap this soon and this near is a double click, not a tap on the next thing.
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_DISTANCE = 30;
 // One button press scrolls three noVNC wheel steps (50px each).
 const SCROLL_STEP = 150;
 const VIEW_MARGIN = 32;
@@ -92,6 +129,20 @@ function createViewZoom(surface) {
       zoom = next;
       apply();
     },
+    get zoom() {
+      return zoom;
+    },
+    // Zoom to `next` with a client point in the middle; returns the point moved with the content.
+    center(x, y, next) {
+      const { left, top, width, height } = box();
+      const contentX = (x - left - panX) / zoom;
+      const contentY = (y - top - panY) / zoom;
+      zoom = next;
+      panX = width / 2 - contentX * zoom;
+      panY = height / 2 - contentY * zoom;
+      apply();
+      return { x: left + panX + contentX * zoom, y: top + panY + contentY * zoom };
+    },
     // Pan so a client point stays in view; returns the point moved with the content.
     follow(x, y, bounds) {
       if (zoom === 1) return { x, y };
@@ -124,14 +175,20 @@ function createViewZoom(surface) {
 /**
  * Add a relative touch trackpad that drives noVNC's mouse canvas. It starts on.
  *
- * While it is on, every touch belongs to the trackpad, on the desktop or around it: one finger
- * drags the pointer relative to where it is, a tap clicks where it is, two fingers scroll, and a
- * two-finger tap right-clicks. The finger never covers the target. The pointer is drawn here as
+ * While it is on, every touch belongs to the trackpad, on the desktop or around it: a tap clicks
+ * what the finger touches, one finger drags the pointer relative to where it is, two fingers
+ * scroll, and a two-finger tap right-clicks. A drag aims at something too small for a finger, so
+ * the tap after it clicks where the pointer is, wherever the finger lands. The pointer is drawn here as
  * a large arrow moved on every touchmove, so it stays smooth whatever the network latency.
  * Touches are consumed at the touch level (not pointer capture) so iOS never turns them into
  * compatibility mouse events that noVNC would handle as direct touches. Optional view controls
  * (buttons with data-view="zoom-in|zoom-out|scroll-up|scroll-down") zoom
  * around the pointer, scroll at it; a zoomed view follows the pointer.
+ *
+ * After a tap, `onTextField(isText, inTouch)` hears whether it landed on text the person can type
+ * into, judged by the computer's own pointer shape there. `inTouch` is false when the answer came
+ * after the touch ended. On text, the view zooms in on that spot until it is readable, and back out
+ * on the next tap elsewhere.
  */
 export function attachMobileTrackpad(
   rfb,
@@ -142,6 +199,7 @@ export function attachMobileTrackpad(
     viewControls,
     documentTarget = globalThis.document,
     sensitivity = 1.5,
+    onTextField,
   },
 ) {
   if (!button || !surface || !documentTarget || rfb.viewOnly) return () => {};
@@ -161,6 +219,13 @@ export function attachMobileTrackpad(
   let scrollY = 0;
   let scrolled = false;
   let previousBounds = null;
+  let aimed = false;
+  let lastTap = null;
+  let cursorWatch = null;
+  // While the view is zoomed in on a tapped text field: the zoom to go back to.
+  let fieldZoomBefore = null;
+  // The large arrow would cover the text being typed; it comes back with the next drag or tap.
+  let pointerAside = false;
   const view = createViewZoom(surface);
 
   const canvas = () => surface.querySelector("canvas");
@@ -221,7 +286,7 @@ export function attachMobileTrackpad(
   };
   const showPointer = () => {
     if (!pointer) return;
-    const hidden = !enabled || cursorX == null;
+    const hidden = !enabled || cursorX == null || pointerAside;
     pointer.toggleAttribute("hidden", hidden);
     if (!hidden) pointer.style.transform = `translate(${cursorX}px, ${cursorY}px)`;
   };
@@ -245,8 +310,84 @@ export function attachMobileTrackpad(
     showPointer();
     mouse("mousemove");
   };
+  const stopCursorWatch = () => {
+    clearInterval(cursorWatch);
+    cursorWatch = null;
+  };
+  const centerPointer = (zoom) => {
+    const point = view.center(cursorX, cursorY, zoom);
+    cursorX = point.x;
+    cursorY = point.y;
+    previousBounds = canvas()?.getBoundingClientRect() ?? null;
+    showPointer();
+  };
+  const reportField = (isText, inTouch) => {
+    stopCursorWatch();
+    pointerAside = isText;
+    // noVNC's own touch handling does not know about the zoom.
+    if (enabled && cursorX != null) {
+      const target = canvas();
+      const scale = target ? target.clientWidth / target.width : 1;
+      const readable = ZOOM_STEPS.find((step) => step * scale >= READABLE_SCALE) ?? 3;
+      if (isText && readable > view.zoom) {
+        fieldZoomBefore ??= view.zoom;
+        centerPointer(readable);
+      } else if (!isText && fieldZoomBefore !== null) {
+        const zoom = fieldZoomBefore;
+        fieldZoomBefore = null;
+        centerPointer(zoom);
+      } else {
+        showPointer();
+      }
+    }
+    onTextField?.(isText, inTouch);
+  };
+  // The computer answers a moved pointer with its shape there, a network round trip later.
+  const watchCursor = (before) => {
+    stopCursorWatch();
+    const startedAt = Date.now();
+    cursorWatch = setInterval(() => {
+      const image = rfb._cursorImage;
+      const isText = isTextCursor(image);
+      const changed = image !== before;
+      const waited = Date.now() - startedAt;
+      if (changed && isText) reportField(true, false);
+      else if (waited >= CURSOR_SETTLE_MS && (changed || isText)) reportField(isText, false);
+      else if (waited >= CURSOR_WAIT_MS) reportField(false, false);
+    }, 30);
+  };
+  const tap = (x, y) => {
+    const now = Date.now();
+    const again =
+      lastTap !== null &&
+      now - lastTap.at < DOUBLE_TAP_MS &&
+      Math.hypot(x - lastTap.x, y - lastTap.y) < DOUBLE_TAP_DISTANCE;
+    lastTap = { x, y, at: now };
+    const bounds = canvas()?.getBoundingClientRect();
+    const onDesktop =
+      bounds && x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom;
+    if (aimed || again || !onDesktop) {
+      click(0);
+      // The pointer was already there, so its shape is known now, while iOS still lets a page
+      // open the keyboard.
+      if (aimed && isTextCursor(rfb._cursorImage)) reportField(true, true);
+      else watchCursor(rfb._cursorImage);
+    } else {
+      const before = rfb._cursorImage;
+      cursorX = x;
+      cursorY = y;
+      positionCursor();
+      click(0);
+      watchCursor(before);
+    }
+    aimed = false;
+  };
   const setEnabled = (next) => {
     enabled = next;
+    stopCursorWatch();
+    aimed = false;
+    fieldZoomBefore = null;
+    pointerAside = false;
     touchId = null;
     twoFinger = false;
     const label = enabled ? "Use direct touch" : "Use trackpad";
@@ -268,6 +409,8 @@ export function attachMobileTrackpad(
     if (action === "scroll-up" || action === "scroll-down") {
       wheel(action === "scroll-up" ? -SCROLL_STEP : SCROLL_STEP);
     } else if (action === "zoom-in" || action === "zoom-out") {
+      fieldZoomBefore = null;
+      pointerAside = false;
       view.step(action === "zoom-in" ? 1 : -1, cursorX, cursorY);
       positionCursor();
     }
@@ -290,7 +433,15 @@ export function attachMobileTrackpad(
       : Array.from(event.targetTouches ?? event.touches ?? []);
   const averageY = (touches) => (touches[0].clientY + touches[1].clientY) / 2;
   const onTouchStart = (event) => {
-    if (!enabled) return;
+    stopCursorWatch();
+    if (!enabled) {
+      // noVNC handles the touch; only a one-finger tap is noted, to open the keyboard for it.
+      const touch = event.changedTouches?.[0];
+      touchId = touch && surfaceTouches(event).length === 1 ? touch.identifier : null;
+      startX = touch?.clientX;
+      startY = touch?.clientY;
+      return;
+    }
     consume(event);
     const touches = surfaceTouches(event);
     if (touches.length >= 2) {
@@ -350,12 +501,20 @@ export function attachMobileTrackpad(
     const deltaX = touch.clientX - lastX;
     const deltaY = touch.clientY - lastY;
     if (Math.hypot(touch.clientX - startX, touch.clientY - startY) > 5) moved = true;
+    pointerAside = false;
     positionCursor(deltaX, deltaY);
     lastX = touch.clientX;
     lastY = touch.clientY;
   };
   const finishTouch = (event, clicks) => {
-    if (!enabled) return;
+    if (!enabled) {
+      const touch = touchId === null ? null : changedTouch(event, touchId);
+      touchId = null;
+      if (clicks && touch && Math.hypot(touch.clientX - startX, touch.clientY - startY) <= 5) {
+        watchCursor(rfb._cursorImage);
+      }
+      return;
+    }
     consume(event);
     if (twoFinger) {
       if (!clicks) scrolled = true;
@@ -365,9 +524,11 @@ export function attachMobileTrackpad(
       if (clicks && !scrolled) click(2);
       return;
     }
-    if (touchId === null || !changedTouch(event, touchId)) return;
+    const touch = touchId === null ? null : changedTouch(event, touchId);
+    if (!touch) return;
     touchId = null;
-    if (clicks && !moved) click(0);
+    if (moved) aimed = true;
+    else if (clicks) tap(touch.clientX, touch.clientY);
   };
   const onTouchEnd = (event) => finishTouch(event, true);
   const onTouchCancel = (event) => finishTouch(event, false);
@@ -391,13 +552,18 @@ export function attachMobileTrackpad(
     cursorX = bounds.left + x * bounds.width;
     cursorY = bounds.top + y * bounds.height;
     previousBounds = bounds;
-    showPointer();
+    // The phone's keyboard just took part of the screen: keep the field it types into in view.
+    if (fieldZoomBefore !== null) centerPointer(view.zoom);
+    else showPointer();
   };
   const resizeObserver =
     typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onResize);
   resizeObserver?.observe(surface);
   const initialCanvas = canvas();
   if (initialCanvas) resizeObserver?.observe(initialCanvas);
+  // noVNC fits the desktop into its on-screen box, which the zoom has already enlarged; a resize
+  // while zoomed in, such as the phone's keyboard opening, would enlarge the desktop once more.
+  rfb._screenSize = () => ({ w: surface.clientWidth, h: surface.clientHeight });
   const listen = { capture: true, passive: false };
 
   button.hidden = false;
@@ -412,6 +578,8 @@ export function attachMobileTrackpad(
   setEnabled(true);
 
   return () => {
+    stopCursorWatch();
+    delete rfb._screenSize;
     resizeObserver?.disconnect();
     surface.removeEventListener("mousemove", onMouseMove, true);
     button.removeEventListener("click", onButtonClick);
@@ -453,6 +621,8 @@ function keyNameFromEvent(event) {
  * Connect a text field to noVNC so touch keyboards can type into the remote
  * desktop, and expose Esc, Tab, Ctrl, and arrows.
  * The native app sets `window.__rakazoNativeKeys` and calls `rakazoComputerKeyboard.run`.
+ * `rakazoComputerKeyboard.field(isText, inTouch)` opens the keyboard for a tap on text and closes
+ * one it opened after a tap elsewhere; the native app, which has its own keyboard, is told instead.
  */
 export function attachMobileKeyboard(
   rfb,
@@ -474,6 +644,7 @@ export function attachMobileKeyboard(
   // What the remote computer has been sent; lastValue can differ while an IME composes at a moved caret.
   let sentValue = "";
   let closeOnButtonClick = false;
+  let openedByTap = false;
   let controlLatched = false;
   let keyboardTouchAt = 0;
   let keyTouchAt = 0;
@@ -621,6 +792,26 @@ export function attachMobileKeyboard(
     input.setSelectionRange?.(length, length);
   };
   const hide = () => input.blur();
+  // iOS focuses a field after the touch has ended without showing its keyboard, which would leave
+  // the page looking open with nothing to type on. The keyboard button still works there.
+  const navigatorLike = windowTarget?.navigator;
+  const needsTouch =
+    /iPhone|iPad|iPod/.test(navigatorLike?.userAgent ?? "") ||
+    (/Mac/.test(navigatorLike?.platform ?? "") && navigatorLike?.maxTouchPoints > 1);
+  const field = (isText, inTouch) => {
+    if (!pageChrome) {
+      const rakazoScreen = isText ? "text-field" : "no-text-field";
+      windowTarget.ReactNativeWebView?.postMessage(JSON.stringify({ rakazoScreen }));
+      return;
+    }
+    const open = documentTarget.activeElement === input;
+    if (isText && !open && (inTouch || !needsTouch)) {
+      show();
+      openedByTap = true;
+    } else if (!isText && open && openedByTap) {
+      hide();
+    }
+  };
   const onButtonPressStart = () => {
     if (documentTarget.activeElement === input) closeOnButtonClick = true;
   };
@@ -642,6 +833,7 @@ export function attachMobileKeyboard(
   };
   const onFocus = () => setOpen(true);
   const onBlur = () => {
+    openedByTap = false;
     releaseHeldControl();
     setOpen(false);
   };
@@ -731,7 +923,7 @@ export function attachMobileKeyboard(
   } else {
     input.setAttribute("aria-hidden", "true");
   }
-  if (windowTarget) windowTarget.rakazoComputerKeyboard = { run };
+  if (windowTarget) windowTarget.rakazoComputerKeyboard = { run, field };
   for (const type of keepOpenEvents) button.addEventListener(type, onButtonPressStart);
   button.addEventListener("touchend", onKeyboardTouchEnd, { passive: false });
   button.addEventListener("click", onKeyboardClick);
