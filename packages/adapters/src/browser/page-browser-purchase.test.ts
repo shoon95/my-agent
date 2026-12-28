@@ -1576,6 +1576,15 @@ describe("sending and submitting", () => {
       const page = `<form><b id="t">인증번호</b><div ${box}><label><input type="checkbox" checked>123456</label></div><textarea>안녕하세요</textarea><button>신청하기</button></form>`;
       expect(JSON.stringify(send(page, "신청하기")?.fields)).toContain("…: ✓");
     }
+    const secret = (value: string) =>
+      send(
+        `<form><fieldset><legend>인증번호</legend><fieldset><legend>123456</legend><label><input type="radio" checked>본인</label></fieldset><input placeholder="숫자 입력" value="${value}"></fieldset><textarea aria-label="연락처">010-0000-1234</textarea><button>신청하기</button></form>`,
+        "신청하기",
+      );
+    const inside = secret("654321");
+    expect(secret("654322")?.whole).not.toEqual(inside?.whole);
+    expect(JSON.stringify(inside?.fields)).not.toMatch(/123456|654321/);
+    expect(inside?.fields).toContain("연락처: 010-0000-1234");
     expect(room("인증번호", "123456")?.fields).toEqual(["…: 인증번호"]);
     expect(room("본인", "CVC 123")?.fields).toEqual(["CVC …: 본인"]);
     expect(room("900101-1234567")?.fields).toEqual(room("900101-1234568")?.fields);
