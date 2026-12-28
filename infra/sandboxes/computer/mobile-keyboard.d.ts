@@ -16,7 +16,7 @@ export function isTextCursor(
     | undefined,
 ): boolean;
 
-export function attachMobileTrackpad(
+export function attachTouchScreen(
   rfb: {
     viewOnly?: boolean;
     _cursorImage?: unknown;
@@ -25,13 +25,10 @@ export function attachMobileTrackpad(
     removeEventListener?: (type: string, listener: () => void) => void;
   },
   options: {
-    button: unknown;
     surface: unknown;
-    pointer?: unknown;
     viewControls?: unknown;
     documentTarget?: unknown;
-    sensitivity?: number;
-    onTextField?: (isText: boolean, inTouch: boolean) => void;
+    onTextField?: (isText: boolean) => void;
   },
 ): () => void;
 
