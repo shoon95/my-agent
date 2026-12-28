@@ -75,6 +75,7 @@ import {
   mcpViewer,
   newMcpServerOwner,
 } from "../integrations/mcp-servers.js";
+import { mcpSignInRedirect } from "../integrations/mcp-sign-in-redirect.js";
 import { organizationServerAccess } from "../integrations/organization-server-spaces.js";
 import { assertOwnSpaces, serverAvailability } from "../spaces/name-claims.js";
 import { signalCapabilitiesChange } from "../spaces/organization-capabilities.js";
@@ -494,7 +495,8 @@ export function mcpRoutes(ctx: RouterContext) {
   async function beginMcpOAuth(actor: Actor, input: RpcInput<"mcp/oauth/begin">) {
     const expectedRedirect = mcpOAuthCallbackUri(deps.env.webOrigin);
     // Native clients omit the redirect; the registered web callback is always used.
-    if (input.redirectUri && new URL(input.redirectUri).toString() !== expectedRedirect) {
+    const redirectUri = mcpSignInRedirect(input, deps.env);
+    if (!redirectUri) {
       throw new ClientError(
         "BAD_REQUEST",
         "The sign-in address does not match this server's configuration.",
@@ -525,7 +527,8 @@ export function mcpRoutes(ctx: RouterContext) {
     try {
       return await mcpOAuth.begin({
         ...input,
-        redirectUri: expectedRedirect,
+        redirectUri,
+        registeredRedirectUri: expectedRedirect,
         spaceId: actor.spaceId,
         userId: actor.userId,
       });

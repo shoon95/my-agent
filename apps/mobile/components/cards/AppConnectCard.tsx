@@ -12,6 +12,7 @@ import {
   mcpPresetInstallInput,
   waitForSignIn,
 } from "@rakazo/core";
+import { catalogDescription } from "@rakazo/i18n/korean-catalog";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
@@ -260,7 +261,9 @@ export function AppConnectCard({
           </Text>
           <Text style={{ color: tokens.mutedForeground, ...typeScale.secondary }} numberOfLines={1}>
             {google?.detail ??
-              (block.organizationConnectionId ? t`Organization` : view.description)}
+              (block.organizationConnectionId
+                ? t`Organization`
+                : catalogDescription(view.description))}
           </Text>
         </View>
         {view.showAuthorize &&

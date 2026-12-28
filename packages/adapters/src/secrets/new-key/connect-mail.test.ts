@@ -69,7 +69,6 @@ function setup({ shown = `비밀번호 ${password}`, origin = site } = {}) {
       personalAssistantSocket: join(folder, "s.sock"),
       prisma: {
         taughtSkill: { findFirst: async () => null },
-        taughtSkill: { findFirst: async () => null },
         computer: { findUnique: async () => ({ controlHolder: null, controlFence: 0 }) },
         $executeRaw: async () => 1,
       },

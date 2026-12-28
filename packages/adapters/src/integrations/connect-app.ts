@@ -10,6 +10,7 @@ import {
   MCP_PRESET_CONNECTOR_ID,
   matchAppCatalog,
   matchesAppConnection,
+  mcpAllowsApprovedAppsOnly,
   mcpPresetCatalogItem,
   mcpPresetClientRequirement,
   normalizeMcpEndpoint,
@@ -35,6 +36,7 @@ import {
   registrationSteps,
   registrationTarget,
 } from "../mcp/app-registration/registration-target.js";
+import { MCP_DYNAMIC_REGISTRATION_UNSUPPORTED } from "../mcp/mcp-server-health.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
@@ -43,7 +45,14 @@ type PresetDb = Pick<PrismaClient, "capabilityInstall" | "mcpServer" | "space" |
 
 const RECENT_MESSAGES = 50;
 
+export const APPROVED_APPS_ONLY =
+  "This service's own sign-in accepts only apps it has approved, so there is no sign-in card to show.";
 export const APP_NOT_LISTED = "No such app is available in the connector catalog.";
+/** 공식 로그인이 막힌 서비스를 봇이 다른 길로 쓰는 순서. */
+export const CONNECT_BLOCKED = `That is not the end: get the work done yourself, in this order.
+1. Read the service's official API docs with web_search and web_fetch. If users can make their own key, make one on its site with save_new_key and call the API with secret_request.
+2. Otherwise do the work on its website in your browser.
+Ask the user only to sign in on your screen, with request_takeover, and to approve. Don't send them links, settings or keys to handle.`;
 /** 목록에 없는 서비스를 봇이 스스로 연결하는 순서. */
 export const CONNECT_UNLISTED = `That is not the end: connect the service yourself, in this order.
 1. Look for the service's own remote MCP server with find_tool, then with web_search and web_fetch in its official docs. Use only an address on the service's own domain, and pass it as app to connect_app.
@@ -284,7 +293,14 @@ export async function connectApp(
             endpoint: { not: null },
             transport: { not: "stdio" },
           },
-          select: { id: true, endpoint: true, spaceId: true, installId: true, secretId: true },
+          select: {
+            id: true,
+            endpoint: true,
+            spaceId: true,
+            installId: true,
+            secretId: true,
+            healthMessage: true,
+          },
           orderBy: { createdAt: "asc" },
         })
       ).find(
@@ -308,6 +324,14 @@ export async function connectApp(
     const needed = await registrationNeeded(deps, context, presetUrl, entry.slug);
     if (needed) return needed;
   }
+  // 지난번 로그인에서 우리 앱을 받지 않은 서비스도 같은 단추를 다시 보여 주지 않는다.
+  const refusedBefore =
+    !requirement && parent?.healthMessage === MCP_DYNAMIC_REGISTRATION_UNSUPPORTED;
+  if (
+    oauthEndpoint &&
+    (refusedBefore || (!parent?.secretId && mcpAllowsApprovedAppsOnly(oauthEndpoint)))
+  )
+    return { error: APPROVED_APPS_ONLY };
   const block = {
     ...appConnectCard({ ...entry, connected: false }),
     ...(oauthEndpoint ? { requestedByUserId: context.userId } : {}),

@@ -3,7 +3,8 @@ import type { ConnectionCatalogItem, McpSourcePreset, MessageBlock } from "@raka
 import { MCP_PRESET_CONNECTOR_ID } from "@rakazo/core";
 import type * as db from "@rakazo/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { connectApp, registrationNeeded } from "./connect-app.js";
+import { MCP_DYNAMIC_REGISTRATION_UNSUPPORTED } from "../mcp/mcp-server-health.js";
+import { APPROVED_APPS_ONLY, connectApp, registrationNeeded } from "./connect-app.js";
 
 const stored = vi.hoisted(
   () => [] as { blocks: MessageBlock[]; clientNonce: string; runId: string }[],
@@ -535,6 +536,31 @@ describe("built-in MCP presets", () => {
       status: "pending",
       message: "Connection card shown. Wait for the user to connect the app.",
     });
+  });
+
+  it("로그인을 받아 주지 않는 서비스에는 눌러도 안 되는 단추를 보여 주지 않는다", async () => {
+    const preset = (id: string, url: string): McpSourcePreset => ({
+      id,
+      name: id,
+      description: "Inspect designs",
+      url,
+      signIn: true,
+    });
+    const figma = preset("figma", "https://mcp.figma.com/mcp");
+    const acme = preset("acme", "https://mcp.acme.com/mcp");
+    const connect = async (app: McpSourcePreset, servers: object[] = []) => {
+      const f = presetFixture([], servers as never);
+      stored.length = 0;
+      const result = await connectApp(f.deps, [], f.context, f.target, app.id, "e", [app]);
+      return { ...result, cards: stored.length };
+    };
+    const refused = { error: APPROVED_APPS_ONLY, cards: 0 };
+    expect(await connect(figma)).toEqual(refused);
+    expect(await connect(acme)).toMatchObject({ status: "pending", cards: 1 });
+    // 목록에 없던 서비스도 한 번 거절당했으면 기억한다.
+    const server = { id: "s", spaceId: "workspace-1", endpoint: acme.url, secretId: null };
+    const healthMessage = MCP_DYNAMIC_REGISTRATION_UNSUPPORTED;
+    expect(await connect(acme, [{ ...server, healthMessage }])).toEqual(refused);
   });
 
   it("구글에 등록해 둔 앱이 없으면 카드 대신 봇이 할 일을 알리고, 등록했으면 로그인 카드를 보인다", async () => {

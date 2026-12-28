@@ -14,6 +14,7 @@ import {
   mcpPresetSite,
   waitForSignIn,
 } from "@rakazo/core";
+import { catalogDescription } from "@rakazo/i18n/korean-catalog";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle, Input } from "@rakazo/ui-web";
 import { Disclosure } from "@rakazo/ui-web/components/ui/disclosure";
 import { useQuery } from "@tanstack/react-query";
@@ -356,7 +357,13 @@ export function AppConnectCard({
       logo={block.logo}
       site={preset?.site}
       title={accountTitle ?? block.name}
-      subtitle={block.organizationConnectionId ? <Trans>Organization</Trans> : block.description}
+      subtitle={
+        block.organizationConnectionId ? (
+          <Trans>Organization</Trans>
+        ) : (
+          catalogDescription(block.description)
+        )
+      }
       action={
         status === "connected" ? (
           <SuccessPop label={t`Connected`} />
