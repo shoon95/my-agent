@@ -19,6 +19,7 @@ import {
 import { phoneAppUsage } from "../../devices/tools/phone-app-usage.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { directionsToolHandlers } from "../../directions/directions-tools.js";
+import { appRegistrationTools } from "../../mcp/app-registration/save-app-registration.js";
 import { meetingAttendanceTools } from "../../meetings/attend-meeting.js";
 import { listChatTranscripts, readChatMeeting } from "../../meetings/meeting-chat.js";
 import {
@@ -172,6 +173,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   [REQUEST_SHARED_TIME, requestSharedTime],
   ...[...PAGE_BROWSER_TOOL_NAMES].map((name) => [name, pageBrowserTool] as const),
   ...Object.entries(newKeyTools),
+  ...Object.entries(appRegistrationTools),
 ]);
 
 function toolHandler(name: string): ToolHandler {

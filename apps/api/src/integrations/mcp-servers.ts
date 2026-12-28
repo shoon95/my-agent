@@ -11,6 +11,7 @@ import {
   assertSafeRemoteUrl,
   buildMcpCredentialBlob,
   MCP_DYNAMIC_REGISTRATION_UNSUPPORTED,
+  mcpOAuthCallbackUri,
   mcpServerHealthDto,
   mcpStdioRefusal,
   recordMcpServerHealth,
@@ -69,11 +70,6 @@ export type McpViewer = {
   managedOrganizationId: string | null;
   oauthRedirectUri: string;
 };
-
-/** The OAuth redirect URI this deployment accepts for MCP sign-ins. */
-export function mcpOAuthCallbackUri(webOrigin: string): string {
-  return new URL("/mcp/oauth/callback", webOrigin).toString();
-}
 
 export function mcpServerDto(
   row: {

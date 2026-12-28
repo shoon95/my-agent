@@ -18851,6 +18851,21 @@ msgstr "在 {0} 上建立金鑰並儲存為 {1}？"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Register this app with {0} for you?"
+msgstr "要替你在 {0} 註冊此應用程式嗎？"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Lets you connect by signing in: {0}"
+msgstr "讓你只需登入即可連接：{0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "You agree to: {0}"
+msgstr "你同意：{0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"
 msgstr "權限：{0}"
 

@@ -67,6 +67,8 @@ export interface ExecutorDeps {
   mcpSourcePresets?: () => Promise<McpSourcePreset[]>;
   /** True when the deployment has an admin-configured default OAuth client covering this endpoint. */
   hasDefaultMcpOAuthClient?: (endpoint: string) => Promise<boolean>;
+  /** 앱을 등록할 때 적는, 로그인 뒤 돌아올 주소. */
+  mcpOAuthRedirectUri?: string;
   /** Fallback search against the public MCP directory when managed catalogs and presets miss. */
   searchPublicMcpCatalog?: (
     query: string,

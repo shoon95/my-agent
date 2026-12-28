@@ -18850,6 +18850,21 @@ msgstr "Создать ключ на {0} и сохранить его как {1}
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Register this app with {0} for you?"
+msgstr "Зарегистрировать это приложение в {0} за вас?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Lets you connect by signing in: {0}"
+msgstr "Позволяет подключать, просто войдя в аккаунт: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "You agree to: {0}"
+msgstr "Вы соглашаетесь с: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"
 msgstr "Разрешения: {0}"
 

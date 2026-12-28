@@ -9,8 +9,10 @@ import { fakeCleanupJobs } from "../../secrets/secret-cleanup.test-support.js";
 import { withSecretPersistence } from "../../secrets/secret-persistence.js";
 import { ComposedSecretStore } from "../../secrets/secret-store-factory.js";
 import { EncryptedSecretStore } from "../../secrets/secrets.js";
+import { saveAppRegistration } from "../app-registration/app-registrations.js";
 import type { OAuthMaterial } from "./mcp-oauth.js";
 import { McpOAuthBroker } from "./mcp-oauth.js";
+import { fixedMcpOAuthDefaultClients } from "./mcp-oauth-default-clients.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -204,27 +206,7 @@ describePostgres("MCP OAuth refresh (PostgreSQL contract)", () => {
     const { server, context } = await seed(original);
     const prisma = withSecretPersistence(db.prisma, secrets);
     const endpoint = "https://gmailmcp.googleapis.com/mcp/v1";
-    const network = rotatedOnce();
-    const broker = new McpOAuthBroker(prisma, secrets, {
-      ...network,
-      fetch: async (input) => {
-        const { pathname } = new URL(input instanceof Request ? input.url : input);
-        if (pathname === "/mcp/v1")
-          return new Response(null, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
-        if (pathname.startsWith("/.well-known/oauth-protected-resource"))
-          return Response.json({ resource: endpoint, authorization_servers: [issuer] });
-        if (pathname === "/.well-known/oauth-authorization-server")
-          return Response.json({
-            issuer,
-            authorization_endpoint: `${issuer}/authorize`,
-            token_endpoint: `${issuer}/token`,
-            response_types_supported: ["code"],
-            code_challenge_methods_supported: ["S256"],
-          });
-        if (pathname === "/token") return network.fetch();
-        throw new Error(`Unexpected OAuth request: ${pathname}`);
-      },
-    });
+    const broker = new McpOAuthBroker(prisma, secrets, googleSignIn(endpoint));
     await runAsTenant(context, async () => {
       await prisma.mcpServer.update({ where: { id: server.id }, data: { endpoint } });
       const child = await prisma.mcpServer.create({
@@ -266,6 +248,89 @@ describePostgres("MCP OAuth refresh (PostgreSQL contract)", () => {
       const parent = await heldSecret(db, server.id);
       expect(JSON.parse(await secrets.load(parent.ciphertext, parent.id))).toEqual(original);
     });
+  });
+
+  /** 구글의 로그인 서버와 `endpoint`의 앱 서버를 흉내 낸다. */
+  function googleSignIn(endpoint: string) {
+    const issuer = "https://accounts.google.com";
+    const network = rotatedOnce();
+    return {
+      ...network,
+      fetch: async (input: string | URL | Request) => {
+        const { pathname } = new URL(input instanceof Request ? input.url : input);
+        if (pathname === "/mcp/v1")
+          return new Response(null, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
+        if (pathname.startsWith("/.well-known/oauth-protected-resource"))
+          return Response.json({ resource: endpoint, authorization_servers: [issuer] });
+        if (pathname === "/.well-known/oauth-authorization-server")
+          return Response.json({
+            issuer,
+            authorization_endpoint: `${issuer}/authorize`,
+            token_endpoint: `${issuer}/token`,
+            response_types_supported: ["code"],
+            code_challenge_methods_supported: ["S256"],
+          });
+        if (pathname === "/token") return network.fetch();
+        throw new Error(`Unexpected OAuth request: ${pathname}`);
+      },
+    };
+  }
+
+  it("봇이 등록해 둔 앱으로 로그인하고, 다른 사람과 이미 기본 앱이 있는 서비스에는 쓰지 않는다", async () => {
+    const db = openDb();
+    const prisma = withSecretPersistence(db.prisma, secrets);
+    const endpoint = "https://docsmcp.googleapis.com/mcp/v1";
+    const { server, context } = await seed({});
+    const other = await seed({});
+    const begin = (who: typeof context, serverId: string, defaults = {}) =>
+      new McpOAuthBroker(
+        prisma,
+        secrets,
+        googleSignIn(endpoint),
+        false,
+        undefined,
+        fixedMcpOAuthDefaultClients(defaults),
+      ).begin({
+        ...who,
+        serverId,
+        redirectUri: "https://app.example.test/mcp/oauth/callback",
+      });
+    const clientOf = (result: Awaited<ReturnType<typeof begin>>) => {
+      if (result.status !== "authorization_required") throw new Error(result.status);
+      return new URL(result.authorizationUrl).searchParams;
+    };
+    await runAsTenant(other.context, async () => {
+      await prisma.mcpServer.update({ where: { id: other.server.id }, data: { endpoint } });
+    });
+    await runAsTenant(context, async () => {
+      await prisma.mcpServer.update({ where: { id: server.id }, data: { endpoint } });
+      const save = (clientId: string) =>
+        saveAppRegistration({ prisma, secretStore: secrets }, context, {
+          clientId,
+          clientSecret: "GOCSPX-test-only-secret-value",
+        });
+      await save("replaced");
+      await save("registered");
+      expect(await prisma.secret.count({ where: { userId: context.userId, spaceId: null } })).toBe(
+        1,
+      );
+      const defaults = {
+        "https://accounts.google.com/": {
+          client_id: "deployment",
+          servers: ["https://docsmcp.googleapis.com"],
+        },
+      };
+      expect(clientOf(await begin(context, server.id, defaults)).get("client_id")).toBe(
+        "deployment",
+      );
+      const params = clientOf(await begin(context, server.id));
+      expect(params.get("client_id")).toBe("registered");
+      expect(params.get("access_type")).toBe("offline");
+      expect(params.get("scope")).toContain("https://www.googleapis.com/auth/documents");
+    });
+    await runAsTenant(other.context, () =>
+      expect(begin(other.context, other.server.id)).rejects.toThrow(),
+    );
   });
 
   it("keeps the refreshed sign-in when its save commits but the reply is lost", async () => {

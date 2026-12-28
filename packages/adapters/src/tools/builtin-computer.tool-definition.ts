@@ -10,8 +10,9 @@ export const connectRemoteApp: ConnectorTool = {
     type: "object",
     properties: {
       app: { type: "string", minLength: 1, maxLength: 2048 },
-      name: { type: "string", description: "Optional server label." },
+      name: { type: "string" },
       transport: { type: "string", enum: ["streamable_http", "sse"] },
+      setup_form: { type: "boolean" },
     },
     required: ["app"],
     additionalProperties: false,
@@ -419,7 +420,10 @@ export const computerTools: ConnectorTool[] = [
       "Show a card here to connect an app, retry sign-in or add another account, then wait for the user. A saved connection does not prove access.",
     inputSchema: {
       type: "object",
-      properties: { app: { type: "string", minLength: 1, maxLength: 100 } },
+      properties: {
+        app: { type: "string", minLength: 1, maxLength: 100 },
+        setup_form: { type: "boolean" },
+      },
       required: ["app"],
       additionalProperties: false,
     },

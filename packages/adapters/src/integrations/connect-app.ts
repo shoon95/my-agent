@@ -30,6 +30,12 @@ import {
   usableMcpServerIn,
 } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import { SAVE_APP_REGISTRATION } from "../mcp/app-registration/app-registration.tool-definition.js";
+import {
+  botCanRegister,
+  GOOGLE_REGISTRATION_URL,
+  hasAppRegistration,
+} from "../mcp/app-registration/app-registrations.js";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
 
@@ -139,12 +145,23 @@ export async function isMcpPresetConnected(
   return items[0]?.connected === true;
 }
 
+/** 사용자는 로그인과 승인만 하도록, 봇이 할 일을 차례로 알린다. */
+function registrationSteps(name: string, redirectUri: string): string {
+  return `No card is shown yet: ${name} needs this app registered with Google once, and you do that yourself. Tell the user in plain words that they only sign in and approve; don't mention clients, secrets or addresses.
+1. Open ${GOOGLE_REGISTRATION_URL} with browser_navigate. If Google asks to sign in, use request_takeover.
+2. Choose or create the project it offers, enter a short name, and add this redirect URI exactly: ${redirectUri} . Keep the AI-powered agent box checked. Leave the agreement unticked. Never turn on billing.
+3. Take a browser_snapshot, then call ${SAVE_APP_REGISTRATION} (through use_tool) with the refs of the create or continue button and the agreement checkbox.
+4. Call connect_app again for the sign-in card.
+Only if this can't be finished, call connect_app with setup_form true, which shows the user a form to fill in instead.`;
+}
+
 /** Catalog data is the only source of card content; serialize dedupe with the message write. */
 export async function connectApp(
   deps: {
     prisma: PrismaClient;
     events: ThreadEvents;
     hasDefaultMcpOAuthClient?: (endpoint: string) => Promise<boolean>;
+    mcpOAuthRedirectUri?: string;
   },
   providers: ManagedConnectorProvider[],
   context: AdapterContext,
@@ -152,6 +169,8 @@ export async function connectApp(
   app: unknown,
   effectId: string,
   presets: readonly McpSourcePreset[] = [],
+  /** 봇이 이 실행에서 앱 등록을 대신 할 수 있는지. */
+  botRegisters = false,
 ) {
   if (typeof app !== "string" || !app.trim() || app.length > 100) {
     return { error: "Provide an app name or slug of at most 100 characters." };
@@ -250,6 +269,31 @@ export async function connectApp(
         (server) => normalizeMcpEndpoint(server.endpoint) === normalizeMcpEndpoint(oauthEndpoint),
       )
     : undefined;
+  // A saved secret may already contain a client. Let sign-in discover whether setup is needed.
+  const presetUrl = parent?.secretId ? undefined : preset?.url;
+  const requirement = mcpPresetClientRequirement(presetUrl);
+  const hasClient =
+    presetUrl && requirement
+      ? ((await bestEffort(
+          "check the MCP OAuth client",
+          (async () =>
+            ((await deps.hasDefaultMcpOAuthClient?.(presetUrl)) ?? false) ||
+            (botCanRegister(presetUrl) &&
+              (await hasAppRegistration(deps.prisma, context.userId))))(),
+        )) ?? false)
+      : false;
+  // 구글은 돌아올 주소가 HTTPS여야 받는다.
+  if (
+    requirement &&
+    !hasClient &&
+    botRegisters &&
+    botCanRegister(presetUrl) &&
+    deps.mcpOAuthRedirectUri?.startsWith("https://")
+  )
+    return {
+      status: "registration_needed",
+      message: registrationSteps(entry.name, deps.mcpOAuthRedirectUri),
+    };
   const block = {
     ...appConnectCard({ ...entry, connected: false }),
     ...(oauthEndpoint ? { requestedByUserId: context.userId } : {}),
@@ -323,17 +367,7 @@ export async function connectApp(
       message: `${shown} The saved connection gives this app no tools, so the user must reconnect it. Wait for them to do so.`,
     };
   }
-  // A saved secret may already contain a client. Let sign-in discover whether setup is needed.
-  const presetUrl = parent?.secretId ? undefined : preset?.url;
-  const requirement = mcpPresetClientRequirement(presetUrl);
-  const hasDefaultClient =
-    presetUrl && requirement && deps.hasDefaultMcpOAuthClient
-      ? ((await bestEffort(
-          "check default MCP OAuth client",
-          deps.hasDefaultMcpOAuthClient(presetUrl),
-        )) ?? false)
-      : false;
-  if (requirement && !hasDefaultClient) {
+  if (requirement && !hasClient) {
     if (!requirement.requiresClientSecret)
       return {
         status: "pending",

@@ -25,6 +25,7 @@ import {
   connectCredentialProxyTool,
 } from "../../credential-proxy/credential-proxy.tool-definition.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
+import { SAVE_APP_REGISTRATION } from "../../mcp/app-registration/app-registration.tool-definition.js";
 import { ATTEND_MEETING } from "../../meetings/attend-meeting.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
@@ -490,7 +491,7 @@ export function selectBuiltinToolsForRun(options: {
       ((Boolean(options.credentialProxy) && ownChatRun && options.trigger !== "routine") ||
         tool.name !== CONNECT_CREDENTIAL_PROXY) &&
       // 키는 주인이 직접 말한 대화에서만 만든다. 그룹, 자동 실행, 다른 봇의 부탁에서는 못 만든다.
-      (ownWrittenTurn || tool.name !== SAVE_NEW_KEY) &&
+      (ownWrittenTurn || (tool.name !== SAVE_NEW_KEY && tool.name !== SAVE_APP_REGISTRATION)) &&
       // Alone in its Space a bot has nobody to message. A bot it creates gets its first task
       // from spawn_bot, and its reply starts a run that offers message_bot.
       (options.hasTeammates !== false || tool.name !== "message_bot") &&
@@ -647,6 +648,7 @@ export const PAGE_BROWSER_TOOL_NAMES = new Set([
   "browser_snapshot",
   "browser_act",
   SAVE_NEW_KEY,
+  SAVE_APP_REGISTRATION,
 ]);
 
 /** Tools the private assistant service answers, in the owner's own chat with their main bot. */

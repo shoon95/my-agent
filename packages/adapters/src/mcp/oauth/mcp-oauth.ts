@@ -37,6 +37,7 @@ import {
   grantKey,
   hasCredential,
   sameOAuthClient,
+  signInStarted,
   summarize,
 } from "./mcp-oauth-material.js";
 import {
@@ -54,6 +55,7 @@ import {
   requestRefresh,
   StoredMcpOAuthProvider,
 } from "./mcp-oauth-provider.js";
+import { prepareRegisteredClient } from "./mcp-oauth-registered-client.js";
 
 export {
   accessTokenExpiresAt,
@@ -205,14 +207,7 @@ export class McpOAuthBroker {
     const material: OAuthMaterial = snapshot.secret
       ? await this.read(snapshot.secret.ciphertext, snapshot.secret.id)
       : {};
-    if (
-      material.oauthClient ||
-      material.oauth?.tokens ||
-      material.oauth?.clientInformation ||
-      material.secret ||
-      Object.keys(material.headers ?? {}).length
-    )
-      return;
+    if (signInStarted(material)) return;
     // Discard partial discovery from a failed attempt without a client.
     if (material.oauth) {
       delete material.oauth;
@@ -273,14 +268,22 @@ export class McpOAuthBroker {
       throw new McpOAuthRefusedError("The server address changed. Reopen the connection card.");
     const context = { spaceId: input.spaceId, userId: input.userId };
     let loaded = await this.loadMaterial(server, context);
-    if (server.accountOfId && !loaded.material.oauthClient && !loaded.material.oauth?.tokens) {
-      const inherited = await this.prepareAccountClient(
-        { ...server, accountOfId: server.accountOfId },
-        context,
-      );
-      if (inherited) {
-        loaded = inherited;
-        server.revision = inherited.revision;
+    if (!loaded.material.oauthClient && !loaded.material.oauth?.tokens) {
+      const { accountOfId } = server;
+      const prepared =
+        (accountOfId && (await this.prepareAccountClient({ ...server, accountOfId }, context))) ||
+        (await prepareRegisteredClient({
+          prisma: this.prisma,
+          secrets: this.secrets,
+          defaultClients: this.defaultClients,
+          read: (secret) => this.read(secret.ciphertext, secret.id),
+          put: (material) => this.putMaterial(material, context),
+          server,
+          context,
+        }));
+      if (prepared) {
+        loaded = prepared;
+        server.revision = prepared.revision;
       }
     }
     // A stdio server has no MCP endpoint; OAuth runs against its authorization server.

@@ -7,6 +7,7 @@ import type {
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { DEV_SANDBOX_TOOL } from "../computers/dev-sandboxes/dev-sandbox.tool-definition.js";
 import { SHOW_DIRECTIONS } from "../directions/directions.tool-definition.js";
+import { SAVE_APP_REGISTRATION } from "../mcp/app-registration/app-registration.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
 import { SAVE_NEW_KEY } from "../secrets/new-key/new-key.tool-definition.js";
@@ -83,6 +84,7 @@ const FLEET_NAMES: ReadonlySet<string> = new Set(FLEET_TOOL_NAMES);
 
 const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["secrets", (name) => /secret|credential/.test(name) || name === SAVE_NEW_KEY],
+  ["app sign-in", (name) => name === SAVE_APP_REGISTRATION],
   ["approvals", (name) => name.includes("approval")],
   ["bots", (name) => FLEET_NAMES.has(name) || name.endsWith("_bot") || name === "post_to_group"],
   [

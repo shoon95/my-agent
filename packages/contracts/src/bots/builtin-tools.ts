@@ -45,6 +45,7 @@ export const BUILTIN_TOOL_NAMES = [
   "request_secret",
   "generate_secret",
   "save_new_key",
+  "save_app_registration",
   "list_secrets",
   "secret_request",
   "forget_secret",

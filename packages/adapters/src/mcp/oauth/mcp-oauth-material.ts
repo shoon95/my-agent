@@ -7,6 +7,11 @@ import type {
 import type { McpOAuthDefaultClients } from "./mcp-oauth-default-clients.js";
 import { defaultClientApplies } from "./mcp-oauth-default-clients.js";
 
+/** The OAuth redirect URI this deployment accepts for MCP sign-ins. */
+export function mcpOAuthCallbackUri(webOrigin: string): string {
+  return new URL("/mcp/oauth/callback", webOrigin).toString();
+}
+
 export type OAuthState = {
   tokens?: OAuthTokens;
   obtainedAt?: number;
@@ -138,6 +143,17 @@ export function hasCredential(material: OAuthMaterial): boolean {
       Object.keys(material.headers ?? {}).length ||
       material.oauthClient ||
       material.oauth,
+  );
+}
+
+/** 이미 쓰는 앱, 로그인, 키가 있어 다른 앱 등록을 넣으면 안 되는지. */
+export function signInStarted(material: OAuthMaterial): boolean {
+  return Boolean(
+    material.oauthClient ||
+      material.oauth?.tokens ||
+      material.oauth?.clientInformation ||
+      material.secret ||
+      Object.keys(material.headers ?? {}).length,
   );
 }
 
