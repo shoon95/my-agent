@@ -1526,6 +1526,9 @@ describe("sending and submitting", () => {
       <p>이체금액 50,000원</p><button>보내기</button>`;
     for (const text of [transfer, transfer.replace("금액", "금액 (수수료 1% 포함)")])
       expect(send(text, "보내기")).toMatchObject({ reason: "final_step", amount: "50,000원" });
+    const away = transfer.replace(/<p>.*<\/p>/, "").replace(/^/, `<div role="dialog">`);
+    expect(send(`<p>이체금액 50,000원</p>${away}</div>`, "보내기")?.reason).toBe("final_step");
+    expect(send(`<p>Total 3</p>${naver("총 결제금액 12,000원")}`, "보내기", 1)).toMatchObject(mail);
     // 받는 사람 칸이 접혀 주소만 글자로 남은 화면.
     const folded = gmail.replace(
       /<div aria-label="받는사람">[\s\S]*?<input role="combobox"[^>]*><\/div>/,
@@ -1576,6 +1579,14 @@ describe("sending and submitting", () => {
       `<form><label>요가<input type="${type}" name="c" checked></label><input type="password" value="1"><button>신청하기</button></form>`,
       "신청하기",
     ]),
+    [
+      `<form><label><input type="checkbox" checked>강좌</label><input type="password" value="1"><button>Submit application</button></form>`,
+      "Submit application",
+    ],
+    [
+      `<form><p><span role="checkbox" aria-checked="true"></span>주민등록번호 수집 동의</p><button>신청하기</button></form>`,
+      "신청하기",
+    ],
     ...["카드 신청하기", "계좌 개설 신청", "전자서명 접수"].map((name) => [form("", name), name]),
     [`<form>${pick()}<button>신청하기</button></form>`, "신청하기"],
     [`<form><input aria-label="인원" type="number" value="2"><button>신청</button></form>`, "신청"],

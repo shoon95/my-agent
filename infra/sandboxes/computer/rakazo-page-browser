@@ -2486,8 +2486,9 @@ PURCHASE_HELPERS = r"""
     if (["password", "search", "range", "color"].includes(el.type) || el.closest("[role=search], [role=searchbox]") || cardLike(el)) return false;
     // 보일 이름이 "뒤 7자리"여도 표 머리글이 주민등록번호면 싣지 않는다.
     const naming = [namingOf(el), ...namesOf(el)].join(" ");
-    return ![SECRET_FIELD, SEARCH_FIELD, CARD_NUMBER, CARD_COMPANION].some((pattern) => pattern.test(naming))
-      && !hasCardCode(naming) && !/password|one-time-code|cc-/i.test(el.getAttribute("autocomplete") || "")
+    // 체크 칸과 고르기 단추의 값은 ✓뿐이라, "주민등록번호 수집 동의"처럼 적혀 있어도 비밀이 아니다.
+    return (isBox(el) || (![SECRET_FIELD, SEARCH_FIELD, CARD_NUMBER, CARD_COMPANION].some((pattern) => pattern.test(naming)) && !hasCardCode(naming)))
+      && !/password|one-time-code|cc-/i.test(el.getAttribute("autocomplete") || "")
       && !(el.closest(SURROUNDINGS) && !el.closest("main, [role=main], form"));
   }
   function fieldValue(el) {
@@ -2635,7 +2636,7 @@ PURCHASE_HELPERS = r"""
     if (!last && !out.filled && !(loose && !agreed && out.texts.length)) return null;
     if (!agreed) {
       // 조회용 비밀번호를 받는 신청서가 있어, 신청이라고 적힌 단추는 로그인으로 보지 않는다.
-      if ((out.login && !korean.some((text) => /신청|접수|제출|지원|응모/.test(text))) || (out.codeOnly && [...korean, ...english].some((text) => /^(?:전송|발송|보내기|send)(?:하기)?$/.test(text)))) return null;
+      if ((out.login && !last && !korean.some((text) => /신청|접수|제출|지원|응모/.test(text))) || (out.codeOnly && [...korean, ...english].some((text) => /^(?:전송|발송|보내기|send)(?:하기)?$/.test(text)))) return null;
       if (applies && !out.texts.some((entry) => entry.el && (entry.el.matches("textarea, [type=email], [type=tel], [type=file]")
         || APPLICANT.test(`${namingOf(entry.el)} ${entry.name}`)))) return null;
     }
@@ -2643,14 +2644,17 @@ PURCHASE_HELPERS = r"""
       fields: outgoingLines(out.entries), whole: out.entries.map((entry) => [entry.name, entry.text, entry.value]) };
   }
   // 받는 사람과 제목이 있는 메일 화면의 "보내기". 본문에 적힌 금액을 이 단추가 쓰는 돈으로 읽지 않는다.
+  const MONEY_SENT = /(?:이체|송금|출금|납부|보낼|보내실|내실)\s*(?:하실|할|예정|예상)?\s*금?액/;
+  const MONEY_SHOWN = new RegExp(`(?:${ANY_TOTAL.source})[\\s\\S]{0,60}?(?:${PRICE})`, "i");
   function sendsMail(el) {
     if (!koreanTexts(wordsOf(el), el).some((text) => /^(?:보내기|전송)$/.test(phrase(text)))) return false;
     const { entries } = outgoing(el);
     if (![0, 1].every((rank) => entries.some((entry) => entry.rank === rank))) return false;
-    // 송금 화면에도 받는 사람과 제목이 있다. 본문 밖에 금액의 이름이 하나라도 있으면 메일로 보지 않는다.
-    const root = el.closest(DIALOG) || document.body;
-    const text = [...root.querySelectorAll("[contenteditable]")].reduce((all, editor) => all.replace(editor.innerText || "\0", ""), root.innerText || "");
-    return !entries.some((entry) => /금액|송금|이체|계좌/.test(entry.name)) && !ANY_TOTAL.test(text);
+    // 송금 화면에도 받는 사람과 제목이 있다. 본문 밖에 보낼 금액이 있으면 메일로 보지 않는다.
+    // 메일 창 뒤에는 결제 안내 메일의 제목이 보일 수 있어, 창 밖에서는 보내는 돈의 이름만 본다.
+    const outside = (root) => [...root.querySelectorAll("[contenteditable]")].reduce((all, editor) => all.replace(editor.innerText || "\0", ""), root.innerText || "");
+    return !entries.some((entry) => /금액|송금|이체|계좌/.test(entry.name)) && !MONEY_SENT.test(outside(document.body))
+      && !MONEY_SHOWN.test(outside(el.closest(DIALOG) || document.body));
   }
   // 이 칸에서 Enter를 누르면 나가는 것. 여러 줄 칸의 Enter는 줄바꿈이고, 목록이 뜨는 칸에서는 고르기다.
   function sentByEnter(el) {
