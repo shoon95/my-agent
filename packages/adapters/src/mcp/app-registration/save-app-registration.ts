@@ -72,6 +72,9 @@ const NEW_APP = new RegExp(
     .join("|"),
   "i",
 );
+/** 제목이 앱을 만드는 화면에서, 앱 등록을 마치는 단추의 이름 전체. 다른 이름은 그 화면의 다른 설정일 수 있다. */
+const FINISHES_APP =
+  /^(?:create|register|save|submit|continue|next|done|(?:save|create)\s+(?:and|&)\s+continue|만들기|생성|생성하기|등록|등록하기|저장|저장하기|계속|계속하기|다음|완료|作成|作成する|登録|登録する|保存|保存する|続行|次へ|创建|注册|继续|下一步|建立|註冊|儲存|繼續)$/i;
 /** 이미 있는 앱의 화면에서 비밀 값을 만드는 단추. */
 const MAKES_SECRET = /^(?:generate|issue|생성|발급)(?:하기)?$/i;
 /** 이미 적힌 값을 보내는 단추. 외부 로그인 같은 다른 설정을 바꿀 수 있다. */
@@ -114,7 +117,7 @@ const TRUNCATED = /^\[controls: showing /m;
 const NOT_READY =
   "This page can't be used: open the Google Cloud page connect_app gives, enter the name and the redirect URI, take a browser_snapshot, then pass the ref of the button that creates the client and of the unticked agreement checkbox.";
 const NOT_READY_THERE =
-  "This page can't be used. Pass server as connect_app gave it, open the page on that service's own site where the app is created or its client secret is shown, fill it in without any other site's redirect URI, take a browser_snapshot, and make sure the page isn't cut short and is one of these: the button's own name says it creates an app or client; the page is titled as the one that creates an app and has the redirect URI filled in; or the page shows both the app's client ID and its client secret label and the button shows or adds the secret; then pass the ref of the button that creates the app or shows the secret, and of the unticked agreement checkbox if there is one.";
+  "This page can't be used. Pass server as connect_app gave it, open the page on that service's own site where the app is created or its client secret is shown, fill it in without any other site's redirect URI, take a browser_snapshot, and make sure the page isn't cut short and is one of these: the button's own name says it creates an app or client; the page is titled as the one that creates an app, has the redirect URI filled in, and the button's whole name is a plain one such as Create, Save or Continue; or the page shows both the app's client ID and its client secret label and the button shows or adds the secret; then pass the ref of the button that creates the app or shows the secret, and of the unticked agreement checkbox if there is one.";
 const NOT_PRESSED =
   "The page changed since it was read, so the button was not pressed. Take a browser_snapshot, untick the agreement if it is ticked, and call save_app_registration again.";
 const NOT_FOUND =
@@ -155,6 +158,7 @@ async function readControls(
 function isAppButton(page: BrowserSnapshotResult, button: string, redirectUri: string): boolean {
   if (NEW_APP.test(button)) return true;
   if (givesSecret(button)) return showsClient(page);
+  if (!FINISHES_APP.test(button)) return false;
   const elements = page.elements ?? [];
   const controls = new Set(
     elements.flatMap(({ name, value = "" }) => [oneLine(name), oneLine(value)]),

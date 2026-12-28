@@ -525,6 +525,16 @@ describe("save_app_registration", () => {
       // 앱을 만드는 화면의 제목이 있으면 단추 이름이 흔한 말이어도 된다. 링크나 봇이 적은 말은 제목이 아니다.
       on.page.tree = "Settings\nNew application\nName";
       expect(await on.approve(there)).toHaveProperty("summary");
+      // 그 화면에서도 다른 설정을 바꾸는 단추는 누르지 않는다.
+      for (const [names, allowed] of [
+        ["Add allowed client ID,Add,Save new client,Create token,Add scope,Save profile", false],
+        ["Create,Save and continue,등록,作成,创建", true],
+      ] as const)
+        for (const name of names.split(",")) {
+          on.elements[0]!.name = name;
+          expect(await on.approve(there), name).toHaveProperty(allowed ? "summary" : "error");
+        }
+      on.elements[0]!.name = "Save";
       on.elements.push({ ref: "e5", role: "link", name: "New application" });
       expect(await on.approve(there)).toHaveProperty("error");
       // 다른 서비스의 앱 번호와 비밀 값을 적는 외부 로그인 설정의 저장도 누르지 않는다.
