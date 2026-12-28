@@ -35,6 +35,8 @@ import type { FenceStyles } from "./styles";
 
 const MONO_FONT = Platform.select({ ios: "Menlo", default: "monospace" });
 const BLOCK_GAP = 8;
+// A line break the bot wrote shows as one, as it does on web.
+const PARSER_FLAGS = { hardSoftBreaks: true };
 const WEBSITE_LINK = "^[Hh][Tt][Tt][Pp][Ss]?://";
 const MENTION_LINK = "^rakazo-mention:";
 const PAGE_LINK = "^page:";
@@ -338,6 +340,7 @@ export function NativeMarkdown({
       // A new resolver only applies to a fresh view, so allowing remote images remounts it.
       key={loadRemote ? "remote" : "local"}
       flavor="github"
+      md4cFlags={PARSER_FLAGS}
       markdown={renderedMarkdown}
       markdownStyle={style}
       linkPillContent={pillContent}

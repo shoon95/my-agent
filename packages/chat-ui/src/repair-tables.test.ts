@@ -1,0 +1,71 @@
+import { expect, it } from "vitest";
+import { repairTables } from "./repair-tables";
+
+const TABLE = "| 날짜 | 시간 |\n|---|---|\n| 12/29 | 없음 |";
+const indent = (text: string, by: string) => by + text.replaceAll("\n", `\n${by}`);
+
+it.each([
+  ["굵은 제목", `**남은 일정**\n${TABLE}\n\n끝`, `**남은 일정**\n\n${TABLE}\n\n끝`],
+  ["두 줄 글", `가\n나\n${TABLE}`, `가\n나\n\n${TABLE}`],
+  [
+    "바깥 줄 없는 표",
+    "제목\n날짜 | 시간\n--- | :-:\n1 | 2",
+    "제목\n\n날짜 | 시간\n--- | :-:\n1 | 2",
+  ],
+  ["목록 안", `1. 항목\n${indent(TABLE, "   ")}`, `1. 항목\n\n${indent(TABLE, "   ")}`],
+  ["인용 안", `> 제목\n${indent(TABLE, "> ")}`, `> 제목\n>\n${indent(TABLE, "> ")}`],
+])("%s 바로 다음 줄의 표 앞에 빈 줄을 넣는다", (_, source, repaired) => {
+  expect(repairTables(source)).toBe(repaired);
+  expect(repairTables(repaired)).toBe(repaired);
+});
+
+it("표 바로 다음 줄에 이어 쓴 글을 표에서 떼어 낸다", () => {
+  expect(repairTables(`${TABLE}\n다음 주도 볼까요?`)).toBe(`${TABLE}\n\n다음 주도 볼까요?`);
+});
+
+it("구분 줄의 칸 수를 제목 줄에 맞춘다", () => {
+  expect(repairTables("| a | b |\n|:-:|---|---|\n| 1 | 2 |")).toBe(
+    "| a | b |\n|:-:|---|\n| 1 | 2 |",
+  );
+  expect(repairTables("| a | b \\| c | d |\n|---|\n| 1 | 2 | 3 |")).toBe(
+    "| a | b \\| c | d |\n|---|---|---|\n| 1 | 2 | 3 |",
+  );
+});
+
+it.each([
+  ["제대로 쓴 표", `제목\n\n${TABLE}\n\n끝`],
+  ["코드 칸", `\`\`\`md\n제목\n${TABLE}\n끝\n\`\`\``],
+  ["닫히지 않은 코드 칸", `~~~\n제목\n${TABLE}`],
+  ["목록 안의 코드 칸", `- 예시\n  \`\`\`\n  제목\n${indent(TABLE, "  ")}\n  \`\`\``],
+  ["밑줄 제목", "가 | 나\n---\n다"],
+  ["구분 줄이 없는 글", "가 | 나\n다 | 라"],
+  ["표 안의 구분 줄", `${TABLE}\n|---|---|\n| 1 | 2 |`],
+  ["윈도우 줄바꿈", `${TABLE}\n\n끝`.replaceAll("\n", "\r\n")],
+])("%s은 그대로 둔다", (_, source) => {
+  expect(repairTables(source)).toBe(source);
+});
+
+it.each([
+  [
+    "번호 목록",
+    `1. 비교\n${indent(TABLE, "   ")}\n   이상이에요.\n2. 다음`,
+    `1. 비교\n\n${TABLE}\n\n이상이에요.\n\n2. 다음`,
+  ],
+  [
+    "겹친 목록",
+    `- 가\n  - 나\n\n${indent(TABLE, "    ")}\n\n    설명\n  - 다\n- 라`,
+    `- 가\n  - 나\n\n${TABLE}\n\n설명\n\n- 다\n- 라`,
+  ],
+  ["표로 시작한 항목", `- ${TABLE.replaceAll("\n", "\n  ")}\n- 다음`, `${TABLE}\n\n- 다음`],
+  ["인용 안의 목록", `> - 가\n>\n${indent(TABLE, ">   ")}`, `> - 가\n>\n${indent(TABLE, "> ")}`],
+])("폰에서는 %s의 표를 목록 밖으로 꺼낸다", (_, source, lifted) => {
+  expect(repairTables(source, { liftFromLists: true })).toBe(lifted);
+});
+
+it.each([
+  ["목록이 끝난 뒤의 표", `- 가\n\n끝\n\n${TABLE}`],
+  ["목록 없이 들여 쓴 코드", `예시\n\n${indent(TABLE, "    ")}`],
+  ["목록 안의 코드 칸", `- 예시\n\n  \`\`\`\n${indent(TABLE, "  ")}\n  \`\`\``],
+])("폰에서도 %s은 그대로 둔다", (_, source) => {
+  expect(repairTables(source, { liftFromLists: true })).toBe(source);
+});

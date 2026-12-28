@@ -2,6 +2,7 @@
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ChatMarkdown } from "./markdown.web";
 
@@ -43,4 +44,14 @@ describe("web markdown table text direction", () => {
     });
     container.remove();
   });
+});
+
+it.each([false, true])("어긋나게 쓴 표도 표로 그리고 뒤에 붙은 글은 표 밖에 둔다", (streaming) => {
+  const markdown = "**일정**\n| A | B |\n|---|---|---|\n| 1 | 2 |\n더 볼까요?";
+  const view = document.createElement("div");
+  view.innerHTML = renderToStaticMarkup(
+    <ChatMarkdown streaming={streaming}>{markdown}</ChatMarkdown>,
+  );
+  expect(view.querySelectorAll("table.rk-table tbody tr")).toHaveLength(1);
+  expect(view.querySelector("table")?.textContent).not.toContain("더 볼까요?");
 });

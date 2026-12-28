@@ -66,6 +66,7 @@ import { MarkdownTable, MarkdownTableSourceContext } from "./markdown-table";
 import { isMermaidFence, mermaidSvgImage } from "./mermaid";
 import { useMermaidSvg } from "./mermaid.web";
 import { PAGE_ICON } from "./page-icon";
+import { repairTables } from "./repair-tables";
 import { majorityDirection } from "./text-direction";
 
 function preserveSkippedTableText() {
@@ -928,12 +929,13 @@ function splitSource(text: string, previous: SplitSource | undefined): SplitSour
 }
 
 export const ChatMarkdown = memo(function ChatMarkdown({
-  children,
+  children: written,
   streaming = false,
   renderMention,
   onOpenPage,
 }: ChatMarkdownProps) {
   const { request, dialog } = useExternalLinkConfirm();
+  const children = useMemo(() => repairTables(written), [written]);
   // A streamed reply stays split once it finishes, so its blocks are not drawn again.
   const [split, setSplit] = useState(streaming);
   if (streaming && !split) setSplit(true);
