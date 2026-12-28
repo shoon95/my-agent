@@ -1,10 +1,9 @@
 const MAY_HOLD_TABLE = /^[ \t>|:-]+$/m;
 const DELIMITER_ROW = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
 const FENCE = /^(`{3,}|~{3,})(.*)$/;
-const TAB = "    ";
 const QUOTE = /^(?: {0,3}>)+/;
 // 표시 뒤에 다섯 칸 넘게 띄우면 한 칸만 표시에 들고 나머지는 코드의 들여쓰기다.
-const LIST_MARKERS = /^(?: *(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?! )| ))+/;
+const LIST_MARKERS = /^(?: *(?:[-*+]|\d{1,9}[.)]) {1,4}(?! ))*(?: *(?:[-*+]|\d{1,9}[.)]) (?= ))?/;
 
 type Line = {
   /** 인용 표시. 없으면 빈 글자. */
@@ -21,6 +20,15 @@ type Line = {
   text: string;
 };
 
+/** `column`칸에서 시작하는 글의 탭을 다음 네 칸 자리까지의 빈칸으로 바꾼다. */
+function expandTabs(text: string, column: number): string {
+  let expanded = "";
+  for (const char of text) {
+    expanded += char === "\t" ? " ".repeat(4 - ((column + expanded.length) % 4)) : char;
+  }
+  return expanded;
+}
+
 /** `depth`를 주면 인용 표시를 그만큼만 벗긴다. 코드 칸 안의 `>`는 내용이다. */
 function readLine(source: string, depth = Number.POSITIVE_INFINITY): Line {
   let quote = "";
@@ -31,7 +39,7 @@ function readLine(source: string, depth = Number.POSITIVE_INFINITY): Line {
   }
   const rest = quote ? source.slice(quote.length).replace(/^ /, "") : source;
   const spaced = rest.replace(/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*/, (start) =>
-    start.replaceAll("\t", TAB),
+    expandTabs(start, quote ? quote.length + 1 : 0),
   );
   const marker = LIST_MARKERS.exec(spaced)?.[0] ?? "";
   const text = spaced.slice(marker.length).trimStart();
@@ -51,7 +59,7 @@ function outdent(rest: string, columns: number): string {
   let index = 0;
   let removed = 0;
   while (removed < columns && (rest[index] === " " || rest[index] === "\t")) {
-    removed += rest[index] === "\t" ? TAB.length : 1;
+    removed += rest[index] === "\t" ? 4 - (removed % 4) : 1;
     index++;
   }
   return " ".repeat(Math.max(0, removed - columns)) + rest.slice(index);
