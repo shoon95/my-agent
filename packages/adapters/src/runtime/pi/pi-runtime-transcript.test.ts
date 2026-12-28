@@ -172,7 +172,7 @@ async function conversation(
         model: {
           cacheCapabilities,
           provider: "anthropic",
-          id: "claude-sonnet-4-5",
+          id: "claude-haiku-4-5",
           apiKey: "fixture-key",
           contextWindow: 200_000,
           maxTokens: 1024,
