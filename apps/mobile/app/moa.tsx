@@ -175,7 +175,7 @@ function AccountMeetings({ room }: { room: string }) {
     data && !data.server
       ? data.mac
         ? t`Mac에서 분석 중이에요. 자막 제안에는 서버 연결이 필요해요.`
-        : t`회의를 정리하는 프로그램이 지금 멈춰 있어요. 집 서버가 켜져 있는지 확인해 주세요. 지난 회의 기록은 그대로 볼 수 있어요.`
+        : t`회의를 정리하는 프로그램과 연결되지 않았어요. 집 서버가 켜져 있고 ChatGPT에 로그인되어 있는지 확인해 주세요. 지난 회의 기록은 그대로 볼 수 있어요.`
       : undefined;
   const current = data && data.selected === room;
   const answering = data?.jobs.some((j) => j.kind === "chat");

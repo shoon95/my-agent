@@ -69,7 +69,7 @@ export function MeetingHome({
         </SettingsGroup>
       ) : ready ? (
         <JoinForm url={url} busy={busy} onUrl={onUrl} onJoin={onJoin} />
-      ) : notice ? null : (
+      ) : (
         <SettingsFooter>{notReady}</SettingsFooter>
       )}
       {notice ? <SettingsFooter>{notice}</SettingsFooter> : null}

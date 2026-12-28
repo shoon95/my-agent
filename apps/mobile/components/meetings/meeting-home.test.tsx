@@ -232,3 +232,13 @@ it("기록은 날짜와 상태를 보이고, 없으면 다음에 할 일을 말�
   await show();
   expect(text()).toContain("내 비서와의 대화에 Google Meet 링크를 보내도 바로 들어가요.");
 });
+
+it("분석 연결 안내가 있어도 회의에 참가할 수 없는 이유를 함께 보여 준다", async () => {
+  const notice = "Mac에서 분석 중이에요.";
+  const props = { rooms: [], pendingRooms: [], ready: false, notice, busy: false, url: "" };
+  await act(async () =>
+    root.render(createElement(MeetingHome, { ...props, onUrl: vi.fn(), onJoin, onLeave, onOpen })),
+  );
+  expect(text()).toContain("회의 참가 서비스가 준비 중이에요.");
+  expect(text()).toContain(notice);
+});

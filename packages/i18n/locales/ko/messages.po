@@ -17302,7 +17302,7 @@ msgstr "이전 버전 앱에서 설정된 알림처럼, 일부 알림에는 이�
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Some plugins could not be loaded."
-msgstr "지금은 일부만 보여요. 잠시 뒤 다시 시도해 주세요."
+msgstr "목록을 다 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요."
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Some settings are not imported"
