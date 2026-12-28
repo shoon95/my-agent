@@ -475,6 +475,8 @@ it("forwards an approved click on a page without a host, whose site is empty", a
   expect(await (await browserRequest({ command: "act", actions: [click] })).json()).toMatchObject({
     ok: true,
   });
+  // 받는 사람의 주소는 다른 프로세스가 읽을 수 있는 명령 인자에 남지 않는다.
+  expect(JSON.stringify(mock.exec.mock.calls)).not.toContain("서울시");
   expect(JSON.parse(mock.stdin.join("")).actions[0]).toEqual(click);
 });
 

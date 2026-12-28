@@ -252,12 +252,13 @@ class SnapshotTest(unittest.TestCase):
             with self.subTest(unread=unread), patch.object(helper, "browser_closed", return_value=False), \
                     patch.object(helper, "page_tabs", return_value=tabs), patch.object(helper, "Purchases", purchases):
                 result = helper.hide_typed_cards(1)
+            self.assertEqual((result["url"], result["title"]), ("", ""))
             self.assertEqual((result["cardsHidden"], result["cardsLeft"]), answer)
 
     def test_a_purchase_is_refused_once_its_destination_changed(self):
         step = {"kind": "click", "ref": "e8", "approved": True, "site": "shop", "label": "Pay", "deliverTo": "Home"}
         self.assertIsNone(helper.purchase_refusal(step, "shop", {"label": "Pay", "deliverTo": "Home"}, 0))
-        for now in ({"label": "Pay", "deliverTo": "Office"}, {"label": "Pay"}):
+        for now in ({"label": "Pay", "deliverTo": "Office"}, {"label": "Pay"}, None):
             self.assertEqual(helper.purchase_refusal(step, "shop", now, 0)["error"], helper.PURCHASE_CHANGED)
 
     def test_a_native_dropdown_lists_its_options_on_its_own_line(self):

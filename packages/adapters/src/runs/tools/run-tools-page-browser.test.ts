@@ -429,8 +429,14 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
       );
       expect(opened.result).toMatchObject({ ok: true, notice: expect.any(String) });
     }
-    // 뒤에 있는 탭을 못 가렸으면 사진은 찍되 다음에 다시 가린다.
+    // 뒤에 있는 탭을 못 가렸으면 지금 화면은 찍되, 그 탭이 나올 수 있는 조작 뒤에는 찍지 않고 다음에 다시 가린다.
     const left = { cardsHidden: true, cardsLeft: true };
+    expect((await look(left, "computer_observe")).steps).toEqual(["hide cards", "observe"]);
+    expect((await look(left, "launch_app")).act).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ observe: false }),
+      expect.anything(),
+    );
     expect((await look(left, "computer_observe")).steps).toEqual(["hide cards", "observe"]);
     expect((await look({ cardsHidden: true }, "computer_observe")).steps[0]).toBe("hide cards");
     expect((await look({ cardsHidden: true }, "computer_observe")).steps).toEqual(["observe"]);

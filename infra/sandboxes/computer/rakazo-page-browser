@@ -2477,9 +2477,14 @@ PURCHASE_HELPERS = r"""
       const { nextBoxes, hideCard } = window.__rakazoPageBrowser;
       const cards = pageCards();
       // "보안 코드"나 "유효기간"은 카드 칸이 있는 문서나, 칸마다 나뉜 결제 프레임에서만 카드 정보로 본다.
-      const beside = cards.length || window.top !== window
-        ? deepInputs().filter((el) => ["text", "tel", "number", "password"].includes(el.type) && CARD_COMPANION.test(namingOf(el))) : [];
-      const filled = [...new Set([...cards.flatMap(nextBoxes), ...beside])].filter((el) => el.value);
+      // 그런 프레임에는 카드 번호 칸만 홀로 있기도 하다.
+      const framed = window.top !== window;
+      const beside = cards.length || framed ? deepInputs().filter((el) => {
+        const naming = namingOf(el);
+        return ["text", "tel", "number", "password"].includes(el.type)
+          && (CARD_COMPANION.test(naming) || (framed && CARD_NUMBER.test(naming) && !NON_PAYMENT_CARD.test(naming)));
+      }) : [];
+      const filled = [...new Set([...cards, ...beside].flatMap(nextBoxes))].filter((el) => el.value);
       filled.forEach(hideCard);
       return filled.map((el) => el.value);
     },
@@ -2601,7 +2606,7 @@ def hide_typed_cards(port: int) -> dict[str, Any]:
         done.append(complete)
         if not done[0]:
             break
-    return {"ok": True, "site": "", "purchase": None, "cardsHidden": all(done[:1]), "cardsLeft": not all(done)}
+    return {"ok": True, "url": "", "title": "", "site": "", "purchase": None, "cardsHidden": all(done[:1]), "cardsLeft": not all(done)}
 
 
 class Purchases:
@@ -2855,7 +2860,9 @@ def purchase_refusal(step: dict[str, Any], site: str, buying: dict[str, Any] | N
     """Why a click that buys is not made: bought only on the user's word, for this site, while the button
     and total still say what the card showed. An earlier step may have changed the page since the caller asked."""
     if not buying:
-        return None
+        # 승인한 결제 단추가 더는 결제로 보이지 않으면, 금액도 받는 곳도 견줄 수 없으므로 누르지 않는다.
+        return {"ok": False, "completed": completed, "uncertain": False, "error": PURCHASE_CHANGED} \
+            if step.get("approved") is True and step.get("deliverTo") else None
     if buying.get("amount") == "?" or buying.get("total") == "?":
         return {"ok": False, "completed": completed, "uncertain": False,
                 "error": "The checkout total is ambiguous. Ask the user to verify the price and complete the payment manually."}

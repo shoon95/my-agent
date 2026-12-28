@@ -571,11 +571,13 @@ const CARDS_NOT_HIDDEN =
 
 /**
  * 화면 사진을 찍는 도구가 쓸 컴퓨터와, 사진을 찍어도 되는지. 사람이 직접 넣은 카드 정보를 사진 찍기 전에 가린다. 이 실행의 첫 사진과, 사람이
- * 화면을 쓰고 돌려준 뒤에 하고, 가리지 못했으면 사진을 막고 다음에 다시 한다. 가리는 기능이 없는 컴퓨터는 그대로 찍는다.
+ * 화면을 쓰고 돌려준 뒤에 하고, 가리지 못했으면 사진을 막고 다음에 다시 한다. 뒤에 있는 탭을 못 가렸으면 그 탭이 앞으로 나올 수 있으므로, 조작
+ * 뒤의 사진(`acts`)도 막는다. 가리는 기능이 없는 컴퓨터는 그대로 찍는다.
  */
 async function screenComputer(
   ctx: RunContext,
   toolName: string,
+  acts = true,
 ): Promise<{ computer: ComputerRef; pictured: boolean }> {
   const computer = await ctx.computer.get("tool", toolName);
   const { turn } = ctx.state.screen;
@@ -587,9 +589,10 @@ async function screenComputer(
     browser.purchaseCheck(computer, { hideCards: true, signal: ctx.context.signal }, ctx.context),
   );
   ctx.context.signal.throwIfAborted();
-  const pictured = checked !== undefined && checked.cardsHidden !== false;
-  turn.cardsHidden = pictured && !checked?.cardsLeft;
-  return { computer, pictured };
+  // 옛 컴퓨터 이미지는 `cardsHidden`을 답하지 않는다. 막으면 화면을 아예 볼 수 없어 예전처럼 찍는다.
+  const shown = checked !== undefined && checked.cardsHidden !== false;
+  turn.cardsHidden = shown && !checked?.cardsLeft;
+  return { computer, pictured: acts ? turn.cardsHidden : shown };
 }
 
 /** Capture only the screen assigned to this run, subject to its screen turn. */
@@ -600,7 +603,7 @@ export async function captureBotScreen(
   const blocked = await screenBlocked(ctx, true);
   if (blocked) return { error: blocked };
   return withComputerScreenAvailability(async () => {
-    const { computer, pictured } = await screenComputer(ctx, toolName);
+    const { computer, pictured } = await screenComputer(ctx, toolName, false);
     if (!pictured) return { error: CARDS_NOT_HIDDEN };
     return ctx.deps.sandbox.observe(computer, ctx.context);
   });

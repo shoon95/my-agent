@@ -616,6 +616,22 @@ describe("page browser safety", () => {
     expect(await provider.purchaseCheck(computer, { actions }, baseContext)).toMatchObject({
       purchase: { steps: [1], site: "", label: "Pay $5" },
     });
+    // 도우미가 카드를 가리고 하는 답 그대로다.
+    reply = {
+      ok: true,
+      url: "",
+      title: "",
+      site: "",
+      purchase: null,
+      cardsHidden: true,
+      cardsLeft: false,
+    };
+    expect(await provider.purchaseCheck(computer, { hideCards: true }, baseContext)).toEqual({
+      purchase: null,
+      cardsHidden: true,
+      cardsLeft: false,
+    });
+    expect(commands.at(-1)).toEqual({ command: "purchase_check", hideCards: true });
     // An older image: the helper does not know the command.
     reply = { ok: false, error: "unknown command: purchase_check", fallback: "computer_act" };
     expect(await provider.purchaseCheck(computer, { actions }, baseContext)).toEqual({
@@ -686,7 +702,7 @@ describe("page browser safety", () => {
       purchase: null,
     });
     // The timed-out check was probed twice.
-    expect(commands).toHaveLength(22);
+    expect(commands).toHaveLength(23);
   });
 
   describe("a timed-out purchase check", () => {

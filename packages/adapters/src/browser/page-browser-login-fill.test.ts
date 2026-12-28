@@ -80,33 +80,39 @@ function filled(window: JSDOM["window"], label: string) {
 
 describe("live page helper card number over four boxes", () => {
   const origin = "https://shop.example.test";
+  const names = ["카드번호 1", "카드번호 2", "카드번호 3", "카드번호 4"];
   const boxes = (extra = "") =>
-    ["A", "B", "C", "D"]
-      .map((name) => `<input aria-label="${name}" maxlength="4" ${name === "C" ? extra : ""} />`)
+    names
+      .map(
+        (name) => `<input aria-label="${name}" maxlength="4" ${name === names[2] ? extra : ""} />`,
+      )
       .join("");
-  const values = (window: JSDOM["window"]) =>
-    ["A", "B", "C", "D"].map((name) => fieldValue(window, name));
+  const values = (window: JSDOM["window"]) => names.map((name) => fieldValue(window, name));
 
   it("types four digits into each box and hides them all", () => {
     const { domWindow, browser } = installPageHelper(`${origin}/pay`, `<form>${boxes()}</form>`);
-    browser.fill("A", "4111222233334444", origin, "card");
+    browser.fill(names[0]!, "4111222233334444", origin, "card");
     expect(values(domWindow)).toEqual(["4111", "2222", "3333", "4444"]);
-    for (const name of ["A", "B", "C", "D"]) expect(filled(domWindow, name)).toBe(true);
+    for (const name of names) expect(filled(domWindow, name)).toBe(true);
   });
 
-  it("does not spread the number into boxes meant for something else", () => {
+  it.each([
+    ["expYear", "cvc", "authNo"],
+    ["card", "card", "point"],
+  ])("does not spread the number into boxes named %s, %s and %s", (...others) => {
     const { domWindow, browser } = installPageHelper(
       `${origin}/pay`,
-      `<form><input aria-label="A" maxlength="4" /><input aria-label="B" name="expYear" maxlength="4" />
-        <input aria-label="C" name="cvc" maxlength="4" /><input aria-label="D" title="인증번호" maxlength="4" /></form>`,
+      `<form>${["card", ...others]
+        .map((name, at) => `<input aria-label="${names[at]}" name="${name}" maxlength="4" />`)
+        .join("")}</form>`,
     );
-    expect(() => browser.fill("A", "4111222233334444", origin, "card")).toThrow(/told apart/);
+    expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/told apart/);
     expect(values(domWindow)).toEqual(["", "", "", ""]);
   });
 
   it("types nothing when one of the boxes takes only a keypad", () => {
     const { domWindow, browser } = installPageHelper(`${origin}/pay`, boxes("readonly"));
-    expect(() => browser.fill("A", "4111222233334444", origin, "card")).toThrow(/read-only/);
+    expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/read-only/);
     expect(values(domWindow)).toEqual(["", "", "", ""]);
   });
 });

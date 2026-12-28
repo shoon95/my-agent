@@ -392,15 +392,17 @@ EVAL_HELPERS = r"""
     const boxes = at < 0 ? [] : inputs.slice(at, at + 4);
     return boxes.length === 4 && boxes.every((box) => box.maxLength === 4) ? boxes : [el];
   }
-  const OTHER_BOX = /cvv|cvc|csc|cvn|security|보안|비밀|인증|유효|만료|year|month|exp|(?:^|\s)(?:yy|mm|년|월)|otp|\bpin\b|pass|pwd|verif/i;
-  // 카드 번호를 나눠 넣을 칸. 넷이 한 묶음이고 뒤쪽 칸이 다른 용도로 적혀 있지 않을 때만 나눈다.
+  const CARD_WORDS = /^(?:cc|card|number|num|no|input|box|신용|카드|번호|자리|숫자|입력|첫|두|세|네|번째|off|on)*$/i;
+  // 카드 번호를 나눠 넣을 칸. 뒤쪽 칸의 이름이 첫 칸과 같거나 카드 번호를 뜻하는 말뿐이고, 넷이 한 묶음일 때만 나눈다.
   function cardBoxes(el) {
     const boxes = nextBoxes(el);
     if (boxes.length === 1) return boxes;
-    const naming = (box) => [box.name, box.id, box.placeholder, box.title, box.getAttribute("aria-label"),
-      box.getAttribute("autocomplete"), ...[...(box.labels || [])].map((label) => label.textContent)].join(" ");
-    if (boxes.slice(1).some((box) => OTHER_BOX.test(naming(box)))) return [el];
-    const stem = (box) => (box.name || box.id || box.className).replace(/[\d_[\]-]+/g, "");
+    const words = (text) => (text || "").replace(/[^\p{L}]+/gu, "").toLowerCase();
+    const names = (box) => [box.name, box.id, box.placeholder, box.title, box.getAttribute("aria-label"),
+      box.getAttribute("autocomplete"), ...[...(box.labels || [])].map((label) => label.textContent)].map(words);
+    const first = names(el).filter(Boolean);
+    if (boxes.slice(1).some((box) => names(box).some((name) => !first.includes(name) && !CARD_WORDS.test(name)))) return [el];
+    const stem = (box) => words(box.name || box.id || box.className);
     if (stem(el) && boxes.every((box) => stem(box) === stem(el))) return boxes;
     let group = el.parentElement;
     while (group && !boxes.every((box) => group.contains(box))) group = group.parentElement;
