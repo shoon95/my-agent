@@ -9,7 +9,8 @@ import { ComputerRestartButton } from "../../../components/computers/ComputerRes
 import { ComputersUnavailableHint } from "../../../components/computers/ComputersUnavailableHint";
 import { runsOnUserMachine } from "../../../lib/computers/computer-sandbox";
 import { screenFrames, screenIframeSandbox } from "../../../lib/computers/computer-screen";
-import { DesktopKindEmptyState } from "./computer-view";
+import { DesktopKindEmptyState, ScreenPendingNotice } from "./computer-view";
+import type { ScreenPending } from "./use-computer";
 
 type ComputerPanelProps = {
   bot: Bot;
@@ -19,6 +20,7 @@ type ComputerPanelProps = {
   /** Changes to load the screen again in a new frame. */
   screenFrameKey?: string;
   heldScreen?: { url: string; key: string } | null;
+  screenPending?: ScreenPending | null;
   screenFrameRef: (frame: HTMLIFrameElement | null) => void;
   computerScreenError: ReactNode;
   computerBooting: ReactNode;
@@ -81,6 +83,7 @@ function ComputerPreview({
   embeddedScreenUrl,
   screenFrameKey,
   heldScreen,
+  screenPending,
   screenFrameRef,
   computerScreenError,
   computerBooting,
@@ -171,20 +174,23 @@ function ComputerPreview({
             className={`grid h-full place-items-center px-6 text-center text-body text-muted-foreground/80 ${hideOnHover}`}
           />
         ) : computer?.state === "running" && embeddedScreenUrl && !computerScreenError ? (
-          screenFrames(screenFrameKey, embeddedScreenUrl, heldScreen).map((frame) => (
-            <iframe
-              key={frame.key}
-              title={frame.held ? undefined : t`Bot screen preview`}
-              aria-hidden={frame.held || undefined}
-              tabIndex={-1}
-              ref={frame.held ? undefined : screenFrameRef}
-              src={frame.url}
-              sandbox={screenIframeSandbox(frame.url)}
-              className={`h-full w-full border-0 bg-black${frame.held ? " absolute inset-0" : ""}`}
-              allow="clipboard-read; clipboard-write"
-              style={{ pointerEvents: "none" }}
-            />
-          ))
+          <>
+            {screenFrames(screenFrameKey, embeddedScreenUrl, heldScreen).map((frame) => (
+              <iframe
+                key={frame.key}
+                title={frame.held ? undefined : t`Bot screen preview`}
+                aria-hidden={frame.held || undefined}
+                tabIndex={-1}
+                ref={frame.held ? undefined : screenFrameRef}
+                src={frame.url}
+                sandbox={screenIframeSandbox(frame.url)}
+                className={`h-full w-full border-0 bg-black${frame.held ? " absolute inset-0" : ""}`}
+                allow="clipboard-read; clipboard-write"
+                style={{ pointerEvents: "none" }}
+              />
+            ))}
+            <ScreenPendingNotice pending={screenPending} className={hideOnHover} />
+          </>
         ) : (
           <div
             className={`grid h-full place-items-center px-6 text-center text-body text-muted-foreground/80 ${hideOnHover}`}

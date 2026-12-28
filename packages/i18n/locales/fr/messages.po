@@ -23,6 +23,10 @@ msgstr "Obtenez l’autorisation d’enregistrer. Tous les membres de cet espace
 msgid "Auto-join calendar meetings"
 msgstr "Rejoindre automatiquement les réunions du calendrier"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Open again"
+msgstr "Rouvrir"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "Set up calendar access so your bot can join upcoming meetings automatically."
@@ -62,6 +66,14 @@ msgstr "Obtenez l’autorisation d’enregistrer, de transcrire et d’envoyer d
 #: packages/i18n/src/meeting.ts
 msgid "Get permission to record, transcribe and send to the shared chat with {name}. A copy of the audio is saved on this device."
 msgstr "Obtenez l’autorisation d’enregistrer, de transcrire et d’envoyer dans la discussion partagée avec {name}. Une copie de l’audio est enregistrée sur cet appareil."
+
+#: apps/web/src/pages/shell/computers/computer-view.tsx
+msgid "The connection is slow. The screen will open in a moment."
+msgstr "La connexion est lente. L’écran va s’ouvrir dans un instant."
+
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "The connection may be slow or briefly down. Open it again in a moment."
+msgstr "La connexion est peut-être lente ou brièvement coupée. Rouvrez-le dans un instant."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts

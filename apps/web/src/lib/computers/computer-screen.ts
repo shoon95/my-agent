@@ -130,8 +130,15 @@ export function isProxiedScreenUrl(url: string | null): url is string {
 
 /** How long a framed screen may stay silent before the app treats it as not loaded. */
 export const SCREEN_FRAME_LOAD_TIMEOUT_MS = 15_000;
+/** How long a page that said it is loading may take: on a slow link its scripts arrive late. */
+export const SCREEN_PAGE_LOAD_TIMEOUT_MS = 45_000;
+/** How long a screen may stay unconnected before the app says the connection is slow. */
+export const SCREEN_SLOW_NOTICE_MS = 6_000;
 
 export type ScreenFrameState = "loading" | "connecting" | "connected" | "failed" | "disconnected";
+
+/** What a page that never reports "connected" adds to "connecting" once its canvas is built. */
+export const SCREEN_CANVAS_DETAIL = "canvas";
 
 export interface ScreenFrameMessage {
   rakazoScreen: ScreenFrameState;
@@ -158,6 +165,14 @@ export function screenFrameMessage(data: unknown): ScreenFrameMessage | null {
 /** Whether a report shows the page got past loading; a page stalled there is still silent. */
 export function screenFrameStarted(message: ScreenFrameMessage): boolean {
   return message.rakazoScreen !== "loading";
+}
+
+/** Whether a report shows the screen itself, or for a page without states its viewer's canvas. */
+export function screenFrameDrawn(message: ScreenFrameMessage): boolean {
+  return (
+    message.rakazoScreen === "connected" ||
+    (message.rakazoScreen === "connecting" && message.detail === SCREEN_CANVAS_DETAIL)
+  );
 }
 
 /** The error a frame report means for the screen, or null while it is fine. */

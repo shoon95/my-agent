@@ -18,6 +18,10 @@ msgstr "Отримайте дозвіл на запис. Усі в цьому п
 msgid "Auto-join calendar meetings"
 msgstr "Автоматично приєднуватися до зустрічей із календаря"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Open again"
+msgstr "Відкрити знову"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "Set up calendar access so your bot can join upcoming meetings automatically."
@@ -57,6 +61,14 @@ msgstr "Отримайте дозвіл записувати, транскриб
 #: packages/i18n/src/meeting.ts
 msgid "Get permission to record, transcribe and send to the shared chat with {name}. A copy of the audio is saved on this device."
 msgstr "Отримайте дозвіл записувати, транскрибувати й надсилати в спільний чат із {name}. Копія аудіо зберігається на цьому пристрої."
+
+#: apps/web/src/pages/shell/computers/computer-view.tsx
+msgid "The connection is slow. The screen will open in a moment."
+msgstr "З’єднання повільне. Екран невдовзі відкриється."
+
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "The connection may be slow or briefly down. Open it again in a moment."
+msgstr "Можливо, з’єднання повільне або ненадовго перервалося. Відкрийте знову трохи згодом."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts

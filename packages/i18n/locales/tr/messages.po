@@ -23,6 +23,10 @@ msgstr "Kayıt için izin al. Bu alandaki herkes dökümü okuyabilir."
 msgid "Auto-join calendar meetings"
 msgstr "Takvimdeki toplantılara otomatik katıl"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Open again"
+msgstr "Yeniden aç"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "Set up calendar access so your bot can join upcoming meetings automatically."
@@ -62,6 +66,14 @@ msgstr "Kayıt, yazıya dökme ve {name} ile özel sohbetine gönderme için izi
 #: packages/i18n/src/meeting.ts
 msgid "Get permission to record, transcribe and send to the shared chat with {name}. A copy of the audio is saved on this device."
 msgstr "Kayıt, yazıya dökme ve {name} ile ortak sohbete gönderme için izin al. Sesin bir kopyası bu cihaza kaydedilir."
+
+#: apps/web/src/pages/shell/computers/computer-view.tsx
+msgid "The connection is slow. The screen will open in a moment."
+msgstr "Bağlantı yavaş. Ekran birazdan açılacak."
+
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "The connection may be slow or briefly down. Open it again in a moment."
+msgstr "Bağlantı yavaş olabilir veya kısa süreliğine kesilmiş olabilir. Birazdan yeniden açın."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts

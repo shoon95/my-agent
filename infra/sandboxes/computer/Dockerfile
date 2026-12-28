@@ -21,6 +21,19 @@ COPY xcapture.c .
 RUN cc -O3 -fPIC -shared -Wall -Wextra -Werror -o librakazo-xcapture.so xcapture.c \
     -lX11 -lXext -lXdamage -lXfixes -lXtst -lpng
 
+# The screen page and every noVNC module it imports, as one file. Loading the modules one import
+# level at a time takes many round trips, and a slow link then outlasts the app's wait.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS screen-builder
+COPY apt-security.sh /tmp/apt-security.sh
+RUN /tmp/apt-security.sh && rm -f /tmp/apt-security.sh
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
+    esbuild \
+    novnc \
+  && rm -rf /var/lib/apt/lists/*
+COPY embed.html clipboard-bridge.js mobile-keyboard.js /usr/share/novnc/
+COPY --chmod=755 bundle-screen.sh /tmp/bundle-screen.sh
+RUN sed -i 's/\r$//' /tmp/bundle-screen.sh && /tmp/bundle-screen.sh /usr/share/novnc /embed.html
+
 # Google's Linux package signing key, checked by fingerprint, for BROWSER=chrome.
 # Only that key goes into the keyring apt trusts for the Google Chrome
 # repository. Other builds never contact Google; the empty file they get is
@@ -252,7 +265,7 @@ COPY --chmod=644 chromium-policy.json /etc/chromium/policies/managed/rakazo-chro
 COPY --chmod=644 fluxbox.init /etc/rakazo/fluxbox/init
 COPY --chmod=644 fluxbox.apps /etc/rakazo/fluxbox/apps
 COPY --chmod=644 fluxbox.menu /etc/rakazo/fluxbox/menu
-COPY --chmod=644 embed.html /usr/share/novnc/embed.html
+COPY --from=screen-builder --chmod=644 /embed.html /usr/share/novnc/embed.html
 COPY --chmod=644 clipboard-bridge.js /usr/share/novnc/clipboard-bridge.js
 COPY --chmod=644 mobile-keyboard.js /usr/share/novnc/mobile-keyboard.js
 # Login shells source this after Debian's /etc/profile resets PATH. The home

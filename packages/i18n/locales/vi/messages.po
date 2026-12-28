@@ -23,6 +23,10 @@ msgstr "Xin phép ghi âm. Mọi người trong không gian này đều có th�
 msgid "Auto-join calendar meetings"
 msgstr "Tự động tham gia cuộc họp trong lịch"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Open again"
+msgstr "Mở lại"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "Set up calendar access so your bot can join upcoming meetings automatically."
@@ -62,6 +66,14 @@ msgstr "Hãy xin phép trước khi ghi âm, phiên âm và gửi vào hội tho
 #: packages/i18n/src/meeting.ts
 msgid "Get permission to record, transcribe and send to the shared chat with {name}. A copy of the audio is saved on this device."
 msgstr "Hãy xin phép trước khi ghi âm, phiên âm và gửi vào hội thoại chung với {name}. Một bản sao âm thanh được lưu trên thiết bị này."
+
+#: apps/web/src/pages/shell/computers/computer-view.tsx
+msgid "The connection is slow. The screen will open in a moment."
+msgstr "Kết nối chậm. Màn hình sẽ mở trong giây lát."
+
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "The connection may be slow or briefly down. Open it again in a moment."
+msgstr "Kết nối có thể đang chậm hoặc tạm thời bị ngắt. Hãy mở lại sau giây lát."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts

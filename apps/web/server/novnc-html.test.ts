@@ -548,16 +548,19 @@ describe("noVNC frame state report", () => {
 
   it("reports an empty embed failure without a status bar", () => {
     const p = page({ canvas: true, statusBar: false });
-    expect(p.posted.at(-1)).toEqual({ rakazoScreen: "connecting" });
+    expect(p.posted.at(-1)).toEqual({ rakazoScreen: "connecting", detail: "canvas" });
     p.attributes.set("data-rakazo-screen-error", "");
     p.mutate();
     expect(p.posted.at(-1)).toEqual({ rakazoScreen: "failed" });
   });
 
-  it("treats a Rakazo embed page that built its viewer as connecting", () => {
+  it("says a page without connection classes got as far as its canvas", () => {
     const p = page({ canvas: true });
     p.mutate();
-    expect(p.posted).toEqual([{ rakazoScreen: "loading" }, { rakazoScreen: "connecting" }]);
+    expect(p.posted).toEqual([
+      { rakazoScreen: "loading" },
+      { rakazoScreen: "connecting", detail: "canvas" },
+    ]);
   });
 
   it("stays quiet about a page that has not started connecting", () => {
