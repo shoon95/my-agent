@@ -21,7 +21,7 @@ import { isCancelledError, useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MediaModelSettings } from "../../components/models/media-model-settings";
 import { ModelMarkIcon } from "../../components/models/model-mark";
@@ -113,6 +113,8 @@ export default function Models() {
   const [personal] = useState(personalServer);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const advanced = !personal || advancedOpen;
+  // 한 번 펼친 칸은 접어도 지우지 않고 가리기만 한다. 지우면 저장 중인지와 저장 실패를 잊는다.
+  const [advancedUsed, setAdvancedUsed] = useState(!personal);
   const [mainRole, setMainRole] = useState<ModelRoleView | null>(null);
   const openedRef = useRef(false);
   const pickerRequestRef = useRef<string | null>(null);
@@ -503,69 +505,76 @@ export default function Models() {
               <AdvancedRow
                 detail={t`일마다 다른 AI를 쓰거나 연결한 AI를 관리해요`}
                 open={advancedOpen}
-                onToggle={() => setAdvancedOpen((open) => !open)}
+                onToggle={() => {
+                  setAdvancedUsed(true);
+                  setAdvancedOpen((open) => !open);
+                }}
               />
             ) : null}
-            {me.needsModel || !advanced ? null : (
-              <SpaceBotsModel bots={bots} spaceId={spaceId} onSwitched={() => load()} />
-            )}
-            {firstConnection || !advanced ? null : (
-              <ModelRoleSettings
-                {...shared}
-                modelRole="approval"
-                title={t`Approval model`}
-                defaultLabel={t`Choose a model`}
-              />
-            )}
-            {!firstConnection && !mainSeesImages && advanced ? computerModelSection : null}
-            {/* Connections are the account's in every Space, so a Space's override lists only its models. */}
-            {target.scope === "account" && !firstConnection && advanced ? (
-              <ModelProviders
-                catalog={catalog}
-                credentials={credentials}
-                onManage={manage}
-                onAdd={addProvider}
-                onRename={(credential, label) =>
-                  changeConnection(
-                    (send) => send("models/rename", { credentialId: credential.id, label }),
-                    t`Could not update name`,
-                  )
-                }
-                onDisconnect={(credential) =>
-                  changeConnection(
-                    (send) =>
-                      send("models/disconnect", {
-                        provider: credential.provider,
-                        credentialId: credential.id,
-                      }),
-                    t`Could not disconnect this provider`,
-                  )
-                }
-              />
-            ) : null}
-            {!firstConnection && hasMoreModels && advanced ? (
-              <>
-                <SettingsGroup accessibilityLabel={t`More models`}>
-                  <SettingsRow
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: moreModelsOpen }}
-                    title={t`More models`}
-                    detail={moreModelSummary}
-                    onPress={() => setMoreModelsOpen((open) => !open)}
+            {advancedUsed ? (
+              <View style={advanced ? styles.sections : styles.hidden}>
+                {me.needsModel ? null : (
+                  <SpaceBotsModel bots={bots} spaceId={spaceId} onSwitched={() => load()} />
+                )}
+                {firstConnection ? null : (
+                  <ModelRoleSettings
+                    {...shared}
+                    modelRole="approval"
+                    title={t`Approval model`}
+                    defaultLabel={t`Choose a model`}
                   />
-                </SettingsGroup>
-                {moreModelsOpen && mainSeesImages ? computerModelSection : null}
-                {media ? (
-                  <MediaModelSettings
-                    view={media}
-                    target={target}
-                    scope={target.scope}
-                    readKey={mediaRead.queryKey}
-                    openPicker={pushModelPicker}
-                    visible={moreModelsOpen}
+                )}
+                {!firstConnection && !mainSeesImages ? computerModelSection : null}
+                {/* Connections are the account's in every Space, so a Space's override lists only its models. */}
+                {target.scope === "account" && !firstConnection ? (
+                  <ModelProviders
+                    catalog={catalog}
+                    credentials={credentials}
+                    onManage={manage}
+                    onAdd={addProvider}
+                    onRename={(credential, label) =>
+                      changeConnection(
+                        (send) => send("models/rename", { credentialId: credential.id, label }),
+                        t`Could not update name`,
+                      )
+                    }
+                    onDisconnect={(credential) =>
+                      changeConnection(
+                        (send) =>
+                          send("models/disconnect", {
+                            provider: credential.provider,
+                            credentialId: credential.id,
+                          }),
+                        t`Could not disconnect this provider`,
+                      )
+                    }
                   />
                 ) : null}
-              </>
+                {!firstConnection && hasMoreModels ? (
+                  <>
+                    <SettingsGroup accessibilityLabel={t`More models`}>
+                      <SettingsRow
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: moreModelsOpen }}
+                        title={t`More models`}
+                        detail={moreModelSummary}
+                        onPress={() => setMoreModelsOpen((open) => !open)}
+                      />
+                    </SettingsGroup>
+                    {moreModelsOpen && mainSeesImages ? computerModelSection : null}
+                    {media ? (
+                      <MediaModelSettings
+                        view={media}
+                        target={target}
+                        scope={target.scope}
+                        readKey={mediaRead.queryKey}
+                        openPicker={pushModelPicker}
+                        visible={moreModelsOpen}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+              </View>
             ) : null}
           </>
         ) : null}
@@ -590,6 +599,12 @@ function createModelsStyles() {
       padding: 20,
       gap: 24,
       paddingBottom: 40,
+    },
+    sections: {
+      gap: 24,
+    },
+    hidden: {
+      display: "none",
     },
     error: {
       color: tokens.destructive,

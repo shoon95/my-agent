@@ -111,7 +111,7 @@ export function ModelRoleSettings({
   hideHeading?: boolean;
   /** What runs when the first slot is empty. */
   defaultLabel: string;
-  /** Offers a first fallback. A list that already has one can always take more. */
+  /** 대체 모델 줄과 추가 단추를 보인다. 끄면 이미 있는 대체 모델도 접어 둔다. */
   offerFallback?: boolean;
   /** Providers without a connection, offered at the end of the picker. */
   providers: ConnectableProvider[];
@@ -489,7 +489,7 @@ export function ModelRoleSettings({
   const offset = primary ? 0 : 1;
   const organizationName = organizationChoice?.label ?? t`Unavailable organization model`;
   // Order only means something once there is more than one row.
-  const ordered = rows.length + offset > 1;
+  const ordered = offerFallback && rows.length + offset > 1;
   const number = (index: number) => (
     <Text style={styles.number} accessibilityElementsHidden importantForAccessibility="no">
       {index + 1}
@@ -541,6 +541,7 @@ export function ModelRoleSettings({
       )}
       {rows.map((choice, index) => {
         if (index < hiddenPrimaryCount) return null;
+        if (!offerFallback && index + offset > 0) return null;
         const name = modelLabel(choice);
         const connection = connectionFor(choice);
         const onLevels = thinkingLevelsFor(choice);
@@ -574,7 +575,8 @@ export function ModelRoleSettings({
           ...(canMoveModelRoleRow(rows, index, index - 1, hiddenPrimaryCount, isCliChoice)
             ? [{ id: "moveUp", title: t`Move up`, image: "arrow.up" as const }]
             : []),
-          ...(canMoveModelRoleRow(rows, index, index + 1, hiddenPrimaryCount, isCliChoice)
+          ...(offerFallback &&
+          canMoveModelRoleRow(rows, index, index + 1, hiddenPrimaryCount, isCliChoice)
             ? [{ id: "moveDown", title: t`Move down`, image: "arrow.down" as const }]
             : []),
           ...(connection && modelSettingsEditable(connection, entryFor(choice), choice.modelId)
@@ -638,7 +640,7 @@ export function ModelRoleSettings({
           </View>
         );
       })}
-      {(offerFallback || backups.length > 0) &&
+      {offerFallback &&
       (primary || deployment || organizationId) &&
       backups.length < MAX_MODEL_BACKUPS ? (
         <SettingsRow

@@ -373,6 +373,19 @@ it("개인용은 주소를 알아야 하는 추가 방법을 고급 설정에 �
     entry.textContent?.startsWith("Advanced"),
   );
   await act(async () => advanced!.click());
+  expect(container.textContent).toContain("Submit a plugin");
+  await act(async () => button("OpenAPI")!.click());
+  expect(container.textContent).toContain("OpenAPI JSON");
+});
+it("개인용은 앱 목록을 못 읽어도 주소로 직접 추가할 수 있다", async () => {
+  personal.server.mockReturnValue(true);
+  await render();
+  await act(async () => catalog.reject(new Error("Unavailable")));
+  await settle();
+  const advanced = [...container.querySelectorAll("button")].find((entry) =>
+    entry.textContent?.startsWith("Advanced"),
+  );
+  await act(async () => advanced!.click());
   await act(async () => button("OpenAPI")!.click());
   expect(container.textContent).toContain("OpenAPI JSON");
 });

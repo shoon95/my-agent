@@ -737,7 +737,7 @@ export default function Integrations() {
                   onOpenPlugin={openPlugin}
                   renderAppTile={(item) => renderCatalogTile(item, item.name)}
                 />
-                {personal && catalogsReady ? (
+                {personal ? (
                   <>
                     <AdvancedRow
                       detail={t`앱 주소나 연결 규격을 아는 경우에만 써요`}
@@ -759,7 +759,7 @@ export default function Integrations() {
                     ) : null}
                   </>
                 ) : null}
-                {pluginsState !== "loading" && !personal ? (
+                {pluginsState !== "loading" && (!personal || advancedOpen) ? (
                   <NativeActionButton
                     fill={false}
                     label={t`Submit a plugin`}
