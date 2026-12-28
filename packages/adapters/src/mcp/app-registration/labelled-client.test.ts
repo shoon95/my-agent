@@ -48,8 +48,16 @@ describe("labelledClient", () => {
     expect(shown(`Client ID\n1203456789012345\nClient secret\nCopy\n${letters}`)).toEqual([
       letters,
     ]);
-    expect(shown("App", [{ name: "Client secret", value: letters }])).toEqual([letters]);
+    expect(shown("App", [{ name: "Client secret", value: letters }])).toContain(letters);
+    expect(shown("App", [{ name: "Client secret", value: "abcdef123,456xyz789" }])).toEqual([
+      "abcdef123,456xyz789",
+    ]);
     expect(shown("Client secret\nSee https://docs.acme.example/v2/auth")).toEqual([]);
+  });
+
+  it("입력칸의 값은 전체가 맞을 때만 읽는다", () => {
+    const value = "abcdef1234567890,xyz";
+    expect(read("App", [{ name: "Client secret", value }]).secrets).toEqual([]);
   });
 
   it("이름표와 값 사이의 안내 주소, 시각, 규격 이름은 값으로 읽지 않는다", () => {

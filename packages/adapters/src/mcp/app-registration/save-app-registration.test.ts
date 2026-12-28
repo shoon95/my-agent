@@ -511,9 +511,16 @@ describe("save_app_registration", () => {
       on.page.tree = "New";
       const field = { ref: "e4", role: "textbox", name: "Homepage", value: redirectUri };
       on.elements.push(field);
-      expect(await on.approve(there)).toHaveProperty("error");
-      field.name = "Redirect URL";
-      expect(await on.approve(there)).toHaveProperty("summary");
+      for (const [name, allowed] of [
+        ["Homepage", false],
+        ["Webhook callback URL", false],
+        ["Callback URL", false],
+        ["Redirect URL", true],
+        ["Authorization callback URL", true],
+      ] as const) {
+        field.name = name;
+        expect(await on.approve(there)).toHaveProperty(allowed ? "summary" : "error");
+      }
     });
 
     it("다른 사이트의 화면, 위험한 단추, 다른 사이트로 돌아가는 앱은 거절한다", async () => {

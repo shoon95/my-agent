@@ -43,8 +43,8 @@ const isNote = (word: string) => NOT_VALUE.test(word) || PATH.test(word);
 const wordsOf = (text: string) =>
   text.split(/[\s"'`<>()[\]{},;]+/).map((word) => word.replace(/^:+/, ""));
 
-/** 이름표마다, 같은 줄의 나머지와 다음 이름표 전까지의 몇 줄. 칸의 값은 한 줄로 친다. */
-function besideLabel(page: KeyPage, label: RegExp): string[][] {
+/** 이름표마다, 같은 줄의 나머지와 다음 이름표 전까지의 몇 줄. 입력칸의 값은 따로 준다. */
+function besideLabel(page: KeyPage, label: RegExp) {
   const every = [...ID_LABELS, ...SECRET_LABELS];
   const lines = linesOf(page);
   const texts = lines.flatMap((line, at) => {
@@ -54,17 +54,19 @@ function besideLabel(page: KeyPage, label: RegExp): string[][] {
     return [[line.replace(label, ""), ...(next < 0 ? after : after.slice(0, next))]];
   });
   const fields = (page.elements ?? []).flatMap(({ name, value }) =>
-    value && label.test(name.trim()) ? [[value.trim()]] : [],
+    value && label.test(name.trim()) ? [value.trim()] : [],
   );
-  return [...texts, ...fields];
+  return { texts, fields };
 }
 
 function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
   const isValue = (word: string) => shape.test(word) && !isNote(word);
   const valueIn = (text: string) => wordsOf(text).find(isValue);
   for (const label of labels) {
-    const found = new Set<string>();
-    for (const [first = "", ...near] of besideLabel(page, label)) {
+    const { texts, fields } = besideLabel(page, label);
+    // 입력칸에는 값만 있으므로, 일부만 맞으면 잘못된 값이다.
+    const found = new Set(fields.filter(isValue));
+    for (const [first = "", ...near] of texts) {
       // 설명 속의 낱말보다 한 줄을 다 차지한 값이 먼저다.
       const value =
         valueIn(first) ??
@@ -79,9 +81,14 @@ function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
 
 /** 봇에게 가릴, 비밀 값일 수 있는 말 모두. 저장할 값을 고를 때와 달리 확실하지 않아도 가린다. */
 export function shownSecrets(page: KeyPage): string[] {
-  return SECRET_LABELS.flatMap((label) => besideLabel(page, label).flat())
-    .flatMap(wordsOf)
-    .filter((word) => MAYBE_SECRET.test(word) && !isNote(word));
+  return SECRET_LABELS.flatMap((label) => {
+    const { texts, fields } = besideLabel(page, label);
+    const words = [...texts.flat(), ...fields].flatMap(wordsOf);
+    return [
+      ...fields.filter((value) => value.length >= 16 && !/\s/.test(value) && !isNote(value)),
+      ...words.filter((word) => MAYBE_SECRET.test(word) && !isNote(word)),
+    ];
+  });
 }
 
 /** 값의 모양을 모르는 서비스의 화면에서, 이름표 옆의 앱 번호와 비밀 값을 읽는다. */

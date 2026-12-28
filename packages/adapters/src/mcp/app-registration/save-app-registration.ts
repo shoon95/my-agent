@@ -62,9 +62,9 @@ const MAKES_APP =
 /** 있던 것을 없애거나 바꾸거나, 널리 공개하거나, 돈이 들거나, 계정과 사람을 다루는 단추. */
 const UNSAFE_BUTTON =
   /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|replace|publish|distribute|review|pay|payment|buy|purchase|subscribe|upgrade|billing|order|ssh|gpg|passkeys?|password|security|recovery|members?|users?|invite|webhooks?|domains?|public)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|갱신|교체|초기화|게시|배포|심사|검토|결제|구매|구독|업그레이드|주문|공개\s*키|보안\s*키|패스\s*키|비밀번호|복구|멤버|구성원|사용자|초대|웹훅|도메인|削除|再生成|再発行|更新|公開|支払|購入|删除|重新|重置|发布|支付|购买|刪除|重設|發布|付款|購買/i;
-/** 로그인 결과를 받을 주소를 적는 칸. */
+/** 로그인 결과를 받을 주소를 적는 칸. "Callback URL"만으로는 웹훅의 칸과 구분되지 않아 맞지 않는다. */
 const REDIRECT_FIELD =
-  /redirect|callback|(?:reply|return)\s*ur[il]|리디렉션|리다이렉|콜백|リダイレクト|コールバック|重定向|回调|重新導向|回呼/i;
+  /^(?!.*(?:web\s*hook|event|notification|웹훅|이벤트|알림)).*(?:redirect|(?:oauth|auth|authori[sz]ation|login|log-?in|sign-?in)\s*callback|reply\s*ur[il]|리디렉션|리다이렉|(?:인증|로그인)\s*콜백|リダイレクト|重定向|重新導向)/i;
 /** 로그인 결과를 받지 않는 것이 분명해, 다른 사이트의 주소를 적어도 되는 칸. */
 const OTHER_SITE_FIELD =
   /^(?!.*(?:redirect|callback|reply|return|리디렉션|리다이렉|콜백)).*(?:home\s*page|website|privacy|terms|support|documentation|logo|icon|홈\s*페이지|웹\s*사이트|개인\s*정보|약관|로고|아이콘)/i;
@@ -96,7 +96,7 @@ const TRUNCATED = /^\[controls: showing /m;
 const NOT_READY =
   "This page can't be used: open the Google Cloud page connect_app gives, enter the name and the redirect URI, take a browser_snapshot, then pass the ref of the button that creates the client and of the unticked agreement checkbox.";
 const NOT_READY_THERE =
-  "This page can't be used. Pass server as connect_app gave it, open the page on that service's own site where the app is created or its client secret is shown, fill it in without any other site's redirect URI, take a browser_snapshot, and make sure the page shows the redirect URI connect_app gave, or both the app's client ID and its client secret label, and isn't cut short; then pass the ref of the button that creates the app or shows the secret, and of the unticked agreement checkbox if there is one.";
+  "This page can't be used. Pass server as connect_app gave it, open the page on that service's own site where the app is created or its client secret is shown, fill it in without any other site's redirect URI, take a browser_snapshot, and make sure the page shows the redirect URI connect_app gave in its redirect URI field, or both the app's client ID and its client secret label, and isn't cut short; then pass the ref of the button that creates the app or shows the secret, and of the unticked agreement checkbox if there is one.";
 const NOT_PRESSED =
   "The page changed since it was read, so the button was not pressed. Take a browser_snapshot, untick the agreement if it is ticked, and call save_app_registration again.";
 const NOT_FOUND =
