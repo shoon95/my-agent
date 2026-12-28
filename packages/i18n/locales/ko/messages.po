@@ -1347,7 +1347,7 @@ msgstr "봇이 보낸 링크는 표시된 주소와 다른 곳으로 연결될 �
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
-msgstr "모델이 일상적인 작업은 승인하고 나머지는 사용자에게 묻습니다."
+msgstr "흔한 일은 AI가 알아서 승인하고, 나머지는 물어봐요."
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "A nationwide number like this one may not connect from abroad."
@@ -1376,7 +1376,7 @@ msgstr "선택한 워크스페이스 파일 중 가져올 수 없는 파일이 �
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
 msgid "A shared task list and kanban board your bots can work on"
-msgstr "봇이 함께 작업할 수 있는 공유 작업 목록과 칸반 보드"
+msgstr "할 일을 적어 두면 봇이 함께 처리하고, 어디까지 됐는지 보여 줘요"
 
 #: apps/mobile/app/paywall.tsx
 msgid "A subscription is required to use Rakazo."
@@ -1385,7 +1385,7 @@ msgstr "Rakazo를 사용하려면 구독이 필요합니다."
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
 msgid "A unified calendar of dated records, routines, and meetings"
-msgstr "날짜가 지정된 레코드, 자동 실행, 회의를 한곳에서 보는 캘린더"
+msgstr "날짜가 있는 기록, 자동 실행, 회의를 한 달력에서 봐요"
 
 #: packages/i18n/src/bot-template-copy.ts
 msgid "A weekly digest of what changed on topics you follow"
@@ -1650,7 +1650,7 @@ msgstr "이 일회성 실행의 시간을 추가하세요."
 
 #: apps/web/src/components/views/board-view.tsx
 msgid "Add a select field to group records into columns."
-msgstr "선택 필드를 추가해 레코드를 열별로 묶으세요."
+msgstr "선택 필드를 추가해 항목을 열별로 묶으세요."
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Add a server name."
@@ -5738,7 +5738,7 @@ msgstr "페이지를 삭제하지 못했습니다"
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Could not delete record"
-msgstr "레코드를 삭제하지 못했습니다"
+msgstr "항목을 삭제하지 못했습니다"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
@@ -6030,7 +6030,7 @@ msgstr "자격 증명을 불러오지 못했습니다."
 
 #: apps/mobile/app/collections/index.tsx
 msgid "Could not load CRM."
-msgstr "CRM을 불러오지 못했습니다."
+msgstr "목록을 불러오지 못했습니다."
 
 #: apps/mobile/lib/thread/thread-paging.ts
 msgid "Could not load earlier messages"
@@ -6143,7 +6143,7 @@ msgstr "플러그인을 불러오지 못했습니다"
 
 #: apps/mobile/app/collections/index.tsx
 msgid "Could not load records."
-msgstr "레코드를 불러오지 못했습니다."
+msgstr "항목을 불러오지 못했습니다."
 
 #: apps/mobile/app/routine.tsx
 msgid "Could not load routine"
@@ -6633,7 +6633,7 @@ msgstr "권한을 저장하지 못했습니다"
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Could not save record"
-msgstr "레코드를 저장하지 못했습니다"
+msgstr "항목을 저장하지 못했습니다"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/shell/use-routine-editor.ts
@@ -7520,12 +7520,12 @@ msgstr "크레딧: {spent}, 보류: {held}, 예산: {limit}"
 #: apps/web/src/pages/space/Collections.tsx
 #: packages/i18n/src/workspace-apps.ts
 msgid "CRM"
-msgstr "CRM"
+msgstr "목록 관리"
 
 #. placeholder {0}: activeCollection.name
 #: apps/web/src/pages/space/Collections.tsx
 msgid "CRM list: {0}"
-msgstr "CRM 목록: {0}"
+msgstr "목록: {0}"
 
 #: packages/i18n/src/cron.ts
 msgid "Cron"
@@ -7908,12 +7908,12 @@ msgstr "조직 삭제"
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Delete record"
-msgstr "레코드 삭제"
+msgstr "항목 삭제"
 
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Delete record?"
-msgstr "레코드를 삭제할까요?"
+msgstr "항목을 삭제할까요?"
 
 #: apps/mobile/components/meetings/in-person-meeting.tsx
 msgid "Delete recording"
@@ -8565,7 +8565,7 @@ msgstr "봇 정보 수정"
 
 #: apps/mobile/lib/collections/crm-sheets.tsx
 msgid "Edit record"
-msgstr "레코드 편집"
+msgstr "항목 편집"
 
 #: apps/mobile/app/routine.tsx
 msgid "Edit routine"
@@ -8655,7 +8655,7 @@ msgstr "답장 못 한 메일"
 
 #: apps/mobile/lib/platform/app-version.ts
 msgid "Embedded"
-msgstr "내장"
+msgstr "설치한 그대로"
 
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Enable"
@@ -9690,7 +9690,7 @@ msgstr "길어도 {0}분이 지나면 끊어요."
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Haptics"
-msgstr "햅틱"
+msgstr "누를 때 진동"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Hardware keyboard"
@@ -10791,7 +10791,7 @@ msgstr "휴대전화 연결"
 
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Linked records"
-msgstr "연결된 레코드"
+msgstr "연결된 항목"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Linked to {linkedApp}"
@@ -10877,7 +10877,7 @@ msgstr "이전 실행 불러오기"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "Load web images automatically"
-msgstr "웹 이미지 자동으로 불러오기"
+msgstr "웹 사진 바로 보기"
 
 #: apps/mobile/components/ui/loading-indicator.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
@@ -11681,7 +11681,7 @@ msgstr "모델 선택지"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "Model picker in chat"
-msgstr "채팅에서 모델 선택"
+msgstr "채팅에서 AI 고르기"
 
 #: apps/mobile/components/cards/run-error-sheet.tsx
 msgid "Model provider"
@@ -12145,7 +12145,7 @@ msgstr "새 비공개 스페이스"
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
 msgid "New record"
-msgstr "새 레코드"
+msgstr "새 항목"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
@@ -12263,7 +12263,7 @@ msgstr "액세서리 없음"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 msgid "No AI services configured."
-msgstr "구성된 AI 서비스가 없습니다."
+msgstr "연결한 AI가 아직 없어요."
 
 #: packages/i18n/src/phone-call.ts
 msgid "No answer"
@@ -12348,7 +12348,7 @@ msgstr "대화가 없습니다"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/pages/space/Collections.tsx
 msgid "No CRM lists yet"
-msgstr "아직 CRM 목록이 없습니다"
+msgstr "아직 목록이 없습니다"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -12426,7 +12426,7 @@ msgstr "일치하는 모델 없음"
 #: apps/web/src/components/views/list-view.tsx
 #: apps/web/src/components/views/table-view.tsx
 msgid "No matching records"
-msgstr "일치하는 레코드 없음"
+msgstr "일치하는 항목 없음"
 
 #: apps/mobile/app/board.tsx
 #: apps/web/src/pages/space/Board.tsx
@@ -12497,7 +12497,7 @@ msgstr "이 기기에 녹음이 없습니다."
 #: apps/web/src/components/views/list-view.tsx
 #: apps/web/src/components/views/table-view.tsx
 msgid "No records yet"
-msgstr "아직 레코드가 없습니다"
+msgstr "아직 항목이 없습니다"
 
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 msgid "No remote MCP servers found"
@@ -13162,7 +13162,7 @@ msgstr "브라우저에서 열기"
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "Open in CRM"
-msgstr "CRM에서 열기"
+msgstr "목록 관리에서 열기"
 
 #: apps/mobile/app/computer.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
@@ -16143,7 +16143,7 @@ msgstr "공개 MCP 디렉터리에서 “{term}” 검색"
 
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Search records"
-msgstr "레코드 검색"
+msgstr "항목 검색"
 
 #: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
 msgid "Search runs"
@@ -17302,7 +17302,7 @@ msgstr "이전 버전 앱에서 설정된 알림처럼, 일부 알림에는 이�
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Some plugins could not be loaded."
-msgstr "일부 플러그인을 불러오지 못했습니다."
+msgstr "목록을 다 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요."
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Some settings are not imported"
@@ -17723,7 +17723,7 @@ msgstr "암호화해 저장"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "Stream replies"
-msgstr "답변 스트리밍"
+msgstr "답변을 쓰는 대로 보기"
 
 #: apps/mobile/components/thread/special-message-card.tsx
 #: packages/i18n/src/identity-display.ts
@@ -18755,12 +18755,12 @@ msgstr "모든 대화에서 이 라벨이 제거됩니다. 메일은 그대로 �
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/pages/space/Collections.tsx
 msgid "This removes the list and its records from CRM."
-msgstr "CRM에서 목록과 해당 레코드가 삭제됩니다."
+msgstr "목록과 그 안의 항목이 모두 삭제됩니다."
 
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "This removes the record from this list."
-msgstr "이 목록에서 레코드가 삭제됩니다."
+msgstr "이 목록에서 항목이 삭제됩니다."
 
 #: apps/mobile/app/index.tsx
 msgid "This removes the space for everyone."

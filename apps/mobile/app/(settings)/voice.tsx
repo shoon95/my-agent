@@ -54,6 +54,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { settingsRpc, settingsTarget } from "../../lib/query/settings-target";
+import { personalServer } from "../../lib/settings/personal-server";
 import { loadDeviceVoiceEnabled, saveDeviceVoiceEnabled } from "../../lib/voice/device-voice";
 import { VoiceIdLookupSection } from "../../lib/voice/VoiceIdLookupSection";
 import { speakText } from "../../lib/voice/voice";
@@ -637,7 +638,10 @@ export default function VoiceSettings() {
       label,
       disabled: transcriptionOnly,
     })),
-    ...catalog.map((entry) => ({ key: entry.id, label: entry.name })),
+    ...catalog.map((entry) => ({
+      key: entry.id,
+      label: entry.id === "macos" && personalServer() ? t`서버로 쓰는 맥의 목소리` : entry.name,
+    })),
     ...(deviceSettings ? [{ key: DEVICE_CHOICE, label: t`This device` }] : []),
   ];
   const failure = error ?? loadError;

@@ -140,6 +140,8 @@ export default function General() {
   });
   const { data: appIcon } = useScreenQuery(appIconRead);
   const appearance = getCachedAppearancePreference();
+  // 설명은 개인용 문구라 다른 서버에서는 보이지 않는다.
+  const explain = (detail: string) => (personalServer() ? detail : undefined);
   const enterToSend = useComposerHardwareEnterPreference();
   const deviceStreamReplies = useSyncExternalStore(
     subscribeResponseStreaming,
@@ -277,7 +279,12 @@ export default function General() {
             value={appIconLabel(appIcon.icon)}
           />
         ) : null}
-        <SettingsSwitch label={t`Haptics`} value={hapticsEnabled} onChange={updateHaptics} />
+        <SettingsSwitch
+          label={t`Haptics`}
+          detail={explain(t`버튼을 누르거나 일이 끝나면 폰이 살짝 떨려요.`)}
+          value={hapticsEnabled}
+          onChange={updateHaptics}
+        />
       </SettingsGroup>
 
       <AppLockSettings />
@@ -297,6 +304,7 @@ export default function General() {
       <SettingsGroup>
         <SettingsSwitch
           label={t`Stream replies`}
+          detail={explain(t`끄면 답을 다 쓴 다음 한 번에 보여요.`)}
           value={me?.chatPreferences?.streamReplies ?? deviceStreamReplies}
           disabled={chatSaveDisabled}
           onChange={(checked) => {
@@ -306,6 +314,7 @@ export default function General() {
         />
         <SettingsSwitch
           label={t`Model picker in chat`}
+          detail={explain(t`글 쓰는 칸 옆에서 답할 AI를 바꿀 수 있어요. 평소에는 꺼 두어도 돼요.`)}
           value={me?.chatPreferences?.composerModelPicker ?? deviceModelPicker}
           disabled={chatSaveDisabled}
           onChange={(checked) => {
@@ -323,6 +332,9 @@ export default function General() {
         ) : null}
         <SettingsSwitch
           label={t`Load web images automatically`}
+          detail={explain(
+            t`끄면 사진을 눌러야 보여요. 사진이 있는 사이트에는 내가 봤다는 기록이 남을 수 있어요.`,
+          )}
           value={loadRemoteImages}
           onChange={(checked) => void setRemoteImagesPreference(checked ? "on" : "off")}
         />
