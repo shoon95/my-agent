@@ -9819,6 +9819,10 @@ msgstr "कुंजी छिपाएँ"
 msgid "Hide keyboard"
 msgstr "कीबोर्ड छिपाएँ"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "पेस्ट करें"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"

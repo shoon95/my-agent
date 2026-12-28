@@ -9813,6 +9813,10 @@ msgstr "Sembunyikan kunci"
 msgid "Hide keyboard"
 msgstr "Sembunyikan keyboard"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "Tempel"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"

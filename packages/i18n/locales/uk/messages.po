@@ -9814,6 +9814,10 @@ msgstr "Сховати ключ"
 msgid "Hide keyboard"
 msgstr "Сховати клавіатуру"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "Вставити"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"

@@ -9819,6 +9819,10 @@ msgstr "Ẩn key"
 msgid "Hide keyboard"
 msgstr "Ẩn bàn phím"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "Dán"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"
