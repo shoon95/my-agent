@@ -270,15 +270,17 @@ function pageWorkClause(
 }
 
 function secretGuidance(pageBrowserAllowed: boolean, disabled?: ReadonlySet<string>): string[] {
+  // 카드로 받은 로그인과 인증번호는 페이지 도구로만 넣을 수 있다.
+  const typesLogins = pageBrowserAllowed && builtinOffered(disabled, "browser_act");
   const clauses: string[] = [];
   if (builtinOffered(disabled, "request_secret")) {
+    const login = typesLogins ? "a website login, or " : "";
+    const shell = builtinOffered(disabled, "shell") ? " or shell value" : "";
     clauses.push(
-      builtinOffered(disabled, "shell")
-        ? "Use request_secret for a value only the user has: a website login, or a credential or shell value you cannot make yourself."
-        : "Use request_secret for a value only the user has: a website login, or a credential you cannot make yourself.",
+      `Use request_secret for a value only the user has: ${login}a credential${shell} you cannot make yourself.`,
     );
   }
-  if (builtinOffered(disabled, "request_secret") && builtinOffered(disabled, "browser_act")) {
+  if (builtinOffered(disabled, "request_secret") && typesLogins) {
     clauses.push(
       "For a sign-in code, use browser_act fill_code with secret if list_secrets shows the login's authenticatorCode. If the site sent it to an inbox you can read, yours or the user's connected email, read it there and type it; otherwise use request_secret oneTimeCode and fill_code.",
     );

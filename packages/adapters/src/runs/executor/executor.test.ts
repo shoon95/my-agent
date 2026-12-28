@@ -1828,7 +1828,7 @@ describe("userTurnInstructions", () => {
       taughtSkillsLine: undefined,
     }).join("\n");
     expect(text).toContain("hand over that step alone with request_takeover");
-    expect(text).not.toContain("type it with fill_secret");
+    expect(text).not.toMatch(/a website login|fill_secret|fill_code/);
   });
 
   it("leaves background helpers out of the guidance where a turn cannot start one", () => {
