@@ -29,6 +29,7 @@ export function attachTouchScreen(
     viewControls?: unknown;
     documentTarget?: unknown;
     onTextField?: (isText: boolean) => void;
+    onThreeFingerTap?: () => void;
   },
 ): () => void;
 

@@ -183,6 +183,7 @@
           surface: document.getElementById("screen"),
           viewControls: document.getElementById("mobile-view-controls"),
           onTextField: (isText) => window.rakazoComputerKeyboard?.field(isText),
+          onThreeFingerTap: () => window.rakazoComputerKeyboard?.toggle(),
         });
       }
     </script>

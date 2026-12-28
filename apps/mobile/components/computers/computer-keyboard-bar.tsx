@@ -1,4 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
+import { bestEffort } from "@rakazo/logging/best-effort";
+import * as Clipboard from "expo-clipboard";
 import type { Ref } from "react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
@@ -118,6 +120,14 @@ export function ComputerKeyboardBar({
       return;
     }
     setOpen(false);
+  }
+
+  async function paste() {
+    const text = await bestEffort("read the clipboard", Clipboard.getStringAsync());
+    if (!text || !active) return;
+    for (const command of commandsForKeyboardChange({ backspaces: 0, text }, false)) {
+      onCommand(command);
+    }
   }
 
   function toggle() {
@@ -243,6 +253,15 @@ export function ComputerKeyboardBar({
           style={styles.key}
         />
       ))}
+      <NativeActionButton
+        accessibilityLabel={t`Paste`}
+        icon={{ ios: "doc.on.clipboard", android: "clipboard-outline" }}
+        size="compact"
+        prominence="secondary"
+        fill
+        onPress={() => void paste()}
+        style={styles.key}
+      />
     </View>
   );
 }

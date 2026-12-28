@@ -54,6 +54,8 @@ vi.mock("react-native", () => ({
 vi.mock("react-native-keyboard-controller", () => ({
   useKeyboardState: () => input.keyboardVisible,
 }));
+const clipboard = vi.hoisted(() => ({ text: "" }));
+vi.mock("expo-clipboard", () => ({ getStringAsync: async () => clipboard.text }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({}),
@@ -132,7 +134,7 @@ describe("computer keyboard accessory", () => {
   it("toggles focus and consumes Ctrl once for keys, typing and Return", async () => {
     const bar = await renderBar();
     try {
-      expect(bar.view.querySelectorAll('[data-size="compact"]')).toHaveLength(8);
+      expect(bar.view.querySelectorAll('[data-size="compact"]')).toHaveLength(9);
       expect(bar.button("Show keyboard")!.dataset.icon).toBe("keyboard");
       await bar.click("Show keyboard");
       expect(bar.button("Hide keyboard")!.getAttribute("aria-pressed")).toBe("true");
@@ -459,6 +461,20 @@ describe("computer keyboard accessory", () => {
       expect(bar.button("Hide keyboard")!.getAttribute("aria-pressed")).toBe("true");
       await bar.type("b");
       expect(bar.onCommand).toHaveBeenLastCalledWith({ type: "text", text: "b" });
+    } finally {
+      await bar.unmount();
+    }
+  });
+
+  it("pastes the phone's clipboard as text and nothing when it is empty", async () => {
+    const bar = await renderBar();
+    try {
+      clipboard.text = "";
+      await bar.click("Paste");
+      expect(bar.onCommand).not.toHaveBeenCalled();
+      clipboard.text = "안녕 hi";
+      await bar.click("Paste");
+      expect(bar.onCommand.mock.calls).toEqual([[{ type: "text", text: "안녕 hi" }]]);
     } finally {
       await bar.unmount();
     }

@@ -103,6 +103,8 @@ const WHEEL_PIXELS = 120;
  */
 function createViewZoom(surface) {
   let zoom = 1;
+  // The zoom the surface is drawn at, until apply() draws the next one.
+  let appliedZoom = 1;
   let panX = 0;
   let panY = 0;
   // The surface's untransformed box, in client coordinates.
@@ -115,10 +117,21 @@ function createViewZoom(surface) {
       height: surface.clientHeight,
     };
   };
+  // Where the pan may put the desktop along one side: filling the surface once it is large enough
+  // to, and in its middle, as noVNC leaves it, until then.
+  const clampPan = (pan, size, start, length) => {
+    if (length * zoom <= size) return size / 2 - (start + length / 2) * zoom;
+    return Math.min(-start * zoom, Math.max(size - (start + length) * zoom, pan));
+  };
   const apply = () => {
     const { width, height } = box();
-    panX = Math.min(0, Math.max(width * (1 - zoom), panX));
-    panY = Math.min(0, Math.max(height * (1 - zoom), panY));
+    // The desktop's untransformed box within the surface, which can have empty bands around it.
+    const outer = surface.getBoundingClientRect();
+    const inner = surface.querySelector("canvas")?.getBoundingClientRect() ?? outer;
+    const drawn = appliedZoom;
+    panX = clampPan(panX, width, (inner.left - outer.left) / drawn, inner.width / drawn);
+    panY = clampPan(panY, height, (inner.top - outer.top) / drawn, inner.height / drawn);
+    appliedZoom = zoom;
     surface.style.transformOrigin = "0 0";
     surface.style.transform = zoom === 1 ? "" : `translate(${panX}px, ${panY}px) scale(${zoom})`;
   };
@@ -159,6 +172,7 @@ function createViewZoom(surface) {
     },
     reset() {
       zoom = 1;
+      appliedZoom = 1;
       panX = 0;
       panY = 0;
       surface.style.transform = "";
@@ -179,11 +193,12 @@ function createViewZoom(surface) {
  *
  * After a tap, `onTextField(isText)` hears whether it landed on text the person can type into,
  * judged by the computer's own pointer shape there. On text, the view zooms in on that spot until
- * it is readable, and back out on the next tap elsewhere.
+ * it is readable, and back out on the next tap elsewhere. `onThreeFingerTap()` hears a tap with
+ * three fingers, the way to the keyboard and its extra keys where there is no text to tap.
  */
 export function attachTouchScreen(
   rfb,
-  { surface, viewControls, documentTarget = globalThis.document, onTextField },
+  { surface, viewControls, documentTarget = globalThis.document, onTextField, onThreeFingerTap },
 ) {
   if (!surface || !documentTarget || rfb.viewOnly) return () => {};
 
@@ -195,6 +210,9 @@ export function attachTouchScreen(
   let last = null;
   let holdTimer = null;
   let pinch = null;
+  // Where each finger landed, and whether three of them have only tapped so far.
+  const landed = new Map();
+  let threeFingerTap = false;
   let wheelX = 0;
   let wheelY = 0;
   let lastTap = null;
@@ -269,7 +287,8 @@ export function attachTouchScreen(
   // How large the desktop is shown before the zoom.
   const scale = () => {
     const target = canvas();
-    return target?.width > 0 ? target.clientWidth / target.width : 1;
+    // Before its first layout the canvas is zero wide, which would make every move endless steps.
+    return target?.width > 0 && target.clientWidth > 0 ? target.clientWidth / target.width : 1;
   };
   // Scroll what was under the finger when it landed about as far as the finger moves.
   const scroll = (x, y) => {
@@ -288,23 +307,28 @@ export function attachTouchScreen(
     clearInterval(cursorWatch);
     cursorWatch = null;
   };
-  const centerField = (zoom) => {
+  // A spot on the desktop as fractions of it, which a zoom or a move leaves in place.
+  const spotOf = ({ x, y }) => {
     const bounds = canvas()?.getBoundingClientRect();
-    if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
-    const { x, y } = field;
-    view.center({ x: bounds.left + x * bounds.width, y: bounds.top + y * bounds.height }, zoom);
+    if (!bounds || bounds.width <= 0 || bounds.height <= 0) return null;
+    return { x: (x - bounds.left) / bounds.width, y: (y - bounds.top) / bounds.height };
   };
-  const reportField = (isText, at) => {
-    stopCursorWatch();
+  const pointAt = (spot) => {
     const bounds = canvas()?.getBoundingClientRect();
-    if (isText && bounds?.width > 0 && bounds.height > 0) {
+    if (!spot || !bounds || bounds.width <= 0 || bounds.height <= 0) return null;
+    return { x: bounds.left + spot.x * bounds.width, y: bounds.top + spot.y * bounds.height };
+  };
+  const centerField = (zoom) => {
+    const point = pointAt(field.spot);
+    if (point) view.center(point, zoom);
+  };
+  const reportField = (isText, spot) => {
+    stopCursorWatch();
+    if (isText && spot) {
       const zoomBefore = field?.zoomBefore ?? view.zoom;
-      const readable = ZOOM_STEPS.find((step) => step * scale() >= READABLE_SCALE) ?? 3;
-      field = {
-        zoomBefore,
-        x: (at.x - bounds.left) / bounds.width,
-        y: (at.y - bounds.top) / bounds.height,
-      };
+      const readable =
+        ZOOM_STEPS.find((step) => step * scale() >= READABLE_SCALE) ?? ZOOM_STEPS.at(-1);
+      field = { zoomBefore, spot };
       if (readable > view.zoom) centerField(readable);
     } else if (!isText && field) {
       centerField(field.zoomBefore);
@@ -313,7 +337,7 @@ export function attachTouchScreen(
     onTextField?.(isText);
   };
   // The computer answers a moved pointer with its shape there, a network round trip later.
-  const watchCursor = (before, at) => {
+  const watchCursor = (before, spot) => {
     stopCursorWatch();
     const startedAt = Date.now();
     cursorWatch = setInterval(() => {
@@ -321,22 +345,26 @@ export function attachTouchScreen(
       const isText = isTextCursor(image);
       const changed = image !== before;
       const waited = Date.now() - startedAt;
-      if (changed && isText) reportField(true, at);
-      else if (waited >= CURSOR_SETTLE_MS && (changed || isText)) reportField(isText, at);
-      else if (waited >= CURSOR_WAIT_MS) reportField(false, at);
+      if (changed && isText) reportField(true, spot);
+      else if (waited >= CURSOR_SETTLE_MS && (changed || isText)) reportField(isText, spot);
+      else if (waited >= CURSOR_WAIT_MS) reportField(false, spot);
     }, 30);
   };
   const tap = (at) => {
     if (!onDesktop(at)) return;
     const now = Date.now();
+    const near = (point) =>
+      point !== null && Math.hypot(at.x - point.x, at.y - point.y) < DOUBLE_TAP_DISTANCE;
+    // The first tap may have zoomed in on a text field meanwhile. The second then lands where the
+    // finger already was or where the field went; both mean what the first one clicked.
     const again =
       lastTap !== null &&
       now - lastTap.time < DOUBLE_TAP_MS &&
-      Math.hypot(at.x - lastTap.at.x, at.y - lastTap.at.y) < DOUBLE_TAP_DISTANCE;
-    const spot = again ? lastTap.at : at;
-    lastTap = { at: spot, time: now };
+      (near(lastTap.at) || near(pointAt(lastTap.spot)));
+    const spot = again ? lastTap.spot : spotOf(at);
+    lastTap = { at, spot, time: now };
     const before = rfb._cursorImage;
-    click(spot, 0);
+    click(pointAt(spot) ?? at, 0);
     watchCursor(before, spot);
   };
 
@@ -356,6 +384,11 @@ export function attachTouchScreen(
     y: (a.clientY + b.clientY) / 2,
     distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
   });
+  const strayed = (event) =>
+    Array.from(event.changedTouches ?? []).some((touch) => {
+      const from = landed.get(touch.identifier);
+      return from && Math.hypot(touch.clientX - from.x, touch.clientY - from.y) > TAP_SLOP;
+    });
   const endGesture = (next) => {
     clearTimeout(holdTimer);
     if (gesture === "drag") mouse("mouseup", last);
@@ -365,6 +398,9 @@ export function attachTouchScreen(
     consume(event);
     stopCursorWatch();
     const touches = surfaceTouches(event);
+    if (touches.length < 2) landed.clear();
+    for (const touch of event.changedTouches ?? []) landed.set(touch.identifier, pointOf(touch));
+    threeFingerTap = touches.length === 3 && gesture === "pinch" && pinch.canTap;
     if (touches.length === 2 && (gesture === null || gesture === "tap" || gesture === "scroll")) {
       const canTap = gesture !== "scroll";
       endGesture("pinch");
@@ -393,7 +429,11 @@ export function attachTouchScreen(
     consume(event);
     if (gesture === "pinch") {
       const touches = surfaceTouches(event);
-      if (touches.length !== 2) return;
+      if (touches.length !== 2) {
+        // The finger left over from a two-finger tap moved, which takes the tap back.
+        if (strayed(event)) pinch.canTap = false;
+        return;
+      }
       const next = pinchOf(touches);
       if (
         pinch.canTap &&
@@ -406,6 +446,7 @@ export function attachTouchScreen(
       pinch = { ...next, canTap: false };
       return;
     }
+    if (gesture === "done" && strayed(event)) threeFingerTap = false;
     const touch = changedTouch(event);
     if (!touch || gesture === null || gesture === "done") return;
     const at = pointOf(touch);
@@ -432,11 +473,16 @@ export function attachTouchScreen(
   const finishTouch = (event, completed) => {
     consume(event);
     if (gesture === "pinch" || gesture === "done") {
-      if (!completed && pinch) pinch.canTap = false;
+      if (!completed) {
+        threeFingerTap = false;
+        if (pinch) pinch.canTap = false;
+      }
       if (surfaceTouches(event).length > 0) return;
-      const rightClick = gesture === "pinch" && pinch.canTap;
+      const rightClick = gesture === "pinch" && pinch.canTap && onDesktop(start);
       endGesture(null);
       if (rightClick) click(start, 2);
+      else if (threeFingerTap) onThreeFingerTap?.();
+      threeFingerTap = false;
       return;
     }
     if (!changedTouch(event)) return;
@@ -545,7 +591,7 @@ function keyNameFromEvent(event) {
  * desktop, and expose Esc, Tab, Ctrl, and arrows.
  * The native app sets `window.__rakazoNativeKeys` and calls `rakazoComputerKeyboard.run`.
  * `rakazoComputerKeyboard.field(isText)` opens the keyboard for a tap on text and closes one it
- * opened after a tap elsewhere; the native app, which has its own keyboard, is told instead.
+ * opened after a tap elsewhere, and `toggle()` opens or closes it for its own sake; the native app, which has its own keyboard, is told instead.
  */
 export function attachMobileKeyboard(
   rfb,
@@ -730,6 +776,7 @@ export function attachMobileKeyboard(
     const open = documentTarget.activeElement === input;
     if (needsTouch) {
       button.classList.toggle("wanted", isText && !open);
+      if (!isText && open && openedByTap) hide();
       return;
     }
     if (isText) {
@@ -742,14 +789,24 @@ export function attachMobileKeyboard(
       hide();
     }
   };
+  const toggle = () => {
+    if (!pageChrome) return;
+    if (documentTarget.activeElement === input) hide();
+    else show();
+  };
   const onButtonPressStart = () => {
     if (documentTarget.activeElement === input) closeOnButtonClick = true;
   };
   const toggleKeyboard = () => {
     const shouldHide = closeOnButtonClick || documentTarget.activeElement === input;
     closeOnButtonClick = false;
-    if (shouldHide) hide();
-    else show();
+    if (shouldHide) {
+      hide();
+      return;
+    }
+    // Offered for a tapped text field, so a tap elsewhere closes it, as where the tap opens it.
+    openedByTap = button.classList.contains("wanted");
+    show();
   };
   // iOS only shows the keyboard when focus happens inside the touch, and click is too late.
   const onKeyboardTouchEnd = (event) => {
@@ -857,7 +914,7 @@ export function attachMobileKeyboard(
   } else {
     input.setAttribute("aria-hidden", "true");
   }
-  if (windowTarget) windowTarget.rakazoComputerKeyboard = { run, field };
+  if (windowTarget) windowTarget.rakazoComputerKeyboard = { run, field, toggle };
   for (const type of keepOpenEvents) button.addEventListener(type, onButtonPressStart);
   button.addEventListener("touchend", onKeyboardTouchEnd, { passive: false });
   button.addEventListener("click", onKeyboardClick);
