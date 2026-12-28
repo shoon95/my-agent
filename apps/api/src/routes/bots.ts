@@ -80,7 +80,7 @@ import {
 import { createImportedGroups } from "../bots/agent-import-groups.js";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "../bots/agent-secrets.js";
 import { enqueueBotIntroRun } from "../bots/bot-intro.js";
-import { validateBotModelUpdate } from "../bots/bot-model-update.js";
+import { newBotModel, validateBotModelUpdate } from "../bots/bot-model-update.js";
 import { loadBotForRemoval, memberComputersOnModeSwitch } from "../bots/bot-removal.js";
 import { anySharedAsTemplate } from "../bots/bot-template-shares.js";
 import {
@@ -315,7 +315,8 @@ export function botsRoutes(ctx: RouterContext) {
       create: authed.bots.create.handler(async ({ context, input }) => {
         // Older apps always send Original, which would pin every new bot to it.
         const { avatarSet: _ignored, ...request } = input;
-        const bot = await repos.createBot(context.actor, request);
+        const model = await newBotModel(deps.prisma, botModelValidation, context.actor, input);
+        const bot = await repos.createBot(context.actor, { ...request, ...model });
         deps.analytics?.capture(context.actor.userId, { name: "bot_created", origin: "custom" });
         await enqueueBotIntroRun(deps, context.actor, bot).catch((error) => {
           getLogger().error("bot intro run enqueue", error);

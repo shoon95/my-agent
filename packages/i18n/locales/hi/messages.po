@@ -23,6 +23,10 @@ msgstr "रिकॉर्ड करने की अनुमति लें�
 msgid "Auto-join calendar meetings"
 msgstr "कैलेंडर मीटिंग में अपने-आप शामिल हों"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Open again"
+msgstr "फिर से खोलें"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "Set up calendar access so your bot can join upcoming meetings automatically."
@@ -62,6 +66,14 @@ msgstr "रिकॉर्ड करने, ट्रांसक्राइब
 #: packages/i18n/src/meeting.ts
 msgid "Get permission to record, transcribe and send to the shared chat with {name}. A copy of the audio is saved on this device."
 msgstr "रिकॉर्ड करने, ट्रांसक्राइब करने और {name} के साथ साझा चैट में भेजने की अनुमति लें। ऑडियो की एक कॉपी इस डिवाइस पर सहेजी जाती है।"
+
+#: apps/web/src/pages/shell/computers/computer-view.tsx
+msgid "The connection is slow. The screen will open in a moment."
+msgstr "कनेक्शन धीमा है। स्क्रीन थोड़ी देर में खुलेगी।"
+
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "The connection may be slow or briefly down. Open it again in a moment."
+msgstr "कनेक्शन धीमा या कुछ देर के लिए बंद हो सकता है। थोड़ी देर में फिर से खोलें।"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts

@@ -23,6 +23,10 @@ msgstr "녹음 권한을 받으세요. 이 스페이스의 모든 사람이 녹�
 msgid "Auto-join calendar meetings"
 msgstr "캘린더 회의 자동 참여"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Open again"
+msgstr "다시 열기"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "Set up calendar access so your bot can join upcoming meetings automatically."
@@ -62,6 +66,14 @@ msgstr "녹음하고 텍스트로 변환해 {name}와(과)의 비공개 채팅�
 #: packages/i18n/src/meeting.ts
 msgid "Get permission to record, transcribe and send to the shared chat with {name}. A copy of the audio is saved on this device."
 msgstr "녹음하고 텍스트로 변환해 {name}와(과)의 공유 채팅으로 보내려면 동의를 받으세요. 오디오 사본은 이 기기에 저장됩니다."
+
+#: apps/web/src/pages/shell/computers/computer-view.tsx
+msgid "The connection is slow. The screen will open in a moment."
+msgstr "연결이 느려요. 조금만 기다리면 화면이 열려요."
+
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "The connection may be slow or briefly down. Open it again in a moment."
+msgstr "연결이 느리거나 잠시 끊겼을 수 있어요. 잠시 뒤 다시 열어 주세요."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -16059,7 +16071,7 @@ msgstr "범위 (선택 사항)"
 #: apps/web/src/pages/shell/computers/use-computer-controls.tsx
 #: apps/web/src/pages/shell/computers/use-computer.tsx
 msgid "Screen not connected"
-msgstr "화면이 연결되지 않음"
+msgstr "화면을 불러오지 못했어요"
 
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 #: apps/web/src/pages/shell/sidebar/PointAskOffer.tsx

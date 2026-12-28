@@ -17,6 +17,10 @@ msgstr "Minta izin untuk merekam. Semua orang di ruang ini dapat membaca transkr
 msgid "Auto-join calendar meetings"
 msgstr "Gabung otomatis ke rapat kalender"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Open again"
+msgstr "Buka lagi"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "Set up calendar access so your bot can join upcoming meetings automatically."
@@ -56,6 +60,14 @@ msgstr "Minta izin untuk merekam, mentranskripsi, dan mengirim ke obrolan pribad
 #: packages/i18n/src/meeting.ts
 msgid "Get permission to record, transcribe and send to the shared chat with {name}. A copy of the audio is saved on this device."
 msgstr "Minta izin untuk merekam, mentranskripsi, dan mengirim ke obrolan bersama dengan {name}. Salinan audio disimpan di perangkat ini."
+
+#: apps/web/src/pages/shell/computers/computer-view.tsx
+msgid "The connection is slow. The screen will open in a moment."
+msgstr "Koneksi lambat. Layar akan terbuka sebentar lagi."
+
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "The connection may be slow or briefly down. Open it again in a moment."
+msgstr "Koneksi mungkin lambat atau terputus sebentar. Buka lagi sebentar lagi."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts

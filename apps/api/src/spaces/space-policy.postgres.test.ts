@@ -319,6 +319,15 @@ describePostgres("Space policies (PostgreSQL)", () => {
     expect(await system.bot.count({ where: { spaceId, parentBotId: lead.id } })).toBe(3);
   });
 
+  it("refuses a new bot a model its owner has not connected", async () => {
+    const { spaceId, owner } = await team();
+    const create = (input: object) => call(owner, "bots/create", { name: "Planner", ...input });
+    const model = { modelProvider: "anthropic", modelId: "claude-sonnet-5-5" };
+    expect((await create(model)).status).toBe(400);
+    expect(await system.bot.count({ where: { spaceId } })).toBe(0);
+    expect((await create({})).status).toBe(200);
+  });
+
   it("keeps creating bots to owners, and runs every bot the locked model", async () => {
     const { spaceId, owner, member } = await team();
     await call(owner, "spacePolicy/save", strict);

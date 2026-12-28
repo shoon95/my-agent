@@ -11,6 +11,7 @@ import { useNativeLinkConfirm } from "./native/links";
 import type { MentionLink, TextLinks } from "./native/native-markdown";
 import { NativeMarkdown } from "./native/native-markdown";
 import { layout, markdownStyles } from "./native/styles";
+import { repairTables } from "./repair-tables";
 
 const markdownParser = createMarkdownIt();
 // Every code block needs a fence, four spaces or a tab; every bot row asks, so most skip the parse.
@@ -96,7 +97,10 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   colorScheme?: ResolvedAppearance;
 }) {
   const openLink = useNativeLinkConfirm();
-  const markdown = useMemo(() => markBlockDirections(children), [children]);
+  const markdown = useMemo(
+    () => markBlockDirections(repairTables(children, { liftFromLists: true })),
+    [children],
+  );
   const fenceStyles = useMemo(() => markdownStyles(palette), [palette]);
   const diagramSurface = useMemo(
     () => ({ streaming, palette, colorScheme }),

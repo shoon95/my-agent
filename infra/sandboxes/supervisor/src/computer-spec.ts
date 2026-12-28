@@ -50,6 +50,7 @@ export const COMPUTER_IMAGE_CONTEXT_FILES = [
   "browser-policy.json",
   "chromium-policy.json",
   "embed.html",
+  "bundle-screen.sh",
   "clipboard-bridge.js",
   "mobile-keyboard.js",
   "fluxbox.init",

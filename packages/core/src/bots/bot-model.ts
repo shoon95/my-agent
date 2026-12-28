@@ -262,3 +262,10 @@ export function botModelPick(key: string) {
     thinkingLevel: null,
   };
 }
+
+/** What creating a bot sends for its model: nothing for "", so the bot follows the Space default. */
+export function newBotModelInput(key: string) {
+  if (!key) return {};
+  const { modelProvider, modelId, modelCredentialId } = botModelPick(key);
+  return { modelProvider, modelId, modelCredentialId };
+}
