@@ -22,7 +22,8 @@ import {
   windowChromeKind,
 } from "../../../lib/platform/desktop";
 import { ComputerReleaseActions } from "./computer-release-actions";
-import { DesktopKindEmptyState } from "./computer-view";
+import { DesktopKindEmptyState, ScreenPendingNotice } from "./computer-view";
+import type { ScreenPending } from "./use-computer";
 import { useComputerBeside } from "./use-computer-beside";
 
 type ComputerOverlayProps = {
@@ -40,6 +41,7 @@ type ComputerOverlayProps = {
   /** Changes to load the screen again in a new frame. */
   screenFrameKey?: string;
   heldScreen?: { url: string; key: string } | null;
+  screenPending?: ScreenPending | null;
   screenFrameRef: (frame: HTMLIFrameElement | null) => void;
   computerScreenError: ReactNode;
   computerBooting: ReactNode;
@@ -69,6 +71,7 @@ export function ComputerOverlay({
   embeddedScreenUrl,
   screenFrameKey,
   heldScreen,
+  screenPending,
   screenFrameRef,
   computerScreenError,
   computerBooting,
@@ -261,6 +264,7 @@ export function ComputerOverlay({
                   }}
                 />
               ))}
+              <ScreenPendingNotice pending={screenPending} />
               {bot ? (
                 <TeachCaptureOverlay
                   botId={bot.id}

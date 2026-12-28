@@ -564,6 +564,11 @@ export function useComputerControls({
       <p className={screenFailure ? "text-muted-foreground" : "text-destructive"}>
         {computerFailure}
       </p>
+      {screenFailure && computer?.state === "running" ? (
+        <p className="text-body-sm text-muted-foreground">
+          <Trans>The connection may be slow or briefly down. Open it again in a moment.</Trans>
+        </p>
+      ) : null}
       <div className="flex items-center gap-1">
         {allowanceUsed ? (
           <Button variant="outline" size="sm" onClick={onUpgrade}>
@@ -595,7 +600,7 @@ export function useComputerControls({
             }}
           >
             {computer?.state === "running" ? (
-              <Trans>Reconnect</Trans>
+              <Trans>Open again</Trans>
             ) : (
               <Trans>Restart computer</Trans>
             )}
@@ -663,6 +668,7 @@ export function useComputerControls({
     embeddedScreenUrl,
     screenFrameKey: state.screenFrameKey,
     heldScreen: state.heldScreen,
+    screenPending: state.screenPending,
     screenFrameRef: state.setScreenFrame,
     computerScreenError,
     computerBooting,

@@ -73,11 +73,11 @@ async function read() {
   });
 }
 
-async function report(rakazoScreen: string) {
+async function report(rakazoScreen: string, detail?: string) {
   const frame = container.querySelector("iframe");
   await act(async () => {
     window.dispatchEvent(
-      new MessageEvent("message", { data: { rakazoScreen }, source: frame?.contentWindow }),
+      new MessageEvent("message", { data: { rakazoScreen, detail }, source: frame?.contentWindow }),
     );
   });
 }
@@ -1680,4 +1680,56 @@ it("starts only one fresh screen read when a settings preview force-restarts", a
   expect(code()).toBe("code-2");
   const after = liveFrame();
   expect(after).not.toBe(before);
+});
+
+it("gives a page that arrived on a slow link more time, and says so instead of staying black", async () => {
+  screenAnswer = () => ({
+    url: `${window.location.origin}/novnc/session/control/9999999999999.token/embed.html`,
+  });
+  await read();
+  expect(state.screenPending).toBe("loading");
+  await report("loading");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(30_000);
+  });
+  expect(state.screenLoadError).toBeNull();
+  expect(state.screenPending).toBe("slow");
+  await report("connecting");
+  expect(state.screenPending).toBe("slow");
+  await report("connected");
+  expect(state.screenPending).toBeNull();
+});
+
+it("keeps the notice until the error when a late page never starts", async () => {
+  screenAnswer = () => ({
+    url: `${window.location.origin}/novnc/session/control/9999999999999.token/embed.html`,
+  });
+  await read();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10_000);
+  });
+  await report("loading");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(44_000);
+  });
+  expect(state.screenPending).toBe("slow");
+  expect(state.screenLoadError).toBeNull();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1_000);
+  });
+  expect(state.screenLoadError).toBe("Screen not connected");
+});
+
+it("uncovers an older computer's screen once its canvas is built, and leaves it alone", async () => {
+  screenAnswer = () => ({
+    url: `${window.location.origin}/novnc/session/control/9999999999999.token/embed.html`,
+  });
+  await read();
+  await report("loading");
+  await report("connecting", "canvas");
+  expect(state.screenPending).toBeNull();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(60_000);
+  });
+  expect(state.screenLoadError).toBeNull();
 });
