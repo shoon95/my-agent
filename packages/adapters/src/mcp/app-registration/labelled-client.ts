@@ -16,9 +16,10 @@ const SECRET_LABELS = [
 // 가리거나 줄여 보여 준 값("••••", "ab12…")은 맞지 않는다.
 const ID = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~:]{6,200}$/;
 const SECRET = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
-/** 이보다 짧은 말은 비밀 값으로 보고 가리지 않는다. 숫자나 기호가 없거나 있어도 가린다. */
-const MIN_SECRET = 16;
-const MIN_FIELD_SECRET = 6;
+/** 비밀 값일 수 있는 말의 길이. 짧으면 글자와 숫자가 섞인 말만 가려, 설명의 낱말까지 가리지 않는다. */
+const MIN_SECRET = 6;
+const LONG_WORD = 16;
+const MIXED = /^(?=.*\d)(?=.*[a-z])/i;
 /** 도우미가 화면의 글자에 칸의 값을 줄여 적는 길이. */
 const SHOWN_VALUE = 100;
 /** 값의 모양이지만 값이 아닌 것: 주소, 경로, 날짜, 시각, 규격 이름. */
@@ -92,9 +93,11 @@ export function shownSecrets(page: KeyPage): string[] {
     return [
       // 비밀 값의 입력칸이면 모양과 상관없이 가린다. 너무 짧으면 다른 글까지 가려진다.
       ...fields
-        .filter((value) => value.length >= MIN_FIELD_SECRET)
+        .filter((value) => value.length >= MIN_SECRET)
         .flatMap((value) => [value, value.slice(0, SHOWN_VALUE)]),
-      ...words.filter((word) => word.length >= MIN_SECRET && !isNote(word)),
+      ...words.filter(
+        (word) => word.length >= (MIXED.test(word) ? MIN_SECRET : LONG_WORD) && !isNote(word),
+      ),
     ];
   });
   return [...new Set(shown)];
