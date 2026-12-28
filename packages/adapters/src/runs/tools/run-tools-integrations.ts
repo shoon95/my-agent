@@ -254,9 +254,13 @@ export const integrationTools: ToolHandlers = {
     );
     // 목록에 없어도 끝이 아니다. 봇이 스스로 연결할 길을 알린다.
     const error = "error" in result ? result.error : undefined;
-    if (error === APPROVED_APPS_ONLY) return call.finish({ error: `${error} ${CONNECT_BLOCKED}` });
-    if (error === APP_NOT_LISTED && botRegistersApps(ctx))
-      return call.finish({ error: `${error} ${CONNECT_UNLISTED}` });
+    const next =
+      error === APPROVED_APPS_ONLY
+        ? CONNECT_BLOCKED
+        : error === APP_NOT_LISTED
+          ? CONNECT_UNLISTED
+          : undefined;
+    if (next && botRegistersApps(ctx)) return call.finish({ error: `${error} ${next}` });
     return call.finish(result);
   },
 };

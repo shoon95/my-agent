@@ -36,7 +36,6 @@ import {
   registrationSteps,
   registrationTarget,
 } from "../mcp/app-registration/registration-target.js";
-import { MCP_DYNAMIC_REGISTRATION_UNSUPPORTED } from "../mcp/mcp-server-health.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
@@ -293,14 +292,7 @@ export async function connectApp(
             endpoint: { not: null },
             transport: { not: "stdio" },
           },
-          select: {
-            id: true,
-            endpoint: true,
-            spaceId: true,
-            installId: true,
-            secretId: true,
-            healthMessage: true,
-          },
+          select: { id: true, endpoint: true, spaceId: true, installId: true, secretId: true },
           orderBy: { createdAt: "asc" },
         })
       ).find(
@@ -324,13 +316,7 @@ export async function connectApp(
     const needed = await registrationNeeded(deps, context, presetUrl, entry.slug);
     if (needed) return needed;
   }
-  // 지난번 로그인에서 우리 앱을 받지 않은 서비스도 같은 단추를 다시 보여 주지 않는다.
-  const refusedBefore =
-    !requirement && parent?.healthMessage === MCP_DYNAMIC_REGISTRATION_UNSUPPORTED;
-  if (
-    oauthEndpoint &&
-    (refusedBefore || (!parent?.secretId && mcpAllowsApprovedAppsOnly(oauthEndpoint)))
-  )
+  if (oauthEndpoint && !parent?.secretId && mcpAllowsApprovedAppsOnly(oauthEndpoint))
     return { error: APPROVED_APPS_ONLY };
   const block = {
     ...appConnectCard({ ...entry, connected: false }),

@@ -319,7 +319,7 @@ export class McpOAuthBroker {
     const defaultClients = await this.defaultClients.load();
     const redirectUri =
       input.registeredRedirectUri &&
-      (loaded.material.oauthClient || Object.keys(defaultClients).length > 0)
+      (loaded.material.oauthClient || defaultListsServer(defaultClients, server.endpoint))
         ? input.registeredRedirectUri
         : input.redirectUri;
     const incompatibleDcrClient = dropIncompatibleDcrClient(loaded.material, redirectUri);

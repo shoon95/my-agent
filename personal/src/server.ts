@@ -1305,7 +1305,8 @@ async function connectMail(
     const { mail, password, startChecks } = request;
     try {
       await mailbox.check({ action: "attachMail", mail, password });
-      if (startChecks === true)
+      // 메일 서버를 확인하는 동안 사용자가 연결을 끊었으면 꺼 둔 자동 확인도 그대로 둔다.
+      if (startChecks === true && mailbox.status().connected)
         planAction(db, { action: "preferences", enabled: true });
     } finally {
       emit();

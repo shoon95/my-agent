@@ -5246,18 +5246,19 @@ describe("MCP sign-in on a loopback redirect", () => {
       if (started.status !== "authorization_required") throw new Error("OAuth was not requested");
       return new URL(started.authorizationUrl).searchParams.get("redirect_uri");
     };
-    expect(await redirect({ allowWeb: () => true })).toBe(opened);
-    expect(
-      await redirect({
+    const withDefault = (issuer: string, server: string) =>
+      redirect({
         allowWeb: () => true,
-        defaultClients: {
-          "https://other.example.test": {
-            client_id: "default",
-            servers: ["https://other.example.test"],
-          },
-        },
-      }),
-    ).toBe(WEB_CALLBACK);
+        defaultClients: { [issuer]: { client_id: "default", servers: [server] } },
+      });
+    expect(await redirect({ allowWeb: () => true })).toBe(opened);
+    // Another service's default client says nothing about this one.
+    expect(await withDefault("https://other.example.test/", "https://other.example.test")).toBe(
+      opened,
+    );
+    expect(await withDefault("https://auth.example.test/", "https://mcp.example.test")).toBe(
+      WEB_CALLBACK,
+    );
   });
 
   it("stops before exchanging a code when the Space loses server access during sign-in", async () => {

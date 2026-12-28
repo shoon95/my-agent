@@ -3,7 +3,6 @@ import type { ConnectionCatalogItem, McpSourcePreset, MessageBlock } from "@raka
 import { MCP_PRESET_CONNECTOR_ID } from "@rakazo/core";
 import type * as db from "@rakazo/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MCP_DYNAMIC_REGISTRATION_UNSUPPORTED } from "../mcp/mcp-server-health.js";
 import { APPROVED_APPS_ONLY, connectApp, registrationNeeded } from "./connect-app.js";
 
 const stored = vi.hoisted(
@@ -557,10 +556,11 @@ describe("built-in MCP presets", () => {
     const refused = { error: APPROVED_APPS_ONLY, cards: 0 };
     expect(await connect(figma)).toEqual(refused);
     expect(await connect(acme)).toMatchObject({ status: "pending", cards: 1 });
-    // 목록에 없던 서비스도 한 번 거절당했으면 기억한다.
+    // 앱을 직접 등록하면 되는 서비스는 전에 막혔어도 카드를 보여 주고, 저장한 앱이 있으면 그것을 쓴다.
     const server = { id: "s", spaceId: "workspace-1", endpoint: acme.url, secretId: null };
-    const healthMessage = MCP_DYNAMIC_REGISTRATION_UNSUPPORTED;
-    expect(await connect(acme, [{ ...server, healthMessage }])).toEqual(refused);
+    expect(await connect(acme, [server])).toMatchObject({ status: "pending", cards: 1 });
+    const saved = { ...server, endpoint: figma.url, secretId: "own-client" };
+    expect(await connect(figma, [saved])).toMatchObject({ status: "pending", cards: 1 });
   });
 
   it("구글에 등록해 둔 앱이 없으면 카드 대신 봇이 할 일을 알리고, 등록했으면 로그인 카드를 보인다", async () => {

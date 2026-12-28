@@ -31,6 +31,8 @@ const BAD_ARGS =
   "connect_mail needs ref and mail, a full address ending in @naver.com. Read the address from the signed-in Naver page.";
 const ALREADY =
   "This mail is already connected, so no password is needed. Tell the user it is being checked.";
+const ALREADY_WITHOUT_CHECKS =
+  "This mail is already connected, so no password is needed. New mail is not checked, because the user turned the assistant's own suggestions off. Tell the user that, and that they can turn them back on in the assistant's settings.";
 const WRONG_SITE = `Open the app password page on ${PASSWORD_SITE} first; connect_mail works only there.`;
 const UNAVAILABLE =
   "The user's assistant could not be reached, so nothing was changed. Tell the user you will try again later, and do not ask them to connect it by hand.";
@@ -38,6 +40,9 @@ const NOT_FOUND_NEXT =
   "Then try once more. If that fails too, say so; never ask the user to type the password.";
 const NOT_CONNECTED =
   "The app password was made, but the mail could not be connected, and the page was closed. Delete the unused app password on the site, check that IMAP is on and the address is right, then try once more. If that fails too, tell the user why; never ask them to type a password.";
+
+const UNSURE =
+  "The app password was made, but whether the mail was connected is not known yet. Do not delete the app password: it may be in use. Wait a minute and call connect_mail again with a fresh snapshot of the app password page; it says so if the mail is connected.";
 
 /** 개인 비서에 묻는다. 비서가 사용자에게 알려 줄 말로 거절하면 `problem`이고, 닿지 못하면 없다. */
 async function askMail(
@@ -69,7 +74,9 @@ async function readyToConnect(ctx: RunContext): Promise<{ checks: boolean } | { 
   const asked = await askMail(ctx, { action: "status" }, STATUS_TIMEOUT_MS);
   const status = Status.safeParse(asked && "answer" in asked ? asked.answer : undefined);
   if (!status.success) return { error: UNAVAILABLE };
-  return status.data.connected ? { error: ALREADY } : { checks: status.data.checks };
+  const { connected, checks } = status.data;
+  if (connected) return { error: checks ? ALREADY : ALREADY_WITHOUT_CHECKS };
+  return { checks };
 }
 
 /** 승인 카드에 쓸 화면을 읽어 요청에 담는다. 아무것도 누르지 않는다. */
@@ -128,12 +135,14 @@ export const connectMailTools: ToolHandlers = {
       { action: "connect", mail, password: made.key, startChecks },
       CONNECT_TIMEOUT_MS,
     );
-    if (!connected || "problem" in connected)
-      return call.finish({
-        error: NOT_CONNECTED,
-        ...(connected && { problem: connected.problem }),
-      });
-    const { checks } = Status.parse(connected.answer);
-    return call.finish({ connected: true, mail, checksNewMail: checks });
+    if (connected && "problem" in connected)
+      return call.finish({ error: NOT_CONNECTED, problem: connected.problem });
+    // 답을 못 받았어도 저장은 끝났을 수 있다. 쓰는 중일지 모를 비밀번호를 지우라고 하지 않는다.
+    const answer = connected ?? (await askMail(ctx, { action: "status" }, STATUS_TIMEOUT_MS));
+    const status = Status.safeParse(answer && "answer" in answer ? answer.answer : undefined);
+    if (status.data?.connected)
+      return call.finish({ connected: true, mail, checksNewMail: status.data.checks });
+    // 확인하는 동안 사용자가 연결을 끊었으면 비서가 연결되지 않았다고 답한다.
+    return call.finish({ error: connected && status.success ? NOT_CONNECTED : UNSURE });
   },
 };

@@ -17,6 +17,7 @@ const input = { ref: "e2", mail };
 let folder: string;
 let server: Server;
 let asked: Record<string, unknown>[];
+let afterConnect: () => void;
 let answers: Record<string, { status: number; body: object }>;
 
 beforeEach(async () => {
@@ -24,6 +25,7 @@ beforeEach(async () => {
   vi.setTimerTickMode("nextTimerAsync");
   folder = mkdtempSync(join(tmpdir(), "mail-"));
   asked = [];
+  afterConnect = () => {};
   answers = {
     status: { status: 200, body: { connected: false, checks: true } },
     connect: { status: 200, body: { connected: true, checks: true } },
@@ -34,6 +36,7 @@ beforeEach(async () => {
     const body = JSON.parse(text) as { action: string };
     asked.push({ path: req.url, ...body });
     const answer = answers[body.action]!;
+    if (body.action === "connect") afterConnect();
     res.writeHead(answer.status).end(JSON.stringify(answer.body));
   });
   await new Promise<void>((done) => server.listen(join(folder, "s.sock"), done));
@@ -200,5 +203,30 @@ describe("connect_mail", () => {
     const result = await run(args);
     expect(result).toMatchObject({ problem, error: expect.stringContaining("Delete the unused") });
     expect(JSON.stringify(result)).not.toContain(password);
+  });
+
+  it("답을 못 받으면 다시 물어보고, 쓰는 중일지 모를 비밀번호를 지우라고 하지 않는다", async () => {
+    const { approve, run } = setup();
+    const { args } = await approve();
+    answers.connect = { status: 500, body: {} };
+    const unsure = await run(args);
+    expect(unsure).toEqual({ error: expect.stringContaining("Do not delete the app password") });
+    // 저장한 뒤에 응답만 끊겼다.
+    afterConnect = () => {
+      answers.status!.body = { connected: true, checks: true };
+    };
+    expect(await run(args)).toMatchObject({ connected: true, mail });
+  });
+
+  it("확인하는 동안 연결이 끊겼으면 연결했다고 하지 않는다", async () => {
+    answers.connect!.body = { connected: false, checks: true };
+    const { approve, run } = setup();
+    const { args } = await approve();
+    expect(await run(args)).toEqual({ error: expect.stringContaining("could not be connected") });
+  });
+
+  it("이미 연결했지만 자동 확인을 껐으면 확인하고 있다고 하지 않는다", async () => {
+    answers.status!.body = { connected: true, checks: false };
+    expect(await setup().prepare()).toEqual({ error: expect.stringContaining("is not checked") });
   });
 });

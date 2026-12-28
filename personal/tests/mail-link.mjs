@@ -23,8 +23,9 @@ fs.writeFileSync(
 );
 fs.writeFileSync(
   base + "/app/ops/inbox.py",
-  `import json, sys
+  `import json, os, sys, time
 asked = json.load(sys.stdin)
+if os.path.exists("${base}/slow"): time.sleep(1.5)
 files = [{"part": "2", "name": "계약서.pdf", "size": 9, "kind": "unsupported"}]
 mail = {"sender": "a@example.com", "title": "자료", "excerpt": "확인"}
 print(json.dumps({"data": "JVBERgD/"} if asked.get("whole") else [{**mail, "uid": "9", "validity": "7", "files": files}]))
@@ -100,6 +101,16 @@ try {
   assert.match((await connect(made, 422)).problem, /잠시 후|기존 메일/);
   assert.ok(fs.existsSync(home + "/data/mail.private"));
   await today({ action: "disconnectMail" });
+  await sleep(3100);
+  // 메일 서버를 확인하는 동안 연결을 끊으면 꺼 둔 자동 확인도 켜지 않는다.
+  await today({ action: "preferences", enabled: false });
+  fs.writeFileSync(base + "/slow", "");
+  const stopped = connect(made);
+  await sleep(500);
+  await today({ action: "disconnectMail" });
+  assert.deepEqual(await stopped, { connected: false, checks: false });
+  fs.rmSync(base + "/slow");
+  await today({ action: "preferences", enabled: true });
   await sleep(3100);
   const attach = { action: "attachMail", mail, password, keep: "phone" };
   assert.equal((await today(attach)).status, 200);
