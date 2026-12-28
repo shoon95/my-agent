@@ -215,12 +215,10 @@ export class PiAgentRuntime implements AgentRuntime {
         }
         const selectedModel = resolveRuntimeModel(request.model);
         if (!selectedModel.model) {
-          queue.push({
-            type: "text",
-            text: `Unknown model ${selectedModel.provider}/${selectedModel.modelId}`,
-          });
-          queue.push({ type: "done" });
-          return;
+          // 목록에서 빠진 모델을 고른 봇. 답이 아니라 실패로 끝내야 앱이 다른 모델을 고르게 안내한다.
+          throw new ModelAccountError(
+            `Unknown model ${selectedModel.provider}/${selectedModel.modelId}`,
+          );
         }
         const { models, model, apiKey } = selectedModel;
         const toolDefs = request.tools;
