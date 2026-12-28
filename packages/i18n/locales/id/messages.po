@@ -7641,6 +7641,10 @@ msgstr "hari"
 msgid "day"
 msgstr "hari"
 
+#: apps/mobile/components/routines/routine-schedule-editor.tsx
+msgid "Day"
+msgstr "Hari"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Day {days}"
 msgstr "Hari ke-{days}"

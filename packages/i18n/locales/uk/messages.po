@@ -7642,6 +7642,10 @@ msgstr "/ITcnz"
 msgid "day"
 msgstr "день"
 
+#: apps/mobile/components/routines/routine-schedule-editor.tsx
+msgid "Day"
+msgstr "День"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Day {days}"
 msgstr "День {days}"

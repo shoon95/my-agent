@@ -31,8 +31,8 @@ test(
     await page
       .getByPlaceholder("자동 실행할 때마다 무엇을 해야 하나요?")
       .fill("웹훅을 확인합니다.");
-    await page.getByRole("button", { name: "트리거 추가" }).click();
-    await page.getByRole("menuitem", { name: "웹훅", exact: true }).click();
+    await page.getByRole("button", { name: "시간이나 조건 추가" }).click();
+    await page.getByRole("menuitem", { name: "다른 프로그램 신호(웹훅)", exact: true }).click();
 
     await expect(page.getByText("웹훅이 실행될 때", { exact: true })).toBeVisible();
     await expect(page.getByText("저장 후 사용 가능", { exact: true })).toBeVisible();

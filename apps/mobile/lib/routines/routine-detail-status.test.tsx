@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   hardwareBack: undefined as (() => boolean) | undefined,
   params: { botId: "bot-1", routineId: "routine-1", origin: "profile" } as Record<string, string>,
   pause: null as { paused: boolean } | null,
+  personal: false,
 }));
 const element =
   (tag: string) =>
@@ -36,6 +37,7 @@ vi.mock("./routine-store", () => ({
 }));
 vi.mock("@rakazo/i18n/watch-price", () => ({ priceCheckText: () => "Last check" }));
 vi.mock("./watch-price", () => ({ saveWatchPrice: state.saveWatchPrice }));
+vi.mock("../settings/personal-server", () => ({ personalServer: () => state.personal }));
 vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
 vi.mock("../api/api", () => ({
   rpc: vi.fn(),
@@ -130,7 +132,20 @@ vi.mock("../../components/ui/name-dialog", () => ({
 vi.mock("../../components/thread/routine-event-row", () => ({
   WebhookKeyButton: () => createElement("span", null, "Show webhook key"),
 }));
-vi.mock("../../components/ui/growing-text-input", () => ({ GrowingTextInput: () => null }));
+vi.mock("../../components/ui/growing-text-input", () => ({
+  GrowingTextInput: (props: {
+    label: string;
+    value: string;
+    onChangeText: (text: string) => void;
+  }) =>
+    createElement("textarea", {
+      "aria-label": props.label,
+      value: props.value,
+      onInput: (event: { currentTarget: HTMLTextAreaElement }) =>
+        props.onChangeText(event.currentTarget.value),
+      onChange: () => {},
+    }),
+}));
 vi.mock("../../components/routines/routine-end-date", () => ({ RoutineEndDate: () => null }));
 vi.mock("../../components/routines/routines-pause", () => ({
   useRoutinePause: () => state.pause,
@@ -211,6 +226,7 @@ beforeEach(async () => {
   state.saveBotRoutine.mockReset().mockImplementation(async () => routine);
   state.params = { botId: "bot-1", routineId: "routine-1", origin: "profile" };
   state.pause = null;
+  state.personal = false;
   state.platform.OS = "android";
   state.useBotRoutines
     .mockReset()
@@ -519,5 +535,51 @@ describe("suggestions for a new routine", () => {
     await open({ routineId: "routine-1" });
     await press("Edit routine");
     expect(container.textContent).not.toContain(starter);
+  });
+
+  it("개인용은 매일 오전 9시로 시작하고, 웹훅은 고급 설정을 펼쳐야 고를 수 있다", async () => {
+    state.personal = true;
+    await open({});
+    expect(container.textContent).toContain(starter);
+    expect(container.textContent).not.toContain("Webhook");
+    await press("Advanced");
+    expect(container.textContent).toContain("Webhook");
+    expect(container.textContent).not.toContain("Advanced");
+
+    await typeName("Mine");
+    await press("Save");
+    // 무엇을 할지는 아직 비어 있어, 시각이 아니라 할 일을 써 달라고 한다.
+    expect(container.textContent).toContain("Write what this routine should do.");
+
+    const instruction = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Instruction"]',
+    )!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => {
+      setValue.call(instruction, "Tell me the weather");
+      instruction.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Save");
+    expect(state.saveBotRoutine).toHaveBeenCalledWith(
+      "bot-1",
+      { create: expect.objectContaining({ name: "Mine", crons: ["0 9 * * *"] }) },
+      { addsWebhook: false },
+    );
+  });
+
+  it("펼쳐도 나올 것이 없는 한 번짜리에는 고급 설정을 보이지 않는다", async () => {
+    state.personal = true;
+    const once = { ...routine, crons: ["@once"] };
+    for (const [saved, shown] of [
+      [once, true],
+      [{ ...once, rememberItems: true }, false],
+      [{ ...once, useComputer: true }, false],
+    ] as const) {
+      await act(async () => root.render(null));
+      state.useBotRoutines.mockReturnValue({ routines: [saved], failedSinceShown: false });
+      await open({ routineId: "routine-1" });
+      await press("Edit routine");
+      expect(container.textContent?.includes("Advanced")).toBe(shown);
+    }
   });
 });
