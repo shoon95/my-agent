@@ -25,11 +25,13 @@ import {
   buildAutoReviewPrompt,
   truncateReviewText,
 } from "./auto-review.prompt.js";
+import { TOO_LONG_TO_REVIEW } from "./checker-reasons.js";
 import { decisionModel, includedDecisionModel } from "./decision-models.js";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_ARGS_CHARS = 8_000;
-const MAX_REASON_CHARS = 160;
+/** Room for two short sentences: what the bot is about to do, and why the owner is asked. */
+const MAX_REASON_CHARS = 300;
 const SENSITIVE_REVIEW_ARG_KEY =
   /password|secret|token|api[_-]?key|authorization|cookie|credential/i;
 
@@ -401,7 +403,7 @@ export function reviewArgsTooLong(request: AutoReviewRequest): boolean {
   }
 }
 
-export const TOO_LONG_TO_REVIEW = "Too long to review.";
+export { TOO_LONG_TO_REVIEW };
 
 export function sanitizeAutoReviewReason(reason: string | undefined): string | undefined {
   if (!reason) return undefined;

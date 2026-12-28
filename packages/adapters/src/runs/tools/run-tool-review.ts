@@ -8,6 +8,7 @@ import {
   lastingWriteKind,
   redactSecrets,
 } from "@rakazo/core";
+import { withoutOwnAccount } from "@rakazo/core/own-mail";
 import { isTemporaryChat } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { limitsTrigger } from "../../approvals/approval-redo.js";
@@ -94,9 +95,16 @@ export async function reviewToolCall(
           lastingWriteKind({ toolName: name, args, savedContextWrite: review.savedContextWrite }),
         ));
     const redacted = redactToolArgsForReview(args, ctx.secrets);
+    const owner = await bestEffort(
+      "auto_review.owner",
+      deps.prisma.user.findUnique({
+        where: { id: run.userId },
+        select: { email: true, locale: true },
+      }),
+    );
     // Targets come from the whole call: an edit's changes list addresses it removes or keeps too.
     const targetArgs = newSiteUrl
-      ? { url: redactSecrets(newSiteUrl, ctx.secrets) }
+      ? { url: redactSecrets(withoutOwnAccount(newSiteUrl, owner?.email ?? ""), ctx.secrets) }
       : review.ownComputerAction
         ? ownComputerReviewArgs(
             name,
@@ -122,6 +130,7 @@ export async function reviewToolCall(
       ),
       botDescription,
       matchingRules: review.matchingRules,
+      ...(owner?.locale ? { language: owner.locale } : {}),
       ...(newSiteUrl ? { newSite: true } : {}),
       ...(review.savedContextWrite ? { savedContextWrite: true } : {}),
       ...(review.ownComputerAction ? { ownComputerAction: true } : {}),

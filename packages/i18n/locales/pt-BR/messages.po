@@ -2148,6 +2148,47 @@ msgstr "Permitir"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "Abrir a página “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "Permitir que o bot clique e digite nesta página?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "Permitir que o bot clique e digite no computador dele?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "Permitir que o bot abra um app no computador dele?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "Pelas suas configurações, o bot pergunta antes de fazer isso."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "O bot sempre pergunta antes de fazer isso."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "A verificação de segurança não teve certeza, então o bot pergunta a você primeiro."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "A verificação de segurança não terminou, então o bot pergunta a você primeiro."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "Isto é longo demais para a verificação de segurança, então o bot pergunta a você primeiro."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "A verificação de segurança não pôde ser feita, então o bot pergunta a você primeiro. Você pode escolher o modelo de aprovação em Configurações → Modelos."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "Permitir “{0}”?"
 

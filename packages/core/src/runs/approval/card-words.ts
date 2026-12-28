@@ -223,6 +223,20 @@ export const CARD_PHRASES = {
   none: "None",
   // A built-in tool that apps know by its English name, with what it goes to after an arrow.
   allowOwn: "Allow {0}?",
+  // Any other built-in tool, by its English name.
+  allowTool: "Allow {0}?",
+  openPage: "Open {0}?",
+  usePage: "Let the bot press and type on this web page?",
+  useBotComputer: "Let the bot press and type on its own computer?",
+  openBotApp: "Let the bot open an app on its own computer?",
+  // Why a card asks, where the approval model gave no reason of its own.
+  whySettings: "Your settings have the bot ask before it does this.",
+  whyAlways: "The bot always asks before it does this.",
+  whyUnsure: "The safety check wasn't sure about this, so the bot asks you first.",
+  whyUnchecked: "The safety check couldn't finish, so the bot asks you first.",
+  whyTooLong: "This is too long for the safety check, so the bot asks you first.",
+  whyNoChecker:
+    "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models.",
   // `{0}` is `Approve` or `Decline`.
   answerConnection: "{0} connection with “{1}”?",
   childInstructions: "Replace the instructions of {0}?",
@@ -309,6 +323,14 @@ export const actionName = (name: string): WordedText => ({
   marks: [{ at: [0, name.length], say: ACTION }],
 });
 
+/** Marks what the bot is about to do and why it asks, which apps show as plain text above the rest. */
+const EXPLAINS = "explains";
+
+export function explanation(words: string | WordedText): WordedText {
+  const { text, marks } = joinWords([words]);
+  return { text, marks: [{ at: [0, text.length], say: EXPLAINS }, ...marks] };
+}
+
 /**
  * Lines of the value after the first are indented, so none reads as another name. A value the
  * server chose, such as `On`, is a phrase of its own.
@@ -363,9 +385,15 @@ export function wordCard(
 
 /**
  * One name with its value, or text that stands alone, such as the name of an action or a
- * `sentence` of the card's own.
+ * `sentence` of the card's own. One that `explains` says what the bot is about to do and why it asks.
  */
-export type CardRow = { name?: string; text: string; action?: true; sentence?: true };
+export type CardRow = {
+  name?: string;
+  text: string;
+  action?: true;
+  sentence?: true;
+  explains?: true;
+};
 
 /** The card's text in the rows its marks name, each as `wordCard` shows it. */
 export function cardRows(
@@ -389,6 +417,12 @@ export function cardRows(
   for (const { at, say, values: [name, value] = [] } of marks) {
     if (at[0] < from) continue;
     const line = text.slice(...at);
+    if (say === EXPLAINS && line) {
+      alone(at[0]);
+      rows.push({ text: part(at), explains: true });
+      from = at[1];
+      continue;
+    }
     if (say === ACTION && line) {
       // The empty line above an action stays with it.
       const apart = text.slice(from, at[0]).endsWith("\n\n") ? "\n" : "";

@@ -2147,6 +2147,47 @@ msgstr "Allow"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "Open {0}?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "Let the bot press and type on this web page?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "Let the bot press and type on its own computer?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "Let the bot open an app on its own computer?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "Your settings have the bot ask before it does this."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "The bot always asks before it does this."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "The safety check wasn't sure about this, so the bot asks you first."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "The safety check couldn't finish, so the bot asks you first."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "This is too long for the safety check, so the bot asks you first."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "Allow {0}?"
 

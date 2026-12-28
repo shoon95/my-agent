@@ -2148,6 +2148,47 @@ msgstr "अनुमति दें"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "“{0}” पेज खोलें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "बॉट को इस वेब पेज पर दबाने और लिखने दें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "बॉट को उसके अपने कंप्यूटर पर दबाने और लिखने दें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "बॉट को उसके अपने कंप्यूटर पर ऐप खोलने दें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "आपकी सेटिंग के अनुसार बॉट यह करने से पहले पूछता है।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "बॉट यह करने से पहले हमेशा पूछता है।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "सुरक्षा जाँच इस बारे में पक्की नहीं थी, इसलिए बॉट पहले आपसे पूछ रहा है।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "सुरक्षा जाँच पूरी नहीं हो सकी, इसलिए बॉट पहले आपसे पूछ रहा है।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "यह सुरक्षा जाँच के लिए बहुत लंबा है, इसलिए बॉट पहले आपसे पूछ रहा है।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "सुरक्षा जाँच नहीं चल सकी, इसलिए बॉट पहले आपसे पूछ रहा है। अनुमोदन मॉडल आप सेटिंग → मॉडल में चुन सकते हैं।"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "“{0}” की अनुमति दें?"
 

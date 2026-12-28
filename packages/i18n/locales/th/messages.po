@@ -2142,6 +2142,47 @@ msgstr "อนุญาต"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "เปิดหน้า “{0}” ไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "ให้บอทกดและพิมพ์บนหน้าเว็บนี้ไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "ให้บอทกดและพิมพ์บนคอมพิวเตอร์ของบอทเองไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "ให้บอทเปิดแอปบนคอมพิวเตอร์ของบอทเองไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "ตามการตั้งค่าของคุณ บอทจะถามก่อนทำสิ่งนี้"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "บอทจะถามก่อนทำสิ่งนี้เสมอ"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "การตรวจสอบความปลอดภัยไม่แน่ใจ บอทจึงถามคุณก่อน"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "การตรวจสอบความปลอดภัยไม่เสร็จสิ้น บอทจึงถามคุณก่อน"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "เนื้อหานี้ยาวเกินกว่าจะตรวจสอบความปลอดภัยได้ บอทจึงถามคุณก่อน"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "ตรวจสอบความปลอดภัยไม่ได้ บอทจึงถามคุณก่อน คุณเลือกโมเดลการอนุมัติได้ใน การตั้งค่า → โมเดล"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "อนุญาต “{0}” ไหม?"
 

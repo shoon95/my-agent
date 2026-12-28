@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { majorityDirection } from "@rakazo/chat-ui/text-direction";
 import type { CardRow } from "@rakazo/core";
 import type { AskRow } from "@rakazo/i18n/approval-card";
 import { showAllLabel } from "@rakazo/i18n/approval-card";
@@ -38,8 +39,14 @@ export function AskRows({ rows, dir }: { rows: CardRow[]; dir?: "ltr" }) {
  * is held to two lines, so that the rows above it stay on the screen with the answers. A notice is
  * never cut, however long it is.
  */
-export function AskDetail({ rows, ...props }: ComponentProps<"pre"> & { rows: AskRow[] }) {
+export function AskDetail({
+  rows: all,
+  folded,
+  ...props
+}: ComponentProps<"pre"> & { rows: AskRow[]; folded?: boolean }) {
   const { t } = useLingui();
+  const explains = all.filter((row) => row.explains);
+  const rows = all.filter((row) => !row.explains);
   const ref = useRef<HTMLPreElement>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState({ height: 0, from: rows.length });
@@ -59,14 +66,24 @@ export function AskDetail({ rows, ...props }: ComponentProps<"pre"> & { rows: As
     return () => observer.disconnect();
   }, [measure]);
   useEventListener(window, "resize", measure);
-  const hidden = rows.slice(cut.from);
+  const hidden = folded ? rows : rows.slice(cut.from);
   return (
     <>
+      {explains.map((row, index) => (
+        <p
+          key={index}
+          dir={majorityDirection(row.text)}
+          className="mt-1.5 break-words text-body leading-[1.5] text-foreground"
+        >
+          {row.text}
+        </p>
+      ))}
       <pre
         {...props}
         ref={ref}
+        hidden={!rows.length || (folded && !open)}
         className={cn("relative overflow-clip whitespace-pre-wrap", props.className)}
-        style={hidden.length && !open ? { maxHeight: cut.height } : undefined}
+        style={hidden.length && !folded && !open ? { maxHeight: cut.height } : undefined}
       >
         <AskRows rows={rows} />
       </pre>
@@ -83,7 +100,7 @@ export function AskDetail({ rows, ...props }: ComponentProps<"pre"> & { rows: As
           }}
         >
           <span className="line-clamp-2 min-w-0 break-words">
-            {open ? t`Hide` : showAllLabel(hidden)}
+            {open ? t`Hide` : folded ? t`Details` : showAllLabel(hidden)}
           </span>
         </Button>
       ) : null}

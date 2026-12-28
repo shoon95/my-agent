@@ -24,6 +24,7 @@ import {
 } from "@rakazo/core";
 import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
 import { approvalEffectKey, toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
+import { looksInMailbox } from "@rakazo/core/own-mail";
 import type { Prisma } from "@rakazo/db";
 import {
   isTemporaryChat,
@@ -54,6 +55,7 @@ import {
   isAutoReviewCheckerConfigured,
   resolveAutoReviewChecker,
 } from "../../approvals/auto-review.js";
+import { whyAsked } from "../../approvals/why-asked.js";
 import { pagePaymentPrecheck, paysWithWallet } from "../../billing/spending-gate.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
 import { findConnectedModelCredential } from "../../models/model-selection.js";
@@ -288,8 +290,11 @@ export async function gateToolCall(
         .then((trusted) => readTrusts.every((trust) => trusted.has(trust))),
     });
   // Unattended shell execution or repeated HTTP requests need a person's approval once;
-  // neither an allow rule nor an automatic reviewer may create them.
-  const unattendedWatch = watch?.kind === "command" || urlWatch;
+  // neither an allow rule nor an automatic reviewer may create them. Asking again about a site
+  // the owner's own words name for this run would protect nothing: the watch only reads it.
+  const unattendedWatch =
+    watch?.kind === "command" ||
+    (urlWatch && !(fetchSite && (await ctx.trust.loadTrustedSites()).has(fetchSite)));
   // A routine's prompt counts as the owner's words when it runs, so the sites it names are
   // ones its runs may fetch. Once outside content entered this run, a routine naming a site this
   // run was not given trusts the site for every later run, so its card offers no Always allow.
@@ -352,7 +357,9 @@ export async function gateToolCall(
         // or uploads there goes to a page outside content chose.
         trusted:
           (opensPage &&
-            (ctx.trust.searchResultUrls.has(pageUrl) || (await sharedByPerson(pageUrl)))) ||
+            (ctx.trust.searchResultUrls.has(pageUrl) ||
+              looksInMailbox(pageUrl) ||
+              (await sharedByPerson(pageUrl)))) ||
           (await ctx.trust.loadTrustedSites()).has(pageSite),
         rules: await ctx.trust.loadApprovalRules(),
         toolName: name,
@@ -765,6 +772,12 @@ export async function gateToolCall(
   });
   const card = {
     reviewReason,
+    why: whyAsked({
+      judged: plan === "judge",
+      always: mandatoryInAnyRun || sensitive.asks || toolAsksInEveryMode(name),
+      noChecker: reviewable && !checkerConfigured && approvalResolved.decision !== "ask",
+      redone: Boolean(redoneAction),
+    }),
     summary: request.fleetSummary ?? sensitive.summary,
     sensitive: sensitive.found,
     batch: connectorTool?.batch,

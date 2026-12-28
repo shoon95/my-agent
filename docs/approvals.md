@@ -13,7 +13,9 @@ Open **Settings → Approvals** and pick a **Mode**:
   ahead; the bot asks when one is off-task, or can't be undone and you didn't ask for it. Once the
   bot has read a page, an email, a file or another bot's message, the model also checks memory and
   skill saves, routines, setting changes, and anything on the bot's own computer that could send
-  data out: commands, typing into a page or app, and opening a site you didn't name. It never
+  data out: commands, typing into a page or app, and opening a site you didn't name. Opening or
+  searching a web mailbox such as Gmail or Naver Mail doesn't count, since its address goes only to
+  the mail service; writing a new mail there still does. It never
   treats that text as your request, and asks when an action would send your data somewhere you
   didn't point to.
 - **Never ask**: every action runs without waiting, except sending a text as you and, at times, a
@@ -30,7 +32,8 @@ The mode works the same in a routine and in a chat app you linked as in the app 
 
 ## Approval cards
 
-When a bot needs a yes, it posts a card in the chat showing exactly what it wants to do:
+When a bot needs a yes, it posts a card in the chat. It says in plain words what the bot is about to
+do and why it asks. For a command or a web address, **Details** shows exactly what would run:
 
 - **Allow once**: just this time.
 - **Always allow this tool**, or **Always allow** a site: stop asking for it.
@@ -77,7 +80,7 @@ To stop one bot from ever using a tool, open the bot's settings, expand **Advanc
 In **Auto** and **Ask**, these always show a card, and **Always allow** doesn't skip it:
 
 - Changing a bot's instructions, and accepting another owner's bot connection.
-- A routine that watches a command or a site.
+- A routine that watches a command, or a site your own message didn't name.
 - A payment, and a saved login or card the bot fills in.
 - The first use of your own computer in a space, and of each app on it.
 - Sending a text as you from Messages on your Mac.

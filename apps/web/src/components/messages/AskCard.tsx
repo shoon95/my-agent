@@ -546,6 +546,7 @@ function PromptAskCard({
             data-testid="ask-detail"
             dir={detailDirection}
             rows={rows}
+            folded={block.detailFolded}
             className={
               block.detailFormat === "text"
                 ? "mt-3 break-words font-sans text-body-lg leading-[1.5] text-foreground"

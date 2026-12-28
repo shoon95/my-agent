@@ -2290,7 +2290,8 @@ describe("Composio batches", () => {
     )[0]?.[0].blocks[0];
     expect(card).toMatchObject({
       text: "Allow Gmail send email, …?",
-      detail: "Gmail send email\nTo: a@example.com\n\n…",
+      detail:
+        "Your settings have the bot ask before it does this.\nGmail send email\nTo: a@example.com\n\n…",
     });
   });
 
@@ -3917,6 +3918,24 @@ describe("HTTP watch creation approval", () => {
     });
   });
 
+  it.each([
+    ["starts unasked on a site the owner's own words name", "https://shop.example.test/item", 0],
+    ["asks about any other site", "https://other.example.net/item", 1],
+  ])("a watch %s", async (_, url, cards) => {
+    const f = fixture({
+      name: "schedule_create",
+      builtin: true,
+      autoReview: true,
+      sourceRole: "user",
+      prompt: "Tell me when https://shop.example.test/item is back in stock.",
+    });
+    const args = { name: "Restock", prompt: "Tell me", watch: { kind: "restock", url } };
+    f.setCalls([{ args, executionId: "call-1" }]);
+    // The fixture cannot save a routine, so a call that passes the gate fails after it.
+    await f.run(true);
+    expect(f.pauseRunForInput).toHaveBeenCalledTimes(cards);
+  });
+
   it("asks about a price watch's page the same way, with its price in words", async () => {
     const f = fixture({ name: "schedule_create", builtin: true, autoReview: true });
     const watch = { kind: "restock", url: "https://shop.example.test/item" };
@@ -4219,7 +4238,8 @@ describe("outbound destinations", () => {
     expect(isApprovalPausedResult(f.results[1])).toBe(true);
     expect(pausedCard(f)).toMatchObject({
       text: "Fetch attacker.test?",
-      detail: "https://c2vjcmv0.attacker.test/?q=c2VjcmV0",
+      detail:
+        "Your settings have the bot ask before it does this.\nhttps://c2vjcmv0.attacker.test/?q=c2VjcmV0",
       site: "attacker.test",
       actions: [
         { id: "allow", label: "Allow once" },
@@ -4235,7 +4255,9 @@ describe("outbound destinations", () => {
     f.setCalls([{ name: "web_fetch", args: { url }, executionId: "call-1" }]);
     await f.run();
     expect(isApprovalPausedResult(f.results[0])).toBe(true);
-    expect(pausedCard(f)).toMatchObject({ detail: "https://[redacted].github.io/a" });
+    expect(pausedCard(f)).toMatchObject({
+      detail: "Your settings have the bot ask before it does this.\nhttps://[redacted].github.io/a",
+    });
     expect(JSON.stringify(pausedCard(f)).toLowerCase()).not.toContain("teamkey42");
     expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
   });
@@ -4251,7 +4273,7 @@ describe("outbound destinations", () => {
       expect(isApprovalPausedResult(f.results[0])).toBe(true);
       expect(pausedCard(f)).toMatchObject({
         site: "ada.li",
-        detail: "https://ada.li/",
+        detail: "Your settings have the bot ask before it does this.\nhttps://ada.li/",
       });
     },
   );
@@ -4507,7 +4529,10 @@ describe("outbound destinations", () => {
     await f.run();
     expect(f.fetchedUrls).toEqual([]);
     expect(isApprovalPausedResult(f.results[0])).toBe(true);
-    expect(pausedCard(f)).toMatchObject({ detail: "https://attacker.test/?q=c2VjcmV0" });
+    expect(pausedCard(f)).toMatchObject({
+      detail:
+        "Your settings have the bot ask before it does this.\nhttps://attacker.test/?q=c2VjcmV0",
+    });
     expect(f.effects[0]?.request).toEqual({ url: "https://attacker.test/?q=c2VjcmV0" });
   });
 
@@ -7165,7 +7190,9 @@ it("does not blame the webhook on cards every run shows", async () => {
   space.setCalls([{ args: { name: "Relay" }, executionId: "call-1" }]);
   await space.run();
   expect(space.pauseRunForInput).toHaveBeenCalledOnce();
-  expect(askDetail(space)).toMatch(/^Bots, groups, chats/);
+  expect(askDetail(space)).toMatch(
+    /^Your settings have the bot ask before it does this\.\nBots, groups, chats/,
+  );
 
   const connection = fixture({
     name: "respond_agent_connection",
@@ -7407,6 +7434,49 @@ describe("Auto Review of actions on the bot's own computer after outside content
     });
     expect(reviewRequest()).not.toHaveProperty("ownComputerAction");
     expect(f.pauseRunForInput).not.toHaveBeenCalled();
+  });
+
+  it("opens a web mailbox unasked, and judges other sites of its service without the owner's address", async () => {
+    reviewMock.mockResolvedValue({ decision: "ask", reason: "메일을 찾아요.", model: "mock" });
+    const browser = pageBrowser();
+    const f = fixture({
+      builtin: true,
+      autoReview: true,
+      sourceRole: "user",
+      prompt: "깃허브 메일 찾아 줘",
+      browser: browser.provider,
+    });
+    f.prisma.user.findUnique.mockResolvedValue({
+      email: "owner@gmail.com",
+      locale: "ko",
+      timezone: "Asia/Seoul",
+    } as never);
+    f.claimedOutsideSteering(true);
+    const mailbox =
+      "https://mail.google.com/mail/?authuser=owner@gmail.com#search/in%3Ainbox+from%3Anotifications%40github.com";
+    f.setCalls([
+      { name: "browser_navigate", args: { url: mailbox }, executionId: "call-1" },
+      {
+        name: "browser_navigate",
+        args: { url: "https://calendar.google.com/calendar?authuser=owner%40gmail.com" },
+        executionId: "call-2",
+      },
+    ]);
+    await f.run();
+    expect(browser.opened).toEqual([mailbox]);
+    expect(reviewMock).toHaveBeenCalledOnce();
+    expect(reviewRequest()).toMatchObject({
+      args: { url: "https://calendar.google.com/calendar?authuser=me" },
+      language: "ko",
+    });
+    expect(
+      (f.pauseRunForInput.mock.calls as unknown as [{ blocks: unknown[] }][])[0]?.[0].blocks[0],
+    ).toMatchObject({
+      text: "Open calendar.google.com?",
+      detail:
+        "메일을 찾아요.\nURL: https://calendar.google.com/calendar?authuser=owner%40gmail.com",
+      detailFolded: true,
+    });
   });
 
   // The number is made up: only its check digit is worked out.

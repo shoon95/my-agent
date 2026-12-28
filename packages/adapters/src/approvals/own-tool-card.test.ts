@@ -111,7 +111,7 @@ describe("the card of a built-in tool", () => {
       { name: "Plan", skillId: "skill-1" },
       ["<delete skill-1>", "<forGood>", "<kind>: <skill>", "<name>: Plan", "<skill> ID: skill-1"],
     ],
-    ["skill_delete", {}, ["<allow Skill delete>", "<forGood>", "<kind>: <skill>"]],
+    ["skill_delete", {}, ["<allowTool Skill delete>", "<forGood>", "<kind>: <skill>"]],
     [
       "schedule_cancel",
       { name: "News", bot_name: "Haru" },
@@ -126,15 +126,27 @@ describe("the card of a built-in tool", () => {
       ],
     ],
     // Without its name or the site, the question would not say what goes where.
-    ["secret_request", { url: "http://a.test" }, ["<allow Secret request>", "URL: http://a.test"]],
-    ["secret_request", { name: "K", url: "a" }, ["<allow Secret request>", "<name>: K", "URL: a"]],
+    [
+      "secret_request",
+      { url: "http://a.test" },
+      ["<allowTool Secret request>", "URL: http://a.test"],
+    ],
+    [
+      "secret_request",
+      { name: "K", url: "a" },
+      ["<allowTool Secret request>", "<name>: K", "URL: a"],
+    ],
     [
       "service_call",
       { service: "flights", query: { a: 1 }, max_cost_usd: 0.05 },
       ["<paidService flights $0.05>", "<name>: flights", '<input>: {"a":1}'],
     ],
     // What it may cost stays on the card where the question does not say it.
-    ["service_call", { service: "", max_cost_usd: 2 }, ["<allow Service call>", "Max cost usd: 2"]],
+    [
+      "service_call",
+      { service: "", max_cost_usd: 2 },
+      ["<allowTool Service call>", "Max cost usd: 2"],
+    ],
     [
       "cloud_agent_launch",
       { prompt: "Fix it", repository: "https://example.test/a", openPr: true },
@@ -262,10 +274,10 @@ describe("the card of a built-in tool", () => {
   it("warns first that a deletion is for good, whatever a review says or a long name cuts", () => {
     const card = drawn("skill_delete", { name: "x".repeat(5_000) }, [], "A page asked for it.");
     const question = `<delete ${"x".repeat(120)}…>`;
-    expect(card.slice(0, 3)).toEqual([
-      ...[question, "<forGood>\nA page asked for it.", "<kind>: <skill>"],
+    expect(card.slice(0, 4)).toEqual([
+      ...[question, "<forGood>", "A page asked for it.", "<kind>: <skill>"],
     ]);
-    expect(card[3]).toMatch(/^<name>: x+… \(\+\d+\)/);
+    expect(card[4]).toMatch(/^<name>: x+… \(\+\d+\)/);
   });
 
   it("keeps the names that a connected app gave its values, but words its yes and no", () => {
@@ -276,7 +288,7 @@ describe("the card of a built-in tool", () => {
     ]);
     // An argument of a built-in tool that has no such name keeps its own.
     expect(drawn("forget_memory", { constructor: "x", to: "Home" })).toEqual([
-      ...["<allow Forget memory → Home>", "Constructor: x", "To: Home"],
+      ...["<allowTool Forget memory → Home>", "Constructor: x", "To: Home"],
     ]);
     // Nor does a tool of an app that has the name of a built-in one speak for it.
     expect(drawn("mcp__board__ticket_create", { priority: "high", subject_id: "1" })).toEqual([
@@ -296,9 +308,9 @@ describe("the card of a built-in tool", () => {
     expect(drawn("secret_request", request, ["hush-1"]).join()).not.toContain("hush");
     // A site is in small letters, where the search would miss the secret.
     const host = { name: "KEY", url: "https://TeamKey42.github.io/" };
-    expect(drawn("secret_request", host, ["TeamKey42"])[0]).toBe("<allow Secret request>");
+    expect(drawn("secret_request", host, ["TeamKey42"])[0]).toBe("<allowTool Secret request>");
     // An address in a question would read as the recipient.
-    expect(drawn("create_note", { title: "To a@example.test" })[0]).toBe("<allow Create note>");
+    expect(drawn("create_note", { title: "To a@example.test" })[0]).toBe("<allowTool Create note>");
   });
 });
 
@@ -318,4 +330,49 @@ it("승인 카드 코드는 브라우저에서도 돈다", () => {
   // 웹의 시험용 화면(apps/web/e2e/fixtures/agent-connection-approval.tsx)이 이 파일을 브라우저에서
   // 부른다. 실패하면 필요한 부분만 `node:`를 쓰지 않는 파일로 옮긴다.
   expect(nodeImports(new URL("./approval-ask.ts", import.meta.url))).toEqual([]);
+});
+
+describe("what a card says before its values", () => {
+  const url = "https://mail.google.com/mail/?q=a";
+  const card = (tool: string, args: object, options: object) => {
+    const block = buildApprovalAskBlock("effect", tool, { ...args }, [], options);
+    if (block.kind !== "ask") throw new Error("expected a card");
+    return block;
+  };
+  const rows = (block: ReturnType<typeof card>) =>
+    cardRows(block.detail ?? "", block.words?.detail, (phrase) => `<${phrase}>`);
+
+  it("names the page it opens, and folds the address under what the approval model wrote", () => {
+    const block = card("browser_navigate", { url }, { reviewReason: "메일을 찾으려고 해요." });
+    expect(block.text).toBe("Open mail.google.com?");
+    expect(block.detailFolded).toBe(true);
+    expect(rows(block)).toEqual([
+      { text: "메일을 찾으려고 해요.", explains: true },
+      { name: "URL", text: url },
+    ]);
+  });
+
+  it.each([
+    [{ reviewReason: "Checker timed out." }, "<whyUnchecked>"],
+    [{ reviewReason: "Checker needs model credits." }, "<whyNoChecker>"],
+    [{ reviewReason: "Too long to review." }, "<whyTooLong>"],
+    [{ why: "whySettings" }, "<whySettings>"],
+  ])("words the server's own reason %o, and leaves the address in sight", (options, words) => {
+    const block = card("browser_navigate", { url }, options);
+    expect(block.detailFolded).toBeUndefined();
+    expect(rows(block)[0]).toEqual({ text: words, explains: true });
+  });
+
+  it("keeps who a message goes to in sight", () => {
+    const args = { to: "kim@example.test", text: "Hi" };
+    expect(
+      card("send_email", args, { reviewReason: "메일을 보내요." }).detailFolded,
+    ).toBeUndefined();
+  });
+
+  it("shows no secret in the host of the page it opens", () => {
+    const args = { url: "https://TeamKey42.example.test/" };
+    const block = buildApprovalAskBlock("effect", "browser_navigate", args, ["TeamKey42"]);
+    expect(JSON.stringify(block).toLowerCase()).not.toContain("teamkey42");
+  });
 });

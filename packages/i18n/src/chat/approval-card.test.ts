@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
 import { ThinkingLevelSchema } from "@rakazo/contracts";
-import { actionName, CARD_PHRASES, joinWords, row, say } from "@rakazo/core";
+import { actionName, CARD_PHRASES, explanation, joinWords, row, say } from "@rakazo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages as ko } from "../../locales/ko/messages.po";
 import {
@@ -72,6 +72,7 @@ const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   signIn: "{0}",
   codeFor: "{0}",
   typeOn: "{0}",
+  openPage: "{0}",
   ...{ setRule: "{0}", removeRule: "{0}", secretRequest: "{0}", paidService: "{0}" },
 };
 
@@ -99,6 +100,23 @@ const app: Ask = {
 };
 
 describe("approval card phrases", () => {
+  it("words a built-in tool and why it asks, apart from the values", () => {
+    korean();
+    const asked = say("allowTool", "Skill delete → notes");
+    const why = joinWords([explanation(say("whySettings")), row("URL", "https://a.test")], "\n");
+    const ask: Ask = {
+      kind: "ask",
+      text: asked.text,
+      detail: why.text,
+      words: { text: asked.marks, detail: why.marks },
+    };
+    expect(wordAsk(ask).text).toBe("“스킬 삭제: notes” 실행을 허용할까요?");
+    expect(askRows(ask)).toEqual([
+      { text: "이런 일은 먼저 물어보도록 설정되어 있어요.", explains: true },
+      { name: "URL", text: "https://a.test", label: "URL" },
+    ]);
+  });
+
   it.each(phrases)("words %s in English as the server writes it", (phrase, english) => {
     i18n.load("en", {});
     i18n.activate("en");
@@ -283,7 +301,7 @@ describe("approval card phrases", () => {
       shown("updateRoutine", ["장보기"]),
     ]).toEqual([
       "“a@example.test”에게 메일을 보낼까요?",
-      "“example.test” 사이트에 접속할까요?",
+      "“example.test” 사이트를 읽어 볼까요?",
       "“장보기” 자동 실행을 바꿀까요?",
     ]);
   });
@@ -303,7 +321,7 @@ describe("approval card phrases", () => {
       "“shop.example.test” 사이트에서 “Visa ·· 4242” 카드로 결제할까요?",
       "내 컴퓨터에서 명령을 실행할까요?",
       "내 컴퓨터에서 “메모” 앱을 사용할까요?",
-      "셸 명령을 실행할까요?",
+      "봇이 자기 컴퓨터에서 명령을 실행할까요?",
     ]);
   });
 

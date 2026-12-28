@@ -2142,6 +2142,47 @@ msgstr "Izinkan"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "Buka halaman “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "Izinkan bot menekan dan mengetik di halaman web ini?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "Izinkan bot menekan dan mengetik di komputernya sendiri?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "Izinkan bot membuka aplikasi di komputernya sendiri?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "Sesuai pengaturan Anda, bot bertanya dulu sebelum melakukan ini."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "Bot selalu bertanya dulu sebelum melakukan ini."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "Pemeriksaan keamanan tidak yakin, jadi bot bertanya dulu kepada Anda."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "Pemeriksaan keamanan tidak selesai, jadi bot bertanya dulu kepada Anda."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "Ini terlalu panjang untuk pemeriksaan keamanan, jadi bot bertanya dulu kepada Anda."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "Pemeriksaan keamanan tidak dapat dijalankan, jadi bot bertanya dulu kepada Anda. Anda dapat memilih model persetujuan di Pengaturan → Model."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "Izinkan “{0}”?"
 

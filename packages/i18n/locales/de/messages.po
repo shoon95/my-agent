@@ -2148,6 +2148,47 @@ msgstr "Erlauben"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "Seite „{0}“ öffnen?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "Darf der Bot auf dieser Webseite klicken und tippen?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "Darf der Bot auf seinem eigenen Computer klicken und tippen?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "Darf der Bot auf seinem eigenen Computer eine App öffnen?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "Laut deinen Einstellungen fragt der Bot vorher nach."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "Der Bot fragt hierbei immer vorher nach."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "Die Sicherheitsprüfung war sich nicht sicher, deshalb fragt der Bot dich zuerst."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "Die Sicherheitsprüfung wurde nicht fertig, deshalb fragt der Bot dich zuerst."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "Das ist zu lang für die Sicherheitsprüfung, deshalb fragt der Bot dich zuerst."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "Die Sicherheitsprüfung konnte nicht laufen, deshalb fragt der Bot dich zuerst. Das Freigabemodell kannst du unter Einstellungen → Modelle wählen."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "„{0}“ erlauben?"
 

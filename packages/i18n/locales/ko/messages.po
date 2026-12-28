@@ -2147,6 +2147,47 @@ msgstr "허용"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "“{0}” 페이지를 열까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "봇이 이 웹페이지에서 누르고 입력할까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "봇이 자기 컴퓨터에서 누르고 입력할까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "봇이 자기 컴퓨터에서 앱을 열까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "이런 일은 먼저 물어보도록 설정되어 있어요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "이런 일은 봇이 늘 먼저 물어봐요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "해도 되는 일인지 안전 검사로 확실히 알 수 없어서 먼저 여쭤봐요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "안전 검사를 끝내지 못해서 먼저 여쭤봐요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "내용이 길어 안전 검사를 할 수 없어서 먼저 여쭤봐요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "안전 검사를 할 수 없어서 먼저 여쭤봐요. 설정 → 모델에서 승인 모델을 고를 수 있어요."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "“{0}” 실행을 허용할까요?"
 
@@ -2303,7 +2344,7 @@ msgstr "봇 컴퓨터의 전체 화면을 찍어 이 대화에 올릴까요?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
-msgstr "셸 명령을 실행할까요?"
+msgstr "봇이 자기 컴퓨터에서 명령을 실행할까요?"
 
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
@@ -9200,7 +9241,7 @@ msgstr "발"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Fetch {0}?"
-msgstr "“{0}” 사이트에 접속할까요?"
+msgstr "“{0}” 사이트를 읽어 볼까요?"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Fields to compare (optional)"

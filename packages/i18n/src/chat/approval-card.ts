@@ -14,6 +14,7 @@ import {
   wordCard,
 } from "@rakazo/core";
 import { cronLabels } from "../cron.js";
+import { toolDisplayName } from "../korean-catalog.js";
 import { routineMessageTriggerLabel } from "../routine-event.js";
 import { routineEventFieldMessage } from "../routine-event-messages.js";
 import { thinkingLevelLabel } from "../thinking-level.js";
@@ -149,6 +150,13 @@ function ownAction(asked: string): string {
   const action = OWN_ACTIONS.get(name);
   if (!action) throw new RangeError(`Not a tool: ${name}`);
   return target.length ? `${action()}: ${target.join(" → ")}` : action();
+}
+
+/** A built-in tool by the name that settings have for it, then what it goes to. */
+function toolAction(asked: string): string {
+  const [name = "", ...target] = asked.split(" → ");
+  const action = toolDisplayName(name.replaceAll(" ", "_"), name);
+  return target.length ? `${action}: ${target.join(" → ")}` : action;
 }
 
 /** How often a routine runs, in the words of the routine list. */
@@ -374,6 +382,18 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   blocked: () => t`Blocked`,
   none: () => t`None`,
   allowOwn: (v) => t`Allow ${ownAction(v[0])}?`,
+  allowTool: (v) => t`Allow ${toolAction(v[0])}?`,
+  openPage: (v) => t`Open ${v[0]}?`,
+  usePage: () => t`Let the bot press and type on this web page?`,
+  useBotComputer: () => t`Let the bot press and type on its own computer?`,
+  openBotApp: () => t`Let the bot open an app on its own computer?`,
+  whySettings: () => t`Your settings have the bot ask before it does this.`,
+  whyAlways: () => t`The bot always asks before it does this.`,
+  whyUnsure: () => t`The safety check wasn't sure about this, so the bot asks you first.`,
+  whyUnchecked: () => t`The safety check couldn't finish, so the bot asks you first.`,
+  whyTooLong: () => t`This is too long for the safety check, so the bot asks you first.`,
+  whyNoChecker: () =>
+    t`The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models.`,
   answerConnection: (v) => t`${answerWord(v[0])} connection with “${v[1]}”?`,
   childInstructions: (v) => t`Replace the instructions of ${v[0]}?`,
   updateInstructions: () => t`Update instructions?`,
@@ -470,16 +490,21 @@ export function askRows(ask: Ask, dates = i18n.locale): AskRow[] {
   // can be reached, and calls an argument `url` the same.
   const address = ask.site ? "URL" : undefined;
   // A card from before rows is one text, which its time alone would not name.
-  const timed = rows.length > 1 && ask.words?.detail?.some(({ say }) => TIMES.has(say));
+  const timed =
+    rows.filter((row) => !row.explains).length > 1 &&
+    ask.words?.detail?.some(({ say }) => TIMES.has(say));
   const when = timed ? t`Time` : undefined;
   // Other text up there has no name, and still counts as one.
   const first =
     ask.detailFormat === "code" ? PHRASES.command(["", "", ""], dates) : (address ?? when ?? "");
   const tells = ask.words?.detail?.some(({ say }) => NOTICES.has(say));
+  // An explanation stands apart, so what comes after it is still the first value.
+  const start = rows.findIndex((row) => !row.explains);
   return rows.map((row, index) => {
+    if (row.explains) return row;
     // A warning under the values, which would fold away with nothing to say so.
     const below = row.sentence ? t`Details` : undefined;
-    const alone = row.action ? t`Tools` : index ? below : first;
+    const alone = row.action ? t`Tools` : index > start ? below : first;
     const notice = tells && row.name === undefined && !row.action;
     return { ...row, label: row.name ?? alone, ...(notice ? { notice } : {}) };
   });
