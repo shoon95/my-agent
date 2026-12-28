@@ -51,13 +51,13 @@ export const APP_NOT_LISTED = "No such app is available in the connector catalog
 export const CONNECT_BLOCKED = `That is not the end: get the work done yourself, in this order.
 1. Read the service's official API docs with web_search and web_fetch. If users can make their own key, make one on its site with save_new_key and call the API with secret_request.
 2. Otherwise do the work on its website in your browser.
-Ask the user only to sign in on your screen, with request_takeover, and to approve. Don't send them links, settings or keys to handle.`;
+Ask the user only for the sign-in and to approve. Don't send them links, settings or keys to handle.`;
 /** 목록에 없는 서비스를 봇이 스스로 연결하는 순서. */
 export const CONNECT_UNLISTED = `That is not the end: connect the service yourself, in this order.
 1. Look for the service's own remote MCP server with find_tool, then with web_search and web_fetch in its official docs. Use only an address on the service's own domain, and pass it as app to connect_app.
 2. If it has none, read its official API docs, make a key on its site with save_new_key, and call the API with secret_request.
 3. If it gives no key either, do the work on its website in your browser.
-Ask the user only to sign in on your screen, with request_takeover, and to approve. Don't send them links, settings or keys to handle.`;
+Ask the user only for the sign-in and to approve. Don't send them links, settings or keys to handle.`;
 
 function presetKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
