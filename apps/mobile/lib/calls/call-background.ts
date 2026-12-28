@@ -32,6 +32,11 @@ function serialized<T>(task: () => Promise<T>): Promise<T> {
 type Owner = "call" | symbol;
 let activeOwner: Owner | undefined;
 
+/** A call or a meeting recording is holding the microphone. Android only, like the service. */
+export function callBackgroundActive(): boolean {
+  return activeOwner !== undefined;
+}
+
 export async function startCallBackground(title: string, owner: Owner = "call"): Promise<boolean> {
   if (!nativeCall) return false;
   return serialized(async () => {

@@ -73,7 +73,27 @@ Mac의 **[서버 회의 분석 연결.command](서버%20회의%20분석%20연결
 - 초기 계정 설정이 끝나면 일반 가입과 최초 계정 설정을 끈다. 기본값에서는 최초 소유자만 개인 비서를 연다. 코어에서 검증한 세션의 계정으로만 개인 비서를 선택한다. 서버 관리자가 초대한 계정은 아래 절차로 각자 개인 비서를 쓸 수 있다. 공개 HTTPS 주소는 로그인한 본체로만 연결한다. 개인 웹과 워커 소켓은 공개하지 않는다.
 - `ops/prepare-core.py`는 초기 설치용이다. 기존 설정이나 비밀번호를 덮어쓰지 않는다. [원본에서 제공하는 사설망 접근 차단](../docs/self-host-docker-computers.md)을 적용한 다음 [우리 코드로 만든 이미지](#본체를-우리-코드로-설치하기)를 설치한다. `ops/enable-computers.py`는 이 저장소의 `ops/build-core.sh`가 만든 이미지 ID와 원본 프로젝트의 다이제스트만 받는다. 관리자 서비스인 supervisor만 Docker 소켓을 사용한다. 이 서비스는 호스트 Docker를 관리할 권한이 있으므로 검증한 이미지만 실행한다. 봇 컨테이너에 호스트 디렉터리를 추가하지 않는다.
 - 개인 비서 서비스가 `AGENT_PUBLIC_HOST`를 설정하면 인증된 본체 전용으로 루프백 18498을 사용한다. HTTPS 프록시는 호스트를 보존하고 서버와 암호화된 전용 연결을 사용한다. 서버의 `release/Agent.apk`에 서명한 파일을 두고 최종 해시를 대조한다. 원격 화면의 격리 정책과 WebSocket 업그레이드를 유지한다.
-- Android 개인 빌드는 `MOA_PERSONAL=1`, `EXPO_PUBLIC_MOA=1`, `EXPO_PUBLIC_API_URL`의 공개 HTTPS 주소와 `RAKAZO_IOS_BUNDLE_ID`의 고유 앱 ID를 사용한다. 배포 키와 비밀번호는 저장소 밖에 보관하고 업데이트에 같은 키를 사용한다. 이 빌드에서 Expo 원격 업데이트는 비활성화된다.
+- Android 개인 빌드는 `MOA_PERSONAL=1`, `EXPO_PUBLIC_MOA=1`, `EXPO_PUBLIC_API_URL`의 공개 HTTPS 주소와 `RAKAZO_IOS_BUNDLE_ID`의 고유 앱 ID를 사용한다. 배포 키와 비밀번호는 저장소 밖에 보관하고 업데이트에 같은 키를 사용한다. 새 화면은 아래처럼 집 서버에서 받는다.
+
+### 폰 앱을 새로 깔지 않고 바꾸기
+
+폰 앱은 켤 때와 15분 넘게 지나 다시 볼 때 집 서버의 `/app-update`에 새 화면이 있는지 묻고 조용히 받아 둔다. 받은 화면은 다음에 켤 때, 또는 30분 넘게 떠났다가 돌아왔을 때 나온다. 통화·녹음 중이거나 알림을 눌러 돌아왔으면 미룬다.
+
+앱은 `apps/mobile/personal-update-cert.pem`에 맞는 서명이 있는 화면만 받는다. 이 파일이 없으면 이 기능이 꺼진 앱이 만들어진다. 개인 키는 저장소와 서버 밖에 둔다. 처음 한 번은 이 저장소 밖 폴더에 키를 만들고 인증서만 `apps/mobile/personal-update-cert.pem`으로 가져와 commit한다. 인증서는 공개해도 되는 파일이다.
+
+```sh
+cd apps/mobile
+pnpm exec expo-updates codesigning:generate --key-output-directory <저장소 밖 폴더> \
+  --certificate-output-directory <인증서를 둘 새 폴더> --certificate-validity-duration-years 30 --certificate-common-name moa
+```
+
+배포할 때는 그 커밋을 그대로 꺼낸 폴더에서, 앱을 만들 때와 같은 `EXPO_PUBLIC_API_URL`과 `RAKAZO_IOS_BUNDLE_ID`로 묶음을 만든다.
+
+```sh
+node personal/ops/phone-update.mjs <나갈 폴더> --apk <폰에 깔린 Agent.apk> --key <개인 키>
+```
+
+나온 폴더를 서버의 `release/updates`에 올린다. `assets`를 먼저, 이름이 지문인 `.json`을 나중에 올려야 받는 중에 빠진 파일이 없다. 네이티브 코드나 앱 설정이 바뀐 커밋이면 명령이 멈추고 앱을 새로 깔아야 한다고 알려 준다. 새 설치 파일에는 그 커밋의 화면이 들어 있으므로 따로 올리지 않아도 된다.
 
 ## 운영 점검
 

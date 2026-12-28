@@ -21,6 +21,7 @@ import { useSideInsets } from "../lib/layout/side-insets";
 import { announceToScreenReader } from "../lib/native/announce";
 import { native, useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
+import { useHoldReload } from "../lib/platform/reload-hold";
 import { formRead, queryClient, rpcQuery, useSave } from "../lib/query/query";
 import type { SettingsTarget } from "../lib/query/settings-target";
 import { useChatExport } from "../lib/thread/chat-export";
@@ -158,6 +159,7 @@ export default function GroupSettingsScreen() {
     !!group && selected.join(",") !== group.members.map((member) => member.botId).join(",");
   const dirty = !!group && (name.trim() !== group.name || membersChanged);
   const [discarding, setDiscarding] = useState(false);
+  useHoldReload(dirty);
   usePreventRemove(dirty && !discarding && !closing, ({ repeat }) => {
     // 저장이나 삭제가 끝나면 화면이 스스로 닫힌다.
     if (pending || removal.pending) return;

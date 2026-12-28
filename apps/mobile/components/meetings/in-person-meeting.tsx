@@ -16,6 +16,7 @@ import { useCallActive } from "../../lib/calls/call-session";
 import { mobileMeetingDevice } from "../../lib/meetings/recording-device";
 import { useMobileTokens } from "../../lib/native/native";
 import { useAppForeground } from "../../lib/platform/app-foreground";
+import { useHoldReload } from "../../lib/platform/reload-hold";
 import { useSave } from "../../lib/query/query";
 import { NativeActionButton } from "../native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
@@ -37,6 +38,7 @@ export function InPersonMeeting({ bot, onClose }: { bot?: MeetingBot; onClose: (
   const foreground = useAppForeground();
   const m = useInPersonMeeting(bot, device, send.run, foreground);
   const [signIn, setSignIn] = useState<() => void>();
+  useHoldReload(m.active || m.fileBusy);
   const allowRemoval = usePreventRemove((m.active || m.fileBusy) && !signIn, ({ data, repeat }) => {
     const payload = data.action.payload;
     if (payload && "name" in payload && payload.name === "sign-in") {

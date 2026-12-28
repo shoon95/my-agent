@@ -38,6 +38,7 @@ vi.mock("../platform/app-foreground", () => ({
 }));
 
 import { returnedFromPrompt } from "../platform/app-foreground";
+import { reloadHeld } from "../platform/reload-hold";
 import { queryClient } from "../query/query";
 import type { Side } from "./face-to-face";
 import {
@@ -136,6 +137,14 @@ it("shows what was said before its translation, each way in the right language",
   const translation = { text: "こんにちは", language: "ja", said: true };
   expect(linesOf(talk.turns[0]!, "mine", "zh-CN")).toEqual({ read: original, other: translation });
   expect(linesOf(talk.turns[0]!, "theirs", "en")).toEqual({ read: translation, other: original });
+});
+
+it("나눈 말이 화면에 남아 있는 동안에는 새 버전으로 바꾸지 않게 한다", async () => {
+  expect(reloadHeld()).toBe(false);
+  await say("mine");
+  expect(reloadHeld()).toBe(true);
+  await act(async () => root.unmount());
+  expect(reloadHeld()).toBe(false);
 });
 
 it("moves a half only to what is new to its reader", async () => {

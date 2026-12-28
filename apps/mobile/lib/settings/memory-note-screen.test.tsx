@@ -8,6 +8,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MemoryNoteScreen from "../../app/(settings)/memory-note";
+import { reloadHeld } from "../platform/reload-hold";
 import { queryClient } from "../query/query";
 
 type AlertButton = { text: string; style?: string; onPress?: () => void };
@@ -195,8 +196,11 @@ it("edits a bot's note against the revision it opened, then goes back", async ()
   expect((await headerSave()).disabled).toBe(true);
   expect(mocks.preventRemove.active).toBe(false);
 
+  expect(reloadHeld()).toBe(false);
   await type("Prefers bullet points.\n");
   expect(mocks.preventRemove.active).toBe(true);
+  // 저장하지 않은 메모가 있는 동안에는 새 버전으로 바꾸지 않는다.
+  expect(reloadHeld()).toBe(true);
   await headerSave();
   expect(mocks.rpc).toHaveBeenCalledWith(
     "memory/update",
