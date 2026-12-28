@@ -297,10 +297,48 @@ function scanningMatcher(values: readonly string[]): SecretMatcher {
   };
 }
 
-/** Also match uninterrupted model text, mapping matches back to the displayed reply. */
-export function rangesAcrossBreaks(matcher: SecretMatcher, text: string, breaks: number[]) {
-  const ranges = matcher.ranges(text);
-  if (!breaks.length) return ranges;
+const isSpace = (char: string) => /\s/.test(char);
+
+/**
+ * 이어질 글이 비밀 값을 완성하더라도 그 시작이 될 수 없는 자리까지의 길이를 돌려준다. 그 앞은 바로 보여 줄
+ * 수 있다. 비밀 값의 길이와 띄어 쓴 횟수만 쓰고 내용은 보지 않는다. 내용에 따라 멈추는 자리가 달라지면
+ * 대화를 보는 사람이 비밀 값을 한 글자씩 맞혀 볼 수 있기 때문이다.
+ */
+export function settledTextFinder(values: readonly string[]): (text: string) => number {
+  let longest = 1;
+  let mostGaps = 0;
+  for (const value of values) {
+    longest = Math.max(longest, value.length);
+    mostGaps = Math.max(mostGaps, value.match(/\s+/g)?.length ?? 0);
+  }
+  return (text) => {
+    const floor = Math.max(0, text.length - longest + 1);
+    let gaps = 0;
+    for (let at = text.length; at > floor; at -= 1) {
+      if (!isSpace(text[at - 1]!) || (at < text.length && isSpace(text[at]!))) continue;
+      // Reaching back past this gap would take one more than any value has.
+      gaps += 1;
+      if (gaps > mostGaps) return at;
+    }
+    return floor;
+  };
+}
+
+/** 넣은 빈 줄이 있는 글과 없는 글 모두에서 찾아 앞선 자리를 고른다. 넣은 빈 줄은 나누지 않는다. */
+export function settledAcrossBreaks(
+  settledIn: (text: string) => number,
+  text: string,
+  breaks: number[],
+): number {
+  const shown = settledIn(text);
+  if (!breaks.length) return shown;
+  const { plain, displayed } = withoutBreaks(text, breaks);
+  const cut = Math.min(shown, displayed(settledIn(plain)));
+  return breaks.find((at) => at < cut && cut < at + 2) ?? cut;
+}
+
+/** The text without its inserted blank lines. `displayed` maps ascending offsets back. */
+function withoutBreaks(text: string, breaks: number[]) {
   let plain = "";
   let offset = 0;
   for (const at of breaks) {
@@ -309,12 +347,19 @@ export function rangesAcrossBreaks(matcher: SecretMatcher, text: string, breaks:
   }
   plain += text.slice(offset);
 
-  // Matches are ordered. Walk the removed breaks once to restore displayed coordinates.
   let next = 0;
   const displayed = (index: number) => {
     while (next < breaks.length && breaks[next]! <= index + 2 * next) next++;
     return index + 2 * next;
   };
+  return { plain, displayed };
+}
+
+/** Also match uninterrupted model text, mapping matches back to the displayed reply. */
+export function rangesAcrossBreaks(matcher: SecretMatcher, text: string, breaks: number[]) {
+  const ranges = matcher.ranges(text);
+  if (!breaks.length) return ranges;
+  const { plain, displayed } = withoutBreaks(text, breaks);
   for (const [start, end] of matcher.ranges(plain)) {
     ranges.push([displayed(start), displayed(end - 1) + 1]);
   }
