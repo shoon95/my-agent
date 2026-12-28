@@ -50,6 +50,8 @@ This boundary supports authenticated HTTP requests. Injecting a site credential 
 
 키 값은 도구 결과, 대화, 로그에 남지 않는다. 새 값이 하나로 정해지지 않으면 저장하지 않고 페이지를 닫은 뒤 실패를 알린다. 이때 사이트에는 쓰지 않는 키가 남을 수 있어 봇이 지우도록 안내한다. 누르기 전에 컴퓨터 기록(`newKeyPages`)에 그 봇의 잠금을 남기므로, 페이지를 떠나지 못하거나 서버가 멈춰도 봇이 다른 페이지를 열 때까지 다음 실행에서도 화면 도구가 막힌다. 주인이 직접 쓴 대화에서만 만들 수 있고, 설정이 너무 많아 카드에 다 담지 못하는 페이지나, 이름이 키를 만들거나 보여 준다는 뜻이 아닌 단추는 누르지 않는다. 키를 파일로만 내려 주는 사이트와 CAPTCHA는 지원하지 않는다.
 
+네이버 메일의 앱 비밀번호는 봇의 비밀이 아니라 개인 비서의 메일 확인에 쓰므로 `connect_mail`이 같은 방식으로 누르고 읽어 개인 비서에 넘긴다. `https://nid.naver.com`에서 만든 값만 받으며, 개인 비서가 설치돼 있고 혼자 쓰는 공간일 때만 나온다([개인 비서 문서](../personal/README.md)).
+
 ## Command variables
 
 When a value belongs in the bot's own shell rather than an HTTP header, save it as a command credential. The bot calls `request_secret` with `"auth": {"type":"command"}` and no origin:

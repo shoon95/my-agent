@@ -18,7 +18,7 @@ fs.writeFileSync(base + "/rakazo-core/compose.yaml", "");
 // 본체는 도는 실행 둘과 로그인이 끊긴 앱 하나를 안다.
 fs.writeFileSync(
   base + "/bin/docker",
-  `#!/bin/sh\ncase "$*" in *"r.id='${run}'"*|*"r.id='${nextRun}'"*) echo '{"messages":[],"runs":[],"memory":[]}';; *"and TRUE"*) echo '{"broken":[{"id":"calendar","name":"Calendar","signedOut":true}]}';; *) echo null;; esac\n`,
+  `#!/bin/sh\ncase "$*" in *"as asked"*) case "$*" in *"r.id='${run}'"*) echo true;; *) echo false;; esac;; *"r.id='${run}'"*|*"r.id='${nextRun}'"*) echo '{"messages":[],"runs":[],"memory":[]}';; *"and TRUE"*) echo '{"broken":[{"id":"calendar","name":"Calendar","signedOut":true}]}';; *) echo null;; esac\n`,
   { mode: 0o755 },
 );
 fs.writeFileSync(
@@ -82,6 +82,25 @@ try {
     await sleep(100);
   }
   const mail = "example@naver.com";
+  // 봇이 만든 비밀번호로 연결하면 서버가 암호화해 보관한다. 끝나면 폰에 두는 연결로 바꾼다.
+  const connect = async (body, status = 200) => {
+    const answer = await link("/mail", body);
+    assert.equal(answer.status, status, String(answer.data));
+    return JSON.parse(answer.data);
+  };
+  await connect({ action: "status", run: nextRun }, 403);
+  const off = { connected: false, checks: true };
+  assert.deepEqual(await connect({ action: "status" }), off);
+  await today({ action: "preferences", enabled: false });
+  const made = { action: "connect", mail, password, startChecks: true };
+  await connect({ ...made, mail: "example@example.com" }, 422);
+  await sleep(3100);
+  const on = { connected: true, checks: true };
+  assert.deepEqual(await connect(made), on);
+  assert.match((await connect(made, 422)).problem, /잠시 후|기존 메일/);
+  assert.ok(fs.existsSync(home + "/data/mail.private"));
+  await today({ action: "disconnectMail" });
+  await sleep(3100);
   const attach = { action: "attachMail", mail, password, keep: "phone" };
   assert.equal((await today(attach)).status, 200);
   const { guidance, data } = JSON.parse((await link("/turn")).data);

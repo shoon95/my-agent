@@ -18883,6 +18883,28 @@ msgstr "页面上已选：{0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "要连接 {0} 吗？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "读取收到和已发送的邮件。绝不会发送、更改或删除邮件。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "在 {0} 上为此连接创建应用专用密码。没有人会看到它，服务器会加密保存。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "每天检查四次新邮件，并告诉你重要内容。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "重新开启助手的主动建议。目前已关闭。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "将按下的按钮：{0}"
 

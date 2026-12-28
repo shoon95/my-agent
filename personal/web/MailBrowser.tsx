@@ -79,7 +79,7 @@ export function MailBrowser() {
     if (
       view === "setup" &&
       !window.confirm(
-        "네이버 비서에게 외부 메일 앱 접근(IMAP)을 켜도록 맡길까요? 보안설정과 앱 비밀번호 발급은 직접 진행해 주세요.",
+        "네이버 비서에게 메일 연결을 맡길까요? 로그인이나 2단계 인증처럼 직접 해야 하는 것만 화면을 보여 주며 부탁해요.",
       )
     )
       return;

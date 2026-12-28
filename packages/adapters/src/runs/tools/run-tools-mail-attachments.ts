@@ -26,15 +26,18 @@ const OPEN_TIMEOUT_MS = 75_000;
 const REMOVE_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 25 * 1024 * 1024;
 
-/** The owner's own chat with their main bot. The service checks the run against the same bot. */
-export async function mailAttachmentsOffered(
-  deps: Pick<ExecutorDeps, "personalAssistantSocket" | "prisma">,
-  run: { trigger: string; userId: string },
-  records: Pick<
-    RunRecords,
-    "bot" | "thread" | "conversationThread" | "messagingChannelRun" | "nonOwnerChatRun"
-  >,
-): Promise<boolean> {
+type AskedRun = { trigger: string; userId: string };
+type AskedRecords = Pick<
+  RunRecords,
+  "bot" | "thread" | "conversationThread" | "messagingChannelRun" | "nonOwnerChatRun"
+>;
+
+/** 주인이 혼자 쓰는 공간에서 자기 봇과 나누는 1:1 대화. 개인 비서도 실행을 같은 기준으로 다시 확인한다. */
+export function privateAssistantReachable(
+  deps: Pick<ExecutorDeps, "personalAssistantSocket">,
+  run: AskedRun,
+  records: AskedRecords,
+): boolean {
   const { bot, thread, conversationThread, messagingChannelRun, nonOwnerChatRun } = records;
   return (
     Boolean(deps.personalAssistantSocket) &&
@@ -46,8 +49,19 @@ export async function mailAttachmentsOffered(
     !conversationThread.groupId &&
     !thread.externalConversationId &&
     !thread.memberBotId &&
-    !thread.sideChatOfMessageId &&
-    (await isMainBot(deps.prisma, run.userId, bot))
+    !thread.sideChatOfMessageId
+  );
+}
+
+/** The owner's own chat with their main bot. The service checks the run against the same bot. */
+export async function mailAttachmentsOffered(
+  deps: Pick<ExecutorDeps, "personalAssistantSocket" | "prisma">,
+  run: AskedRun,
+  records: AskedRecords,
+): Promise<boolean> {
+  return (
+    privateAssistantReachable(deps, run, records) &&
+    (await isMainBot(deps.prisma, run.userId, records.bot))
   );
 }
 

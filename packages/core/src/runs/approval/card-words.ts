@@ -55,6 +55,12 @@ export const CARD_PHRASES = {
   keyButton: "Button to press: {0}",
   keySentTo: "Used only at {0}",
   keyForCommands: "Used by commands this bot runs",
+  connectMail: "Connect {0}?",
+  mailReads: "Reads received and sent mail. Never sends, changes or deletes it.",
+  mailPassword:
+    "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted.",
+  mailChecks: "Checks new mail four times a day and tells you what matters.",
+  mailTurnsOnChecks: "Turns your assistant's own suggestions back on. They are off now.",
   codeFor: "Code for {0}",
   runOnComputer: "Run on your computer?",
   useApp: "Use {0} on your computer?",

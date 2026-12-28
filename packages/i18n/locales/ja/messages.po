@@ -18883,6 +18883,28 @@ msgstr "ページで選択中: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "{0} を接続しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "受信メールと送信済みメールを読みます。送信、変更、削除はしません。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "この接続用に {0} でアプリパスワードを作成します。誰にも表示されず、サーバーに暗号化して保管されます。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "1日に4回新着メールを確認し、大切なことをお知らせします。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "アシスタントからの自動提案をもう一度オンにします。今はオフになっています。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "押すボタン: {0}"
 

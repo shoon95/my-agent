@@ -18877,6 +18877,28 @@ msgstr "ที่เลือกไว้บนหน้า: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "เชื่อมต่อ {0} ไหม"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "อ่านอีเมลที่ได้รับและส่งแล้ว ไม่ส่ง แก้ไข หรือลบอีเมล"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "สร้างรหัสผ่านแอปบน {0} สำหรับการเชื่อมต่อนี้ ไม่มีใครเห็นรหัส และเซิร์ฟเวอร์เก็บไว้แบบเข้ารหัส"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "ตรวจอีเมลใหม่วันละสี่ครั้งและแจ้งเรื่องสำคัญให้คุณทราบ"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "เปิดคำแนะนำจากผู้ช่วยของคุณอีกครั้ง ตอนนี้ปิดอยู่"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "ปุ่มที่จะกด: {0}"
 

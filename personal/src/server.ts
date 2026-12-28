@@ -24,6 +24,7 @@ import { PhoneDownload } from "./phone";
 import { bindRakazo } from "./rakazo";
 import { naverPages } from "./naver-page";
 import { dashboard, planAction, reviewWithMail } from "./planner";
+import { setting } from "./settings";
 import { phoneSignals, settleCore } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
 import { askMeetings, joinApproved, settleAsks } from "./meeting-asks";
@@ -36,7 +37,7 @@ import {
 } from "./google-calendar";
 import { assistantSettings, changePlan } from "./talk/plan-by-talk";
 import { prepareMeetings } from "./meeting-prep";
-import { readCalendar, readCore } from "./activity";
+import { askedByOwner, readCalendar, readCore } from "./activity";
 import {
   chiefContext,
   withCore,
@@ -1295,6 +1296,25 @@ async function handMailFile(
     emit();
   }
 }
+// 봇이 만든 앱 비밀번호로 메일을 연결한다. 비밀번호는 서버에 보관하는 연결과 같은 곳에 암호화해 둔다.
+async function connectMail(
+  { db, emit, mailbox }: (typeof spaces)[number],
+  request: Record<string, unknown>,
+) {
+  if (request.action === "connect") {
+    const { mail, password, startChecks } = request;
+    try {
+      await mailbox.check({ action: "attachMail", mail, password });
+      if (startChecks === true)
+        planAction(db, { action: "preferences", enabled: true });
+    } finally {
+      emit();
+    }
+  } else if (request.action !== "status")
+    throw new Problem("요청한 작업을 찾지 못했어요.");
+  const checks = setting(db, "proactive") !== "off";
+  return { connected: mailbox.status().connected, checks };
+}
 if (accountId.test(owner)) {
   const folder = join(root, "assistant-link");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -1302,7 +1322,7 @@ if (accountId.test(owner)) {
   rmSync(socket, { force: true });
   createServer(async (req, res) => {
     try {
-      const paths = ["/turn", "/file", "/frequency", "/meeting", "/plan"];
+      const paths = ["/turn", "/file", "/frequency", "/meeting", "/plan", "/mail"];
       if (req.method !== "POST" || !paths.includes(req.url!))
         return respond(res, {}, 404);
       const request = await body(req);
@@ -1312,6 +1332,17 @@ if (accountId.test(owner)) {
       )
         return respond(res, {}, 403);
       const space = spaces.find((s) => s.account === request.account);
+      // 메일 연결은 개인 자료를 내주지 않으므로, 내 비서가 아닌 본인 봇도 할 수 있다.
+      if (space && req.url === "/mail") {
+        if (!(await askedByOwner(root, space.account, request.run)))
+          return respond(res, {}, 403);
+        try {
+          return respond(res, await connectMail(space, request));
+        } catch (e) {
+          if (!(e instanceof Problem)) throw e;
+          return respond(res, { problem: e.message }, 422);
+        }
+      }
       if (!space || !inbox(space.db).linkChief) return respond(res, {}, 403);
       const allowed = await readCore(root, code, space.account, request.run);
       if (!allowed || !inbox(space.db).linkChief) return respond(res, {}, 403);
