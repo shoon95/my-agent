@@ -16,9 +16,9 @@ import { keyButton, keysOn } from "../../secrets/new-key/new-key-page.js";
 import { pressAndRead } from "../../secrets/new-key/press-and-read.js";
 import { SAVE_APP_REGISTRATION } from "./app-registration.tool-definition.js";
 import {
+  appRegistrationId,
   GOOGLE_CONSOLE,
   GOOGLE_SERVICES,
-  hasAppRegistration,
   saveAppRegistration,
 } from "./app-registrations.js";
 
@@ -32,8 +32,10 @@ const Shown = z.object({
   agreement: z.string().optional(),
   /** 주소와 화면의 모든 칸을 견줄 값. 프로젝트나 돌아올 주소가 바뀌면 달라진다. */
   mark: z.string(),
-  /** 전에 저장한 등록을 바꾸는지. */
-  replaces: z.boolean(),
+  /** 화면에서 이미 켜져 있는 칸. */
+  selected: z.array(z.string()),
+  /** 바꾸게 되는, 전에 저장한 등록의 번호. */
+  replaces: z.string().nullable(),
 });
 type Shown = z.infer<typeof Shown>;
 
@@ -43,17 +45,20 @@ const BUTTON =
 /** 있던 앱에 비밀 값만 더하는 단추. */
 const ADDS_SECRET = /^(?:add secret|보안 비밀 추가|비밀번호 추가)$/i;
 /** 약관에 동의하는 칸. */
-const AGREEMENT = /agree|accept|policy|terms|동의|정책|약관/i;
+const AGREEMENT = /agree|accept|consent|policy|terms|동의|정책|약관/i;
 const CLIENT_ID = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
 const CLIENT_SECRET = /^GOCSPX-[A-Za-z0-9_-]{20,}$/;
 const GOOGLE_VALUE = new RegExp(`${CLIENT_ID.source}|${CLIENT_SECRET.source}`);
 /** 도우미는 물은 말이 가장 많이 맞는 칸만 주므로 하나씩 묻는다. */
 const QUERIES = [
   ..."add secret,create,continue,만들기,계속,추가".split(","),
-  ..."agree,accept,policy,terms,동의,정책,약관".split(","),
+  ..."agree,accept,consent,policy,terms,동의,정책,약관".split(","),
 ];
 /** 구글은 기능을 켜고 앱을 만드는 데 오래 걸린다. 두 값이 다 나오면 그 전에 멈춘다. */
 const LATE_READS = { atLeastMs: 3_500, timeoutMs: 90_000 };
+/** 다른 사이트의 주소와 이미 켜진 칸을 찾는 말. 답이 잘리면 다 봤다고 할 수 없어 쓰지 않는다. */
+const MUST_SEE_ALL = ["http", "checked"];
+const CUT_ANSWER = /^\[controls matching .*: showing /m;
 const TRUNCATED = /^\[controls: showing /m;
 
 const NOT_READY =
@@ -71,15 +76,16 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 async function readControls(
   ctx: RunContext,
   computer: ComputerRef,
-  redirectUri: string,
 ): Promise<{ page: BrowserSnapshotResult; elements: BrowserSnapshotNode[] }> {
   const { browser } = ctx.providers;
   const { signal } = ctx.context;
   const page = await browser.snapshot(computer, { signal }, ctx.context);
   const elements = new Map((page.elements ?? []).map((item) => [item.ref, item]));
   if (TRUNCATED.test(page.tree ?? ""))
-    for (const query of [redirectUri, ...QUERIES]) {
+    for (const query of [...MUST_SEE_ALL, ...QUERIES]) {
       const more = await browser.snapshot(computer, { query, signal }, ctx.context);
+      if (MUST_SEE_ALL.includes(query) && CUT_ANSWER.test(more.tree ?? ""))
+        throw new Error("The page has too many controls");
       if (more.url === page.url)
         for (const item of more.elements ?? []) elements.set(item.ref, item);
     }
@@ -99,7 +105,7 @@ function registrationOn(
   const home = new URL(redirectUri).origin;
   if (
     elements.some((item) => {
-      const typed = item.role === "textbox" ? URL.parse(item.value?.trim() ?? "") : null;
+      const typed = URL.parse(item.value?.trim() ?? "");
       return /^https?:$/.test(typed?.protocol ?? "") && typed?.origin !== home;
     })
   )
@@ -110,6 +116,8 @@ function registrationOn(
     .update(
       JSON.stringify([
         url.href,
+        // 있던 앱에 비밀 값을 더할 때 짝지을 앱 번호는 본문에만 나온다.
+        [...keysOn({ ...page, elements }, CLIENT_ID)].sort(),
         elements.map(({ role, name, value, options }) => [
           role,
           name,
@@ -122,16 +130,19 @@ function registrationOn(
   // 카드에 보이지 않는 동의 칸이 있으면 누르지 않는다.
   const others = elements.filter((item) => item.role === "checkbox" && AGREEMENT.test(item.name));
   if (others.some((item) => item.ref !== input.agreement_ref)) return undefined;
-  if (!input.agreement_ref) return { button, mark };
+  const selected = elements
+    .filter((item) => item.value === "checked")
+    .map((item) => oneLine(item.name) || "?");
+  if (!input.agreement_ref) return { button, mark, selected };
   const box = elements.find(
     (item) => item.ref === input.agreement_ref && item.role === "checkbox" && item.name.trim(),
   );
   // 이미 켜져 있으면 다시 눌러 끄게 된다.
   if (!box || box.value === "checked") return undefined;
-  return { button, agreement: oneLine(box.name), mark };
+  return { button, agreement: oneLine(box.name), mark, selected };
 }
 
-function summaryOf({ button, agreement, replaces }: Shown): FleetCardSummary {
+function summaryOf({ button, agreement, selected, replaces }: Shown): FleetCardSummary {
   return {
     onceOnly: true,
     title: say("registerApp", "Google"),
@@ -140,6 +151,7 @@ function summaryOf({ button, agreement, replaces }: Shown): FleetCardSummary {
       ...(replaces ? [say("replacesRegistration")] : []),
       ...(agreement ? [say("agreeTo", agreement)] : []),
       say("keyButton", button),
+      ...(selected.length ? [say("keySelected", selected.join(", "))] : []),
     ],
   };
 }
@@ -157,10 +169,10 @@ export async function prepareAppRegistration(
   let page: Shown | undefined;
   try {
     const computer = await ctx.computer.get("tool", SAVE_APP_REGISTRATION);
-    const seen = await readControls(ctx, computer, redirectUri);
+    const seen = await readControls(ctx, computer);
     const read = registrationOn(seen, input.data, redirectUri);
     if (read)
-      page = { ...read, replaces: await hasAppRegistration(ctx.deps.prisma, ctx.run.userId) };
+      page = { ...read, replaces: await appRegistrationId(ctx.deps.prisma, ctx.run.userId) };
   } catch {
     ctx.context.signal.throwIfAborted();
   }
@@ -184,7 +196,7 @@ export const appRegistrationTools: ToolHandlers = {
     // 카드를 본 뒤 화면이 바뀌었으면 동의도 누르기도 하지 않는다.
     let before: Awaited<ReturnType<typeof readControls>> | undefined;
     try {
-      before = await readControls(ctx, computer, redirectUri);
+      before = await readControls(ctx, computer);
     } catch {
       context.signal.throwIfAborted();
     }
@@ -194,7 +206,7 @@ export const appRegistrationTools: ToolHandlers = {
       now?.mark !== approved.data.mark ||
       now.button !== approved.data.button ||
       now.agreement !== approved.data.agreement ||
-      (!approved.data.replaces && (await hasAppRegistration(deps.prisma, run.userId)))
+      approved.data.replaces !== (await appRegistrationId(deps.prisma, run.userId))
     )
       return call.finish({ error: NOT_PRESSED });
 
@@ -232,7 +244,7 @@ export const appRegistrationTools: ToolHandlers = {
     if (!clientId || !clientSecret || ids.length > 1 || secrets.length > 1)
       return call.finish({ error: NOT_FOUND });
     try {
-      await saveAppRegistration(deps, run, { clientId, clientSecret });
+      await saveAppRegistration(deps, run, { clientId, clientSecret }, approved.data.replaces);
     } catch (error) {
       getLogger().warn("an app registration could not be saved", {
         errorName: error instanceof Error ? error.name : typeof error,

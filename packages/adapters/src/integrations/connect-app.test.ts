@@ -547,7 +547,7 @@ describe("built-in MCP presets", () => {
     };
     const connect = async (registered: number, botRegisters: boolean, origin: string) => {
       const f = presetFixture();
-      Object.assign(f.deps.prisma, { secret: { count: async () => registered } });
+      Object.assign(f.deps.prisma, { secret: { findFirst: async () => (registered ? { id: "s1" } : null) } });
       Object.assign(f.deps, { mcpOAuthRedirectUri: `${origin}/mcp/oauth/callback` });
       stored.length = 0;
       const result = await connectApp(

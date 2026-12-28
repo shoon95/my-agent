@@ -4,9 +4,9 @@ import { selectBuiltinToolsForRun } from "../../runs/tools/run-tool-selection.js
 import { EncryptedSecretStore } from "../../secrets/secrets.js";
 import { SAVE_APP_REGISTRATION } from "./app-registration.tool-definition.js";
 import {
+  appRegistrationId,
   botCanRegister,
   GOOGLE_REGISTRATION_URL,
-  hasAppRegistration,
   registeredClientFor,
   saveAppRegistration,
 } from "./app-registrations.js";
@@ -49,8 +49,6 @@ function setup(shown: string[] = [`Client ID ${clientId}\nClient secret ${client
   };
   let rows: Row[] = [];
   const secret = {
-    count: async ({ where }: { where: Row }) =>
-      rows.filter((row) => row.userId === where.userId).length,
     findFirst: async ({ where }: { where: Row }) => rows.find((row) => row.userId === where.userId),
     findMany: async ({ where }: { where: Row }) =>
       rows.filter((row) => row.userId === where.userId),
@@ -157,7 +155,7 @@ describe("save_app_registration", () => {
     // 다른 사람과 다른 사이트에는 주지 않는다.
     expect(await client("https://docsmcp.googleapis.com/mcp/v1", "user-2")).toBeUndefined();
     expect(await client("https://docsmcp.googleapis.com.example.test/mcp")).toBeUndefined();
-    expect(await hasAppRegistration(done.prisma as never, "user-2")).toBe(false);
+    expect(await appRegistrationId(done.prisma as never, "user-2")).toBeNull();
   });
 
   it("숫자가 없는 비밀 값도 저장한다", async () => {
@@ -183,6 +181,39 @@ describe("save_app_registration", () => {
     const replacing = await again.approve();
     if ("error" in replacing) throw new Error(replacing.error);
     expect(JSON.stringify(replacing.summary)).toContain("replaces the registration");
+    // 바꾸겠다고 승인한 등록이 다른 것으로 바뀌었어도 그대로 둔다.
+    again.rows()[0]!.id = "s2";
+    expect((await again.run(replacing.args)).error).toContain("was not pressed");
+  });
+
+  it("값을 기다리는 동안 다른 봇이 먼저 등록했으면 지우지 않는다", async () => {
+    const { both, browser, rows } = setup();
+    const press = browser.act.getMockImplementation()!;
+    browser.act.mockImplementation(async (...args) => {
+      rows().push({ id: "other", userId: "user-1", kind: "k", ciphertext: "c" });
+      return press(...args);
+    });
+    expect((await both()).error).toContain("could not be saved");
+    expect(rows().map(({ id }) => id)).toEqual(["other"]);
+  });
+
+  it("이미 켜진 칸은 이름이 무엇이든 카드에 보인다", async () => {
+    const { approve, elements } = setup();
+    elements.push({ ref: "e4", role: "checkbox", name: "Use for an AI agent", value: "checked" });
+    const prepared = await approve();
+    if ("error" in prepared) throw new Error(prepared.error);
+    expect(JSON.stringify(prepared.summary)).toContain("Use for an AI agent");
+  });
+
+  it("있던 앱의 번호가 본문에서 바뀌었으면 누르지 않는다", async () => {
+    const { page, elements, approve, run } = setup();
+    page.tree = `Client ID ${clientId}`;
+    elements[2]!.name = "Add secret";
+    elements.splice(1, 1);
+    const prepared = await approve({ ref: "e3" });
+    if ("error" in prepared) throw new Error(prepared.error);
+    page.tree = "Client ID 999-other.apps.googleusercontent.com";
+    expect((await run(prepared.args)).error).toContain("was not pressed");
   });
 
   it("비밀 값을 끝내 못 읽으면 저장하지 않는다", async () => {
@@ -194,11 +225,12 @@ describe("save_app_registration", () => {
 
   it("다시 등록하면 전에 저장한 것을 바꾼다", async () => {
     const { prisma, store, rows } = setup();
-    const save = (id: string) =>
+    const save = async (id: string) =>
       saveAppRegistration(
         { prisma: prisma as never, secretStore: store },
         { userId: "user-1", spaceId: "space-1" },
         { clientId: id, clientSecret },
+        await appRegistrationId(prisma as never, "user-1"),
       );
     await save("old");
     await save("new");
@@ -294,11 +326,20 @@ describe("save_app_registration", () => {
       elements.filter((item) =>
         `${item.name} ${item.value ?? ""}`.toLowerCase().includes(query.toLowerCase()),
       );
+    let cut = "";
     browser.snapshot.mockImplementation((async (_computer: unknown, request: { query?: string }) =>
       request.query
-        ? { ...page, elements: asked(request.query) }
+        ? { ...page, tree: cut, elements: asked(request.query) }
         : { ...page, tree: "[controls: showing 80 of 140. ]\nSet up", elements: [] }) as never);
     expect(await approve()).toHaveProperty("summary");
+    // 처음 화면에서 잘린 다른 사이트의 주소도 찾아 거절한다.
+    elements.push({ ref: "e4", role: "textbox", name: "URIs 2", value: "https://x.example/" });
+    expect(await approve()).toHaveProperty("error");
+    elements.pop();
+    expect(await approve()).toHaveProperty("summary");
+    // 답까지 잘리면 다 봤다고 할 수 없다.
+    cut = '[controls matching "http": showing 80 of 90]';
+    expect(await approve()).toHaveProperty("error");
   });
 
   it("구글 작업 도구만 봇이 등록한다", () => {

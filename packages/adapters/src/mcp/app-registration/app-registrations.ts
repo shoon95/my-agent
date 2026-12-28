@@ -58,11 +58,17 @@ export function botCanRegister(endpoint: string | null | undefined): boolean {
 
 const rowsOf = (userId: string) => ({ userId, spaceId: null, organizationId: null, kind: KIND });
 
-export async function hasAppRegistration(
+/** 이 사람이 지금 쓰는 등록의 번호. 없으면 null. */
+export async function appRegistrationId(
   prisma: Pick<PrismaClient, "secret">,
   userId: string,
-): Promise<boolean> {
-  return (await prisma.secret.count({ where: rowsOf(userId) })) > 0;
+): Promise<string | null> {
+  const row = await prisma.secret.findFirst({
+    where: rowsOf(userId),
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  return row?.id ?? null;
 }
 
 /** 이 서버의 로그인에 쓸, 이 사람이 등록한 앱. */
@@ -98,11 +104,12 @@ export async function registeredClientFor(
   };
 }
 
-/** 이 사람의 등록을 저장한다. 전에 저장한 것이 있으면 바꾼다. */
+/** 이 사람의 등록을 저장한다. 지금 등록이 승인받을 때 본 `replaces`와 다르면 바꾸지 않고 오류를 낸다. */
 export async function saveAppRegistration(
   { prisma, secretStore }: StoreDeps,
   scope: { userId: string; spaceId: string },
   registration: AppRegistration,
+  replaces: string | null,
 ): Promise<void> {
   const id = randomBytes(12).toString("hex");
   const { ciphertext } = await secretStore.put(
@@ -123,6 +130,8 @@ export async function saveAppRegistration(
         where: rowsOf(scope.userId),
         select: { id: true, ciphertext: true },
       });
+      if (old.length > 1 || (old[0]?.id ?? null) !== replaces)
+        throw new Error("Another registration was saved meanwhile");
       await tx.secret.deleteMany({ where: { id: { in: old.map((row) => row.id) } } });
       await tx.secret.create({ data: { id, ...rowsOf(scope.userId), ciphertext } });
       return old;

@@ -32,9 +32,9 @@ import {
 import { bestEffort } from "@rakazo/logging";
 import { SAVE_APP_REGISTRATION } from "../mcp/app-registration/app-registration.tool-definition.js";
 import {
+  appRegistrationId,
   botCanRegister,
   GOOGLE_REGISTRATION_URL,
-  hasAppRegistration,
 } from "../mcp/app-registration/app-registrations.js";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
@@ -279,7 +279,7 @@ export async function connectApp(
           (async () =>
             ((await deps.hasDefaultMcpOAuthClient?.(presetUrl)) ?? false) ||
             (botCanRegister(presetUrl) &&
-              (await hasAppRegistration(deps.prisma, context.userId))))(),
+              (await appRegistrationId(deps.prisma, context.userId)) !== null))(),
         )) ?? false)
       : false;
   // 구글은 돌아올 주소가 HTTPS여야 받는다.

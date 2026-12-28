@@ -9,7 +9,7 @@ import { fakeCleanupJobs } from "../../secrets/secret-cleanup.test-support.js";
 import { withSecretPersistence } from "../../secrets/secret-persistence.js";
 import { ComposedSecretStore } from "../../secrets/secret-store-factory.js";
 import { EncryptedSecretStore } from "../../secrets/secrets.js";
-import { saveAppRegistration } from "../app-registration/app-registrations.js";
+import { appRegistrationId, saveAppRegistration } from "../app-registration/app-registrations.js";
 import type { OAuthMaterial } from "./mcp-oauth.js";
 import { McpOAuthBroker } from "./mcp-oauth.js";
 import { fixedMcpOAuthDefaultClients } from "./mcp-oauth-default-clients.js";
@@ -304,13 +304,17 @@ describePostgres("MCP OAuth refresh (PostgreSQL contract)", () => {
     });
     await runAsTenant(context, async () => {
       await prisma.mcpServer.update({ where: { id: server.id }, data: { endpoint } });
-      const save = (clientId: string) =>
-        saveAppRegistration({ prisma, secretStore: secrets }, context, {
-          clientId,
-          clientSecret: "GOCSPX-test-only-secret-value",
-        });
-      await save("replaced");
-      await save("registered");
+      const save = (clientId: string, replaces: string | null) =>
+        saveAppRegistration(
+          { prisma, secretStore: secrets },
+          context,
+          { clientId, clientSecret: "GOCSPX-test-only-secret-value" },
+          replaces,
+        );
+      await save("replaced", null);
+      await save("registered", await appRegistrationId(prisma, context.userId));
+      // 승인받을 때 본 등록이 아니면 바꾸지 않는다.
+      await expect(save("late", null)).rejects.toThrow("saved meanwhile");
       expect(await prisma.secret.count({ where: { userId: context.userId, spaceId: null } })).toBe(
         1,
       );
