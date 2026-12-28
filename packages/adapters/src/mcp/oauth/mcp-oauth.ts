@@ -5,7 +5,11 @@ import type { SecretStore } from "@rakazo/adapter-kit";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import type { RpcInput, RpcOutput } from "@rakazo/contracts";
 import { mcpOAuthStatePrefix } from "@rakazo/contracts";
-import { canReuseMcpOAuthClient, normalizeMcpEndpoint } from "@rakazo/core";
+import {
+  canReuseMcpOAuthClient,
+  mcpAllowsApprovedAppsOnly,
+  normalizeMcpEndpoint,
+} from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import { mcpServerIn, runAsSystem, serverSecretIn } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
@@ -250,7 +254,13 @@ export class McpOAuthBroker {
   }
 
   async begin(
-    input: ActorRef & RpcInput<"mcp/oauth/begin"> & { redirectUri: string; botId?: string },
+    input: ActorRef &
+      RpcInput<"mcp/oauth/begin"> & {
+        redirectUri: string;
+        /** The deployment's public callback, the only one a client registered beforehand allows. */
+        registeredRedirectUri?: string;
+        botId?: string;
+      },
   ): Promise<RpcOutput<"mcp/oauth/begin">> {
     const server = await this.prisma.mcpServer.findFirst({
       where: {
@@ -307,7 +317,12 @@ export class McpOAuthBroker {
     const sessionId = `${mcpOAuthStatePrefix(input.client)}${randomUUID()}`;
     let authorizationUrl: URL | undefined;
     const defaultClients = await this.defaultClients.load();
-    const incompatibleDcrClient = dropIncompatibleDcrClient(loaded.material, input.redirectUri);
+    const redirectUri =
+      input.registeredRedirectUri &&
+      (loaded.material.oauthClient || defaultListsServer(defaultClients, server.endpoint))
+        ? input.registeredRedirectUri
+        : input.redirectUri;
+    const incompatibleDcrClient = dropIncompatibleDcrClient(loaded.material, redirectUri);
     // A client entered by hand or registered earlier takes precedence, so the mirror stays open.
     const atIssuerOnly = loaded.material.oauthClient
       ? loaded.material.oauthClient.issuer_only === true
@@ -318,7 +333,7 @@ export class McpOAuthBroker {
     if (atIssuerOnly && loaded.material.oauth) delete loaded.material.oauth.discoveryState;
     const provider = this.createProvider(server, context, loaded, {
       defaultClients,
-      redirectUri: input.redirectUri,
+      redirectUri,
       state: sessionId,
       additionalAccount: loaded.material.oauth?.tokens
         ? undefined
@@ -364,17 +379,20 @@ export class McpOAuthBroker {
         (!loaded.material.oauthClient &&
           !networkFetch.refusedRedirect() &&
           refusedRegistration(networkFetch.failedRequest(), provider.discoveryState()))
-      )
+      ) {
+        if (!loaded.material.oauthClient && mcpAllowsApprovedAppsOnly(server.endpoint))
+          throw new McpOAuthRefusedError("This service only lets apps it has approved sign in.");
         throw new McpOAuthClientRequiredError(
           server.revision,
           provider.discoveryState()?.authorizationServerUrl,
         );
+      }
       // A client entered by hand was registered with its own redirect; only a registration
       // this attempt made can be made again with another one.
       retryOnLoopback =
         !authorizationUrl &&
         input.capturesLoopback === true &&
-        input.redirectUri !== MCP_LOOPBACK_REDIRECT_URI &&
+        redirectUri !== MCP_LOOPBACK_REDIRECT_URI &&
         !loaded.material.oauthClient &&
         !provider.usesDefaultClient() &&
         networkFetch.refusedRedirect();
@@ -383,7 +401,12 @@ export class McpOAuthBroker {
     } finally {
       await networkFetch.close();
     }
-    if (retryOnLoopback) return this.begin({ ...input, redirectUri: MCP_LOOPBACK_REDIRECT_URI });
+    if (retryOnLoopback)
+      return this.begin({
+        ...input,
+        redirectUri: MCP_LOOPBACK_REDIRECT_URI,
+        registeredRedirectUri: undefined,
+      });
     if (!authorizationUrl) {
       if (await provider.tokens()) {
         return { status: "already_connected" };
@@ -410,7 +433,7 @@ export class McpOAuthBroker {
         spaceId: input.spaceId,
         userId: input.userId,
         endpoint: target,
-        redirectUri: input.redirectUri,
+        redirectUri,
         oauthCiphertext: sessionMaterial.ciphertext,
         botId: input.botId ?? null,
       },

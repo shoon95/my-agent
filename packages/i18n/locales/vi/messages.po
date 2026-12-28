@@ -18883,6 +18883,28 @@ msgstr "Đã chọn trên trang: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "Kết nối {0}?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "Đọc thư đã nhận và đã gửi. Không bao giờ gửi, sửa hay xóa thư."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "Tạo mật khẩu ứng dụng trên {0} cho kết nối này. Không ai nhìn thấy, và máy chủ lưu mật khẩu ở dạng mã hóa."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "Kiểm tra thư mới bốn lần mỗi ngày và báo cho bạn điều quan trọng."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "Bật lại các đề xuất của trợ lý. Hiện chúng đang tắt."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "Nút sẽ nhấn: {0}"
 

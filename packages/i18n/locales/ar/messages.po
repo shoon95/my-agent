@@ -18883,6 +18883,28 @@ msgstr "المحدد في الصفحة: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "هل تريد ربط {0}؟"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "يقرأ البريد الوارد والمرسل. لا يرسله ولا يغيّره ولا يحذفه أبدًا."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "ينشئ كلمة مرور تطبيق على {0} لهذا الربط. لا يراها أحد، ويحتفظ بها الخادم مشفّرة."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "يتحقق من البريد الجديد أربع مرات يوميًا ويخبرك بالمهم."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "يعيد تشغيل اقتراحات مساعدك التلقائية. وهي متوقفة الآن."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "الزر الذي سيُضغط: {0}"
 

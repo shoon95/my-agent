@@ -18904,6 +18904,28 @@ msgstr "화면에서 고른 항목: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "{0} 메일을 연결할까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "받은 메일과 보낸 메일을 읽어요. 보내거나 고치거나 지우지 않아요."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "{0}에서 이 연결에만 쓸 앱 비밀번호를 만들어요. 아무에게도 보이지 않고 서버에 암호화해 보관해요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "새 메일을 하루 네 번 확인하고 중요한 것을 알려 드려요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "지금 꺼져 있는 자동 제안도 다시 켜요."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "누를 단추: {0}"
 

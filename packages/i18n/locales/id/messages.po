@@ -18877,6 +18877,28 @@ msgstr "Dipilih di halaman: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "Hubungkan {0}?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "Membaca email masuk dan terkirim. Tidak pernah mengirim, mengubah, atau menghapusnya."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "Membuat kata sandi aplikasi di {0} untuk koneksi ini. Tidak ada yang melihatnya, dan server menyimpannya terenkripsi."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "Memeriksa email baru empat kali sehari dan memberi tahu yang penting."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "Mengaktifkan kembali saran dari asisten Anda. Saat ini saran tersebut nonaktif."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "Tombol yang akan ditekan: {0}"
 

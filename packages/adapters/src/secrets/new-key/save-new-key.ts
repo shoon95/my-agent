@@ -1,13 +1,10 @@
-import type { BrowserSnapshotResult } from "@rakazo/adapter-kit";
 import type { BotSecretDestination } from "@rakazo/contracts";
 import { cardTitleText, say } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
-import { redactBrowserResult } from "../../browser/browser-tools.js";
 import type { RunContext } from "../../runs/assembly/run-context.js";
 import type { ToolHandlers } from "../../runs/tools/run-tool-gate.js";
-import { screenBlocked } from "../../runs/tools/run-tools-computer.js";
 import {
   botSecretToolView,
   findBotSecret,
@@ -18,35 +15,18 @@ import {
 } from "../bot-secrets.js";
 import { SAVE_NEW_KEY } from "./new-key.tool-definition.js";
 import type { NewKeyPage } from "./new-key-page.js";
-import { keyButton, keysOn, newKeyPage, newKeys, sameKeyPage } from "./new-key-page.js";
-import { pressAndRead } from "./press-and-read.js";
+import { keysOn, newKeys } from "./new-key-page.js";
+import { pressKeyButton, readKeyPage } from "./press-key-button.js";
 
 const Input = z.object({
   ref: z.string().trim().min(1).max(200),
   permissions: z.string().trim().min(1).max(500),
   starts_with: z.string().trim().min(2).max(40).optional(),
 });
-const StoredPage = z.object({
-  origin: z.string(),
-  mark: z.string(),
-  button: z.string(),
-  selected: z.array(z.string()),
-});
-
-/**
- * 누른 뒤 12초는 읽고, 화면이 아직 불러오는 중이면 16초까지 읽는다. 키가 늦게 그려지거나 ID가 먼저 보일 수 있고,
- * 도우미는 전에 답을 받은 주소로 다시 보낸 요청을 기다리지 않으므로, 하나를 찾아도 끝까지 본다.
- */
-const LATE_READS = { atLeastMs: 12_000, timeoutMs: 16_000 };
-
-const NOT_READY =
-  "This page can't be used: it must be an HTTPS page whose settings all fit in one browser_snapshot, and the button's name must say that it creates or shows a key. Open the site's page for creating a key, choose its name and permissions, take a browser_snapshot, then pass the ref of the button that creates or reveals the key.";
-const NOT_PRESSED =
-  "The page changed since it was read, so nothing was pressed. Take a browser_snapshot, check the permissions and call save_new_key again.";
-const NOT_FOUND =
-  "The button was pressed, but no single new key could be read, so nothing was saved. The page was closed without showing it to you. A key may exist on the site: tell the user, delete the unused key there, and use request_secret instead of trying again.";
 const NOT_SAVED =
   "The site made the key, but it could not be saved, and the page was closed. Tell the user and delete the unused key on the site before making another.";
+
+const NOT_FOUND_NEXT = "Then use request_secret instead of trying again.";
 
 function destinationOf(args: Record<string, unknown>) {
   const { destination, error } = resolveRequestSecretDestination(args);
@@ -97,25 +77,9 @@ export async function prepareNewKey(
   if (!target.destination) return { error: target.error };
   const taken = await nameTaken(ctx, target.destination);
   if (taken) return { error: taken };
-  const blocked = await screenBlocked(ctx, true);
-  if (blocked) return { error: blocked };
-  let seen: BrowserSnapshotResult;
-  try {
-    const computer = await ctx.computer.get("tool", SAVE_NEW_KEY);
-    seen = await ctx.providers.browser.snapshot(
-      computer,
-      { signal: ctx.context.signal },
-      ctx.context,
-    );
-  } catch {
-    ctx.context.signal.throwIfAborted();
-    return { error: NOT_READY };
-  }
-  const button = keyButton(seen, input.data.ref);
-  const read = button && newKeyPage(seen, button);
-  if (!read) return { error: NOT_READY };
-  // 화면 글자는 요청과 함께 저장되므로 이 실행이 숨기는 값을 먼저 가린다.
-  const page = redactBrowserResult(read, [...ctx.secrets]) as NewKeyPage;
+  const read = await readKeyPage(ctx, SAVE_NEW_KEY, input.data.ref);
+  if ("error" in read) return read;
+  const { page } = read;
   return {
     args: { ...input.data, credential: target.destination, page },
     summary: summaryOf(page, target.destination, input.data.permissions),
@@ -124,47 +88,20 @@ export async function prepareNewKey(
 
 export const newKeyTools: ToolHandlers = {
   async [SAVE_NEW_KEY](ctx, call) {
-    const { deps, run, context } = ctx;
+    const { deps, run } = ctx;
     const input = Input.safeParse(call.args);
-    const approved = StoredPage.safeParse(call.args.page);
     const target = destinationOf(call.args);
-    if (!input.success || !approved.success) return call.finish({ error: NOT_READY });
+    if (!input.success) return call.finish({ error: "save_new_key needs ref and permissions." });
     if (!target.destination) return call.finish({ error: target.error });
     const { destination } = target;
-    const blocked = (await screenBlocked(ctx)) ?? (await nameTaken(ctx, destination));
-    if (blocked) return call.finish({ error: blocked });
-    const { browser } = ctx.providers;
-    const computer = await ctx.computer.get("tool", call.name);
-    ctx.computer.checkpoint.markDirty();
-
-    // 카드를 본 뒤 화면이 바뀌었으면 누르지 않는다.
-    let before: BrowserSnapshotResult | undefined;
-    try {
-      before = await browser.snapshot(computer, { signal: context.signal }, context);
-    } catch {
-      context.signal.throwIfAborted();
-    }
-    const button = before && keyButton(before, input.data.ref);
-    const read = before && button && newKeyPage(before, button);
-    const now = read && (redactBrowserResult(read, [...ctx.secrets]) as NewKeyPage);
-    if (!before || !button || !now || !sameKeyPage(now, approved.data))
-      return call.finish({ error: NOT_PRESSED });
-
-    const known = keysOn(before);
-    const { pressed, complete, found } = await pressAndRead(
-      ctx,
-      computer,
-      { url: before.url, origin: now.origin },
-      {
-        actions: [{ kind: "click", ref: button.ref }],
-        find: (page) => newKeys(known, page, input.data.starts_with),
-        ...LATE_READS,
-      },
-    );
-    if (!pressed) return call.finish({ error: NOT_PRESSED });
-    const [key] = found;
-    // 끝까지 읽지 못했으면 찾은 값이 키가 아니라 먼저 나온 ID일 수 있다.
-    if (!complete || !key || found.size > 1) return call.finish({ error: NOT_FOUND });
+    const taken = await nameTaken(ctx, destination);
+    if (taken) return call.finish({ error: taken });
+    const { ref, starts_with } = input.data;
+    const made = await pressKeyButton(ctx, call, ref, NOT_FOUND_NEXT, (before) => {
+      const known = keysOn(before);
+      return (page) => newKeys(known, page, starts_with);
+    });
+    if ("error" in made) return call.finish(made);
     try {
       await storeBotSecret({
         prisma: deps.prisma,
@@ -172,7 +109,7 @@ export const newKeyTools: ToolHandlers = {
         scope: run,
         createOnly: true,
         destination,
-        plaintext: key,
+        plaintext: made.key,
       });
     } catch (error) {
       getLogger().warn("a new key could not be saved", {

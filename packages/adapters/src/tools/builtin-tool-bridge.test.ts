@@ -108,7 +108,9 @@ describe("built-in tool bridge", () => {
     // down; handoff_to_bot is listed for a bot that can work in a group, where it is the only
     // way to start a teammate's turn. Web search describes publication dates, and stop_subagent
     // sits beside run_subagent so a cancellation needs no lookup.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_180);
+    // request_secret asks why the bot can't make a key itself, and request_takeover says the
+    // person does one step and the bot the rest: without these, bots handed setup to people.
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_520);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         "render_plot",

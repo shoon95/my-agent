@@ -93,6 +93,15 @@ const PRE_REGISTERED_MCP_HOSTS = new Set([
   "mcp.asana.com",
 ]);
 
+/** Servers whose sign-in accepts only the apps on the service's own list, with no way for a user
+ * to register one: https://forum.figma.com/report-a-problem-6/remote-mcp-server-oauth-client-registration-issue-45936 */
+const APPROVED_APPS_ONLY_MCP_HOSTS = new Set(["mcp.figma.com"]);
+
+export function mcpAllowsApprovedAppsOnly(endpoint: string | null | undefined): boolean {
+  const url = URL.parse(endpoint?.trim() ?? "");
+  return url !== null && APPROVED_APPS_ONLY_MCP_HOSTS.has(url.hostname);
+}
+
 /** Setup guidance before discovery. Never use a preset to choose where credentials go. */
 export function mcpPresetClientRequirement(endpoint: string | null | undefined) {
   const trimmed = endpoint?.trim();

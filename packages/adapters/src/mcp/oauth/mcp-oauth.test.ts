@@ -107,25 +107,25 @@ async function rejectedOAuthBegin(
   secret?: string,
   put: () => Promise<unknown> = async () => ({ id: "secret-1", ciphertext: "encrypted" }),
   mobileCallback?: string,
+  host = "mcp.example.test",
 ): Promise<Error> {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
       const url = logicalHref(input, init);
-      if (url === "https://mcp.example.test/mcp" && request.method === "POST") {
+      if (url === `https://${host}/mcp` && request.method === "POST") {
         return new Response("missing bearer token", {
           status: 401,
           headers: {
             "content-type": "text/plain",
-            "WWW-Authenticate":
-              'Bearer resource_metadata="https://mcp.example.test/.well-known/oauth-protected-resource/mcp"',
+            "WWW-Authenticate": `Bearer resource_metadata="https://${host}/.well-known/oauth-protected-resource/mcp"`,
           },
         });
       }
-      if (url === "https://mcp.example.test/.well-known/oauth-protected-resource/mcp") {
+      if (url === `https://${host}/.well-known/oauth-protected-resource/mcp`) {
         return Response.json({
-          resource: "https://mcp.example.test/mcp",
+          resource: `https://${host}/mcp`,
           authorization_servers: ["https://auth.example.test"],
         });
       }
@@ -151,7 +151,7 @@ async function rejectedOAuthBegin(
     $queryRaw: vi.fn().mockResolvedValue([]),
     mcpServer: {
       findFirst: vi.fn().mockResolvedValue({
-        endpoint: "https://mcp.example.test/mcp",
+        endpoint: `https://${host}/mcp`,
         secretId: secret ? "secret-1" : null,
       }),
       update: vi.fn().mockResolvedValue({}),
@@ -168,7 +168,7 @@ async function rejectedOAuthBegin(
     mcpServer: {
       findFirst: vi.fn().mockResolvedValue({
         id: "server-1",
-        endpoint: "https://mcp.example.test/mcp",
+        endpoint: `https://${host}/mcp`,
         secretId: secret ? "secret-1" : null,
       }),
     },
@@ -2540,6 +2540,20 @@ describe("MCP OAuth", () => {
     const error = await rejectedOAuthBegin(() => new Response("Forbidden", { status: 403 }));
 
     expect(error).toBeInstanceOf(McpOAuthClientRequiredError);
+  });
+
+  it("doesn't ask for a client at a service that lets nobody register one", async () => {
+    const forbidden = () => new Response("Forbidden", { status: 403 });
+    const error = await rejectedOAuthBegin(
+      forbidden,
+      undefined,
+      undefined,
+      undefined,
+      "mcp.figma.com",
+    );
+
+    expect(error).not.toBeInstanceOf(McpOAuthClientRequiredError);
+    expect(error.message).toBe("This service only lets apps it has approved sign in.");
   });
 
   it.each(["https://self.example.test", "https://hosted.example.test"])(
@@ -5218,6 +5232,34 @@ describe("MCP sign-in on a loopback redirect", () => {
     };
     return { broker, newBroker, begin, complete, registrations, tokenRequests, storedMaterial };
   }
+
+  it("returns to the address the app was opened at, unless its client was registered beforehand", async () => {
+    const opened = "http://127.0.0.1:18494/mcp/oauth/callback";
+    const redirect = async (options: Parameters<typeof persistingDcrServer>[0]) => {
+      const started = await persistingDcrServer(options).broker.begin({
+        serverId: "server-1",
+        spaceId: "workspace-1",
+        userId: "user-1",
+        redirectUri: opened,
+        registeredRedirectUri: WEB_CALLBACK,
+      });
+      if (started.status !== "authorization_required") throw new Error("OAuth was not requested");
+      return new URL(started.authorizationUrl).searchParams.get("redirect_uri");
+    };
+    const withDefault = (issuer: string, server: string) =>
+      redirect({
+        allowWeb: () => true,
+        defaultClients: { [issuer]: { client_id: "default", servers: [server] } },
+      });
+    expect(await redirect({ allowWeb: () => true })).toBe(opened);
+    // Another service's default client says nothing about this one.
+    expect(await withDefault("https://other.example.test/", "https://other.example.test")).toBe(
+      opened,
+    );
+    expect(await withDefault("https://auth.example.test/", "https://mcp.example.test")).toBe(
+      WEB_CALLBACK,
+    );
+  });
 
   it("stops before exchanging a code when the Space loses server access during sign-in", async () => {
     let visible = true;

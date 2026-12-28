@@ -10,6 +10,7 @@ import { SHOW_DIRECTIONS } from "../directions/directions.tool-definition.js";
 import { SAVE_APP_REGISTRATION } from "../mcp/app-registration/app-registration.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
+import { CONNECT_MAIL } from "../secrets/new-key/connect-mail.tool-definition.js";
 import { SAVE_NEW_KEY } from "../secrets/new-key/new-key.tool-definition.js";
 import { UPDATE_PERSONAL_PLAN } from "../tasks/personal-plan.tool-definition.js";
 import { WEATHER_FORECAST } from "../weather/weather.tool-definition.js";
@@ -84,7 +85,7 @@ const FLEET_NAMES: ReadonlySet<string> = new Set(FLEET_TOOL_NAMES);
 
 const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["secrets", (name) => /secret|credential/.test(name) || name === SAVE_NEW_KEY],
-  ["app sign-in", (name) => name === SAVE_APP_REGISTRATION],
+  ["app sign-in", (name) => name === SAVE_APP_REGISTRATION || name === CONNECT_MAIL],
   ["approvals", (name) => name.includes("approval")],
   ["bots", (name) => FLEET_NAMES.has(name) || name.endsWith("_bot") || name === "post_to_group"],
   [

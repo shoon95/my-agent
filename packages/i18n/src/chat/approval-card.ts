@@ -209,6 +209,12 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   keyButton: (v) => t`Button to press: ${v[0]}`,
   keySentTo: (v) => t`Used only at ${v[0]}`,
   keyForCommands: () => t`Used by commands this bot runs`,
+  connectMail: (v) => t`Connect ${v[0]}?`,
+  mailReads: () => t`Reads received and sent mail. Never sends, changes or deletes it.`,
+  mailPassword: (v) =>
+    t`Creates an app password on ${v[0]} for this connection. Nobody sees it, and the server keeps it encrypted.`,
+  mailChecks: () => t`Checks new mail four times a day and tells you what matters.`,
+  mailTurnsOnChecks: () => t`Turns your assistant's own suggestions back on. They are off now.`,
   codeFor: (v) => t`Code for ${v[0]}`,
   runOnComputer: () => t`Run on your computer?`,
   useApp: (v) => t`Use ${v[0]} on your computer?`,

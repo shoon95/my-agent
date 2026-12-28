@@ -34,6 +34,7 @@ import {
   resolveRequestSecretDestination,
   sameSecretDestination,
 } from "../../secrets/bot-secrets.js";
+import { SAVE_NEW_KEY } from "../../secrets/new-key/new-key.tool-definition.js";
 import {
   commitConsumedRunSecret,
   normalizeSecretAskPurpose,
@@ -42,6 +43,7 @@ import {
   tryCompleteConnectionWithCode,
 } from "../../secrets/run-secret.js";
 import { scheduleRunSecretsExpiry } from "../../secrets/run-secrets-expiry.js";
+import type { RunContext } from "../assembly/run-context.js";
 import {
   addRunSecrets,
   pauseForSecret,
@@ -53,6 +55,24 @@ import { enqueueSteeringContinuation, renewRunLease } from "../lifecycle/run-lif
 import { notifyRun, secretAskPreview } from "../lifecycle/run-notifications.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 import { writeRunFile } from "./run-tools-files.js";
+
+/**
+ * 봇이 직접 만들 수 있는 값의 입력 칸을 까닭 없이 먼저 띄우지 못하게 한다. 사이트 로그인, 카드, 연락처는
+ * 사용자만 아는 값이라 그대로 묻는다.
+ */
+const MAKE_IT_FIRST = {
+  error:
+    "Not asked yet: a key, token or app password is yours to make. Open the service in your browser, have the user sign in with request_takeover if needed, and use save_new_key, or connect_mail for Naver Mail; find_tool loads both. If you need to sign in to a site, ask for that login with auth login instead. Only if the value is one nobody but the user can give, or you tried and the site will not let you make it, call request_secret again with only_user_has saying why.",
+};
+function asksForMakeable(ctx: RunContext, type: string, args: Record<string, unknown>) {
+  return (
+    type !== "login" &&
+    type !== "card" &&
+    type !== "contact" &&
+    !(typeof args.only_user_has === "string" && args.only_user_has.trim()) &&
+    ctx.tools.offered.some((tool) => tool.name === SAVE_NEW_KEY)
+  );
+}
 
 /** Saved credentials and protected input. */
 export const secretTools: ToolHandlers = {
@@ -216,6 +236,7 @@ export const secretTools: ToolHandlers = {
         return call.finish(known ?? { error: "The saved credential is no longer available." });
       }
       if (known && args.replace !== true) return call.finish(known);
+      if (asksForMakeable(ctx, destination.auth.type, args)) return call.finish(MAKE_IT_FIRST);
       // A login saved for this exact site under another name is the one to fill.
       const siteLogin =
         !known && destination.auth.type === "login" && args.replace !== true

@@ -46,6 +46,7 @@ import {
 } from "../../routines/items/routine-items.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import { strategicInitiativeToolAllowed } from "../../routines/strategic-initiative.js";
+import { connectMailTools } from "../../secrets/new-key/connect-mail.js";
 import { newKeyTools } from "../../secrets/new-key/save-new-key.js";
 import { personalPlanTools } from "../../tasks/personal-plan.js";
 import { macAppTools } from "../../tools/builtin.tool-definition.js";
@@ -180,6 +181,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   [REQUEST_SHARED_TIME, requestSharedTime],
   ...[...PAGE_BROWSER_TOOL_NAMES].map((name) => [name, pageBrowserTool] as const),
   ...Object.entries(newKeyTools),
+  ...Object.entries(connectMailTools),
   ...Object.entries(appRegistrationTools),
 ]);
 
@@ -436,9 +438,11 @@ async function dispatchTool(
   if (name === REQUEST_SHARED_TIME && !ctx.tools.offered.some((tool) => tool.name === name)) {
     return refuse(refusal("shared_time_unavailable", SHARED_TIME_UNAVAILABLE));
   }
-  // 키 만들기와 앱 등록도 주인이 직접 쓴 대화에서만 준다. 주지 않았으면 이름으로 불러도 막는다.
+  // 키 만들기, 메일 연결, 앱 등록도 주인이 직접 쓴 대화에서만 준다. 주지 않았으면 이름으로 불러도 막는다.
   if (
-    (Object.hasOwn(newKeyTools, name) || Object.hasOwn(appRegistrationTools, name)) &&
+    [newKeyTools, connectMailTools, appRegistrationTools].some((tools) =>
+      Object.hasOwn(tools, name),
+    ) &&
     !ctx.tools.offered.some((tool) => tool.name === name)
   ) {
     return refuse(refusal("tool_not_offered", `${name} is not available in this run.`));

@@ -3,6 +3,7 @@ import { toolAllowsStandingApproval, toolAsksInEveryMode } from "@rakazo/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { selectBuiltinToolsForRun } from "../../runs/tools/run-tool-selection.js";
 import { computerTools, pageBrowserTool } from "../../runs/tools/run-tools-computer.js";
+import { secretTools } from "../../runs/tools/run-tools-secrets.js";
 import { fakeDatabase } from "../bot-secrets.test-support.js";
 import { EncryptedSecretStore } from "../secrets.js";
 import { SAVE_NEW_KEY } from "./new-key.tool-definition.js";
@@ -100,6 +101,32 @@ function setup(shown: string[] = [`Copy it now ${key}`]) {
 }
 
 describe("save_new_key", () => {
+  it("만들 수 있는 값은 까닭 없이 사용자에게 묻지 않고, 사이트 로그인은 그대로 묻는다", async () => {
+    const { ctx } = setup();
+    const ask = async (args: object, offered = [{ name: SAVE_NEW_KEY }]) => {
+      const stop = new Error("asked");
+      // 물어도 되면 저장된 값을 찾아본 뒤 다음 단계로 간다.
+      const secret = { findFirst: () => Promise.reject(stop) };
+      Object.assign(ctx.deps.prisma, { secret });
+      const call = {
+        name: "request_secret",
+        args,
+        finish: async (result: unknown) => result,
+      };
+      return Promise.resolve(
+        secretTools.request_secret!({ ...ctx, tools: { offered } } as never, call as never),
+      ).catch((error: unknown) => (error === stop ? "asked" : Promise.reject(error)));
+    };
+    const password = { name: "naver-app-password", auth: { type: "command" } };
+    const refused = { error: expect.stringContaining("yours to make") };
+    expect(await ask({ credential })).toEqual(refused);
+    expect(await ask({ credential: password })).toEqual(refused);
+    expect(await ask({ credential: password, only_user_has: " " })).toEqual(refused);
+    expect(await ask({ credential: password, only_user_has: "집 와이파이" })).toBe("asked");
+    // 직접 만들 도구가 없는 실행에서는 예전처럼 묻는다.
+    expect(await ask({ credential: password }, [])).toBe("asked");
+  });
+
   it("주인이 직접 쓴 대화에서만 쓸 수 있다", () => {
     const offered = (trigger: string, extra: object = {}) =>
       selectBuiltinToolsForRun({

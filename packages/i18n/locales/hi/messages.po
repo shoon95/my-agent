@@ -18883,6 +18883,28 @@ msgstr "पेज पर चुना गया: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "{0} को कनेक्ट करें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "मिले और भेजे गए मेल पढ़ता है। उन्हें कभी भेजता, बदलता या मिटाता नहीं है।"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "इस कनेक्शन के लिए {0} पर ऐप पासवर्ड बनाता है। इसे कोई नहीं देखता, और सर्वर इसे एन्क्रिप्ट करके रखता है।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "दिन में चार बार नए मेल देखता है और ज़रूरी बातें बताता है।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "आपके सहायक के अपने सुझाव फिर से चालू करता है। वे अभी बंद हैं।"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "दबाया जाने वाला बटन: {0}"
 

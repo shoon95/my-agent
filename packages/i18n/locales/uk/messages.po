@@ -18878,6 +18878,28 @@ msgstr "Вибрано на сторінці: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "Під’єднати {0}?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "Читає отримані й надіслані листи. Ніколи їх не надсилає, не змінює й не видаляє."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "Створює на {0} пароль застосунку для цього підключення. Його ніхто не бачить, а сервер зберігає його зашифрованим."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "Перевіряє нову пошту чотири рази на день і повідомляє про важливе."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "Знову вмикає власні пропозиції помічника. Зараз вони вимкнені."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "Буде натиснуто кнопку: {0}"
 
