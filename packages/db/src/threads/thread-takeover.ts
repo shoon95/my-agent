@@ -10,17 +10,24 @@ import type { Prisma, PrismaClient } from "../database/client.js";
 import { THREAD_LOCK_TRANSACTION_OPTIONS } from "../database/transaction-retry.js";
 import { publishSpaceChange } from "../spaces/space-changes.js";
 import { notifyRealtime } from "./event-stream.js";
+import type { AppendEventInput } from "./events.js";
 import { appendEventInTransaction, transientRunEventsWhere } from "./events.js";
 import { changeMessageBlocks, readMessageBlocks } from "./message-blocks.js";
 import type { RunLease } from "./messages.js";
 
-export type TakeoverAnswer = "done" | "skipped";
+/** `returned`: the person closed the screen without an answer, so the bot looks for itself. */
+export type TakeoverAnswer = "done" | "skipped" | "returned";
 
 export interface AnswerTakeoverRequestInput {
   spaceId: string;
   botId: string;
   runId: string;
   reason: TakeoverAnswer;
+  /**
+   * For `returned`: the wait, by its run's updatedAt, and the control of the screen that ended. A
+   * later request of the run, or one whose screen was opened again since, stays open.
+   */
+  returned?: { waitingSince: Date; controlFence: number };
 }
 
 export interface ReleaseUserControlInput {
@@ -193,11 +200,26 @@ export async function answerTakeoverRequest(
     // Each request is answered once: its card is published before the run pauses and settled by
     // the answer, so a second Done or Skip finds nothing pending and never stamps a later request.
     if (!(await hasPendingTakeoverCard(tx, run.threadId, input.runId))) return null;
-    const checkpoint = input.reason === "skipped" ? "takeover-skipped" : "takeover";
+    const { returned } = input;
+    if (returned) {
+      // Someone back on the screen is still working on the step.
+      const screen = await lockTakeoverScreen(tx, input.runId);
+      if (screen.held || screen.controlFence !== returned.controlFence) return null;
+    }
+    const checkpoint = {
+      done: "takeover",
+      skipped: "takeover-skipped",
+      returned: "takeover-returned",
+    }[input.reason];
     const resumed = await tx.run.updateMany({
-      where: { id: input.runId, status: "waiting_takeover" },
+      where: {
+        id: input.runId,
+        status: "waiting_takeover",
+        ...(returned ? { updatedAt: returned.waitingSince } : {}),
+      },
       data: { status: "queued", checkpoint },
     });
+    if (returned && resumed.count !== 1) return null;
     // A run still preparing its pause holds its lease; stamping the checkpoint lets it continue.
     const stamped =
       resumed.count === 1
@@ -240,6 +262,15 @@ export async function releaseUserControl(
   realtime?: RealtimeFanout,
 ): Promise<boolean> {
   const committed = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const bot = input.botId
+      ? await tx.bot.findFirst({
+          where: { id: input.botId, spaceId: input.spaceId },
+          select: { thread: { select: { id: true } } },
+        })
+      : null;
+    // The chat before the computer, as answers and expiry lock them, so none waits on another.
+    if (bot?.thread)
+      await tx.$queryRaw`SELECT id FROM threads WHERE id = ${bot.thread.id} FOR UPDATE`;
     const cleared = await tx.computer.updateMany({
       where: { id: input.computerId, spaceId: input.spaceId, controlLeaseId: input.leaseId },
       data: RELEASED_CONTROL,
@@ -249,12 +280,6 @@ export async function releaseUserControl(
     const notices = drafted.flatMap((ended) =>
       "seq" in ended ? [{ threadId: ended.threadId, seq: ended.seq }] : [],
     );
-    const bot = input.botId
-      ? await tx.bot.findFirst({
-          where: { id: input.botId, spaceId: input.spaceId },
-          select: { thread: { select: { id: true } } },
-        })
-      : null;
     if (input.botId && bot?.thread) {
       const event = await appendEventInTransaction(tx, {
         spaceId: input.spaceId,
@@ -321,6 +346,7 @@ export async function settleReleasedTakeoverCardsInTransaction(
     runId: string;
     reason: unknown;
     lease?: RunLease;
+    allowCancelledRun?: boolean;
   },
 ): Promise<number | null> {
   const messages = await tx.message.findMany({
@@ -346,9 +372,69 @@ export async function settleReleasedTakeoverCardsInTransaction(
       type: "thread.message.updated",
       runId: input.runId,
       lease: input.lease,
+      allowCancelledRun: input.allowCancelledRun,
       payload: { messageId: message.id, role: "bot", blocks: edited.blocks },
     });
     lastSeq = updated.seq;
   }
   return lastSeq;
+}
+
+/** A stopped run leaves nobody to answer, so its card stops asking for the person. */
+export async function settleCancelledTakeoverCards(
+  tx: Prisma.TransactionClient,
+  { spaceId, threadId, botId, runId }: AppendEventInput,
+): Promise<void> {
+  if (!runId) return;
+  await settleReleasedTakeoverCardsInTransaction(tx, {
+    spaceId,
+    threadId,
+    botId,
+    runId,
+    reason: "expired",
+    allowCancelledRun: true,
+  });
+}
+
+/**
+ * Whether the person the run asked has taken the screen the run works on: in a member's private
+ * chat, their own computer's. Any lease of theirs still on the row counts, even an expired one or
+ * one mid-release: they may still be finishing the step the run waits on, so it is not cancelled
+ * under them. Locks the computer row, so a concurrent takeover
+ * grant either lands first and is seen here, or waits for this cancel.
+ */
+export async function lockTakeoverScreen(
+  tx: Prisma.TransactionClient,
+  runId: string,
+): Promise<{ held: boolean; controlFence?: number }> {
+  const [computer] = await tx.$queryRaw<
+    Array<{
+      botId: string;
+      userId: string;
+      controlBotId: string | null;
+      controlLeaseId: string | null;
+      controlUserId: string | null;
+      computerUserId: string;
+      controlFence: number;
+    }>
+  >`
+    SELECT r."botId", r."userId", c."controlBotId", c."controlLeaseId", c."controlUserId",
+      c."userId" AS "computerUserId", c."controlFence"
+    FROM runs r
+    JOIN bots b ON b.id = r."botId"
+    JOIN threads t ON t.id = r."threadId"
+    LEFT JOIN messages sm ON sm.id = r."sourceMessageId" AND t."helperBotId" IS NOT NULL
+    LEFT JOIN threads st ON st.id = sm."threadId"
+    LEFT JOIN computers m ON b."conversationMode" = 'private' AND m.scope = 'member'
+      AND m."memberBotId" = b.id AND m."userId" = COALESCE(t."memberUserId", st."memberUserId")
+    JOIN computers c ON c.id = COALESCE(m.id, b."computerId")
+    WHERE r.id = ${runId}
+    FOR UPDATE OF c`;
+  // Only the person the run asked counts: another member on the screen is not doing its step.
+  const held = Boolean(
+    computer?.controlLeaseId &&
+      computer.controlBotId === computer.botId &&
+      (computer.controlUserId ?? computer.computerUserId) === computer.userId,
+  );
+  return { held, controlFence: computer?.controlFence };
 }

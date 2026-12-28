@@ -24,12 +24,18 @@ const DELETE_KEY_PRESS_MS = 50;
 export type ComputerKeyboardBarHandle = {
   /** A tap on the computer's screen landed on text to type into, or on something else. */
   tapped: (isTextField: boolean) => void;
+  toggle: () => void;
 };
 
+/**
+ * Types into the computer with the phone's own keyboard. Its row of extra keys shows only while
+ * the keyboard is open, so nothing takes room from the screen before that.
+ */
 export function ComputerKeyboardBar({
   active,
   screen,
   onCommand,
+  onOpenChange,
   ref,
 }: {
   ref?: Ref<ComputerKeyboardBarHandle>;
@@ -38,6 +44,7 @@ export function ComputerKeyboardBar({
   /** Changes whenever the bar starts typing into another connection of the screen. */
   screen: string;
   onCommand: (command: ComputerKeyboardCommand) => void;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -58,6 +65,19 @@ export function ComputerKeyboardBar({
   const live = useRef({ active, screen });
   const [open, setOpen] = useState(false);
   const [controlLatched, setControlLatched] = useState(false);
+  // Android's Back hides the keyboard and leaves the field focused; its row goes with it. A
+  // hardware keyboard never shows one, so only a keyboard that was seen can be put away.
+  const [putAway, setPutAway] = useState(false);
+  const wasVisible = useRef(keyboardVisible);
+  useLayoutEffect(() => {
+    if (wasVisible.current !== keyboardVisible) setPutAway(!keyboardVisible);
+    wasVisible.current = keyboardVisible;
+  }, [keyboardVisible]);
+  const shown = open && !putAway;
+  useLayoutEffect(() => {
+    onOpenChange?.(shown);
+    return () => onOpenChange?.(false);
+  }, [shown, onOpenChange]);
 
   // Backgrounding is left to iOS, which keeps the keyboard and brings it back on return. A blur
   // while in the background is never seen by the keyboard tracking, which leaves a gap.
@@ -134,6 +154,13 @@ export function ComputerKeyboardBar({
     setOpen(false);
   }
 
+  /** Focusing a focused field does nothing; its blur gives focus straight back, with the keyboard. */
+  function show() {
+    keepOpen.current = true;
+    if (open) inputRef.current?.blur();
+    else inputRef.current?.focus();
+  }
+
   async function paste() {
     if (!active) return;
     const from = screen;
@@ -146,16 +173,16 @@ export function ComputerKeyboardBar({
   function toggle() {
     if (!active) return;
     openedByTap.current = false;
-    if (open) {
+    if (shown) {
       keepOpen.current = false;
       inputRef.current?.blur();
       return;
     }
-    keepOpen.current = true;
-    inputRef.current?.focus();
+    show();
   }
 
   useImperativeHandle(ref, () => ({
+    toggle,
     tapped(isTextField) {
       if (!active) return;
       if (!isTextField) {
@@ -167,11 +194,7 @@ export function ComputerKeyboardBar({
       }
       if (open && keyboardVisible) return;
       if (!open) openedByTap.current = true;
-      keepOpen.current = true;
-      // Android's Back hides the keyboard but leaves the field focused, and focusing it again does
-      // nothing. The blur gives focus straight back, which shows the keyboard.
-      if (open) inputRef.current?.blur();
-      else inputRef.current?.focus();
+      show();
     },
   }));
 
@@ -193,11 +216,11 @@ export function ComputerKeyboardBar({
   return (
     <View
       style={[
-        styles.bar,
+        shown ? styles.bar : null,
         {
           borderTopColor: tokens.border,
           backgroundColor: tokens.background,
-          paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 8),
+          paddingBottom: shown && keyboardVisible ? 8 : Math.max(insets.bottom, shown ? 8 : 0),
         },
       ]}
     >
@@ -208,7 +231,10 @@ export function ComputerKeyboardBar({
         onSelectionChange={(event) =>
           onSelectionChange(event.nativeEvent.selection.start, event.nativeEvent.selection.end)
         }
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setOpen(true);
+          setPutAway(false);
+        }}
         onBlur={onBlur}
         onSubmitEditing={() => press("Return")}
         submitBehavior="submit"
@@ -222,59 +248,53 @@ export function ComputerKeyboardBar({
         accessibilityLabel={t`Computer keyboard`}
         style={styles.input}
       />
-      <NativeActionButton
-        accessibilityLabel={open ? t`Hide keyboard` : t`Show keyboard`}
-        icon={{ ios: "keyboard", android: "keypad-outline" }}
-        size="compact"
-        prominence="secondary"
-        fill
-        selected={open}
-        onPress={toggle}
-        style={styles.toggle}
-      />
-      {keys.slice(0, 2).map((key) => (
-        <NativeActionButton
-          key={key.name}
-          label={key.label}
-          accessibilityLabel={key.accessibilityLabel}
-          size="compact"
-          prominence="secondary"
-          fill
-          onPress={() => press(key.name)}
-          style={styles.key}
-        />
-      ))}
-      <NativeActionButton
-        label="Ctrl"
-        accessibilityLabel={t`Control`}
-        size="compact"
-        prominence="secondary"
-        fill
-        selected={controlLatched}
-        onPress={() => latch(!control.current)}
-        style={styles.key}
-      />
-      {keys.slice(2).map((key) => (
-        <NativeActionButton
-          key={key.name}
-          label={key.label}
-          accessibilityLabel={key.accessibilityLabel}
-          size="compact"
-          prominence="secondary"
-          fill
-          onPress={() => press(key.name)}
-          style={styles.key}
-        />
-      ))}
-      <NativeActionButton
-        accessibilityLabel={t`Paste`}
-        icon={{ ios: "doc.on.clipboard", android: "clipboard-outline" }}
-        size="compact"
-        prominence="secondary"
-        fill
-        onPress={() => void paste()}
-        style={styles.key}
-      />
+      {shown ? (
+        <>
+          {keys.slice(0, 2).map((key) => (
+            <NativeActionButton
+              key={key.name}
+              label={key.label}
+              accessibilityLabel={key.accessibilityLabel}
+              size="compact"
+              prominence="secondary"
+              fill
+              onPress={() => press(key.name)}
+              style={styles.key}
+            />
+          ))}
+          <NativeActionButton
+            label="Ctrl"
+            accessibilityLabel={t`Control`}
+            size="compact"
+            prominence="secondary"
+            fill
+            selected={controlLatched}
+            onPress={() => latch(!control.current)}
+            style={styles.key}
+          />
+          {keys.slice(2).map((key) => (
+            <NativeActionButton
+              key={key.name}
+              label={key.label}
+              accessibilityLabel={key.accessibilityLabel}
+              size="compact"
+              prominence="secondary"
+              fill
+              onPress={() => press(key.name)}
+              style={styles.key}
+            />
+          ))}
+          <NativeActionButton
+            accessibilityLabel={t`Paste`}
+            icon={{ ios: "doc.on.clipboard", android: "clipboard-outline" }}
+            size="compact"
+            prominence="secondary"
+            fill
+            onPress={() => void paste()}
+            style={styles.key}
+          />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -296,6 +316,5 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
   },
-  toggle: { width: 40 },
   key: { flex: 1, minWidth: 0 },
 });

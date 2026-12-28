@@ -844,6 +844,10 @@ msgstr "{name}: đã được bật hoặc thay đổi trong lúc đó"
 msgid "{name}’s computer"
 msgstr "Máy tính của {name}"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "Màn hình của {name}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4497,6 +4501,14 @@ msgstr "Đóng sắp xếp hội thoại"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "Đóng máy tính"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "Hiển thị bên cạnh cuộc trò chuyện"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "Lấp đầy cửa sổ"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

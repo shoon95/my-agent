@@ -563,8 +563,11 @@ function OpenThread({ sessionEpoch, userId, comments }: ThreadProps & { comments
   );
 
   const openComputer = useCallback(
-    (id: string, botName: string) =>
-      router.push({ pathname: "/computer", params: { botId: id, name: botName } }),
+    (id: string, botName: string, takeControl: boolean) =>
+      router.push({
+        pathname: "/computer",
+        params: { botId: id, name: botName, ...(takeControl ? { takeControl: "1" } : {}) },
+      }),
     [router],
   );
 

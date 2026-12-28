@@ -845,6 +845,10 @@ msgstr "{name}：在此期間已開啟或變更"
 msgid "{name}’s computer"
 msgstr "{name} 的電腦"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "{name} 的螢幕"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4498,6 +4502,14 @@ msgstr "關閉聊天整理"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "關閉電腦"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "顯示在聊天旁邊"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "填滿視窗"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

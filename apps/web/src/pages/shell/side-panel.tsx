@@ -52,6 +52,7 @@ export const ShellSidePanel = memo(function ShellSidePanel({
   refreshBots,
   refreshGroupThread,
   computerOpen,
+  computerBeside,
   computerPanel,
   routineList,
   routineEditorProps,
@@ -77,6 +78,8 @@ export const ShellSidePanel = memo(function ShellSidePanel({
   refreshBots: (includeArchived?: boolean) => Promise<void>;
   refreshGroupThread: (groupId: string) => Promise<ThreadSnapshot>;
   computerOpen: boolean;
+  /** The computer takes this panel's place; what is typed in it stays. */
+  computerBeside: boolean;
   computerPanel: ReactNode;
   routineList: Omit<ComponentProps<typeof RoutineList>, "preview">;
   routineEditorProps: ComponentProps<typeof RoutineEditorComponent> | null;
@@ -106,6 +109,7 @@ export const ShellSidePanel = memo(function ShellSidePanel({
   return (
     <ResizableSidePanel
       open={open}
+      hidden={computerBeside}
       panel={panel ?? "closed"}
       onCoversChat={onCoversChat}
       onOverlays={onOverlays}

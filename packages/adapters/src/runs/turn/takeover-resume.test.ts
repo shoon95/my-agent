@@ -35,6 +35,13 @@ describe("takeoverResumeFromRelease", () => {
   });
 });
 
+it("tells the bot to look for itself when the screen was closed without an answer", () => {
+  const plan = takeoverContinuePlan({ status: "queued", checkpoint: "takeover-returned" });
+  expect(plan.heldForTakeover).toBe(false);
+  expect(plan.takeoverResume?.checkpoint).toBe("takeover-returned");
+  expect(plan.takeoverResume?.promptNote).toContain("check for yourself");
+});
+
 describe("takeoverContinuePlan", () => {
   it("keeps a waiting takeover held without treating login as finished", () => {
     const plan = takeoverContinuePlan({ status: "waiting_takeover", checkpoint: null });

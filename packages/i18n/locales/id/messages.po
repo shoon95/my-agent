@@ -838,6 +838,10 @@ msgstr "{name}: telah diaktifkan atau diubah sejak itu"
 msgid "{name}’s computer"
 msgstr "Komputer {name}"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "Layar {name}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4491,6 +4495,14 @@ msgstr "Tutup penataan obrolan"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "Tutup komputer"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "Tampilkan di samping obrolan"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "Penuhi jendela"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

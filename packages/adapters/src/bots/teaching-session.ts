@@ -279,6 +279,11 @@ async function releaseTeachingComputerControl(
       controlBotId: string | null;
       controlLeaseId: string | null;
       spaceId: string;
+      scope: string;
+      userId: string;
+      memberBotId: string | null;
+      controlUserId: string | null;
+      controlFence: number;
     } | null;
   },
   expectedLeaseId?: string | null,

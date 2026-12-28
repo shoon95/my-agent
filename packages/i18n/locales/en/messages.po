@@ -843,6 +843,10 @@ msgstr "{name}: turned on or changed since"
 msgid "{name}’s computer"
 msgstr "{name}’s computer"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "{name}’s screen"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4499,6 +4503,14 @@ msgstr "Close chat organization"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "Close computer"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "Show beside the chat"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "Fill the window"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

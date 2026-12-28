@@ -839,6 +839,10 @@ msgstr "{name}: відтоді ввімкнено або змінено"
 msgid "{name}’s computer"
 msgstr "комп'ютер {name}"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "Екран {name}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4492,6 +4496,14 @@ msgstr "Закрити впорядкування чатів"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "Закрити комп'ютер"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "Показати поруч із чатом"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "На все вікно"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

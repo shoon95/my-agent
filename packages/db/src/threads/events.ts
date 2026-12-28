@@ -1,6 +1,5 @@
 import type { ProductAnalytics, RealtimeFanout } from "@rakazo/adapter-kit";
 import type { ChatAlert, MessageBlock, ProductEvent, SpaceChangeKind } from "@rakazo/contracts";
-import { hasThinkingActivityMarker, ThreadActivityPayloadSchema } from "@rakazo/contracts";
 import {
   callIdFromClientNonce,
   isConversationalRun,
@@ -74,6 +73,7 @@ import {
   assertRunCanWriteHistory,
   assertRunIsCancelled,
   createThreadMessageInTransaction,
+  isActivityEvent,
   loadMessageAuthor,
   partialReplyClientNonce,
   RunHistoryWriteError,
@@ -101,6 +101,7 @@ import {
   answerTakeoverRequest,
   pauseRunForTakeover,
   releaseUserControl,
+  settleCancelledTakeoverCards,
 } from "./thread-takeover.js";
 
 export { THREAD_LOCK_TRANSACTION_OPTIONS };
@@ -987,6 +988,7 @@ export async function appendEventInTransaction(
   input: AppendEventInput,
 ) {
   const activity = isActivityEvent(input);
+  if (input.type === "run.cancelled") await settleCancelledTakeoverCards(tx, input);
   const thread = await tx.thread
     .update({
       where: { id: input.threadId },
@@ -1049,12 +1051,4 @@ export async function appendEventInTransaction(
       ).count === 1,
   );
   return { ...event, firstResponse };
-}
-
-/** Thinking markers come only from the run's current lease holder. */
-function isActivityEvent(input: AppendEventInput): boolean {
-  if (input.type !== "thread.meta" || !hasThinkingActivityMarker(input.payload)) return false;
-  ThreadActivityPayloadSchema.parse(input.payload);
-  if (!input.runId || !input.lease) throw new RunHistoryWriteError();
-  return true;
 }

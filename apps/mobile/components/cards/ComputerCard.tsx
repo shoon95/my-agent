@@ -62,7 +62,8 @@ export function ComputerCard({
   runId?: string;
   /** Only the person the bot asked may answer the request. */
   canRelease?: boolean;
-  onOpen?: () => void;
+  /** `takeControl` opens the screen ready to use, for the person the bot asked. */
+  onOpen?: (takeControl: boolean) => void;
   accessibilityActions?: ViewProps["accessibilityActions"];
   onAccessibilityAction?: ViewProps["onAccessibilityAction"];
 }) {
@@ -85,6 +86,7 @@ export function ComputerCard({
           : block.state;
   const open = pending || expanded;
   const canAct = Boolean(onOpen) && !readOnly;
+  const openScreen = () => onOpen?.(pending && canRelease);
 
   // An answer that went through stays busy until the card settles, so it cannot be sent twice.
   const releaseSave = useSave({
@@ -148,7 +150,7 @@ export function ComputerCard({
             </View>
           ) : null}
           {pending && image ? (
-            <Pressable accessible={false} disabled={!canAct} onPress={onOpen}>
+            <Pressable accessible={false} disabled={!canAct} onPress={openScreen}>
               <Image
                 testID="computer-card-preview"
                 source={{ uri: image }}
@@ -191,7 +193,7 @@ export function ComputerCard({
                   fill={false}
                   size="compact"
                   disabled={pending && releasing}
-                  onPress={onOpen}
+                  onPress={openScreen}
                 />
               </View>
             </View>

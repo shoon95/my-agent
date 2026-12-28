@@ -46,6 +46,7 @@ import {
 import { retryMachineCleanup } from "../../computers/machine-cleanup.js";
 import { deleteRetiredMemberComputer } from "../../computers/member-computers.js";
 import {
+  continueReturnedTakeover,
   expireComputerControl,
   scheduleComputerControlExpiry,
 } from "../../computers/screens/computer-control.js";
@@ -432,6 +433,9 @@ export function createBackgroundJobHandlers(deps: {
           rateLimitEnds(error) ?? new Date(Date.now() + CONTROL_EXPIRE_RETRY_MS),
         );
       }
+    }),
+    "takeover.returned": spaceWork(run, async (returned) => {
+      await continueReturnedTakeover(deps, returned);
     }),
     "skill.teaching-expire": spaceWork(skill, async (payload) => {
       await expireTaughtSkillTeaching(deps, payload.skillId);

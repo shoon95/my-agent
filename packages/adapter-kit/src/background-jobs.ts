@@ -1,6 +1,8 @@
 import { LifecycleEmailKind } from "@rakazo/contracts";
 import { z } from "zod";
 import type { DevSandboxTemplateTarget, UnreferencedMachine } from "./computers.js";
+import type { TakeoverReturn } from "./jobs/takeover-return.js";
+import { takeoverReturnSchema } from "./jobs/takeover-return.js";
 import type { TransactionalEmail } from "./notifications.js";
 
 // Persisted by the seat_sync_backup migration. Existing jobs and leases must keep these keys.
@@ -22,6 +24,8 @@ export interface BackgroundJobPayloads {
   "task.callback": { taskId: string };
   "computer.update": { updateId: string };
   "computer.control-expire": { computerId: string; leaseId: string };
+  /** The person closed the screen a run asked them to use, without an answer; the bot goes on. */
+  "takeover.returned": TakeoverReturn;
   "skill.teaching-expire": { skillId: string };
   /** Drop the run-only logins and codes of a run still waiting on someone after the expiry. */
   "run.forget-secrets": { runId: string };
@@ -306,6 +310,7 @@ const payloadSchemas = {
     computerId: z.string().min(1),
     leaseId: z.string().min(1),
   }),
+  "takeover.returned": takeoverReturnSchema,
   "skill.teaching-expire": z.object({ skillId: z.string().min(1) }),
   "run.forget-secrets": z.object({ runId: z.string().min(1) }),
   "approval.expire": z.object({ runId: z.string().min(1), effectId: z.string().min(1) }),

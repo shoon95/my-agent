@@ -34,7 +34,10 @@ vi.mock("../../../components/teach/TeachRecordingChrome", () => ({
   TeachStopButton: () => null,
 }));
 
+import type { RightPanel } from "../use-right-panel";
 import { ComputerOverlay } from "./computer-overlay";
+import type { ComputerState } from "./use-computer";
+import { computerFitsBeside, usePanelInPlaceOfComputer } from "./use-computer-beside";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -63,7 +66,13 @@ function computer(state: ComputerStatus["state"]): ComputerStatus {
 async function render(
   state: ComputerStatus["state"],
   onStart = vi.fn(),
-  options: { hasControl?: boolean; shared?: boolean; error?: string; ownMachine?: boolean } = {},
+  options: {
+    onBesideChange?: (beside: boolean) => void;
+    hasControl?: boolean;
+    shared?: boolean;
+    error?: string;
+    ownMachine?: boolean;
+  } = {},
 ) {
   await act(async () => {
     root.render(
@@ -92,6 +101,7 @@ async function render(
         onTakeControl={() => undefined}
         onStart={onStart}
         onRefreshTeaching={async () => undefined}
+        onBesideChange={options.onBesideChange}
         onClose={() => undefined}
       />,
     );
@@ -113,6 +123,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  localStorage.clear();
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
@@ -161,4 +172,53 @@ it("offers to save a screenshot of a running computer, whatever its frame is doi
 it("offers no screenshot of the user's own machine, which has no screen in the app", async () => {
   await render("running", vi.fn(), { ownMachine: true });
   expect(container.querySelector('[data-testid="save-screenshot"]')).toBeNull();
+});
+
+it("sits beside the chat only where both stay readable", () => {
+  expect(computerFitsBeside(1392, 312)).toBe(true);
+  expect(computerFitsBeside(1391, 312)).toBe(false);
+  expect(computerFitsBeside(1280, 64)).toBe(true);
+});
+
+it("remembers a computer the user made fill the window", async () => {
+  vi.stubGlobal("innerWidth", 1600);
+  const onBesideChange = vi.fn();
+  const toggle = (name: string) =>
+    container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  await render("running", vi.fn(), { onBesideChange });
+  expect(onBesideChange).toHaveBeenLastCalledWith(true);
+  await act(async () => toggle("Fill the window")?.click());
+  expect(onBesideChange).toHaveBeenLastCalledWith(false);
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render("running", vi.fn(), { onBesideChange });
+  expect(toggle("Fill the window")).toBeNull();
+  await act(async () => toggle("Show beside the chat")?.click());
+  expect(onBesideChange).toHaveBeenLastCalledWith(true);
+});
+
+it("gives its place to any panel asked for, also one of another chat", async () => {
+  const setComputerOpen = vi.fn();
+  const setPanel = vi.fn();
+  const openPanelInChat = vi.fn();
+  let panel!: RightPanel;
+  function Probe({ computerBeside }: { computerBeside: boolean }) {
+    const computer = { computerBeside, setComputerOpen } as unknown as ComputerState;
+    [panel] = usePanelInPlaceOfComputer(computer, {
+      setPanel,
+      openPanelInChat,
+    } as unknown as RightPanel);
+    return null;
+  }
+  await act(async () => root.render(<Probe computerBeside />));
+  panel.setPanel(null);
+  expect(setComputerOpen).not.toHaveBeenCalled();
+  panel.setPanel("side-chat");
+  panel.openPanelInChat("key", "settings", vi.fn());
+  expect(setComputerOpen.mock.calls).toEqual([[false], [false]]);
+  expect(setPanel).toHaveBeenLastCalledWith("side-chat");
+  expect(openPanelInChat).toHaveBeenCalledOnce();
+  await act(async () => root.render(<Probe computerBeside={false} />));
+  panel.setPanel("settings");
+  expect(setComputerOpen).toHaveBeenCalledTimes(2);
 });

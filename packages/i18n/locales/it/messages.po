@@ -838,6 +838,10 @@ msgstr "{name}: nel frattempo attivata o modificata"
 msgid "{name}’s computer"
 msgstr "Computer di {name}"
 
+#: apps/mobile/app/computer.tsx
+msgid "{name}’s screen"
+msgstr "Schermo di {name}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "{names} and {last}"
@@ -4491,6 +4495,14 @@ msgstr "Chiudi organizzazione chat"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Close computer"
 msgstr "Chiudi computer"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Show beside the chat"
+msgstr "Mostra accanto alla chat"
+
+#: apps/web/src/pages/shell/computers/computer-overlay.tsx
+msgid "Fill the window"
+msgstr "Riempi la finestra"
 
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 msgid "Close image"

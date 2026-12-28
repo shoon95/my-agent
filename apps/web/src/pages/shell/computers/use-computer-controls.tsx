@@ -81,6 +81,7 @@ export function useComputerControls({
     setScreenUrlLoadedBotId,
     computerOpen,
     setComputerOpen,
+    computerBeside,
     computerBotId,
     setComputerBotId,
     computerOpenRef,
@@ -322,7 +323,11 @@ export function useComputerControls({
       event.repeat ||
       event.defaultPrevented ||
       isComposingKey(event) ||
-      hasOpenDismissOverlay(document)
+      hasOpenDismissOverlay(document) ||
+      // 옆의 대화에서 글을 쓰다 누른 Esc는 봇 화면을 닫지 않는다.
+      (computerBeside &&
+        event.target instanceof Element &&
+        event.target.closest("textarea, input, [contenteditable]"))
     ) {
       return;
     }
@@ -669,6 +674,12 @@ export function useComputerControls({
     computerBooting,
     onComputerRestarted: afterComputerRestart,
   };
+  const overlayProps = {
+    ...screenProps,
+    computerViewport: state.computerViewport,
+    onBesideChange: state.setComputerBeside,
+    onClose: () => state.setComputerOpen(false),
+  };
   /** The bot panel's computer for `bot`, apart from settings and recovery, which the shell owns. */
   function panelProps(bot: Bot) {
     return {
@@ -702,6 +713,7 @@ export function useComputerControls({
     computerScreenError,
     computerBooting,
     screenProps,
+    overlayProps,
     panelProps,
   };
 }

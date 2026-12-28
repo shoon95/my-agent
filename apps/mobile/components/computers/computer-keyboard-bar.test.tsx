@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { deferred } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
 import { act, createElement, createRef, forwardRef, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
@@ -85,6 +86,7 @@ async function renderBar() {
   const view = document.createElement("div");
   const root = createRoot(view);
   const onCommand = vi.fn();
+  const onOpenChange = vi.fn();
   const ref = createRef<ComputerKeyboardBarHandle>();
   input.keyboardVisible = false;
   // A focused field: focus() and blur() report back the way the native input does.
@@ -97,7 +99,9 @@ async function renderBar() {
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
   const render = (active: boolean, screen = "1") =>
     act(async () =>
-      root.render(createElement(ComputerKeyboardBar, { active, screen, onCommand, ref })),
+      root.render(
+        createElement(ComputerKeyboardBar, { active, screen, onCommand, onOpenChange, ref }),
+      ),
     );
   await render(true);
   const button = (name: string) => view.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
@@ -106,8 +110,12 @@ async function renderBar() {
   return {
     view,
     onCommand,
+    onOpenChange,
+    toggle: async () => act(async () => ref.current!.toggle()),
     tapped: async (isTextField: boolean) => act(async () => ref.current!.tapped(isTextField)),
     button,
+    // The extra keys show only with the keyboard.
+    isOpen: () => button("Escape") !== null,
     click: async (name: string) => act(async () => button(name)!.click()),
     type: async (...values: string[]) => {
       for (const value of values) await act(async () => input.props.onChangeText(start + value));
@@ -141,12 +149,13 @@ describe("computer keyboard accessory", () => {
   it("toggles focus and consumes Ctrl once for keys, typing and Return", async () => {
     const bar = await renderBar();
     try {
-      expect(bar.view.querySelectorAll('[data-size="compact"]')).toHaveLength(9);
-      expect(bar.button("Show keyboard")!.dataset.icon).toBe("keyboard");
-      await bar.click("Show keyboard");
-      expect(bar.button("Hide keyboard")!.getAttribute("aria-pressed")).toBe("true");
-      await bar.click("Hide keyboard");
-      expect(bar.button("Show keyboard")!.getAttribute("aria-pressed")).toBe("false");
+      expect(bar.view.querySelectorAll('[data-size="compact"]')).toHaveLength(0);
+      await bar.toggle();
+      expect(bar.isOpen()).toBe(true);
+      await bar.toggle();
+      expect(bar.isOpen()).toBe(false);
+      await bar.toggle();
+      expect(bar.view.querySelectorAll('[data-size="compact"]')).toHaveLength(8);
       await bar.click("Control");
       expect(bar.button("Control")!.getAttribute("aria-pressed")).toBe("true");
       await bar.click("Escape");
@@ -182,26 +191,52 @@ describe("computer keyboard accessory", () => {
       expect(input.blur).not.toHaveBeenCalled();
       await bar.tapped(true);
       expect(input.focus).toHaveBeenCalledTimes(1);
-      expect(bar.button("Hide keyboard")).not.toBeNull();
+      expect(bar.isOpen()).toBe(true);
       // The keyboard is up now, so the next field needs nothing.
       input.keyboardVisible = true;
       await bar.setActive(true);
       await bar.tapped(true);
       expect(input.focus).toHaveBeenCalledTimes(1);
       await bar.tapped(false);
-      expect(bar.button("Show keyboard")).not.toBeNull();
+      expect(bar.isOpen()).toBe(false);
     } finally {
       await bar.unmount();
     }
   });
 
+  it("puts its keys away with Android's Back, and one press of the button brings both back", async () => {
+    const bar = await renderBar();
+    const keyboard = async (visible: boolean) => {
+      input.keyboardVisible = visible;
+      await bar.setActive(true);
+    };
+    try {
+      await bar.toggle();
+      await keyboard(true);
+      expect(bar.onOpenChange).toHaveBeenLastCalledWith(true);
+      // The field keeps its focus, so nothing but the keyboard itself tells.
+      await keyboard(false);
+      expect(bar.isOpen()).toBe(false);
+      expect(bar.onOpenChange).toHaveBeenLastCalledWith(false);
+      await bar.toggle();
+      expect(input.focus).toHaveBeenCalledTimes(2);
+      expect(bar.isOpen()).toBe(true);
+      await keyboard(true);
+      expect(bar.isOpen()).toBe(true);
+    } finally {
+      await bar.unmount();
+    }
+    // Losing control takes the bar away while open; the button above must not stay pressed.
+    expect(bar.onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
   it("keeps a keyboard opened by its button through taps elsewhere", async () => {
     const bar = await renderBar();
     try {
-      await bar.click("Show keyboard");
+      await bar.toggle();
       await bar.tapped(false);
       expect(input.blur).not.toHaveBeenCalled();
-      expect(bar.button("Hide keyboard")).not.toBeNull();
+      expect(bar.isOpen()).toBe(true);
     } finally {
       await bar.unmount();
     }
@@ -214,7 +249,7 @@ describe("computer keyboard accessory", () => {
       await bar.tapped(true);
       expect(input.blur).toHaveBeenCalledTimes(1);
       expect(input.focus).toHaveBeenCalledTimes(2);
-      expect(bar.button("Hide keyboard")).not.toBeNull();
+      expect(bar.isOpen()).toBe(true);
     } finally {
       await bar.unmount();
     }
@@ -311,6 +346,7 @@ describe("computer keyboard accessory", () => {
       expect(bar.onCommand).toHaveBeenCalledTimes(3);
       await bar.key("a");
       expect(bar.onCommand).toHaveBeenCalledTimes(3);
+      await bar.toggle();
       await bar.click("Control");
       await bar.key("Backspace");
       expect(bar.onCommand).toHaveBeenLastCalledWith({
@@ -440,32 +476,29 @@ describe("computer keyboard accessory", () => {
   it("closes for good when the screen starts closing", async () => {
     const bar = await renderBar();
     try {
-      await bar.click("Show keyboard");
+      await bar.toggle();
       expect(input.focus).toHaveBeenCalledTimes(1);
       await bar.setActive(false);
       expect(input.blur).toHaveBeenCalledTimes(1);
       await act(async () => input.props.onBlur());
       expect(input.focus).toHaveBeenCalledTimes(1);
-      expect(bar.button("Show keyboard")!.getAttribute("aria-pressed")).toBe("false");
+      expect(bar.isOpen()).toBe(false);
 
-      await bar.click("Show keyboard");
+      await bar.toggle();
       await act(async () => input.props.onBlur());
       expect(input.focus).toHaveBeenCalledTimes(1);
-      expect(bar.button("Show keyboard")!.getAttribute("aria-pressed")).toBe("false");
+      expect(bar.isOpen()).toBe(false);
       await bar.type("a", "");
       await bar.key("Backspace");
       await act(async () => input.props.onSubmitEditing());
-      for (const key of ["Escape", "Tab", "Left", "Down", "Up", "Right"]) {
-        await bar.click(key);
-      }
       expect(bar.onCommand).not.toHaveBeenCalled();
 
       // A release that fails leaves the screen open; the keyboard stays closed until the toggle.
       await bar.setActive(true);
       expect(input.focus).toHaveBeenCalledTimes(1);
-      await bar.click("Show keyboard");
+      await bar.toggle();
       expect(input.focus).toHaveBeenCalledTimes(2);
-      expect(bar.button("Hide keyboard")!.getAttribute("aria-pressed")).toBe("true");
+      expect(bar.isOpen()).toBe(true);
       await bar.type("b");
       expect(bar.onCommand).toHaveBeenLastCalledWith({ type: "text", text: "b" });
     } finally {
@@ -476,6 +509,7 @@ describe("computer keyboard accessory", () => {
   it("pastes the phone's clipboard as text and nothing when it is empty", async () => {
     const bar = await renderBar();
     try {
+      await bar.toggle();
       clipboard.text = "";
       await bar.click("Paste");
       expect(bar.onCommand).not.toHaveBeenCalled();
@@ -493,15 +527,14 @@ describe("computer keyboard accessory", () => {
     ["control ended", false, "1"],
   ])("drops a paste when %s while the clipboard was read", async (_what, active, screen) => {
     const bar = await renderBar();
-    let read = () => {};
+    const read = deferred();
     clipboard.text = "secret";
-    clipboard.wait = new Promise((resolve) => {
-      read = resolve;
-    });
+    clipboard.wait = read.promise;
     try {
+      await bar.toggle();
       await bar.click("Paste");
       await bar.setActive(active, screen);
-      await act(async () => read());
+      await act(async () => read.resolve());
       expect(bar.onCommand).not.toHaveBeenCalled();
     } finally {
       clipboard.wait = undefined;
@@ -511,15 +544,14 @@ describe("computer keyboard accessory", () => {
 
   it("drops a paste when the bar is gone before the clipboard was read", async () => {
     const bar = await renderBar();
-    let read = () => {};
+    const read = deferred();
     clipboard.text = "secret";
-    clipboard.wait = new Promise((resolve) => {
-      read = resolve;
-    });
+    clipboard.wait = read.promise;
     try {
+      await bar.toggle();
       await bar.click("Paste");
       await bar.unmount();
-      await act(async () => read());
+      await act(async () => read.resolve());
       expect(bar.onCommand).not.toHaveBeenCalled();
     } finally {
       clipboard.wait = undefined;
@@ -529,11 +561,11 @@ describe("computer keyboard accessory", () => {
   it("takes focus back while the keyboard is on", async () => {
     const bar = await renderBar();
     try {
-      await bar.click("Show keyboard");
+      await bar.toggle();
       expect(input.focus).toHaveBeenCalledTimes(1);
       await act(async () => input.props.onBlur());
       expect(input.focus).toHaveBeenCalledTimes(2);
-      expect(bar.button("Hide keyboard")!.getAttribute("aria-pressed")).toBe("true");
+      expect(bar.isOpen()).toBe(true);
       await bar.click("Tab");
       await bar.type("x");
       expect(input.focus).toHaveBeenCalledTimes(2);
@@ -545,23 +577,20 @@ describe("computer keyboard accessory", () => {
   it("stays closed after the toggle or unmounting closes it, and stays up in the background", async () => {
     const bar = await renderBar();
     try {
-      await bar.click("Show keyboard");
-      await bar.click("Hide keyboard");
+      await bar.toggle();
+      await bar.toggle();
       expect(input.blur).toHaveBeenCalledTimes(1);
       expect(input.focus).toHaveBeenCalledTimes(1);
-      expect(bar.button("Show keyboard")!.getAttribute("aria-pressed")).toBe("false");
+      expect(bar.isOpen()).toBe(false);
       await act(async () => input.props.onBlur());
       expect(input.focus).toHaveBeenCalledTimes(1);
 
-      await bar.click("Tab");
-      expect(input.focus).toHaveBeenCalledTimes(1);
-
-      await bar.click("Show keyboard");
+      await bar.toggle();
       await act(async () => input.appState?.("inactive"));
       await act(async () => input.appState?.("background"));
       await act(async () => input.appState?.("active"));
       expect(input.blur).toHaveBeenCalledTimes(1);
-      expect(bar.button("Hide keyboard")!.getAttribute("aria-pressed")).toBe("true");
+      expect(bar.isOpen()).toBe(true);
 
       const onBlur = input.props.onBlur;
       await bar.unmount();

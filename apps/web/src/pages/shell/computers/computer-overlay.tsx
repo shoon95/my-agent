@@ -4,7 +4,7 @@ import type { Bot, ComputerReleaseReason, ComputerStatus, TaughtSkill } from "@r
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
 import { BotAvatar, Button } from "@rakazo/ui-web";
-import { X } from "lucide-react";
+import { Maximize2, Minimize2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ComputerRestartButton } from "../../../components/computers/ComputerRestartButton";
 import { SaveScreenshotButton } from "../../../components/computers/SaveScreenshotButton";
@@ -24,6 +24,7 @@ import {
 import { ComputerReleaseActions } from "./computer-release-actions";
 import { DesktopKindEmptyState, ScreenPendingNotice } from "./computer-view";
 import type { ScreenPending } from "./use-computer";
+import { useComputerBeside } from "./use-computer-beside";
 
 type ComputerOverlayProps = {
   bot: Bot;
@@ -51,6 +52,8 @@ type ComputerOverlayProps = {
   onStart: () => void;
   onRefreshTeaching: () => Promise<void>;
   onComputerRestarted?: () => Promise<void>;
+  /** 화면이 대화 옆에 있는지, 창을 가득 채우는지 알린다. */
+  onBesideChange?: (beside: boolean) => void;
   onClose: () => void;
 };
 
@@ -79,26 +82,41 @@ export function ComputerOverlay({
   onStart,
   onRefreshTeaching,
   onComputerRestarted,
+  onBesideChange,
   onClose,
 }: ComputerOverlayProps) {
+  const { fits, beside, toggleFullWindow } = useComputerBeside(onBesideChange);
   // The picture is taken on the server from the running computer, so it does not wait for the frame
   // to connect; a user's own machine has no screen here to take.
   const canSaveScreenshot = !runsOnUserMachine(computer) && computer?.state === "running";
   return (
-    <div className="fixed inset-0 z-30 bg-background">
+    // 크기를 바꿔도 화면(iframe)이 다시 연결되지 않도록 같은 요소의 자리만 바꾼다.
+    <div
+      data-testid="computer-overlay"
+      data-beside={beside || undefined}
+      className={
+        beside
+          ? "relative z-20 min-w-0 flex-[2] border-s border-sidebar-border bg-background"
+          : "fixed inset-0 z-30 bg-background"
+      }
+    >
       <div
         data-testid="computer-viewport"
-        className="fixed inset-x-0 top-0 flex flex-col bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
-        style={{
-          height: computerViewport ? `${computerViewport.height}px` : "100dvh",
-          top: computerViewport ? `${computerViewport.offsetTop}px` : undefined,
-        }}
+        className={`${beside ? "absolute" : "fixed"} inset-x-0 top-0 flex flex-col bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]`}
+        style={
+          beside
+            ? { height: "100%" }
+            : {
+                height: computerViewport ? `${computerViewport.height}px` : "100dvh",
+                top: computerViewport ? `${computerViewport.offsetTop}px` : undefined,
+              }
+        }
       >
         <div
           data-testid="computer-chrome"
           className="app-no-drag flex items-center justify-between gap-2 border-b border-sidebar-border px-3 py-3.5 sm:gap-4 sm:px-[18px]"
           style={
-            windowChromeKind(desktopBridge()) === "darwin"
+            !beside && windowChromeKind(desktopBridge()) === "darwin"
               ? { paddingLeft: DARWIN_WINDOW_CONTROLS_WIDTH_PX + 18 }
               : undefined
           }
@@ -188,6 +206,21 @@ export function ComputerOverlay({
                   onChanged={onComputerRestarted}
                   variant="menu"
                 />
+              ) : null}
+              {fits ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground"
+                  aria-label={beside ? t`Fill the window` : t`Show beside the chat`}
+                  onClick={toggleFullWindow}
+                >
+                  {beside ? (
+                    <Maximize2 size={15} strokeWidth={1.8} />
+                  ) : (
+                    <Minimize2 size={15} strokeWidth={1.8} />
+                  )}
+                </Button>
               ) : null}
               <Button
                 variant="ghost"

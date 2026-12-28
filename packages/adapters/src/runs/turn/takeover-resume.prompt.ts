@@ -15,6 +15,13 @@ export function takeoverResumeFromRelease(reason: unknown): {
         "The user skipped this step. Continue without assuming that step was done. Take a fresh screenshot before acting on the screen. Do not request takeover again for this same step unless you still cannot proceed.",
     };
   }
+  if (reason === "returned") {
+    return {
+      checkpoint: "takeover-returned",
+      promptNote:
+        "The user closed the screen without saying whether this step is done. Take a fresh screenshot and check for yourself. If it is done, continue. If it is not, do not assume it was: ask again only for what is still missing.",
+    };
+  }
   return {
     checkpoint: "takeover",
     promptNote:
