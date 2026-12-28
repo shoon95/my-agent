@@ -5,9 +5,7 @@ const own = { nonOwnerChatRun: false, conversationThread: { externalConversation
 
 it("asks for a next step in chats and routines alike, and only where the user reads it", () => {
   for (const trigger of ["user", "routine", "follow_up", "webhook"])
-    expect(resultsInstruction(trigger, own), trigger).toContain(
-      "end with it as one short question",
-    );
+    expect(resultsInstruction(trigger, own), trigger).toContain("end with one next step");
   for (const trigger of ["reaction", "created", "bot_message", "helper", "tickets"])
     expect(resultsInstruction(trigger, own), trigger).toBeUndefined();
   expect(resultsInstruction("user", { ...own, nonOwnerChatRun: true })).toBeUndefined();
