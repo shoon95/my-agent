@@ -204,10 +204,22 @@ describe("save_app_registration", () => {
     if ("error" in prepared) throw new Error(prepared.error);
     expect(JSON.stringify(prepared.summary)).toContain("Use for an AI agent");
     // 이름이 없거나 길어 카드에 다 못 보이면 거절한다.
-    for (const name of ["", "x".repeat(1_501)]) {
+    for (const name of ["", "x".repeat(200)]) {
       elements.at(-1)!.name = name;
       expect(await approve()).toHaveProperty("error");
     }
+    elements.pop();
+    for (let i = 0; i < 8; i++)
+      elements.push({ ref: `c${i}`, role: "checkbox", name: "x".repeat(199), value: "checked" });
+    expect(await approve()).toHaveProperty("error");
+  });
+
+  it("도우미가 200자에서 잘랐을 수 있는 동의 문구는 거절한다", async () => {
+    const { approve, elements } = setup();
+    elements[1]!.name = agreement.padEnd(199, "x");
+    expect(await approve()).toHaveProperty("summary");
+    elements[1]!.name = `${agreement.padEnd(250, "x")} and more`.slice(0, 200);
+    expect(await approve()).toHaveProperty("error");
   });
 
   it("있던 앱의 번호가 본문에서 바뀌었으면 누르지 않는다", async () => {
@@ -332,10 +344,9 @@ describe("save_app_registration", () => {
         `${item.name} ${item.value ?? ""}`.toLowerCase().includes(query.toLowerCase()),
       );
     let cut = "";
-    let failed = {};
     browser.snapshot.mockImplementation((async (_computer: unknown, request: { query?: string }) =>
       request.query
-        ? { ...page, tree: cut, elements: asked(request.query), ...failed }
+        ? { ...page, tree: cut, elements: asked(request.query) }
         : { ...page, tree: "[controls: showing 80 of 140. ]\nSet up", elements: [] }) as never);
     expect(await approve()).toHaveProperty("summary");
     // 처음 화면에서 잘린 다른 사이트의 주소도 찾아 거절한다.
@@ -347,9 +358,18 @@ describe("save_app_registration", () => {
     cut = '[controls matching "http": showing 80 of 90]';
     expect(await approve()).toHaveProperty("error");
     cut = "";
-    // 물은 것에 답을 못 받았으면 없는 것으로 치지 않는다.
-    failed = { url: "", error: "The page could not be read", elements: [] };
-    expect(await approve()).toHaveProperty("error");
+  });
+
+  it("필요한 칸이 다 보여도, 나머지를 찾는 검색에 답을 못 받으면 거절한다", async () => {
+    const { page, elements, browser, approve } = setup();
+    let failed: object = {};
+    browser.snapshot.mockImplementation((async (_computer: unknown, request: { query?: string }) =>
+      request.query
+        ? { ...page, tree: "", elements: [], ...(request.query === "http" ? failed : {}) }
+        : { ...page, tree: "[controls: showing 80 of 140. ]\nSet up", elements }) as never);
+    expect(await approve()).toHaveProperty("summary");
+    for (failed of [{ error: "The page could not be read" }, { fallback: true }, { url: "" }])
+      expect(await approve()).toHaveProperty("error");
   });
 
   it("구글 작업 도구만 봇이 등록한다", () => {

@@ -59,8 +59,10 @@ const LATE_READS = { atLeastMs: 3_500, timeoutMs: 90_000 };
 /** 다른 사이트의 주소와 이미 켜진 칸을 찾는 말. 답이 잘리면 다 봤다고 할 수 없어 쓰지 않는다. */
 const MUST_SEE_ALL = ["http", "checked"];
 const CUT_ANSWER = /^\[controls matching .*: showing /m;
-/** 승인 카드가 자르지 않는 길이. 동의와 선택을 합쳐도 카드의 한도 4,000자 안이다. */
+/** 켜진 칸의 이름을 모두 합친 한도. 동의 문구와 합쳐도 카드의 한도 4,000자 안이다. */
 const MAX_CARD_TEXT = 1_500;
+/** 도우미는 칸 이름을 200자까지만 준다. 여기에 닿은 이름은 뒤가 잘렸을 수 있다. */
+const CUT_NAME = 200;
 const TRUNCATED = /^\[controls: showing /m;
 
 const NOT_READY =
@@ -134,17 +136,17 @@ function registrationOn(
   // 카드에 보이지 않는 동의 칸이 있으면 누르지 않는다.
   const others = elements.filter((item) => item.role === "checkbox" && AGREEMENT.test(item.name));
   if (others.some((item) => item.ref !== input.agreement_ref)) return undefined;
-  const selected = elements
-    .filter((item) => item.value === "checked")
-    .map((item) => oneLine(item.name));
+  const ticked = elements.filter((item) => item.value === "checked");
+  const selected = ticked.map((item) => oneLine(item.name));
   // 카드에 다 보일 수 없는 선택은 승인받을 수 없다.
+  if (ticked.some((item) => item.name.length >= CUT_NAME)) return undefined;
   if (selected.includes("") || selected.join(", ").length > MAX_CARD_TEXT) return undefined;
   if (!input.agreement_ref) return { button, mark, selected };
   const box = elements.find(
     (item) => item.ref === input.agreement_ref && item.role === "checkbox" && item.name.trim(),
   );
   // 이미 켜져 있으면 다시 눌러 끄게 된다.
-  if (!box || box.value === "checked" || box.name.length > MAX_CARD_TEXT) return undefined;
+  if (!box || box.value === "checked" || box.name.length >= CUT_NAME) return undefined;
   return { button, agreement: oneLine(box.name), mark, selected };
 }
 
