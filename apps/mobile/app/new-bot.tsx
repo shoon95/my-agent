@@ -5,6 +5,7 @@ import {
   existingBotsForSpace,
   newBotLook,
   newBotLookInput,
+  newBotModelInput,
   newBotPreviewIdentity,
   ORGANIC_PREVIEW_IDENTITIES,
   reseedBotLook,
@@ -16,6 +17,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { BotLookPicker } from "../components/bots/bot-look-picker";
+import { NEW_BOT_DEFAULT_MODEL, NewBotModel } from "../components/bots/new-bot-model";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { cancelHeaderOptions } from "../components/native/sheet-header";
 import { MenuPicker } from "../components/ui/menu-picker";
@@ -41,7 +43,12 @@ export default function NewBot() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const router = useRouter();
-  const params = useLocalSearchParams<{ spaceId?: string; avatarSet?: BotAvatarSet }>();
+  const params = useLocalSearchParams<{
+    spaceId?: string;
+    avatarSet?: BotAvatarSet;
+    /** The pick made on the model list, which returns here with it. */
+    model?: string;
+  }>();
   // The account's set: the server gives it to the new bot, so the preview draws it too. Home's
   // copy can predate a change in Account settings, so the current one replaces it.
   const meRead = useScreenQuery(accountRpcQuery("me"));
@@ -54,6 +61,14 @@ export default function NewBot() {
     useScreenQuery(rpcQuery("spacePolicy/get", undefined, spaceId)).data,
   );
   const [name, setName] = useState("");
+  // A model belongs to its Space's connections, so another Space starts on its own default again.
+  const [model, setModel] = useState({ spaceId, key: "" });
+  const modelKey = model.spaceId === spaceId ? model.key : "";
+  useEffect(() => {
+    if (params.model === undefined) return;
+    const key = params.model === NEW_BOT_DEFAULT_MODEL ? "" : params.model;
+    setModel({ spaceId: params.spaceId, key });
+  }, [params.model, params.spaceId]);
   const targetBots = existingBotsForSpace(
     spaceId,
     spaces,
@@ -167,7 +182,7 @@ export default function NewBot() {
     if (!trimmed || !spacesReady || botsLocked) return;
     started.current = true;
     tappedIn.current = createdIn;
-    creation.run({ name: trimmed, ...appearance });
+    creation.run({ name: trimmed, ...appearance, ...newBotModelInput(modelKey) });
   }
 
   return (
@@ -236,6 +251,17 @@ export default function NewBot() {
               paddingHorizontal: 14,
             }}
           />
+          <View style={{ marginTop: 16 }}>
+            <NewBotModel
+              spaceId={spaceId}
+              modelKey={modelKey}
+              onChange={(key) => setModel({ spaceId, key })}
+              onOpenList={(value) =>
+                router.push({ pathname: "/bot-model", params: { spaceId, value } })
+              }
+              disabled={pending}
+            />
+          </View>
           <View style={{ marginTop: 24 }}>
             <BotLookPicker
               value={appearance.color}

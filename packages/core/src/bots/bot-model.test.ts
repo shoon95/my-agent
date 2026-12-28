@@ -1,6 +1,6 @@
 import type { ModelCatalogEntry, ModelCredential } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
-import { botModelPick, botModelState } from "./bot-model.js";
+import { botModelPick, botModelState, newBotModelInput } from "./bot-model.js";
 
 const credentials = [{ provider: "acme", label: "Acme" }] as unknown as ModelCredential[];
 const catalog = [
@@ -345,5 +345,14 @@ describe("botModelState", () => {
       modelKey: "",
     });
     expect(connected.connectableCliProviders).toEqual([]);
+  });
+});
+
+it("sends a new bot's model only when one was picked", () => {
+  expect(newBotModelInput("")).toEqual({});
+  expect(newBotModelInput("acme::plain")).toEqual({
+    modelProvider: "acme",
+    modelId: "plain",
+    modelCredentialId: null,
   });
 });

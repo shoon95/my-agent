@@ -28,7 +28,7 @@ const {
   rpc: vi.fn(),
   selected: { spaceId: "space-1" },
   router: { back: vi.fn(), dismiss: vi.fn(), push: vi.fn() },
-  params: { current: {} as { spaceId?: string } },
+  params: { current: {} as { spaceId?: string; model?: string } },
   header: { cancel: (): void => undefined },
   createInboxBot: vi.fn(),
   askForModelBeforeFirstBot: vi.fn(),
@@ -94,6 +94,9 @@ vi.mock("react-native", () => {
 });
 vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
 vi.mock("../../components/bots/bot-look-picker", () => ({ BotLookPicker: () => null }));
+vi.mock("../../components/settings/settings-group", () => ({
+  SettingsGroup: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock("../../components/ui/menu-picker", () => ({
   MenuPicker: ({
     label,
@@ -163,6 +166,7 @@ afterEach(async () => {
 
 // A Space without limits, and the account settings every other read is answered with.
 function answer(path: string) {
+  if (path.startsWith("models/")) return [];
   return path === "spacePolicy/get"
     ? { model: null, membersCreateBots: true, allowedTools: null, canEdit: false }
     : { botAvatarSet: "organic" };
@@ -392,4 +396,59 @@ it("closes when the Space changed during the create", async () => {
   await act(async () => root.render(<NewBot />));
   await act(async () => creating.resolve("stale"));
   expect(router.back).toHaveBeenCalledOnce();
+});
+
+function answerWithModels(path: string) {
+  if (path === "me")
+    return { botAvatarSet: "organic", defaultProvider: "acme", defaultModel: "fast" };
+  if (path === "models/credentials") return [{ id: "key-1", provider: "acme", label: "Acme" }];
+  if (path === "models/list") {
+    return [
+      { provider: "acme", id: "fast", label: "Fast" },
+      { provider: "acme", id: "plain", label: "Plain" },
+    ];
+  }
+  return answer(path);
+}
+const modelRow = () => container.querySelector<HTMLElement>('[aria-label="Model"]');
+const modelSent = () =>
+  (createInboxBot.mock.calls[0] as [{ input: Record<string, unknown> }])[0].input;
+
+it("starts on the default model, and sends none so the bot follows it", async () => {
+  rpc.mockImplementation(async (path: string) => answerWithModels(path));
+  await start();
+  expect(modelRow()?.dataset.value).toBe("acme::fast");
+  await act(async () => button("Create")!.click());
+  expect(modelSent()).not.toHaveProperty("modelId");
+});
+
+it("creates the bot on the picked model", async () => {
+  rpc.mockImplementation(async (path: string) => answerWithModels(path));
+  await start();
+  const plain = [...modelRow()!.querySelectorAll("button")].find((row) =>
+    row.textContent?.includes("Plain"),
+  )!;
+  await act(async () => plain.click());
+  expect(modelRow()?.dataset.value).toBe("acme::plain");
+  await act(async () => button("Create")!.click());
+  expect(modelSent()).toMatchObject({ modelProvider: "acme", modelId: "plain" });
+});
+
+it("takes the pick the model list returns with, and its return to the default", async () => {
+  rpc.mockImplementation(async (path: string) => answerWithModels(path));
+  await start();
+  params.current = { spaceId: "space-1", model: "acme::plain" };
+  await act(async () => root.render(<NewBot />));
+  expect(modelRow()?.dataset.value).toBe("acme::plain");
+  params.current = { spaceId: "space-1", model: "default" };
+  await act(async () => root.render(<NewBot />));
+  expect(modelRow()?.dataset.value).toBe("acme::fast");
+});
+
+it("offers no model while none is connected", async () => {
+  rpc.mockImplementation(async (path: string) =>
+    path === "models/credentials" ? [] : answerWithModels(path),
+  );
+  await start();
+  expect(modelRow()).toBeNull();
 });

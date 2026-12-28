@@ -245,5 +245,9 @@ export const CreateBotInput = z.object({
     .refine((key) => !key.startsWith(AVATAR_DESIGNER_PREFIX))
     .optional(),
   conversationMode: ConversationModeSchema.optional(),
+  /** The bot's own model. Unset follows the Space default. */
+  modelProvider: z.string().nullable().optional(),
+  modelId: z.string().nullable().optional(),
+  modelCredentialId: Id.nullable().optional(),
 });
 export type CreateBotInput = z.infer<typeof CreateBotInput>;

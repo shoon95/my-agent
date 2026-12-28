@@ -33,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.unstubAllGlobals();
 });
 
 async function render(
@@ -94,6 +95,41 @@ describe("CreateBotDialog", () => {
     await render(async () => undefined, "organic", twoSpaces, "space-b");
     await typeName("Scout");
     expect(button("Create").disabled).toBe(true);
+  });
+
+  it("starts on the chosen Space's default model and creates on the one picked", async () => {
+    const queries = spaceQueries(null, "space-b");
+    queryClient.setQueryData(queries.models.list.queryKey(), [
+      { provider: "acme", id: "fast", label: "Fast" },
+      { provider: "acme", id: "plain", label: "Plain" },
+    ] as never);
+    queryClient.setQueryData(queries.models.credentials.queryKey(), [
+      { id: "key-1", provider: "acme", label: "Acme" },
+    ] as never);
+    queryClient.setQueryData(queries.me.queryKey(), {
+      defaultProvider: "acme",
+      defaultModel: "fast",
+    } as never);
+    const onCreate = vi.fn(async (_input: CreateBotDialogInput) => undefined);
+    await render(onCreate, "organic", twoSpaces, "space-b");
+    await typeName("Scout");
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    Element.prototype.scrollIntoView = () => {};
+    const labelled = (selector: string, text: string) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].find((element) =>
+        element.textContent?.includes(text),
+      )!;
+    await click(labelled("button", "Fast"));
+    await click(labelled('[role="option"]', "Plain"));
+    await click(button("Create"));
+    expect(onCreate.mock.lastCall?.[0]).toMatchObject({ modelProvider: "acme", modelId: "plain" });
   });
 
   it("creates only once the name is not blank", async () => {
