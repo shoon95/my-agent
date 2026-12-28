@@ -21,7 +21,14 @@ type Cookie = {
   expires: number;
   httpOnly: boolean;
 };
-type Step = { bot: string; cookies: Cookie[]; instance?: string; private?: string[]; now?: number };
+type Step = {
+  bot: string;
+  cookies: Cookie[];
+  instance?: string;
+  private?: string[];
+  restricted?: string[];
+  now?: number;
+};
 
 const LATER = 2_000_000_000;
 const cookie = (name: string, value: string, extra: Partial<Cookie> = {}): Cookie => ({
@@ -43,7 +50,7 @@ exec(sys.argv[1], script)
 state, out = {}, []
 for step in json.loads(sys.argv[2]):
     here, gone = script["merge"](state, step["bot"], step.get("instance", "i1"), step["cookies"],
-                                 step.get("now", 1000), step.get("private", []))
+                                 step.get("now", 1000), step.get("private", []), step.get("restricted", []))
     out.append({"set": [c["name"] + "=" + c["value"] for c in here], "removed": [c["name"] for c in gone]})
 print(json.dumps(out))`;
   return JSON.parse(
@@ -77,6 +84,38 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
         { bot: "b", cookies: signedIn },
       ])[3],
     ).toEqual({ set: [], removed: ["AUT", "SES"] });
+  });
+
+  it("does not bring a sign-out back when another bot's session was renewed meanwhile", () => {
+    const renewed = [cookie("AUT", "a1"), cookie("SES", "s2", { expires: -1 })];
+    const again = [cookie("AUT", "a9"), cookie("SES", "s9", { expires: -1 })];
+    const steps = merge([
+      { bot: "a", cookies: signedIn },
+      { bot: "b", cookies: [] },
+      { bot: "a", cookies: [] },
+      { bot: "b", cookies: renewed },
+      { bot: "a", cookies: [] },
+      { bot: "b", cookies: again },
+      { bot: "a", cookies: [] },
+    ]);
+    expect(steps[3]).toEqual({ set: [], removed: ["AUT", "SES"] });
+    expect(steps[4]?.set).toEqual([]);
+    expect(steps[6]?.set).toEqual(["AUT=a9", "SES=s9"]);
+  });
+
+  it("leaves out a login its owner limits, even one signed in to before", () => {
+    const restricted = ["naver.com"];
+    expect(
+      merge([
+        { bot: "a", cookies: signedIn },
+        { bot: "a", cookies: signedIn, restricted },
+        { bot: "b", cookies: [], restricted },
+      ]).map(({ set, removed }) => [set, removed]),
+    ).toEqual([
+      [[], []],
+      [[], []],
+      [[], []],
+    ]);
   });
 
   it("restores a session cookie a restarted browser lost", () => {
@@ -204,6 +243,7 @@ describe("syncSharedSignIns", () => {
 
   function setup({ bot = true, others = 0, codes = [0], open = 0 } = {}) {
     const findFirst = vi.fn(async () => (bot ? { userId: "u", spaceId: "s" } : null));
+    const limited = [{ origin: "https://only.example.com", alsoOn: ["https://other.example"] }];
     const requests: CommandRequest[] = [];
     const observe = vi.fn(async () => undefined);
     const sandbox = {
@@ -217,7 +257,7 @@ describe("syncSharedSignIns", () => {
     } as unknown as SandboxProvider;
     const prisma = {
       bot: { findFirst },
-      vaultCredential: { count: async () => open },
+      vaultCredential: { count: async () => open, findMany: async () => limited },
       spaceMember: { count: async () => others },
     } as unknown as PrismaClient;
     const run = (extra: object = {}, kind = "docker") =>
@@ -252,6 +292,7 @@ describe("syncSharedSignIns", () => {
       profile: expect.stringMatching(/^chromium-bot-[0-9a-f]{32}$/),
       file: expect.stringMatching(/^shared-sign-ins-[0-9a-f]{32}$/),
       private: ["nid.naver.com"],
+      restricted: ["only.example.com", "other.example"],
     });
   });
 

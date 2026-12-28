@@ -24,11 +24,11 @@ export const SIGNED_IN_BROWSER_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The file this bot shares website sign-ins through, or null when it shares none. Only bots one
+ * The file this bot shares website sign-ins through and the sites left out, or null when it shares none. Only bots one
  * person alone can reach share: same owner, same Team Computer, nobody else in the Space, and no
  * outside chat such as a Slack channel, where other people would act with the owner's accounts.
  */
-async function sharedSignInsFile(prisma: PrismaClient, computerId: string, botId: string) {
+async function sharedSignInsScope(prisma: PrismaClient, computerId: string, botId: string) {
   const bot = await prisma.bot.findFirst({
     where: {
       id: botId,
@@ -43,8 +43,23 @@ async function sharedSignInsFile(prisma: PrismaClient, computerId: string, botId
   });
   if (!bot || !(await isAloneInSpace(prisma, bot))) return null;
   const owner = createHash("sha256").update(bot.userId).digest("hex").slice(0, 32);
-  return `shared-sign-ins-${owner}`;
+  // Logins the owner limits now, wherever and whenever a browser was signed in with them.
+  const limited = await prisma.vaultCredential.findMany({
+    where: {
+      userId: bot.userId,
+      auth: { path: ["type"], equals: "login" },
+      OR: [{ policy: { not: "allow" } }, { limits: { some: { spaceId: bot.spaceId } } }],
+    },
+    select: { origin: true, alsoOn: true },
+  });
+  return {
+    file: `shared-sign-ins-${owner}`,
+    restricted: hostsOf(limited.flatMap(({ origin, alsoOn }) => [origin, ...alsoOn])),
+  };
 }
+
+const hostsOf = (origins: readonly string[]) =>
+  origins.filter((origin) => URL.canParse(origin)).map((origin) => new URL(origin).hostname);
 
 type SignInSync = {
   computer: ComputerRef;
@@ -73,15 +88,15 @@ export async function syncSharedSignIns(
   const done = await bestEffort(
     "share website sign-ins between bots",
     (async () => {
-      const file = await sharedSignInsFile(deps.prisma, sync.computerId, sync.botId);
-      if (!file) return true;
+      const scope = await sharedSignInsScope(deps.prisma, sync.computerId, sync.botId);
+      if (!scope) return true;
       // It also runs as a run ends, when the run's own signal may already be aborted.
       const signal = AbortSignal.timeout(SYNC_TIMEOUT_MS * 2);
       const context = { ...given, botId: sync.botId, signal };
       const config = JSON.stringify({
         profile,
-        file,
-        private: (sync.keepHere ?? []).map((origin) => new URL(origin).hostname),
+        ...scope,
+        private: hostsOf(sync.keepHere ?? []),
       });
       const attempt = () => runScript(deps.sandbox, sync.computer, config, context);
       let result = await attempt();

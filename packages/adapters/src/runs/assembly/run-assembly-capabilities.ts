@@ -360,6 +360,13 @@ export async function prepareRunComputer(
           computer = toComputerRef(current);
       }
       if (!computer) return;
+      // Saving a remote computer closes its browsers, so what was signed in to is shared first.
+      if (computerUse.signInsReady)
+        await syncSharedSignIns(
+          deps,
+          { computer, computerId: storedComputer.id, botId: bot.id },
+          context,
+        );
       await checkpointRunComputerWorkspace(deps, storedComputer, computer, context, {
         requireNoUserControl: Boolean(hold.takeover.resumeCheckpoint),
       });

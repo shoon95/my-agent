@@ -4,12 +4,13 @@
  *
  * `merge`는 세 갈래로 합친다: 지난번에 맞춘 뒤(seen) 이 브라우저만 바뀌었으면 파일에 쓰고, 파일만
  * 바뀌었으면 브라우저에 쓴다. 둘 다 바뀌었으면 그 사이트에 HttpOnly 쿠키가 더 많은 쪽, 곧 로그인된
- * 쪽을 남긴다.
+ * 쪽을 남긴다. 다만 다른 봇이 로그아웃해 파일에서 지운 쿠키(gone)는 갱신된 쿠키로 되살리지 않는다.
  */
 export const SHARED_SIGN_INS_SCRIPT = String.raw`
 import base64, fcntl, glob, hashlib, json, os, re, socket, struct, sys, time, urllib.request, zlib
 
 NO_BROWSER = 3
+GONE_KEPT_S = 30 * 86400
 SECOND_LEVEL = {"co", "com", "net", "org", "or", "go", "ac", "ne", "re", "pe", "gov", "edu"}
 MONEY_WORDS = re.compile(r"bank|pay|card|securities|invest|insur|capital|coin|wallet")
 MONEY_SITES = {
@@ -47,11 +48,14 @@ def digest(cookie):
     return hashlib.sha256(json.dumps([cookie["value"], int(expires)]).encode()).hexdigest()
 
 
-def merge(state, profile, instance, cookies, now, private=()):
+def merge(state, profile, instance, cookies, now, private=(), restricted=()):
     """Returns the cookies to set and to delete in this browser; updates the shared state."""
-    jar = state.setdefault("cookies", {})
-    for key in [key for key, cookie in jar.items() if not alive(cookie, now)]:
+    jar, gone = state.setdefault("cookies", {}), state.setdefault("gone", {})
+    for key in [key for key, cookie in jar.items()
+                if not alive(cookie, now) or site_of(cookie["domain"]) in restricted]:
         del jar[key]
+    for key in [key for key, at in gone.items() if at < now - GONE_KEPT_S]:
+        del gone[key]
     own = state.setdefault("profiles", {}).setdefault(profile, {})
     held = {site_of(cookie["domain"]) for cookie in cookies}
     # A login its owner kept to one bot stays there until that browser is signed out of the site: had
@@ -78,24 +82,28 @@ def merge(state, profile, instance, cookies, now, private=()):
         if cookie is None:
             continue
         site = site_of(cookie["domain"])
-        if site in own["private"]:
+        if site in own["private"] or site in restricted:
             continue
         i_changed, jar_changed = digest(mine) != base, digest(shared) != base
         # A restarted browser may have lost its session cookies without anyone signing out.
         if restarted and mine is None and shared.get("expires", -1) < 0:
             i_changed = False
             jar_changed = True
-        if i_changed and jar_changed:
+        if base and shared is None and key in gone:
+            keep_mine = False
+        elif i_changed and jar_changed:
             keep_mine = strength.get(("here", site), 0) > strength.get(("jar", site), 0)
         else:
             keep_mine = i_changed
         value = mine if keep_mine else shared
         if value is None:
-            jar.pop(key, None)
+            if jar.pop(key, None):
+                gone[key] = now
             if mine is not None:
                 delete_here.append(mine)
             continue
         jar[key] = value
+        gone.pop(key, None)
         agreed[key] = digest(value)
         if digest(mine) != agreed[key]:
             set_here.append(value)
@@ -256,8 +264,8 @@ def main():
             del profiles[name]
         browser = Browser(port)
         cookies = browser.call("Storage.getCookies")["cookies"]
-        private = [site_of(host) for host in config.get("private", [])]
-        incoming, gone = merge(state, config["profile"], browser.instance, cookies, time.time(), private)
+        private, restricted = ([site_of(host) for host in config.get(kind, [])] for kind in ("private", "restricted"))
+        incoming, gone = merge(state, config["profile"], browser.instance, cookies, time.time(), private, restricted)
         write(browser, incoming)
         write(browser, [{**cookie, "expires": 1} for cookie in gone])
         if incoming:
