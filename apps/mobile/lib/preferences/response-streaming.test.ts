@@ -19,9 +19,12 @@ describe("mobile response streaming preference", () => {
   });
 
   it("streams until the person turns it off", async () => {
-    const { getCachedResponseStreamingEnabled, setResponseStreamingPreference } = await import(
-      "./response-streaming"
-    );
+    const {
+      getCachedResponseStreamingEnabled,
+      loadResponseStreamingPreference,
+      setResponseStreamingPreference,
+    } = await import("./response-streaming");
+    await loadResponseStreamingPreference();
     expect(getCachedResponseStreamingEnabled()).toBe(true);
     await setResponseStreamingPreference("off");
     expect(getCachedResponseStreamingEnabled()).toBe(false);
@@ -36,15 +39,27 @@ describe("mobile response streaming preference", () => {
     expect(accountStreamReplies({ chatPreferences: { streamReplies: null } } as never)).toBeNull();
   });
 
-  it("loads a saved off preference and notifies subscribers", async () => {
-    const { loadResponseStreamingPreference, subscribeResponseStreaming } = await import(
-      "./response-streaming"
-    );
+  it("never streams for someone who turned it off, even before the device's choice is read", async () => {
+    const {
+      getCachedResponseStreamingEnabled,
+      loadResponseStreamingPreference,
+      subscribeResponseStreaming,
+    } = await import("./response-streaming");
     store.set(RESPONSE_STREAMING_STORAGE_KEY, "off");
     const listener = vi.fn();
     subscribeResponseStreaming(listener);
-
+    expect(getCachedResponseStreamingEnabled()).toBe(false);
     await expect(loadResponseStreamingPreference()).resolves.toBe("off");
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("tells subscribers once an empty device choice turns streaming on", async () => {
+    const { loadResponseStreamingPreference, subscribeResponseStreaming } = await import(
+      "./response-streaming"
+    );
+    const listener = vi.fn();
+    subscribeResponseStreaming(listener);
+    await expect(loadResponseStreamingPreference()).resolves.toBe("on");
     expect(listener).toHaveBeenCalledOnce();
   });
 
@@ -56,9 +71,11 @@ describe("mobile response streaming preference", () => {
     });
     const {
       getCachedResponseStreamingEnabled,
+      loadResponseStreamingPreference,
       setResponseStreamingPreference,
       subscribeResponseStreaming,
     } = await import("./response-streaming");
+    await loadResponseStreamingPreference();
     const listener = vi.fn();
     subscribeResponseStreaming(listener);
 
