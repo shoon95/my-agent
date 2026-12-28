@@ -407,7 +407,7 @@ function cronHours(field: string): number[] | null {
 
 // The day-of-week field as a set of days (0 = Sunday) from single days, lists
 // and ranges. Cron also aliases Sunday as 7. Steps and names return null.
-function cronWeekdays(field: string): Set<number> | null {
+export function cronWeekdays(field: string): Set<number> | null {
   const days = new Set<number>();
   for (const part of field.split(",")) {
     const match = /^(\d+)(?:-(\d+))?$/.exec(part);

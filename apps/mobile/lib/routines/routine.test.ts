@@ -1,7 +1,13 @@
 import type { Routine } from "@rakazo/contracts";
 import { priceCheckText } from "@rakazo/i18n/watch-price";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { routineRowDetail, routineTriggerRows } from "./routine.js";
+
+const state = vi.hoisted(() => ({ personal: false }));
+vi.mock("../settings/personal-server", () => ({ personalServer: () => state.personal }));
+afterEach(() => {
+  state.personal = false;
+});
 
 function routine(partial: Partial<Routine>): Routine {
   return {
@@ -49,6 +55,14 @@ describe("routineTriggerRows", () => {
       "Webhook",
       "When something changes",
     ]);
+  });
+
+  it("개인 앱에서는 말로 옮길 수 없는 반복 규칙을 그대로 보여 주지 않는다", () => {
+    const rows = () =>
+      routineTriggerRows(routine({ crons: ["*/10 9-18 * * 1-5", "0 9 * * 1,3"] }), "UTC");
+    expect(rows()[0]).toBe("Cron */10 9-18 * * 1-5");
+    state.personal = true;
+    expect(rows()).toEqual(["특별한 규칙으로 반복해요", "Every Monday and Wednesday at 9:00 AM"]);
   });
 
   it("says what each event trigger waits for", () => {
