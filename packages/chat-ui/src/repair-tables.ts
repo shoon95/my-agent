@@ -1,8 +1,10 @@
 const MAY_HOLD_TABLE = /^[ \t>|:-]+$/m;
 const DELIMITER_ROW = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
 const FENCE = /^(`{3,}|~{3,})(.*)$/;
+const TAB = "    ";
 const QUOTE = /^(?: {0,3}>)+/;
-const LIST_MARKERS = /^(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)+/;
+// 표시 뒤에 다섯 칸 넘게 띄우면 한 칸만 표시에 들고 나머지는 코드의 들여쓰기다.
+const LIST_MARKERS = /^(?: *(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?! )| ))+/;
 
 type Line = {
   /** 인용 표시. 없으면 빈 글자. */
@@ -14,23 +16,45 @@ type Line = {
   /** 인용 표시 뒤에서 글이 시작하는 칸. 목록 표시도 센다. */
   column: number;
   listItem: boolean;
+  /** 목록 표시와 같은 줄에서 들여 쓴 코드가 시작한다. */
+  codeItem: boolean;
   text: string;
 };
 
-function readLine(source: string): Line {
-  const quote = QUOTE.exec(source)?.[0] ?? "";
-  const written = quote ? source.slice(quote.length).replace(/^ /, "") : source;
-  const rest = written.replace(/^[ \t]+/, (blank) => blank.replaceAll("\t", "    "));
-  const marker = LIST_MARKERS.exec(rest)?.[0] ?? "";
-  const text = rest.slice(marker.length).trimStart();
+/** `depth`를 주면 인용 표시를 그만큼만 벗긴다. 코드 칸 안의 `>`는 내용이다. */
+function readLine(source: string, depth = Number.POSITIVE_INFINITY): Line {
+  let quote = "";
+  for (let level = 0; level < depth; level++) {
+    const mark = /^ {0,3}>/.exec(source.slice(quote.length))?.[0];
+    if (!mark) break;
+    quote += mark;
+  }
+  const rest = quote ? source.slice(quote.length).replace(/^ /, "") : source;
+  const spaced = rest.replace(/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*/, (start) =>
+    start.replaceAll("\t", TAB),
+  );
+  const marker = LIST_MARKERS.exec(spaced)?.[0] ?? "";
+  const text = spaced.slice(marker.length).trimStart();
   return {
     quote,
     rest,
-    indent: rest.length - rest.trimStart().length,
-    column: rest.length - text.length,
+    indent: spaced.length - spaced.trimStart().length,
+    column: marker ? marker.length : spaced.length - text.length,
     listItem: marker !== "",
+    codeItem: marker !== "" && spaced.length - text.length > marker.length,
     text: text.trimEnd(),
   };
+}
+
+/** 앞의 빈칸을 `columns`칸 뺀다. 나머지 글과 탭은 그대로 둔다. */
+function outdent(rest: string, columns: number): string {
+  let index = 0;
+  let removed = 0;
+  while (removed < columns && (rest[index] === " " || rest[index] === "\t")) {
+    removed += rest[index] === "\t" ? TAB.length : 1;
+    index++;
+  }
+  return " ".repeat(Math.max(0, removed - columns)) + rest.slice(index);
 }
 
 const quoteDepth = (line: Line) => line.quote.split(">").length - 1;
@@ -53,7 +77,7 @@ function rowCells(text: string): string[] {
 export function repairTables(markdown: string, { liftFromLists = false } = {}): string {
   if (!markdown.includes("|") || !MAY_HOLD_TABLE.test(markdown)) return markdown;
   const source = markdown.split(/\r\n|\r|\n/);
-  const lines = source.map(readLine);
+  const lines = source.map((line) => readLine(line));
   const repaired: string[] = [];
   let changed = false;
   // 열린 코드 칸. `base`는 그 칸이 든 목록 항목의 글이 시작하는 칸이다.
@@ -75,36 +99,33 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
   };
   const keep = (line: Line, original: string) => {
     const cut = Math.min(lift, line.indent);
-    if (cut > 0) put(line, line.rest.slice(cut));
+    if (cut > 0) put(line, outdent(line.rest, cut));
     else repaired.push(original);
   };
 
-  for (const [index, line] of lines.entries()) {
+  for (const [index, read] of lines.entries()) {
+    let line = read;
     const original = source[index] ?? "";
-    // 인용이나 목록 항목이 끝나면 그 안의 코드 칸도 끝난다.
-    if (
-      fence &&
-      (quoteDepth(line) < fence.depth || (line.text !== "" && line.indent < fence.base))
-    ) {
-      fence = undefined;
+    if (fence) {
+      const inside = readLine(original, fence.depth);
+      // 인용이나 목록 항목이 끝나면 그 안의 코드 칸도 끝난다.
+      if (quoteDepth(inside) < fence.depth || (inside.text !== "" && inside.indent < fence.base)) {
+        fence = undefined;
+      } else {
+        line = inside;
+      }
     }
     const run = FENCE.exec(line.text);
     if (fence) {
-      if (
-        run?.[1]?.startsWith(fence.run) &&
-        !run[2]?.trim() &&
-        !line.listItem &&
-        quoteDepth(line) === fence.depth &&
-        line.indent - fence.base < 4
-      ) {
-        fence = undefined;
-      }
+      const closes = run?.[1]?.startsWith(fence.run) && !run[2]?.trim();
+      if (closes && !line.listItem && line.indent - fence.base < 4) fence = undefined;
       keep(line, original);
       continue;
     }
     const outer = items.filter((column) => column <= line.indent).at(-1) ?? 0;
     // 네 칸 넘게 들여 쓴 줄은 코드이거나 앞 글에 이어진 줄이다.
-    const indented = line.indent - outer >= 4;
+    const continued = line.indent - outer >= 4;
+    const indented = continued || line.codeItem;
     const opensFence = !indented && run?.[1] && !(run[1].startsWith("`") && run[2]?.includes("`"));
 
     if (tableColumns > 0) {
@@ -112,7 +133,8 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
         keep(line, original);
         continue;
       }
-      if (line.text) separate(line);
+      // 들여 쓴 글 앞에 빈 줄을 넣으면 그 글이 코드가 된다.
+      if (line.text && !continued) separate(line);
       tableColumns = 0;
     }
 
@@ -123,7 +145,7 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
       if (line.listItem || !lines[index - 1]?.text) {
         items = items.filter((column) => column <= line.indent);
       }
-      if (line.listItem && !indented) items.push(line.column);
+      if (line.listItem && !continued) items.push(line.column);
     }
 
     if (indented) {
@@ -143,6 +165,7 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
       !line.text.includes("|") ||
       next.quote !== line.quote ||
       next.listItem ||
+      next.indent - (line.listItem ? line.column : outer) >= 4 ||
       !DELIMITER_ROW.test(next.text) ||
       DELIMITER_ROW.test(line.text)
     ) {
@@ -155,7 +178,7 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
     const marks = rowCells(next.text);
     if (marks.length !== headers.length) {
       const text = `|${headers.map((_, column) => marks[column]?.trim() ?? "---").join("|")}|`;
-      const rest = `${next.rest.slice(0, next.indent)}${text}`;
+      const rest = `${" ".repeat(next.indent)}${text}`;
       lines[index + 1] = { ...next, rest, text };
       source[index + 1] = next.quote ? `${next.quote} ${rest}` : rest;
       changed = true;
