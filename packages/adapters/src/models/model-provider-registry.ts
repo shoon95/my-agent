@@ -300,7 +300,7 @@ export const modelProviders = {
   opencode: { recommendedModel: "claude-haiku-5-5" },
   "opencode-go": { recommendedModel: "claude-haiku-5-5" },
   huggingface: { recommendedModel: "deepseek-ai/DeepSeek-V4.1-Flash" },
-  baseten: { recommendedModel: "deepseek-ai/DeepSeek-V4.1-Flash" },
+  baseten: { recommendedModel: "deepseek-ai/DeepSeek-V4.1-Flash-1214" },
   nvidia: { recommendedModel: "minimaxai/minimax-m3.1-flash" },
   "qwen-token-plan": { recommendedModel: "deepseek-v4.1-flash" },
   "qwen-token-plan-cn": { recommendedModel: "deepseek-v4.1-flash" },
