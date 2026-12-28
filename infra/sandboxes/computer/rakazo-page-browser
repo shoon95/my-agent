@@ -2483,6 +2483,16 @@ PURCHASE_HELPERS = r"""
   // 이름은 설명 글이기도 해서, 섞여 있는 주민등록번호나 카드 번호를 가린다. 날짜와 호수는 남기되, 인증번호처럼 비밀을 가리키는 말이 있으면 짧은 번호도 가린다.
   const unnumbered = (text, about) => ([SECRET_FIELD, CARD_NUMBER, CARD_COMPANION].some((pattern) => pattern.test(about)) || hasCardCode(about)
     ? text.replace(/\d(?:[\s.-]?\d){2,}/g, "…") : text).replace(/\d(?:-?\d){8,}|\d{6}\s?-?\s?\d{7}|\d{2,4}(?:[\s.]\d{3,6}){2,}/g, "…");
+  // 이 칸을 감싼 묶음들의 제목.
+  function titlesAbove(el) {
+    const titles = [];
+    for (let box = el.parentElement; box; box = box.parentElement) {
+      if (!box.matches("fieldset, [role=group], [role=radiogroup]")) continue;
+      const by = (box.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => id && el.ownerDocument.getElementById(id)?.textContent);
+      titles.push(box.querySelector("legend")?.textContent, box.getAttribute("aria-label"), ...by);
+    }
+    return titles.filter(Boolean).join(" ");
+  }
   const fieldName = (el, about = "") => cut(unnumbered(namesOf(el)[0] || "", [about, ...namesOf(el)].join(" ")).replace(/[\s:：*]+$|\s*\(?필수\)?$/g, ""), 24);
   function showable(el) {
     if (!seen(el) || el.parentElement?.closest("[contenteditable]:not([contenteditable=false])")) return false;
@@ -2556,7 +2566,7 @@ PURCHASE_HELPERS = r"""
       const radios = el.type === "radio" || el.matches("[role=radio]") ? el.closest("fieldset, [role=radiogroup]") : null;
       const group = tidy(radios?.querySelector("legend")?.textContent || radios?.getAttribute("aria-label") || (el.type === "radio" ? el.name : ""));
       // 묶음 제목이 "인증번호"이고 항목이 번호뿐일 수 있어, 둘을 함께 보고 가린다.
-      const name = fieldName(el, group);
+      const name = fieldName(el, `${group} ${isBox(el) ? titlesAbove(el) : ""}`);
       const to = !isBox(el) && !(el instanceof HTMLSelectElement) && (RECIPIENT.test(name) || /^(?:to|cc|bcc)$/i.test(el.name || ""));
       const text = [to ? chipsBeside(el, button) : "", clean(fieldValue(el))].filter(Boolean).join(", ");
       return { el, to, text: group && text ? name || text : text, name: cut(unnumbered(group, [group, ...namesOf(el)].join(" ")), 60) || name,

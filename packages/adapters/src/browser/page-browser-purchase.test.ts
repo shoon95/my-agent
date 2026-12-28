@@ -1572,6 +1572,10 @@ describe("sending and submitting", () => {
     }
     expect(room("인증번호 123456")?.fields).toEqual(["예약: 인증번호 …"]);
     expect(room("123456", "인증번호")?.fields).toEqual(["인증번호: …"]);
+    for (const box of ['role="group" aria-label="인증번호"', 'role="group" aria-labelledby="t"']) {
+      const page = `<form><b id="t">인증번호</b><div ${box}><label><input type="checkbox" checked>123456</label></div><textarea>안녕하세요</textarea><button>신청하기</button></form>`;
+      expect(JSON.stringify(send(page, "신청하기")?.fields)).toContain("…: ✓");
+    }
     expect(room("인증번호", "123456")?.fields).toEqual(["…: 인증번호"]);
     expect(room("본인", "CVC 123")?.fields).toEqual(["CVC …: 본인"]);
     expect(room("900101-1234567")?.fields).toEqual(room("900101-1234568")?.fields);
