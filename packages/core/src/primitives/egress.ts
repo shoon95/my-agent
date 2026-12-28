@@ -58,6 +58,7 @@ export function normalizedHttpUrl(input: string): string | undefined {
 }
 
 const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`]+/gi;
+const LINK_END = /[\s<>"'`]/g;
 // Delimit email-shaped text instead of requiring ASCII-only addresses or a public suffix.
 const EMAIL_IN_TEXT =
   /(?:"(?:[^"\\\r\n]|\\.)*"|(?<![^\s<>()[\]\\,;:"@，；、！？])[^\s<>()[\]\\,;:"@，；、！？]+)@(?:\[[^\]\r\n]+\]|[^\s<>()[\]\\,;:"@，；、！？]+)/g;
@@ -93,12 +94,22 @@ function hostsInText(text: string): Set<string> {
   // A link grants only its own host: a domain in its path or query is not one the person named.
   // A domain-shaped email local part does not name a site either.
   const withoutLinksOrEmails = text.replace(URL_IN_TEXT, " ").replace(EMAIL_IN_TEXT, " ");
-  for (const [match] of withoutLinksOrEmails.matchAll(DOMAIN_IN_TEXT)) {
+  let linkEnd = 0;
+  for (const { 0: match, index } of withoutLinksOrEmails.matchAll(DOMAIN_IN_TEXT)) {
+    // Inside the path or query of a link written without its `https://`.
+    if (index < linkEnd) continue;
     // Internationalized names are compared in the ASCII form a fetched URL's host takes.
     const hostname = httpUrl(`http://${match}`)?.hostname;
     if (!hostname) continue;
     const parsed = parse(hostname, { allowPrivateDomains: true });
-    if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) hosts.add(hostname);
+    if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) {
+      hosts.add(hostname);
+      const after = index + match.length;
+      if (/^(?::\d+)?[/?#]/.test(withoutLinksOrEmails.slice(after, after + 7))) {
+        LINK_END.lastIndex = after;
+        linkEnd = LINK_END.exec(withoutLinksOrEmails)?.index ?? withoutLinksOrEmails.length;
+      }
+    }
   }
   return hosts;
 }

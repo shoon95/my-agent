@@ -21,8 +21,12 @@ const MORE_THAN_LOOKING = /compose|write|deeplink|\/new\b|view=cm|mailto:|\/\/|c
  * that start a new mail (Gmail's `tf=cm`, `to`, `body`) or act on one, so an unknown one is checked.
  */
 const LOOKING_SETTINGS = new Set(["authuser", "hl", "ogbl", "pli", "tab", "q", "query", "keyword"]);
+/** Gmail names its page after the `#`. Settings and drafts are pages too, and are not listed. */
+const LOOKING_HASH =
+  /^(#((inbox|search|all|sent|starred|snoozed|important|imp|label|category|spam|trash)([/?].*)?)?)?$/i;
 
 function onlyLooks(url: URL): boolean {
+  if (!LOOKING_HASH.test(url.hash)) return false;
   const inHash = url.hash.includes("?") ? url.hash.slice(url.hash.indexOf("?")) : "";
   return [url.search, inHash].every((part) =>
     [...new URLSearchParams(part).keys()].every((name) => LOOKING_SETTINGS.has(name)),

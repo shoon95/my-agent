@@ -86,6 +86,9 @@ describe("namesHostOf", () => {
     ["https://drive.example.com/a", "https://forms.example.com/b", false],
     ["https://drive.example.com/a", "https://example.com/b", false],
     ["https://forum.example.org/?next=evil.net", "https://evil.net/", false],
+    ["shop.example.com/item?next=evil.net 봐 줘", "https://evil.net/", false],
+    ["shop.example.com:8443/evil.net 봐 줘", "https://evil.net/", false],
+    ["shop.example.com/item 말고 example.org 봐 줘", "https://example.org/", true],
     ["아무 말", "not a url", false],
   ])("in %s, for %s: %s", (text, url, named) => {
     expect(namesHostOf(text, url)).toBe(named);
@@ -99,6 +102,11 @@ describe("sitesInText", () => {
 
   it("stays fast on a link full of punctuation", () => {
     expectLinearTime(() => sitesInText(`https://example.com/${"!".repeat(200_000)}a`));
+  });
+
+  it("stays fast on many links without their protocol", () => {
+    expectLinearTime(() => sitesInText("example.com/a ".repeat(20_000)));
+    expectLinearTime(() => sitesInText(`example.com/${"a.com/".repeat(40_000)}`));
   });
 
   it("finds links and bare domains the person wrote", () => {
