@@ -59,6 +59,8 @@ const LATE_READS = { atLeastMs: 3_500, timeoutMs: 90_000 };
 /** 다른 사이트의 주소와 이미 켜진 칸을 찾는 말. 답이 잘리면 다 봤다고 할 수 없어 쓰지 않는다. */
 const MUST_SEE_ALL = ["http", "checked"];
 const CUT_ANSWER = /^\[controls matching .*: showing /m;
+/** 승인 카드가 자르지 않는 길이. 동의와 선택을 합쳐도 카드의 한도 4,000자 안이다. */
+const MAX_CARD_TEXT = 1_500;
 const TRUNCATED = /^\[controls: showing /m;
 
 const NOT_READY =
@@ -84,10 +86,12 @@ async function readControls(
   if (TRUNCATED.test(page.tree ?? ""))
     for (const query of [...MUST_SEE_ALL, ...QUERIES]) {
       const more = await browser.snapshot(computer, { query, signal }, ctx.context);
+      // 도우미는 못 찾은 것과 못 읽은 것을 모두 빈 목록으로 준다.
+      if (more.error || more.fallback || more.url !== page.url)
+        throw new Error("The page could not be searched");
       if (MUST_SEE_ALL.includes(query) && CUT_ANSWER.test(more.tree ?? ""))
         throw new Error("The page has too many controls");
-      if (more.url === page.url)
-        for (const item of more.elements ?? []) elements.set(item.ref, item);
+      for (const item of more.elements ?? []) elements.set(item.ref, item);
     }
   return { page, elements: [...elements.values()] };
 }
@@ -132,13 +136,15 @@ function registrationOn(
   if (others.some((item) => item.ref !== input.agreement_ref)) return undefined;
   const selected = elements
     .filter((item) => item.value === "checked")
-    .map((item) => oneLine(item.name) || "?");
+    .map((item) => oneLine(item.name));
+  // 카드에 다 보일 수 없는 선택은 승인받을 수 없다.
+  if (selected.includes("") || selected.join(", ").length > MAX_CARD_TEXT) return undefined;
   if (!input.agreement_ref) return { button, mark, selected };
   const box = elements.find(
     (item) => item.ref === input.agreement_ref && item.role === "checkbox" && item.name.trim(),
   );
   // 이미 켜져 있으면 다시 눌러 끄게 된다.
-  if (!box || box.value === "checked") return undefined;
+  if (!box || box.value === "checked" || box.name.length > MAX_CARD_TEXT) return undefined;
   return { button, agreement: oneLine(box.name), mark, selected };
 }
 

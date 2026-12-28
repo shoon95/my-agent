@@ -203,6 +203,11 @@ describe("save_app_registration", () => {
     const prepared = await approve();
     if ("error" in prepared) throw new Error(prepared.error);
     expect(JSON.stringify(prepared.summary)).toContain("Use for an AI agent");
+    // 이름이 없거나 길어 카드에 다 못 보이면 거절한다.
+    for (const name of ["", "x".repeat(1_501)]) {
+      elements.at(-1)!.name = name;
+      expect(await approve()).toHaveProperty("error");
+    }
   });
 
   it("있던 앱의 번호가 본문에서 바뀌었으면 누르지 않는다", async () => {
@@ -327,9 +332,10 @@ describe("save_app_registration", () => {
         `${item.name} ${item.value ?? ""}`.toLowerCase().includes(query.toLowerCase()),
       );
     let cut = "";
+    let failed = {};
     browser.snapshot.mockImplementation((async (_computer: unknown, request: { query?: string }) =>
       request.query
-        ? { ...page, tree: cut, elements: asked(request.query) }
+        ? { ...page, tree: cut, elements: asked(request.query), ...failed }
         : { ...page, tree: "[controls: showing 80 of 140. ]\nSet up", elements: [] }) as never);
     expect(await approve()).toHaveProperty("summary");
     // 처음 화면에서 잘린 다른 사이트의 주소도 찾아 거절한다.
@@ -339,6 +345,10 @@ describe("save_app_registration", () => {
     expect(await approve()).toHaveProperty("summary");
     // 답까지 잘리면 다 봤다고 할 수 없다.
     cut = '[controls matching "http": showing 80 of 90]';
+    expect(await approve()).toHaveProperty("error");
+    cut = "";
+    // 물은 것에 답을 못 받았으면 없는 것으로 치지 않는다.
+    failed = { url: "", error: "The page could not be read", elements: [] };
     expect(await approve()).toHaveProperty("error");
   });
 
