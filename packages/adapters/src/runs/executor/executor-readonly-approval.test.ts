@@ -7495,6 +7495,27 @@ describe("Auto Review of actions on the bot's own computer after outside content
     });
   });
 
+  it("hides the owner's address from the reviewer in a long page address too", async () => {
+    reviewMock.mockResolvedValue({ decision: "ask", reason: "길어요.", model: "mock" });
+    const f = fixture({
+      builtin: true,
+      autoReview: true,
+      sourceRole: "user",
+      prompt: "일정 봐 줘",
+      browser: pageBrowser().provider,
+    });
+    f.prisma.user.findUnique.mockResolvedValue({ email: "owner@gmail.com", locale: "ko" } as never);
+    f.claimedOutsideSteering(true);
+    const url = `https://calendar.google.com/calendar?authuser=owner%40gmail.com&x=${"a".repeat(3000)}`;
+    f.setCalls([{ name: "browser_navigate", args: { url }, executionId: "call-1" }]);
+    await f.run();
+    expect(reviewMock).toHaveBeenCalledOnce();
+    expect(JSON.stringify(reviewRequest())).not.toContain("gmail.com");
+    expect(reviewRequest()).toMatchObject({
+      args: { url: expect.stringContaining("?authuser=me&x=a") },
+    });
+  });
+
   // The number is made up: only its check digit is worked out.
   it.each([
     [

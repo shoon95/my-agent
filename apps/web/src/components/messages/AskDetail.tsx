@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { majorityDirection } from "@rakazo/chat-ui/text-direction";
 import type { CardRow } from "@rakazo/core";
 import type { AskRow } from "@rakazo/i18n/approval-card";
-import { showAllLabel } from "@rakazo/i18n/approval-card";
+import { detailLayout, showAllLabel } from "@rakazo/i18n/approval-card";
 import { Button, cn } from "@rakazo/ui-web";
 import type { ComponentProps } from "react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
@@ -45,11 +45,11 @@ export function AskDetail({
   ...props
 }: ComponentProps<"pre"> & { rows: AskRow[]; folded?: boolean }) {
   const { t } = useLingui();
-  const explains = all.filter((row) => row.explains);
-  const rows = all.filter((row) => !row.explains);
   const ref = useRef<HTMLPreElement>(null);
   const [open, setOpen] = useState(false);
+  const { explains, rows, hiddenAfter } = detailLayout(all, folded);
   const [cut, setCut] = useState({ height: 0, from: rows.length });
+  const hidden = hiddenAfter(cut.from);
   const notice = rows.findIndex((row) => row.notice);
   const measure = useCallback(() => {
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -66,7 +66,6 @@ export function AskDetail({
     return () => observer.disconnect();
   }, [measure]);
   useEventListener(window, "resize", measure);
-  const hidden = folded ? rows : rows.slice(cut.from);
   return (
     <>
       {explains.map((row, index) => (

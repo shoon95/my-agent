@@ -537,3 +537,17 @@ export function settledAskTitle(ask: Ask, dates = i18n.locale): string {
     return settledApprovalTitle(ask.text);
   return plainCardTitle(asked);
 }
+
+/**
+ * How a card's detail is laid out: why it asks always shows. Folded, no other row shows until the
+ * card's button opens all `rows`; otherwise the button stands for those past the ones that fit.
+ */
+export function detailLayout<Row extends CardRow>(all: Row[], folded = false) {
+  const rows = all.filter((row) => !row.explains);
+  return {
+    explains: all.filter((row) => row.explains),
+    rows,
+    inCard: folded ? [] : rows,
+    hiddenAfter: (fitting: number) => (folded ? rows : rows.slice(fitting)),
+  };
+}

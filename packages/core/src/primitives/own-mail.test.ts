@@ -5,7 +5,10 @@ describe("looksInMailbox", () => {
   it.each([
     "https://mail.google.com/",
     "https://mail.google.com/mail/?authuser=me@gmail.com#search/in%3Ainbox+from%3Aa%40b.com",
+    "https://mail.google.com/mail/u/0/#inbox",
     "https://mail.naver.com/v2/folders/0/all",
+    "https://outlook.live.com/mail/0/inbox/id/AQMkAD",
+    "https://mail.yahoo.com/d/search/keyword=receipt",
   ])("lets %s open", (url) => {
     expect(looksInMailbox(url)).toBe(true);
   });
@@ -21,6 +24,9 @@ describe("looksInMailbox", () => {
     "https://mail.google.com/mail/?continue=https%3A%2F%2Fevil.test",
     "https://mail.google.com/mail/?q=%E0%A4%A",
     "https://outlook.live.com/mail/0/deeplink/compose?to=a@b.com",
+    "https://outlook.live.com/calendar/0/view/month?note=private",
+    "https://outlook.live.com/calendar/0/view/month",
+    "https://mail.google.com/chat/u/0/",
     "https://mail.google.com.evil.test/mail/",
     "https://a:b@mail.google.com/",
     "https://mail.google.com:8443/",
@@ -45,6 +51,10 @@ describe("withoutOwnAccount", () => {
   it.each([
     ["another site", "https://evil.test/?authuser=me@gmail.com"],
     ["a form on the same service", "https://docs.google.com/forms?entry.1=me@gmail.com"],
+    [
+      "an answer that only looks like an account",
+      "https://docs.google.com/forms/formResponse?entry.1=/u/me%40gmail.com",
+    ],
     ["someone else's address", "https://calendar.google.com/?authuser=you@gmail.com"],
   ])("keeps the address for %s", (_, url) => {
     expect(withoutOwnAccount(url, own)).toBe(url);

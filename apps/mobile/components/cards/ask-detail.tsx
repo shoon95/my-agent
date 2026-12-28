@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { CardRow } from "@rakazo/core";
 import type { AskRow as Row } from "@rakazo/i18n/approval-card";
-import { showAllLabel } from "@rakazo/i18n/approval-card";
+import { detailLayout, showAllLabel } from "@rakazo/i18n/approval-card";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import type { TextStyle, ViewProps } from "react-native";
@@ -54,14 +54,13 @@ export function AskDetail({
   style: TextStyle;
 }) {
   const tokens = useMobileTokens();
-  const explains = all.filter((row) => row.explains);
-  const rows = all.filter((row) => !row.explains);
   const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [ends, setEnds] = useState<number[]>([]);
+  const { explains, rows, inCard, hiddenAfter } = detailLayout(all, folded);
   const maxHeight = Math.max(height * 0.3, ends[rows.findIndex(({ notice }) => notice)] ?? 0);
   const from = ends.findIndex((end) => end > maxHeight);
-  const hidden = folded ? rows : from < 0 ? [] : rows.slice(from);
+  const hidden = hiddenAfter(from < 0 ? rows.length : from);
   return (
     <View style={styles.detail}>
       {explains.map(({ text }, index) => (
@@ -70,7 +69,7 @@ export function AskDetail({
         </Text>
       ))}
       <View style={hidden.length && !folded ? { maxHeight, overflow: "hidden" } : undefined}>
-        {(folded ? [] : rows).map((row, index) => (
+        {inCard.map((row, index) => (
           <AskRow
             key={index}
             row={row}

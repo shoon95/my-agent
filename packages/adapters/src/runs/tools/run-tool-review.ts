@@ -94,7 +94,6 @@ export async function reviewToolCall(
         Boolean(
           lastingWriteKind({ toolName: name, args, savedContextWrite: review.savedContextWrite }),
         ));
-    const redacted = redactToolArgsForReview(args, ctx.secrets);
     const owner = await bestEffort(
       "auto_review.owner",
       deps.prisma.user.findUnique({
@@ -102,9 +101,17 @@ export async function reviewToolCall(
         select: { email: true, locale: true },
       }),
     );
+    // The service knows its own account, so an address that only picks it does not give it away.
+    const maskAccount = (url: string) => withoutOwnAccount(url, owner?.email ?? "");
+    const opened = name === "browser_navigate" ? "url" : name === "open_path" ? "path" : undefined;
+    const address = opened && args[opened];
+    const redacted = redactToolArgsForReview(
+      opened && typeof address === "string" ? { ...args, [opened]: maskAccount(address) } : args,
+      ctx.secrets,
+    );
     // Targets come from the whole call: an edit's changes list addresses it removes or keeps too.
     const targetArgs = newSiteUrl
-      ? { url: redactSecrets(withoutOwnAccount(newSiteUrl, owner?.email ?? ""), ctx.secrets) }
+      ? { url: redactSecrets(maskAccount(newSiteUrl), ctx.secrets) }
       : review.ownComputerAction
         ? ownComputerReviewArgs(
             name,

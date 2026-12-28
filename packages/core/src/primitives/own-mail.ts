@@ -1,12 +1,21 @@
 import { normalizedHttpUrl, urlSite } from "./egress.js";
 
-/** Web mailboxes. What a page address here holds reaches only the mail service itself. */
-const MAILBOX_HOSTS = new Set([
-  ...["mail.google.com", "mail.naver.com", "mail.daum.net", "mail.kakao.com"],
-  ...["outlook.live.com", "outlook.office.com", "mail.yahoo.com"],
+const OUTLOOK_PAGES = /^\/(mail(\/\d+)?(\/[\w-]+(\/id\/[^/]+)?)?\/?)?$/i;
+/**
+ * Web mailboxes, each with the pages that show or search mail. What such an address holds reaches
+ * only the mail service itself. A host may serve more, such as a calendar, which is not listed.
+ */
+const MAILBOX_PAGES = new Map([
+  ["mail.google.com", /^\/(mail\/?(u\/[^/]+\/?)?)?$/i],
+  ["mail.naver.com", /^\/(v2\/?((folders|read|search)(\/[\w-]+)*\/?)?)?$/i],
+  ["mail.daum.net", /^\/(top\/?)?$/i],
+  ["mail.kakao.com", /^\/(top\/?)?$/i],
+  ["outlook.live.com", OUTLOOK_PAGES],
+  ["outlook.office.com", OUTLOOK_PAGES],
+  ["mail.yahoo.com", /^\/(d\/?((folders|search)(\/[^/]+)*\/?)?)?$/i],
 ]);
 /** An address that fills in a new mail, or leads on to another site, is more than a look inside. */
-const MORE_THAN_LOOKING = /compose|write|\/new\b|view=cm|mailto:|\/\/|continue=|redirect/i;
+const MORE_THAN_LOOKING = /compose|write|deeplink|\/new\b|view=cm|mailto:|\/\/|continue=|redirect/i;
 /**
  * The only settings an address may carry and still be a look inside. Mail services take others
  * that start a new mail (Gmail's `tf=cm`, `to`, `body`) or act on one, so an unknown one is checked.
@@ -25,7 +34,12 @@ export function looksInMailbox(input: string): boolean {
   const href = normalizedHttpUrl(input);
   if (!href) return false;
   const url = new URL(href);
-  if (url.protocol !== "https:" || !MAILBOX_HOSTS.has(url.host) || url.username || url.password)
+  if (
+    url.protocol !== "https:" ||
+    !MAILBOX_PAGES.get(url.host)?.test(url.pathname) ||
+    url.username ||
+    url.password
+  )
     return false;
   if (!onlyLooks(url)) return false;
   let rest = url.href.slice(url.origin.length);
@@ -59,14 +73,24 @@ export function withoutOwnAccount(input: string, email: string): string {
   const own = email.trim().toLowerCase();
   const domain = own.split("@")[1];
   if (!domain || urlSite(input) !== (MAIL_SITES[domain] ?? domain)) return input;
-  return input.replace(
-    /([?&](?:authuser|login_hint)=|\/u\/)([^&#/?]+)/gi,
-    (whole, before: string, value: string) => {
-      try {
-        return decodeURIComponent(value).toLowerCase() === own ? `${before}me` : whole;
-      } catch {
-        return whole;
-      }
-    },
+  const isOwn = (value: string) => {
+    try {
+      return decodeURIComponent(value).toLowerCase() === own;
+    } catch {
+      return false;
+    }
+  };
+  // Only where the service reads which account to use: `/u/` in the path, and its own settings.
+  // The same text inside a form's answer is something being sent, which the reviewer must see.
+  const [, path = "", query = "", hash = ""] = /^([^?#]*)(\?[^#]*)?(#.*)?$/s.exec(input) ?? [];
+  return (
+    path.replace(/(\/u\/)([^/]+)/i, (whole, before: string, value: string) =>
+      isOwn(value) ? `${before}me` : whole,
+    ) +
+    query.replace(
+      /([?&](?:authuser|login_hint)=)([^&]+)/gi,
+      (whole, before: string, value: string) => (isOwn(value) ? `${before}me` : whole),
+    ) +
+    hash
   );
 }
