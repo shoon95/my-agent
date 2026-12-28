@@ -10,6 +10,8 @@ type Purchase = {
   amountFrom: "button" | "page";
   items?: Array<{ name: string; amount: string }>;
   deliverTo?: string;
+  purpose?: "send";
+  fields?: string[];
 } | null;
 type Helper = {
   paymentPage: (frame?: boolean, enter?: boolean) => { purchase: Purchase };
@@ -1464,5 +1466,160 @@ ${button("확인")}</div>`;
     expect(beside('<select title="배송 요청"></select>')).toBeUndefined();
     const english = '<input aria-label="Card number"><select aria-label="MM/YY"></select>';
     expect(ask(`${english}${button("Next")}`)).toBeNull();
+  });
+});
+
+describe("sending and submitting", () => {
+  const naver = (
+    body = "안녕하세요",
+    to = `<li class="address_item"><span>홍길동&lt;hong@example.test&gt;</span></li>`,
+  ) => `
+    <header><input placeholder="메일 검색" value="지난 메일"></header>
+    <nav><a href="/new">메일쓰기</a><a href="/me">내게쓰기</a><button>보내기</button></nav>
+    <div class="write"><div class="toolbar"><button>보내기</button><button>예약</button><button>임시저장</button>
+      <button>내게쓰기</button><button>파일 첨부</button></div>
+      <div class="row"><div>받는사람</div><div class="area"><ul>${to}</ul><input aria-label="받는사람"></div></div>
+      <div class="row"><label>제목<input id="subject" value="회의 자료"></label></div>
+      <div contenteditable="true" aria-label="본문">${body}</div></div>`;
+  const gmail = `<div role="search"><input aria-label="메일 검색" value="x"></div>
+    <div role="dialog" aria-label="새 메일"><div aria-label="받는사람"><div role="listbox">
+      <div role="option" data-hovercard-id="kim@example.test"><div>김하나</div></div></div>
+      <input role="combobox" id="to" aria-label="받는사람"></div>
+      <input name="subjectbox" placeholder="제목" value="안부"><div contenteditable="true" role="textbox"
+      aria-label="메일 본문">잘 지내?</div><div role="button" tabindex="0" aria-label="보내기 (Ctrl-Enter)">보내기</div>
+      <div role="button" tabindex="0" aria-haspopup="true" aria-label="전송 옵션 더보기"></div></div>`;
+  const form = (inner: string, button: string, rest = "") =>
+    `<form><label>이름<input value="홍길동"></label>${inner}<button>${button}</button></form>${rest}`;
+  const send = (html: string, name: string, at = 0) => {
+    const { helper, win } = page(html);
+    const all = [...win.document.querySelectorAll("a, button, input, [role=button], [role=tab]")];
+    return helper.purchaseOfNode(all.filter((el) => nameOf(el) === name)[at]!);
+  };
+
+  it("shows who a mail goes to, its subject and its text, whatever money it mentions", () => {
+    const mail = {
+      reason: "send_step",
+      purpose: "send",
+      label: "보내기",
+      amount: "",
+      amountFrom: "page",
+    };
+    const fields = ["받는사람: 홍길동<hong@example.test>", "제목: 회의 자료"];
+    expect(send(naver(), "보내기", 1)).toEqual({
+      ...mail,
+      fields: [...fields, "본문: 안녕하세요"],
+    });
+    const money = send(naver("총 결제금액 12,000원, 지난달 15,000원"), "보내기", 1);
+    expect(money).toMatchObject({ ...mail, fields: expect.arrayContaining(fields) });
+    expect(send(gmail, "보내기 (Ctrl-Enter)")).toMatchObject({
+      fields: ["받는사람: 김하나 <kim@example.test>", "제목: 안부", "메일 본문: 잘 지내?"],
+    });
+    // 받는 사람 칸이 접혀 주소만 글자로 남은 화면.
+    const folded = gmail.replace(
+      /<div aria-label="받는사람">[\s\S]*?<input role="combobox"[^>]*><\/div>/,
+      `<div><span email="kim@example.test">김하나</span></div>`,
+    );
+    expect(send(folded, "보내기 (Ctrl-Enter)")?.fields?.[0]).toBe("받는사람: kim@example.test");
+  });
+
+  it.each([
+    [form("", "신청하기"), "신청하기"],
+    [form("", "문의 등록"), "문의 등록"],
+    [form("", "지원하기"), "지원하기"],
+    [form("", "접수"), "접수"],
+    ...["문의하기", "게시", "Post", "Reply"].map((name) => [form("", name), name]),
+    [form("<textarea>Hi</textarea>", "Send message"), "Send message"],
+    [form("", "Submit"), "Submit"],
+    [form(`<input type="email" value="a@example.test">`, "Apply now"), "Apply now"],
+    [`<button type="button">지원서 최종 제출</button>`, "지원서 최종 제출"],
+    [`<button>Submit application</button>`, "Submit application"],
+    [
+      `${naver()}<div class="layer"><p>제목 없이 메일을 보내시겠습니까?</p><button>확인</button></div>`,
+      "확인",
+    ],
+    [`<div role="dialog"><p>신청서를 제출하시겠습니까?</p><button>예</button></div>`, "예"],
+    [
+      form(`<label>휴대폰<input value="010"></label><label>인증번호<input></label>`, "신청하기"),
+      "신청하기",
+    ],
+  ])("asks before %s", (html, name) => {
+    expect(send(html, name)?.purpose).toBe("send");
+  });
+
+  it.each([
+    ...["내게쓰기", "메일쓰기", "임시저장", "파일 첨부", "보내기"].map((name) => [naver(), name]),
+    ...[
+      "인증번호 전송",
+      "인증번호 재전송",
+      "코드 보내기",
+      "회원정보 저장",
+      "장바구니 담기",
+      "적용",
+      "내보내기",
+    ].map((name) => [form("", name), name]),
+    ...["사진 등록", "링크 보내기", "Send code", "Apply", "Apply filters", "Search"].map((name) => [
+      form("", name).replace("이름", "값"),
+      name,
+    ]),
+    [form("", "저장", `<a href="/apply">신청하기</a>`), "신청하기"],
+    [form("", "저장", `<button role="tab">보내기</button>`), "보내기"],
+    [form("", "저장", `<div role="menu"><button>보내기</button></div>`), "보내기"],
+    [
+      `<form><label>휴대폰<input type="tel" value="010"></label><label>인증번호<input></label><button>전송</button></form>`,
+      "전송",
+    ],
+    [
+      `<form><label>ID<input value="kim"></label><input type="password" value="x"><button>Submit</button></form>`,
+      "Submit",
+    ],
+    [`<form><input name="q" value="shoes"><button>Submit</button></form>`, "Submit"],
+    [`<form><textarea></textarea><button>등록</button></form>`, "등록"],
+    [`<div role="dialog"><p>인증번호를 전송하시겠습니까?</p><button>확인</button></div>`, "확인"],
+    [`<div role="dialog"><p>신청을 취소하시겠습니까?</p><button>확인</button></div>`, "확인"],
+  ])("does not ask on %s for %s", (html, name) => {
+    expect(send(html, name)).toBeNull();
+  });
+
+  it("never lists a password, a card, a hidden or a search field, and stays short", () => {
+    const many = Array.from(
+      { length: 9 },
+      (_, i) => `<label>칸${i}<input value="${"가".repeat(90)}"></label>`,
+    );
+    const fields = send(
+      form(
+        `<input type="password" aria-label="비밀번호" value="pw-1"><label>카드번호<input value="4242"></label>
+        <input type="hidden" name="token" value="t-1"><label>숨김<input value="h-1" style="display:none"></label>
+        <label>인증번호<input value="9999"></label><input type="search" value="s-1">
+        <label>분야<select><option value="">선택</option><option selected value="d">개발</option></select></label>
+        <label><input type="checkbox" checked>동의</label>`,
+        "제출하기",
+      ),
+      "제출하기",
+    )?.fields;
+    expect(fields).toEqual(["이름: 홍길동", "분야: 개발", "동의: ✓"]);
+    const long = send(form(many.join(""), "제출하기"), "제출하기")!.fields!;
+    expect(long.length).toBeLessThanOrEqual(8);
+    expect(Array.from(long.join("")).length).toBeLessThanOrEqual(400);
+    expect(long.at(-1)).toMatch(/^\+\d$/);
+  });
+
+  it("asks for Enter in a one-line field that sends its form, and not for a line break", () => {
+    const entered = (html: string, selector: string) => {
+      const { helper, win } = page(html);
+      (win.document.querySelector(selector) as HTMLElement).focus();
+      return helper.paymentPage(false, true).purchase;
+    };
+    const inquiry = form(`<textarea tabindex="0">안녕</textarea>`, "문의 등록");
+    expect(entered(inquiry, "input")).toMatchObject({ purpose: "send", label: "문의 등록" });
+    expect(entered(inquiry, "button")).toMatchObject({ purpose: "send" });
+    expect(entered(inquiry, "textarea")).toBeNull();
+    expect(entered(form("", "저장"), "input")).toBeNull();
+    expect(entered(`<form>${gmail}</form>`, "#to")).toBeNull();
+    // 자리를 모르는 클릭은 화면에 보이는 단추를 본다. 결제 단추가 있으면 그것이 먼저다.
+    expect(page(inquiry).helper.paymentPage().purchase).toMatchObject({ purpose: "send" });
+    expect(page(`${inquiry}<button>결제하기</button>`).helper.paymentPage().purchase?.reason).toBe(
+      "payment_page",
+    );
+    expect(page(`<button>저장</button>`).helper.paymentPage().purchase).toBeNull();
   });
 });

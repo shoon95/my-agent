@@ -149,6 +149,10 @@ export type BrowserActStep =
       total?: string;
       /** 승인 카드가 보여 준 받는 곳. 보여 주지 않았으면 빈 글. */
       deliverTo?: string;
+      /** 이 승인이 결제인지 보내기인지. 없으면 결제. */
+      purpose?: "pay" | "send";
+      /** 보내기 카드가 보여 준 나갈 내용. 달라졌으면 누르지 않는다. */
+      fields?: string[];
     }
   /** Attaches computer files to a file input without opening a native file chooser. */
   | { kind: "upload"; ref: string; paths: string[]; roots?: string[] }
@@ -223,6 +227,10 @@ export interface BrowserPurchase {
   items?: BrowserPurchaseItem[];
   /** 화면에 적힌 받는 사람과 주소. 화면이 보여 주지 않으면 없다. */
   deliverTo?: string;
+  /** `send`: 돈이 아니라 메일이나 신청서를 밖으로 내보내는 단추. 옛 컴퓨터는 주지 않으며, 없으면 결제다. */
+  purpose?: "pay" | "send";
+  /** `send`일 때 나갈 내용. 화면에서 읽은 "이름: 값" 줄이다. */
+  fields?: string[];
 }
 
 /** An order line as the checkout page shows it, such as an item with its quantity, or delivery. */

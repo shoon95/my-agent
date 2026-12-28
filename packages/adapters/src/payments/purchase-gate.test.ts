@@ -566,6 +566,62 @@ describe("purchase detection for the page tools", () => {
     });
   });
 
+  it("asks to send with what goes out, apart from any payment and from filling the page", async () => {
+    const secret = "9".repeat(16);
+    const sent = {
+      ...{ steps: [0], site: "mail.example.test", label: "보내기", amount: "" },
+      amountSource: "page" as const,
+      purpose: "send" as const,
+      fields: [
+        "받는사람: kim@example.test",
+        `본문: ${secret} 안녕`,
+        `메모: ${secret.slice(0, 9)}…`,
+      ],
+    };
+    let now: Record<string, unknown> = sent;
+    const ctx = contextWith(async () => ({ purchase: now }) as never, {
+      secrets: [secret],
+    });
+    ctx.state.walletHosts.add("mail.example.test");
+    const prepare = async (name: string, actions: unknown[], purchaseApproval?: unknown) => {
+      const nextApprovedTool = purchaseApproval ? name : undefined;
+      const args = { actions, purchaseApproval };
+      const request = { name, nextApprovedTool, args } as unknown as ToolRequest;
+      return { request, refused: await prepareToolRequest(ctx, request) };
+    };
+    const click = { kind: "click", ref: "e1" };
+    const { request, refused } = await prepare("browser_act", [click]);
+    expect(refused).toBeUndefined();
+    const fields = [sent.fields[0], "본문: [redacted] 안녕", "메모: [redacted]…"];
+    expect(request.purchase).toMatchObject({ purpose: "send", fields });
+    expect(purchaseApprovalOf(request.args.purchaseApproval)).toEqual(request.purchase);
+    expect(request.fleetSummary).toEqual({
+      onceOnly: true,
+      title: say("sendOn", "mail.example.test"),
+      lines: [say("keyButton", "보내기"), ...fields, say("sendUnchecked")],
+    });
+    // 결제 허락은 쓰지도 지우지도 않는다.
+    expect([...ctx.state.walletHosts]).toEqual(["mail.example.test"]);
+    // 글이나 카드를 넣는 호출에서는 카드가 보여 줄 내용이 아직 화면에 없다.
+    for (const filling of [
+      { kind: "fill", ref: "e2", text: "x" },
+      { kind: "fill_card", ref: "e2", purchase: "p1", field: "number" },
+    ])
+      expect((await prepare("browser_act", [filling, click])).refused).toEqual({
+        error: expect.stringContaining("Fill the page first"),
+      });
+    // 화면의 클릭은 누르기 직전에 내용과 구분을 다시 견준다.
+    const press = [{ kind: "click", x: 1, y: 2 }];
+    const approval = request.purchase;
+    expect((await prepare("computer_act", press, approval)).refused).toBeUndefined();
+    const changed = { error: expect.stringContaining("approved sending this") };
+    now = { ...sent, fields: ["받는사람: lee@example.test"] };
+    expect((await prepare("computer_act", press, approval)).refused).toEqual(changed);
+    const { purpose: _purpose, fields: _fields, ...paid } = sent;
+    now = paid;
+    expect((await prepare("computer_act", press, approval)).refused).toEqual(changed);
+  });
+
   it("stores the page's order lines bounded, without a value the run keeps secret", async () => {
     const items = [
       { name: "Gift for 4242424242424242", amount: "$5" },

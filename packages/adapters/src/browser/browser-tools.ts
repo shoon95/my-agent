@@ -334,6 +334,9 @@ export async function browserActFromTool(
           amount,
           total: approved.total ?? "",
           deliverTo: approved.deliverTo ?? "",
+          ...(approved.purpose === "send"
+            ? { purpose: approved.purpose, fields: approved.fields ?? [] }
+            : {}),
         };
       }
     }

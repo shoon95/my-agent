@@ -3,6 +3,11 @@ import { workInstruction } from "./work.prompt.js";
 
 const without = (...names: string[]) => workInstruction((name) => !names.includes(name));
 
+it("leaves the ask to the app's card only where browser_act can show one", () => {
+  expect(without()).toContain("press that button alone in its own call without asking in chat");
+  expect(without("browser_act")).not.toContain("without asking in chat");
+});
+
 it("takes a login in chat first and names only the tools a run has", () => {
   const all = without();
   expect(all).toContain("open that one step with request_takeover or request_secret");

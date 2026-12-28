@@ -480,6 +480,21 @@ it("forwards an approved click on a page without a host, whose site is empty", a
   expect(JSON.parse(mock.stdin.join("")).actions[0]).toEqual(click);
 });
 
+it("forwards what an approved send showed, off the command line and within its limits", async () => {
+  const act = async (fields: string[]) => {
+    const click = { kind: "click", ref: "e1", approved: true, site: "", purpose: "send", fields };
+    return (await browserRequest({ command: "act", actions: [click] })).json();
+  };
+  expect(await act(["받는사람: 김하나"])).toMatchObject({ ok: true });
+  expect(JSON.stringify(mock.exec.mock.calls)).not.toContain("김하나");
+  expect(JSON.parse(mock.stdin.join("")).actions[0]).toMatchObject({
+    purpose: "send",
+    fields: ["받는사람: 김하나"],
+  });
+  for (const fields of [["x".repeat(401)], Array.from({ length: 9 }, () => "x")])
+    expect(await act(fields)).toMatchObject({ code: "invalid_browser_request" });
+});
+
 it("forwards a purchase check without acting", async () => {
   const body = {
     command: "purchase_check",

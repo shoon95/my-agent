@@ -59,7 +59,11 @@ import { reportBotMessageWait } from "../../messaging/bot-messages.js";
 import { findConnectedModelCredential } from "../../models/model-selection.js";
 import { paidRequestEffect } from "../../payments/paid-request.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
-import { PURCHASE_CHECKED_TOOLS, purchaseApprovalOf } from "../../payments/purchase-gate.js";
+import {
+  PURCHASE_CHECKED_TOOLS,
+  purchaseApprovalOf,
+  purchaseKey,
+} from "../../payments/purchase-gate.js";
 import { watchToolView } from "../../routines/routine-restock-price.js";
 import { asksRoutineEvents } from "../../routines/routine-triggers.js";
 import { resolveCompletedSecretLeftover } from "../../secrets/run-secret.js";
@@ -525,7 +529,9 @@ export async function gateToolCall(
   // A pay click counts against the user's spending limit, unless it pays with a wallet purchase,
   // which was counted when it was requested. One the limit refuses is refused before the card; the
   // handler counts it for good just before the press.
-  const spends = purchase && !paysWithWallet(args) ? purchase : undefined;
+  // 메일 보내기와 신청서 제출은 돈이 아니므로 세지 않는다.
+  const spends =
+    purchase && purchase.purpose !== "send" && !paysWithWallet(args) ? purchase : undefined;
   if (spends && nextApprovedTool !== name) {
     const spender = {
       userId: run.userId,
@@ -643,7 +649,8 @@ export async function gateToolCall(
   // answer. web_fetch and secret_request target one site per call; request_secret and
   // connect_app name their own target.
   // Browsing goes on after a denied purchase: a purchase is checked against earlier denied purchases
-  // on the same site, and other page work against earlier denied page work that bought nothing.
+  // on the same site, a send against earlier denied sends there, and other page work against earlier
+  // denied page work that bought and sent nothing.
   const pageAction = PURCHASE_CHECKED_TOOLS.has(name);
   const repeatChecked =
     applied &&
@@ -658,9 +665,11 @@ export async function gateToolCall(
       ).flatMap((effect) =>
         effect.result == null &&
         (!pageAction ||
-          purchaseApprovalOf(
-            (effect.request as { purchaseApproval?: unknown } | null)?.purchaseApproval,
-          )?.site === purchase?.site)
+          purchaseKey(
+            purchaseApprovalOf(
+              (effect.request as { purchaseApproval?: unknown } | null)?.purchaseApproval,
+            ),
+          ) === purchaseKey(purchase))
           ? [
               boundDirectApprovalDetails(effect.request, CATALOG_APPROVAL_TOOL)?.args ??
                 effect.request,

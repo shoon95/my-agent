@@ -6788,6 +6788,35 @@ describe("a click that completes a purchase on a website", () => {
     expect(f.pauseRunForInput).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps a denied send and a denied purchase on one site apart, and counts no send as spending", async () => {
+    const page = pageBrowser();
+    const send = { ...purchase, steps: [0], label: "보내기", amount: "", purpose: "send" as const };
+    const f = fixture({
+      builtin: true,
+      browser: page.provider,
+      spendingLimit: { amount: 20_000, currency: "usd", period: "month" },
+    });
+    const click = (executionId: string) =>
+      payCall({ actions: [{ kind: "click", ref: "e2" }] }, executionId);
+    const attempt = async (found: unknown, executionId: string) => {
+      page.provider.purchaseCheck = async () => ({ purchase: found }) as never;
+      f.setCalls([click(executionId)]);
+      await f.run();
+      return f.results.at(-1);
+    };
+    expect(isApprovalPausedResult(await attempt({ ...purchase, steps: [0] }, "call-1"))).toBe(true);
+    f.effects[0]!.status = "denied";
+    expect(isApprovalPausedResult(await attempt(send, "call-2"))).toBe(true);
+    f.effects[1]!.status = "approved";
+    expect(await attempt(send, "call-3")).toMatchObject({ ok: true });
+    expect(page.acts.at(-1)).toEqual([
+      expect.objectContaining({ approved: true, purpose: "send" }),
+    ]);
+    expect(f.spending.payments).toEqual([]);
+    f.effects[1]!.status = "denied";
+    expect(await attempt(send, "call-4")).toEqual({ error: DENIED_ACTION_ERROR });
+  });
+
   it("never lets an approval given for something else press a purchase the page now shows", async () => {
     const page = pageBrowser(null);
     const f = fixture({

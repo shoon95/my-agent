@@ -291,6 +291,8 @@ export class ComputerBrowserProvider implements BrowserProvider {
           total?: unknown;
           items?: unknown;
           deliverTo?: unknown;
+          purpose?: unknown;
+          fields?: unknown;
         }
       | null
       | undefined;
@@ -311,6 +313,14 @@ export class ComputerBrowserProvider implements BrowserProvider {
         ...(Array.isArray(found.items) ? { items: found.items.filter(isPurchaseItem) } : {}),
         ...(typeof found.deliverTo === "string" && found.deliverTo
           ? { deliverTo: found.deliverTo }
+          : {}),
+        ...(found.purpose === "send"
+          ? {
+              purpose: "send" as const,
+              fields: Array.isArray(found.fields)
+                ? found.fields.filter((line): line is string => typeof line === "string")
+                : [],
+            }
           : {}),
       },
     };

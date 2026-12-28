@@ -26,7 +26,13 @@ export type PurchaseApproval = {
   items?: Array<{ name: string; amount: string }>;
   /** 화면에 적힌 받는 사람과 주소. 화면이 보여 주지 않으면 없다. */
   deliverTo?: string;
+  /** `send`: 메일 보내기나 신청서 제출. 돈이 아니라서 지출로 세지 않는다. 없으면 결제다. */
+  purpose?: "send";
+  /** `send`일 때 나갈 내용. 화면의 글 그대로 "이름: 값" 줄이다. */
+  fields?: string[];
 };
+
+const MAX_FIELDS = 8;
 
 // Empty for a page without a host (about:blank, data:, file:).
 const SITE = /^[\w.[\]:-]{0,253}$/;
@@ -67,10 +73,8 @@ function withItems(
 /** A purchase approval as the persisted request holds it, or nothing when it is not one. */
 export function purchaseApprovalOf(value: unknown): PurchaseApproval | undefined {
   if (!value || typeof value !== "object") return undefined;
-  const { steps, site, label, amount, amountSource, total, items, deliverTo } = value as Record<
-    string,
-    unknown
-  >;
+  const { steps, site, label, amount, amountSource, total, items, deliverTo, purpose, fields } =
+    value as Record<string, unknown>;
   if (
     !Array.isArray(steps) ||
     !steps.every((step) => Number.isInteger(step) && step >= 0 && step < 24) ||
@@ -89,11 +93,54 @@ export function purchaseApprovalOf(value: unknown): PurchaseApproval | undefined
     ...(typeof total === "string" && total ? { total } : {}),
     ...withItems(items),
     ...(typeof deliverTo === "string" && deliverTo ? { deliverTo } : {}),
+    ...(purpose === "send"
+      ? {
+          purpose,
+          fields: (Array.isArray(fields) ? fields : [])
+            .filter((line): line is string => typeof line === "string")
+            .slice(0, MAX_FIELDS),
+        }
+      : {}),
+  };
+}
+
+/** 거절한 결제와 보내기를 따로 견주는 열쇠. 같은 사이트의 같은 일만 서로를 막는다. */
+export const purchaseKey = (purchase: PurchaseApproval | undefined) =>
+  purchase && `${purchase.purpose ?? "pay"} ${purchase.site}`;
+
+const FILLS_PAGE = /^(?:type|upload|fill(?:_secret|_code|_card|_pay_token)?)$/;
+
+/** 카드는 지금 화면에 있는 내용만 보여 주므로, 글이나 카드를 넣는 호출에서는 보내기를 묻지 않는다. */
+export const fillsPage = (actions: unknown) =>
+  Array.isArray(actions) &&
+  actions.some((step) => FILLS_PAGE.test(String((step as { kind?: unknown } | null)?.kind)));
+
+/** 컴퓨터가 "…"로 자른 줄의 끝에 비밀 값의 앞부분이 남았으면 그것도 가린다. */
+function withoutCutSecret(line: string, secrets: readonly string[]): string {
+  if (!line.endsWith("…")) return line;
+  const text = line.slice(0, -1);
+  for (const secret of secrets)
+    for (let length = secret.length - 1; length >= 4; length--)
+      if (text.endsWith(secret.slice(0, length))) return `${text.slice(0, -length)}[redacted]…`;
+  return line;
+}
+
+/** 메일이나 신청서를 내보내는 카드. 봇의 말이 아니라 화면에서 읽은 내용을 보여 준다. */
+function sendCardSummary(purchase: PurchaseApproval): FleetCardSummary {
+  return {
+    onceOnly: true,
+    title: purchase.site ? say("sendOn", cardName(purchase.site)) : say("sendHere"),
+    lines: [
+      ...(purchase.label ? [say("keyButton", purchase.label)] : []),
+      ...(purchase.fields ?? []),
+      say("sendUnchecked"),
+    ],
   };
 }
 
 /** The card for a purchase. The button and total are read from the page, not chosen by the model. */
 export function purchaseCardSummary(purchase: PurchaseApproval): FleetCardSummary {
+  if (purchase.purpose === "send") return sendCardSummary(purchase);
   const items = purchase.items ?? [];
   const listed = items.length > CARD_ITEMS ? items.slice(0, CARD_ITEMS - 1) : items;
   return {
@@ -291,5 +338,13 @@ export async function detectPurchase(
     ...(found.total ? { total: shown(found.total, 40) } : {}),
     ...withItems(found.items, shown),
     ...(found.deliverTo ? { deliverTo: shown(found.deliverTo, 160) } : {}),
+    ...(found.purpose === "send"
+      ? {
+          purpose: "send" as const,
+          fields: (found.fields ?? [])
+            .slice(0, MAX_FIELDS)
+            .map((line) => withoutCutSecret(shown(line, 200), ctx.secrets)),
+        }
+      : {}),
   };
 }

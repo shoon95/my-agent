@@ -270,6 +270,22 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(helper.purchase_refusal(step, "shop", None, 0)["error"], helper.PURCHASE_CHANGED)
         self.assertIsNone(helper.purchase_refusal({"kind": "click", "ref": "e8"}, "shop", None, 0))
 
+    def test_a_send_is_refused_once_what_goes_out_changed(self):
+        step = {"kind": "click", "ref": "e8", "approved": True, "site": "mail", "label": "보내기", "amount": "",
+                "total": "", "deliverTo": "", "purpose": "send", "fields": ["받는사람: kim", "본문: [redacted] 안녕"]}
+        helper.validate_actions([step])
+        now = {"label": "보내기", "amount": "", "purpose": "send", "fields": ["받는사람: kim", "본문: 9999 안녕"]}
+        self.assertIsNone(helper.purchase_refusal(step, "mail", now, 0))
+        self.assertEqual(helper.purchase_refusal({"kind": "click", "ref": "e8"}, "mail", now, 0)["error"], helper.SEND_REFUSED)
+        for changed in ({**now, "fields": ["받는사람: lee", now["fields"][1]]}, {**now, "fields": now["fields"][:1]}, None):
+            self.assertEqual(helper.purchase_refusal(step, "mail", changed, 0)["error"], helper.SEND_CHANGED)
+        # 보내기 승인으로 결제를, 결제 승인으로 보내기를 누르지 않는다.
+        self.assertEqual(helper.purchase_refusal(step, "mail", {"label": "보내기", "amount": ""}, 0)["error"], helper.PURCHASE_CHANGED)
+        paid = {key: value for key, value in step.items() if key not in ("purpose", "fields")}
+        self.assertEqual(helper.purchase_refusal(paid, "mail", now, 0)["error"], helper.SEND_CHANGED)
+        with self.assertRaises(RuntimeError):
+            helper.validate_actions([{"kind": "fill", "ref": "e1", "text": "x", "fields": ["a"]}])
+
     def test_a_native_dropdown_lists_its_options_on_its_own_line(self):
         result, _ = self.snapshot()
         self.assertIn('- combobox "Country" [expanded=false, ref=e4]: France options: "Choose", "France" (selected)',
@@ -1108,6 +1124,33 @@ class DesktopPurchaseTest(unittest.TestCase):
         with patch.object(secrets, "payment_frames", return_value=[]), \
                 patch.object(secrets, "world_in", return_value=4), patch.object(secrets, "eval_json"):
             self.assertEqual(found.click({"x": 0, "y": 0, "width": 10, "height": 10}, False), PAY)
+
+    def test_a_send_waits_for_any_payment_the_page_also_shows(self):
+        send = {"reason": "send_step", "purpose": "send", "label": "보내기", "fields": []}
+        shows = {**PAY, "reason": "payment_page"}
+        asks = {"paymentPage(false": {"purchase": send, "frames": True}, "paymentPage(true": {"purchase": shows, "frames": True}}
+        for framed, answer in (([("f", "frame", 3)], shows), ([], send)):
+            found, _ = self.purchases(asks)
+            with patch.object(secrets, "payment_frames", return_value=framed):
+                self.assertEqual(found.desktop({"unplaced": True}), answer)
+        found, _ = self.purchases({"paymentPage": {"purchase": send, "frames": False}}, frames=[("frame", 7)])
+        original = found.ask
+        found.ask = lambda session, world, call: {"purchase": shows} if session == "frame" else original(session, world, call)
+        self.assertEqual(found.signals(False), shows)
+
+    def test_enter_after_a_click_into_a_field_sends_that_field_s_form(self):
+        send = {"reason": "send_step", "purpose": "send", "label": "문의 등록", "fields": []}
+        found, _ = self.purchases({"pagePoint": {"x": 5, "y": 6, "inside": True},
+                                   "purchaseAt": {"purchase": None, "enters": send, "inFrame": False, "frames": False},
+                                   "paymentPage": {"purchase": None, "frames": False}})
+        self.assertIsNone(found.desktop({"points": [{"x": 5, "y": 93}]}))
+        self.assertEqual(found.desktop({"points": [{"x": 5, "y": 93}], "enter": True}), send)
+
+    def test_a_click_that_cannot_be_placed_is_a_send_only_by_its_own_name(self):
+        found, asked = self.purchases({"paymentPage": {"purchase": None, "frames": False}})
+        found.pressing = "굵게 100%"
+        self.assertIsNone(found.signals(False))
+        self.assertEqual(asked, [("page", 'paymentPage(false, false, "\\uad75\\uac8c 100\\u0025")')])
 
 
 class ActTest(unittest.TestCase):
