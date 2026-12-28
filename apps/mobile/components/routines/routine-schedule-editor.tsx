@@ -9,10 +9,19 @@ import {
   routineScheduleTimes,
 } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
+import { StyleSheet, View } from "react-native";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import type { EditedPreset, ScheduleDay } from "../../lib/routines/schedule-day";
-import { MONTH_DAYS, scheduleDay, withScheduleDay } from "../../lib/routines/schedule-day";
-import { SettingsGroup, SettingsInputRow } from "../settings/settings-group";
+import {
+  MONTH_DAYS,
+  scheduleDay,
+  scheduleWords,
+  toggledDays,
+  WEEK_DAYS,
+  withScheduleDay,
+} from "../../lib/routines/schedule-day";
+import { NativeActionButton } from "../native/native-action-button";
+import { SettingsGroup, SettingsInputRow, SettingsRow } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
 
 const UNITS: CronUnit[] = ["minutes", "hours", "days"];
@@ -27,7 +36,7 @@ export function RoutineScheduleEditor({
   onRemove,
 }: {
   value: EditedPreset;
-  /** Offers writing the schedule as a rule. A schedule already written so always shows its rule. */
+  /** Offers writing the schedule as a rule. Without it, such a schedule reads as a sentence. */
   advanced?: boolean;
   onChange: (next: EditedPreset) => void;
   onRemove: () => void;
@@ -41,7 +50,8 @@ export function RoutineScheduleEditor({
     "Every week": t`Weekly`,
     "Every month": t`Monthly`,
     Interval: t`Interval`,
-    Advanced: t`Advanced`,
+    // Outside advanced nobody wrote a rule, so the schedule is only one the menus have no name for.
+    Advanced: advanced ? t`Advanced` : t`Custom`,
   };
   const unitLabel: Record<CronUnit, string> = {
     minutes: t`minutes`,
@@ -53,10 +63,10 @@ export function RoutineScheduleEditor({
   const freqShown = picked?.freq ?? value.freq;
   const time = picked?.time ?? value.time;
   const times = routineScheduleTimes(time);
-  const weekdays = cronLabels(locale).weekdayNames;
+  const labels = cronLabels(locale);
+  const shortWeekday = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
   const monthDay = new Intl.DateTimeFormat(locale, { day: "numeric" });
-  const patchDay = (partial: Partial<ScheduleDay>) =>
-    picked && onChange(withScheduleDay(value, { ...picked, ...partial }));
+  const pick = (next: ScheduleDay) => onChange(withScheduleDay(value, next));
   const patch = (partial: Partial<EditedPreset>) => onChange({ ...value, ...partial });
   return (
     <SettingsGroup>
@@ -109,27 +119,35 @@ export function RoutineScheduleEditor({
           }}
         />
       ) : null}
-      {picked ? (
+      {picked?.freq === "Every week" ? (
+        <View key="days" accessibilityLabel={t`Day`} style={styles.days}>
+          {WEEK_DAYS.map((day) => (
+            <NativeActionButton
+              key={day}
+              // January 4, 2026 is a Sunday.
+              label={shortWeekday.format(new Date(2026, 0, 4 + day))}
+              accessibilityLabel={labels.weekdayNames[day]}
+              fill
+              style={styles.day}
+              selected={picked.days.includes(day)}
+              onPress={() => pick({ ...picked, days: toggledDays(picked.days, day) })}
+            />
+          ))}
+        </View>
+      ) : null}
+      {picked?.freq === "Every month" ? (
         <MenuPicker
-          key="day"
-          label={picked.freq === "Every week" ? t`Day` : t`Date`}
+          key="date"
+          label={t`Date`}
           value={String(picked.day)}
-          choices={
-            picked.freq === "Every week"
-              ? // Monday first, as the week reads in the schedule's own words.
-                [1, 2, 3, 4, 5, 6, 0].map((day) => ({
-                  key: String(day),
-                  label: weekdays[day] ?? "",
-                }))
-              : [...MONTH_DAYS, ...(picked.day > MONTH_DAYS.length ? [picked.day] : [])].map(
-                  (day) => ({
-                    key: String(day),
-                    // January has every date.
-                    label: monthDay.format(new Date(2026, 0, day)),
-                  }),
-                )
-          }
-          onChange={(key) => patchDay({ day: Number(key) })}
+          choices={[...MONTH_DAYS, ...(picked.day > MONTH_DAYS.length ? [picked.day] : [])].map(
+            (day) => ({
+              key: String(day),
+              // January has every date.
+              label: monthDay.format(new Date(2026, 0, day)),
+            }),
+          )}
+          onChange={(key) => pick({ ...picked, day: Number(key) })}
         />
       ) : null}
       {TIMED.includes(freqShown) ? (
@@ -138,10 +156,17 @@ export function RoutineScheduleEditor({
           label={t`Time of day`}
           value={time}
           choices={times.map((time) => ({ key: time, label: localizedClock(time, locale) }))}
-          onChange={(next) => (picked ? patchDay({ time: next }) : patch({ time: next }))}
+          onChange={(next) => (picked ? pick({ ...picked, time: next }) : patch({ time: next }))}
         />
       ) : null}
-      {freqShown === "Advanced" ? (
+      {freqShown === "Advanced" && !advanced ? (
+        <SettingsRow
+          key="words"
+          title={scheduleWords(value.cron, labels) ?? t`특별한 규칙으로 반복해요`}
+          detail={t`여기 없는 방식으로 바꾸려면 비서에게 말해 주세요.`}
+        />
+      ) : null}
+      {freqShown === "Advanced" && advanced ? (
         <SettingsInputRow
           key="cron"
           accessibilityLabel={t`Cron expression`}
@@ -149,10 +174,15 @@ export function RoutineScheduleEditor({
           autoCorrect={false}
           placeholder="*/3 * * * *"
           value={value.cron}
-          // 고치는 도중에 하루짜리 규칙이 되어도 입력칸이 사라지지 않게 한다.
+          // 고치는 도중에 요일을 고른 일정으로 읽혀도 입력칸이 사라지지 않게 한다.
           onChangeText={(cron) => patch({ cron, written: true })}
         />
       ) : null}
     </SettingsGroup>
   );
 }
+
+const styles = StyleSheet.create({
+  days: { flexDirection: "row", gap: 4, paddingHorizontal: 12, paddingVertical: 8 },
+  day: { flex: 1, paddingHorizontal: 0 },
+});

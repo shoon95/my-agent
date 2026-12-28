@@ -1,10 +1,13 @@
 import { ph, t } from "@lingui/core/macro";
 import type { Routine, RoutineEventTrigger, UnusedRoutine } from "@rakazo/contracts";
+import type { CronLabels } from "@rakazo/core";
 import { formatCron, formatRoutineEnd, isOneShotRoutineCrons } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { routineEventFilterText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
 import { watchLabel } from "@rakazo/i18n/watch-price";
 import { dateLocaleForUi, getActiveUiLocale } from "../i18n/i18n";
+import { personalServer } from "../settings/personal-server";
+import { scheduleWords } from "./schedule-day";
 
 /** Triggers set up on web. Mobile lists them and can remove them; of these it adds only a webhook. */
 export type RoutineWebTrigger = "webhookEnabled" | "githubEnabled" | "messageProvider" | "watch";
@@ -58,13 +61,19 @@ export function routineTriggerNames(routine: Routine): string[] {
   ];
 }
 
+/** 개인 앱에서는 말로 옮길 수 없는 반복 규칙을 그대로 보여 주지 않는다. */
+function cronWords(cron: string, labels: CronLabels): string {
+  if (!personalServer()) return formatCron(cron, labels);
+  return scheduleWords(cron, labels) ?? t`특별한 규칙으로 반복해요`;
+}
+
 function routineTriggers(routine: Routine): string {
   const labels = cronLabels(getActiveUiLocale());
   const end = routine.endsAt
     ? formatRoutineEnd(routine.endsAt, routine.timezone, dateLocaleForUi())
     : null;
   return [
-    ...routine.crons.map((cron) => formatCron(cron, labels)),
+    ...routine.crons.map((cron) => cronWords(cron, labels)),
     ...routineTriggerNames(routine),
     ...(end ? [t`until ${end}`] : []),
   ].join(", ");
@@ -81,7 +90,7 @@ export function routineTriggerRows(routine: Routine, deviceTimeZone: string | un
   const labels = cronLabels(getActiveUiLocale());
   const zone = routine.timezone === deviceTimeZone ? "" : ` (${routine.timezone})`;
   return [
-    ...routine.crons.map((cron) => `${formatCron(cron, labels)}${zone}`),
+    ...routine.crons.map((cron) => `${cronWords(cron, labels)}${zone}`),
     ...routineTriggerNames(routine),
   ];
 }
