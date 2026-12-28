@@ -418,6 +418,11 @@ function toolUsageLine(parts: {
     builtinOffered(disabled, "connect_app")
       ? "Use connect_app when an app needs connecting or the user asks to connect one, then wait for them."
       : undefined,
+    parts.pageBrowserAllowed &&
+    builtinOffered(disabled, "connect_app") &&
+    builtinOffered(disabled, "save_new_key")
+      ? "Any service can be connected, listed or not, and finding how is your job: try connect_app, then the service's own MCP server address, then an API key you make with save_new_key, then its website in your browser. The user only signs in on your screen and approves."
+      : undefined,
     scratchpadClause(disabled),
     parts.followUpsOffered ? FOLLOW_UP_INSTRUCTION : undefined,
     builtinOffered(disabled, "request_takeover")

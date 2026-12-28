@@ -6,6 +6,7 @@ import { SAVE_APP_REGISTRATION } from "./app-registration.tool-definition.js";
 import {
   appRegistrationId,
   botCanRegister,
+  GOOGLE_KIND,
   GOOGLE_REGISTRATION_URL,
   registeredClientFor,
   saveAppRegistration,
@@ -49,9 +50,10 @@ function setup(shown: string[] = [`Client ID ${clientId}\nClient secret ${client
   };
   let rows: Row[] = [];
   const secret = {
-    findFirst: async ({ where }: { where: Row }) => rows.find((row) => row.userId === where.userId),
+    findFirst: async ({ where }: { where: Row }) =>
+      rows.find((row) => row.userId === where.userId && row.kind === where.kind),
     findMany: async ({ where }: { where: Row }) =>
-      rows.filter((row) => row.userId === where.userId),
+      rows.filter((row) => row.userId === where.userId && row.kind === where.kind),
     deleteMany: async ({ where }: { where: { id: { in: string[] } } }) => {
       rows = rows.filter((row) => !where.id.in.includes(row.id));
     },
@@ -99,7 +101,19 @@ function setup(shown: string[] = [`Client ID ${clientId}\nClient secret ${client
     if ("error" in prepared) throw new Error(prepared.error);
     return run(prepared.args);
   };
-  return { page, elements, browser, prisma, store, secrets, rows: () => rows, approve, run, both };
+  return {
+    page,
+    elements,
+    deps: ctx.deps,
+    browser,
+    prisma,
+    store,
+    secrets,
+    rows: () => rows,
+    approve,
+    run,
+    both,
+  };
 }
 
 describe("save_app_registration", () => {
@@ -176,7 +190,7 @@ describe("save_app_registration", () => {
     const card = await again.approve();
     if ("error" in card) throw new Error(card.error);
     // 카드를 낼 때 없던 등록이 그사이 생겼으면 바꾸지 않는다.
-    again.rows().push({ id: "s1", userId: "user-1", kind: "k", ciphertext: "c" });
+    again.rows().push({ id: "s1", userId: "user-1", kind: GOOGLE_KIND, ciphertext: "c" });
     expect((await again.run(card.args)).error).toContain("was not pressed");
     const replacing = await again.approve();
     if ("error" in replacing) throw new Error(replacing.error);
@@ -190,7 +204,7 @@ describe("save_app_registration", () => {
     const { both, browser, rows } = setup();
     const press = browser.act.getMockImplementation()!;
     browser.act.mockImplementation(async (...args) => {
-      rows().push({ id: "other", userId: "user-1", kind: "k", ciphertext: "c" });
+      rows().push({ id: "other", userId: "user-1", kind: GOOGLE_KIND, ciphertext: "c" });
       return press(...args);
     });
     expect((await both()).error).toContain("could not be saved");
@@ -372,7 +386,112 @@ describe("save_app_registration", () => {
       expect(await approve()).toHaveProperty("error");
   });
 
-  it("구글 작업 도구만 봇이 등록한다", () => {
+  describe("처음 보는 서비스", () => {
+    const server = "https://mcp.acme.com/v1";
+    const secret = "f3a9c1d27b8e4f60a1b2c3d4e5f60718";
+    const there = { ref: "e3", server };
+    const other = (shown: string[], button = "Show") => {
+      const on = setup(shown);
+      on.page.url = "https://developers.acme.com/apps/77";
+      on.page.tree = "Client ID\n1203456789012345\nClient secret\n••••••••";
+      on.elements.splice(0, 2);
+      on.elements[0]!.name = button;
+      Object.assign(on.deps, {
+        inspectMcpOAuth: async () => ({
+          oauthClientRequired: true,
+          authorizationServer: "https://auth.acme.com",
+        }),
+      });
+      return on;
+    };
+    const page = (value: string) => `Client ID\n1203456789012345\nClient secret\n${value}`;
+
+    it("비밀 값을 보여 주는 단추를 눌러, 그 서버와 로그인 서버에만 쓰도록 저장한다", async () => {
+      const { approve, run, prisma, store } = other([page(secret)]);
+      const prepared = await approve(there);
+      if ("error" in prepared) throw new Error(prepared.error);
+      expect(JSON.stringify(prepared.summary)).toContain("acme.com");
+      const result = await run(prepared.args);
+      expect(result).toMatchObject({ saved: true, services: "mcp.acme.com" });
+      expect(JSON.stringify([prepared, result])).not.toContain(secret);
+      const load = (endpoint: string) =>
+        registeredClientFor(prisma as never, store, "user-1", endpoint);
+      expect(await load(server)).toEqual({
+        client_id: "1203456789012345",
+        client_secret: secret,
+        authorization_server: "https://auth.acme.com/",
+      });
+      expect(await load("https://mcp.other.com/v1")).toBeUndefined();
+      expect(await load("https://gmailmcp.googleapis.com/mcp/v1")).toBeUndefined();
+    });
+
+    it("앱을 만들었는데 새 번호를 못 읽으면, 전에 보이던 번호와 짝짓지 않는다", async () => {
+      const { approve, run, rows } = other([`Client secret\n${secret}`], "Create app");
+      const prepared = await approve(there);
+      if ("error" in prepared) throw new Error(prepared.error);
+      expect((await run(prepared.args)).error).toContain("don't create it again");
+      expect(rows()).toEqual([]);
+    });
+
+    it("다른 사이트의 화면, 위험한 단추, 다른 사이트로 돌아가는 앱은 거절한다", async () => {
+      const wrong: Array<(on: ReturnType<typeof setup>) => void> = [
+        ({ page }) => {
+          page.url = "https://acme.com.evil.test/apps/77";
+        },
+        ({ elements }) => {
+          elements.push({
+            ref: "e4",
+            role: "textbox",
+            name: "Redirect URL",
+            value: "https://x.example/",
+          });
+        },
+        ({ elements }) => {
+          elements.push({
+            ref: "e4",
+            role: "checkbox",
+            name: "I accept the terms",
+            value: "unchecked",
+          });
+        },
+        ...["Regenerate secret", "Delete app", "Publish app", "Add payment method", "앱 삭제"].map(
+          (name) => (on: ReturnType<typeof setup>) => {
+            on.elements[0]!.name = name;
+          },
+        ),
+      ];
+      for (const change of wrong) {
+        const on = other([page(secret)]);
+        change(on);
+        expect(await on.approve(there)).toHaveProperty("error");
+      }
+      // 앱의 홈페이지 주소는 돌아올 주소가 아니다.
+      const on = other([page(secret)]);
+      on.elements.push({
+        ref: "e4",
+        role: "textbox",
+        name: "Homepage",
+        value: "https://x.example/",
+      });
+      expect(await on.approve(there)).toHaveProperty("summary");
+    });
+
+    it("승인 뒤 로그인 서버가 바뀌었으면 누르지 않는다", async () => {
+      const on = other([page(secret)]);
+      const prepared = await on.approve(there);
+      if ("error" in prepared) throw new Error(prepared.error);
+      Object.assign(on.deps, {
+        inspectMcpOAuth: async () => ({
+          oauthClientRequired: true,
+          authorizationServer: "https://new.acme.com",
+        }),
+      });
+      expect((await on.run(prepared.args)).error).toContain("was not pressed");
+      expect(on.browser.act).not.toHaveBeenCalled();
+    });
+  });
+
+  it("구글의 작업 도구는 등록 하나를 함께 쓴다", () => {
     expect(botCanRegister("https://gmailmcp.googleapis.com/mcp/v1")).toBe(true);
     for (const other of ["https://bigquery.googleapis.com/mcp", "https://mcp.slack.com/mcp", null])
       expect(botCanRegister(other)).toBe(false);

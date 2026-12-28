@@ -30,18 +30,26 @@ import {
   usableMcpServerIn,
 } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
-import { SAVE_APP_REGISTRATION } from "../mcp/app-registration/app-registration.tool-definition.js";
+import { appRegistrationId, registrationKind } from "../mcp/app-registration/app-registrations.js";
 import {
-  appRegistrationId,
-  botCanRegister,
-  GOOGLE_REGISTRATION_URL,
-} from "../mcp/app-registration/app-registrations.js";
+  registrationSteps,
+  registrationTarget,
+} from "../mcp/app-registration/registration-target.js";
+import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
 
 type PresetDb = Pick<PrismaClient, "capabilityInstall" | "mcpServer" | "space" | "spacePolicy">;
 
 const RECENT_MESSAGES = 50;
+
+export const APP_NOT_LISTED = "No such app is available in the connector catalog.";
+/** 목록에 없는 서비스를 봇이 스스로 연결하는 순서. */
+export const CONNECT_UNLISTED = `That is not the end: connect the service yourself, in this order.
+1. Look for the service's own remote MCP server with find_tool, then with web_search and web_fetch in its official docs. Use only an address on the service's own domain, and pass it as app to connect_app.
+2. If it has none, read its official API docs, make a key on its site with save_new_key, and call the API with secret_request.
+3. If it gives no key either, do the work on its website in your browser.
+Ask the user only to sign in on your screen, with request_takeover, and to approve. Don't send them links, settings or keys to handle.`;
 
 function presetKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -145,14 +153,24 @@ export async function isMcpPresetConnected(
   return items[0]?.connected === true;
 }
 
-/** 사용자는 로그인과 승인만 하도록, 봇이 할 일을 차례로 알린다. */
-function registrationSteps(name: string, redirectUri: string): string {
-  return `No card is shown yet: ${name} needs this app registered with Google once, and you do that yourself. Tell the user in plain words that they only sign in and approve; don't mention clients, secrets or addresses.
-1. Open ${GOOGLE_REGISTRATION_URL} with browser_navigate. If Google asks to sign in, use request_takeover.
-2. Choose or create the project it offers, enter a short name, and add this redirect URI exactly: ${redirectUri} . Keep the AI-powered agent box checked. Leave the agreement unticked. Never turn on billing.
-3. Take a browser_snapshot, then call ${SAVE_APP_REGISTRATION} (through use_tool) with the refs of the create or continue button and the agreement checkbox.
-4. Call connect_app again for the sign-in card.
-Only if this can't be finished, call connect_app with setup_form true, which shows the user a form to fill in instead.`;
+/** 로그인하려면 앱을 먼저 등록해야 하는 서버면, 카드 대신 봇이 할 일. */
+export async function registrationNeeded(
+  deps: Pick<ExecutorDeps, "prisma" | "inspectMcpOAuth" | "mcpOAuthRedirectUri">,
+  context: Pick<AdapterContext, "spaceId" | "userId" | "signal">,
+  endpoint: string,
+  app: string,
+) {
+  const target = await registrationTarget(deps, endpoint, context.signal);
+  const redirectUri = deps.mcpOAuthRedirectUri;
+  if (!target || !redirectUri) return undefined;
+  if (await appRegistrationId(deps.prisma, context.userId, target.kind)) return undefined;
+  // 연결이 막힌 조직이면 헛되이 등록하지 않고, 연결할 때의 거절을 그대로 받는다.
+  const policy = await organizationPolicyForSpace(deps.prisma, context.spaceId);
+  if (!policy.allowPersonalMcp) return undefined;
+  return {
+    status: "registration_needed" as const,
+    message: registrationSteps(target, { app, endpoint, redirectUri }),
+  };
 }
 
 /** Catalog data is the only source of card content; serialize dedupe with the message write. */
@@ -161,8 +179,7 @@ export async function connectApp(
     prisma: PrismaClient;
     events: ThreadEvents;
     hasDefaultMcpOAuthClient?: (endpoint: string) => Promise<boolean>;
-    mcpOAuthRedirectUri?: string;
-  },
+  } & Pick<ExecutorDeps, "inspectMcpOAuth" | "mcpOAuthRedirectUri">,
   providers: ManagedConnectorProvider[],
   context: AdapterContext,
   target: { id: string; spaceId: string; threadId: string; botId: string },
@@ -209,7 +226,7 @@ export async function connectApp(
       catalog.filter((item) => item.connected),
       app,
     ) ?? matchAppCatalog(catalog, app);
-  if (!entry) return { error: "No such app is available in the connector catalog." };
+  if (!entry) return { error: APP_NOT_LISTED };
   try {
     await assertToolAllowed(deps.prisma, context, [spaceToolKey("app", entry.slug)]);
   } catch (error) {
@@ -278,22 +295,14 @@ export async function connectApp(
           "check the MCP OAuth client",
           (async () =>
             ((await deps.hasDefaultMcpOAuthClient?.(presetUrl)) ?? false) ||
-            (botCanRegister(presetUrl) &&
-              (await appRegistrationId(deps.prisma, context.userId)) !== null))(),
+            (await appRegistrationId(deps.prisma, context.userId, registrationKind(presetUrl))) !==
+              null)(),
         )) ?? false)
       : false;
-  // 구글은 돌아올 주소가 HTTPS여야 받는다.
-  if (
-    requirement &&
-    !hasClient &&
-    botRegisters &&
-    botCanRegister(presetUrl) &&
-    deps.mcpOAuthRedirectUri?.startsWith("https://")
-  )
-    return {
-      status: "registration_needed",
-      message: registrationSteps(entry.name, deps.mcpOAuthRedirectUri),
-    };
+  if (oauthEndpoint && presetUrl && !hasClient && botRegisters) {
+    const needed = await registrationNeeded(deps, context, presetUrl, entry.slug);
+    if (needed) return needed;
+  }
   const block = {
     ...appConnectCard({ ...entry, connected: false }),
     ...(oauthEndpoint ? { requestedByUserId: context.userId } : {}),

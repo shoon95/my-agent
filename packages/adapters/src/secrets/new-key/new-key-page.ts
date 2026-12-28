@@ -44,8 +44,8 @@ const KEY = /^(?:\d+:)?(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])(?!.*\.\.)[A-Za-z0-9_\-
 const CONTROL_LINE = /^\s*- \S.*\[([^\]]*)\bref=(e\d+)/;
 const TEXT_CUT = /^\[page text: showing first (\d+) of \d+ characters\]$/;
 
-/** 화면에 보이는 키 모양의 값들. 모양을 아는 키는 `shape`로 찾는다. */
-export function keysOn(page: KeyPage, shape = KEY): Set<string> {
+/** 도우미가 붙인 단추와 칸의 줄을 뺀 본문. 잘린 본문의 마지막 단어는 키의 앞부분일 수 있어 버린다. */
+export function pageText(page: KeyPage): string {
   const lines = (page.tree ?? "").split("\n");
   let head = 0;
   let cut: number | undefined;
@@ -58,8 +58,12 @@ export function keysOn(page: KeyPage, shape = KEY): Set<string> {
   const body = cut === undefined ? shown.filter((line) => !CONTROL_LINE.test(line)) : shown;
   const rest = [...body.join("\n")];
   const text = rest.slice(0, cut).join("");
-  // 잘린 본문의 마지막 단어는 키의 앞부분일 수 있어 버린다.
-  const words = (cut === undefined ? text : text.replace(/\S*$/, "")).split(/[\s"'`<>()[\]{},;]+/);
+  return cut === undefined ? text : text.replace(/\S*$/, "");
+}
+
+/** 화면에 보이는 키 모양의 값들. 모양을 아는 키는 `shape`로 찾는다. */
+export function keysOn(page: KeyPage, shape = KEY): Set<string> {
+  const words = pageText(page).split(/[\s"'`<>()[\]{},;]+/);
   for (const { value } of page.elements ?? []) if (value) words.push(value.trim());
   return new Set(words.filter((word) => shape.test(word) && !/^[/.]/.test(word)));
 }

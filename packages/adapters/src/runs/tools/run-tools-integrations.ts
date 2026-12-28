@@ -3,7 +3,7 @@ import { isBackgroundRunTrigger, redactSecrets } from "@rakazo/core";
 import { normalizedHttpUrl } from "@rakazo/core/egress";
 import { getLogger } from "@rakazo/logging";
 import { executeCloudAgentTool } from "../../cloud-agents/cloud-agent-service.js";
-import { connectApp } from "../../integrations/connect-app.js";
+import { APP_NOT_LISTED, CONNECT_UNLISTED, connectApp } from "../../integrations/connect-app.js";
 import { withAllowedConnections } from "../../integrations/connection-context.js";
 import {
   redactConnectorPayload,
@@ -43,6 +43,11 @@ export async function cloudAgentTool(ctx: RunContext, call: ToolCall) {
       args,
     ),
   );
+}
+
+/** 이 실행에서 봇이 앱 등록을 대신 할 수 있는지. */
+export function botRegistersApps(ctx: RunContext): boolean {
+  return ctx.tools.builtins.some((tool) => tool.name === SAVE_APP_REGISTRATION);
 }
 
 export async function connectorTool(ctx: RunContext, call: ToolCall) {
@@ -219,18 +224,21 @@ export const integrationTools: ToolHandlers = {
     await flushProgress(ctx);
     await showNarrationStatus(ctx, await publishMidTurnNarration(ctx, true));
     const presets = (await deps.mcpSourcePresets?.()) ?? [];
+    const result = await connectApp(
+      deps,
+      deps.connectors?.managedProviders?.() ?? [],
+      context,
+      run,
+      args.app,
+      applied?.effect.id ?? runScopedToolExecutionId(runId, executionId),
+      presets,
+      args.setup_form !== true && botRegistersApps(ctx),
+    );
+    // 목록에 없어도 끝이 아니다. 봇이 스스로 연결할 길을 알린다.
     return call.finish(
-      await connectApp(
-        deps,
-        deps.connectors?.managedProviders?.() ?? [],
-        context,
-        run,
-        args.app,
-        applied?.effect.id ?? runScopedToolExecutionId(runId, executionId),
-        presets,
-        args.setup_form !== true &&
-          ctx.tools.builtins.some((tool) => tool.name === SAVE_APP_REGISTRATION),
-      ),
+      "error" in result && result.error === APP_NOT_LISTED && botRegistersApps(ctx)
+        ? { error: `${APP_NOT_LISTED} ${CONNECT_UNLISTED}` }
+        : result,
     );
   },
 };

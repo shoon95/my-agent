@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { labelledClient } from "./labelled-client.js";
+
+const secret = "f3a9c1d27b8e4f60a1b2c3d4e5f60718";
+const read = (tree: string, elements: Array<{ name: string; value?: string }> = []) => {
+  const { ids, secrets } = labelledClient({
+    url: "https://acme.example/apps/1",
+    tree,
+    elements: elements.map((item, i) => ({ ref: `e${i}`, role: "textbox", ...item })),
+  });
+  return { ids: [...ids], secrets: [...secrets] };
+};
+
+describe("labelledClient", () => {
+  it("여러 서비스의 화면 모양에서 이름표 옆의 값을 읽는다", () => {
+    const both = { ids: ["1203456789012345"], secrets: [secret] };
+    expect(read(`Client ID\n1203456789012345\nClient secret\n${secret}\nReset`)).toEqual(both);
+    expect(read(`Client ID: 1203456789012345\nClient Secret: ${secret}`)).toEqual(both);
+    expect(read(`클라이언트 ID\t1203456789012345\n클라이언트 시크릿\n복사\n${secret}`)).toEqual(
+      both,
+    );
+    expect(
+      read("Basic information", [
+        { name: "Client ID", value: "1203456789012345" },
+        { name: "Client Secret", value: secret },
+      ]),
+    ).toEqual(both);
+  });
+
+  it("다른 번호나 다른 비밀 값이 함께 있어도 클라이언트의 것만 읽는다", () => {
+    const page = `App ID\nA0123456789\nClient ID\n1234567890.1234567890123\nClient Secret\n${secret}\nSigning Secret\n${"9".repeat(32)}\nVerification Token\nabcdef1234567890abcdef`;
+    expect(read(page)).toEqual({ ids: ["1234567890.1234567890123"], secrets: [secret] });
+  });
+
+  it("가리거나 줄인 값과, 이름표만 있고 값이 없는 칸은 읽지 않는다", () => {
+    for (const hidden of [
+      "••••••••••••••••••••",
+      "f3a9c1d27b8e4f60…",
+      "f3a9c1d2...4f60a1b2",
+      "Show",
+    ])
+      expect(read(`Client secret\n${hidden}\nClient ID\n1203456789012345`).secrets).toEqual([]);
+    // 본문이 잘렸으면 마지막 값은 앞부분만 보이는 것일 수 있다.
+    const text = `Client secret\n${secret}`;
+    expect(
+      read(`[page text: showing first ${text.length} of 9000 characters]\n${text}`).secrets,
+    ).toEqual([]);
+  });
+});

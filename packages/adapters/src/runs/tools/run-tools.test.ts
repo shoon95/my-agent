@@ -139,6 +139,39 @@ describe("dispatchTool audit outcomes", () => {
     expect(audited).toEqual([]);
   });
 
+  it("주소로 연결할 때 앱 등록이 먼저면, 승인을 묻지 않고 할 일을 알린다", async () => {
+    const connect = async (registered: boolean, builtins = [{ name: "save_app_registration" }]) => {
+      const ctx = dispatchContext(false);
+      const offered = [{ name: "connect_app" }, { name: "add_mcp_server" }];
+      Object.assign(ctx.tools, { offered, builtins });
+      const secret = { findFirst: async () => (registered ? { id: "s1" } : null) };
+      Object.assign(ctx.deps.prisma, {
+        secret,
+        space: { findUniqueOrThrow: async () => ({ organization: { allowPersonalMcp: true } }) },
+      });
+      Object.assign(ctx.deps, {
+        mcpOAuthRedirectUri: "https://moa.example.test/mcp/oauth/callback",
+        inspectMcpOAuth: async () => ({
+          oauthClientRequired: true,
+          authorizationServer: "https://auth.acme.com",
+        }),
+      });
+      vi.mocked(gateToolCall).mockClear();
+      const app = "https://mcp.acme.com/v1";
+      const result = await applyTool(ctx as never, "connect_app", { app }, "call-1").catch(
+        () => undefined,
+      );
+      return { result, asked: vi.mocked(gateToolCall).mock.calls.length };
+    };
+    expect(await connect(false)).toMatchObject({
+      result: { status: "registration_needed" },
+      asked: 0,
+    });
+    // 이미 등록했거나 봇이 등록할 수 없는 실행이면 전처럼 서버를 더한다.
+    expect((await connect(true)).asked).toBe(1);
+    expect((await connect(false, [])).asked).toBe(1);
+  });
+
   it("stops discovery before any catalog sees one-time coordinates", async () => {
     const ctx = dispatchContext(false);
     Object.assign(ctx.state, { locationSecrets: locationSecrets("45.500") });

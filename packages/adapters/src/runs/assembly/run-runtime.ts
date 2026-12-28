@@ -401,6 +401,8 @@ export function createRunRuntime(
     },
     hasDefaultMcpOAuthClient: async (endpoint) =>
       defaultListsServer(await connectors.mcpOAuthDefaults.load(), endpoint),
+    inspectMcpOAuth: (endpoint, signal) =>
+      connectors.mcpOAuth.inspectOAuthRequirements(endpoint, signal),
     mcpOAuthRedirectUri: mcpOAuthCallbackUri(env.webOrigin),
     searchPublicMcpCatalog:
       executorDeps.searchPublicMcpCatalog ??
