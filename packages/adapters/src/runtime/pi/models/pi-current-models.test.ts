@@ -79,6 +79,55 @@ describe("current model compatibility", () => {
     expect(getSupportedThinkingLevels(model!)).toEqual(["low", "high", "max"]);
   });
 
+  it.each([
+    ["anthropic", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
+    ["openrouter", "anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5", "Claude Opus 5.6"],
+    [
+      "vercel-ai-gateway",
+      "anthropic/claude-opus-5.6",
+      "anthropic/claude-opus-5.5",
+      "Claude Opus 5.6",
+    ],
+    ["cloudflare-ai-gateway", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
+    ["github-copilot", "claude-opus-5.6", "claude-opus-5.5", "Claude Opus 5.6"],
+    ["opencode", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
+    ["anthropic", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
+    [
+      "openrouter",
+      "anthropic/claude-sonnet-5.6",
+      "anthropic/claude-sonnet-5.5",
+      "Claude Sonnet 5.6",
+    ],
+    [
+      "vercel-ai-gateway",
+      "anthropic/claude-sonnet-5.6",
+      "anthropic/claude-sonnet-5.5",
+      "Claude Sonnet 5.6",
+    ],
+    ["cloudflare-ai-gateway", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
+    ["github-copilot", "claude-sonnet-5.6", "claude-sonnet-5.5", "Claude Sonnet 5.6"],
+    ["opencode", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
+    ["azure", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["openrouter", "openai/gpt-6.3-astra", "openai/gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["vercel-ai-gateway", "openai/gpt-6.3-astra", "openai/gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["cloudflare-ai-gateway", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["github-copilot", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["opencode", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
+  ])("%s 연결에서 %s를 고르고 실행할 수 있다", (provider, id, baseId, label) => {
+    const catalog = listPiCatalog().filter((entry) => entry.provider === provider);
+    const entries = catalog.filter((entry) => entry.id === id);
+    const baseEntry = catalog.find((entry) => entry.id === baseId)!;
+    expect(entries).toEqual([
+      { ...baseEntry, id, label: expect.stringContaining(label), recommended: false },
+    ]);
+    const models = modelsForRequest({ model: { provider, id } }, provider);
+    expect(models.getModel(provider, id)).toEqual({
+      ...models.getModel(provider, baseId)!,
+      id,
+      name: expect.stringContaining(label),
+    });
+  });
+
   it("disables strict tools for Bedrock Haiku in India", () => {
     const provider = "amazon-bedrock";
     const id = "in.anthropic.claude-haiku-4-5-20251001-v1:0";
