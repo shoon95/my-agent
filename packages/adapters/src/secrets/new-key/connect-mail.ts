@@ -37,6 +37,8 @@ const ALREADY =
   "This mail is already connected, so no password is needed. Tell the user it is being checked.";
 const ALREADY_WITHOUT_CHECKS =
   "This mail is already connected, so no password is needed. New mail is not checked, because the user turned the assistant's own suggestions off. Tell the user that, and that they can turn them back on in the assistant's settings.";
+const ANOTHER_MAIL = (connected: string) =>
+  `A different address, ${connected}, is connected, and only one can be. Nothing was changed. Tell the user which address is connected. To use the new one they must first disconnect that one in the assistant's settings, so ask whether they want to switch.`;
 const WRONG_SITE = `Open the app password page on ${PASSWORD_SITE} first; connect_mail works only there.`;
 const UNAVAILABLE =
   "The user's assistant could not be reached, so nothing was changed. Tell the user you will try again later, and do not ask them to connect it by hand.";
@@ -48,7 +50,7 @@ const NOT_CONNECTED =
 const DISCONNECTED =
   "The user disconnected the mail while it was being connected, so it is not connected. Do not connect it again unless they ask. Delete the unused app password on the site and tell the user.";
 const UNSURE =
-  "The app password was made, but whether the mail was connected is not known yet. Do not delete the app password: it may be in use. Wait a minute and call connect_mail again with a fresh snapshot of the app password page; it says so if the mail is connected.";
+  "The app password was made, but whether the mail was connected is not known yet. Do not delete the app password: it may be in use. Wait a minute and call connect_mail again with a fresh snapshot of the app password page; it says so if this address is connected.";
 
 /** 개인 비서에 묻는다. 비서가 사용자에게 알려 줄 말로 거절하면 `problem`이고, 닿지 못하면 없다. */
 async function askMail(
@@ -76,11 +78,16 @@ async function askMail(
 }
 
 /** 이미 연결돼 있으면 쓰지 않을 비밀번호를 만들지 않는다. */
-async function readyToConnect(ctx: RunContext): Promise<{ checks: boolean } | { error: string }> {
+async function readyToConnect(
+  ctx: RunContext,
+  mail: string,
+): Promise<{ checks: boolean } | { error: string }> {
   const asked = await askMail(ctx, { action: "status" }, STATUS_TIMEOUT_MS);
   const status = Status.safeParse(asked && "answer" in asked ? asked.answer : undefined);
   if (!status.success) return { error: UNAVAILABLE };
   const { connected, checks } = status.data;
+  if (connected && status.data.mail && status.data.mail !== mail)
+    return { error: ANOTHER_MAIL(status.data.mail) };
   if (connected) return { error: checks ? ALREADY : ALREADY_WITHOUT_CHECKS };
   return { checks };
 }
@@ -92,7 +99,7 @@ export async function prepareMailConnection(
 ): Promise<{ args: Record<string, unknown>; summary: FleetCardSummary } | { error: string }> {
   const input = Input.safeParse(args);
   if (!input.success) return { error: BAD_ARGS };
-  const ready = await readyToConnect(ctx);
+  const ready = await readyToConnect(ctx, input.data.mail);
   if ("error" in ready) return ready;
   const read = await readKeyPage(ctx, CONNECT_MAIL, input.data.ref);
   if ("error" in read) return read;
@@ -123,7 +130,7 @@ export const connectMailTools: ToolHandlers = {
     if (!input.success) return call.finish({ error: BAD_ARGS });
     const { ref, mail } = input.data;
     // 카드를 기다리는 동안 사용자가 연결했거나 자동 확인을 껐을 수 있다.
-    const ready = await readyToConnect(ctx);
+    const ready = await readyToConnect(ctx, mail);
     if ("error" in ready) return call.finish(ready);
     const startChecks = call.args.startChecks === true;
     const [id] = mail.split("@");

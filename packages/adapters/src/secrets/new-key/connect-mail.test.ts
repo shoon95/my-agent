@@ -186,7 +186,7 @@ describe("connect_mail", () => {
     const { prepare, approve, run, browser } = setup();
     expect(await prepare({ ...input, mail: "a@example.com" })).toHaveProperty("error");
     const { args } = await approve();
-    answers.status!.body = { connected: true, checks: true };
+    answers.status!.body = { connected: true, checks: true, mail };
     expect(await prepare()).toEqual({ error: expect.stringContaining("already connected") });
     // 카드를 보는 동안 사용자가 다른 곳에서 연결했다.
     expect(await run(args)).toEqual({ error: expect.stringContaining("already connected") });
@@ -206,7 +206,7 @@ describe("connect_mail", () => {
   });
 
   it("답을 못 받으면 다시 물어보고, 쓰는 중일지 모를 비밀번호를 지우라고 하지 않는다", async () => {
-    const { approve, run } = setup();
+    const { prepare, approve, run } = setup();
     const { args } = await approve();
     answers.connect = { status: 500, body: {} };
     const unsure = await run(args);
@@ -217,6 +217,10 @@ describe("connect_mail", () => {
     };
     afterConnect = link("other@naver.com");
     expect(await run(args)).toEqual(unsure);
+    // 안내대로 다시 불러도 요청한 메일이 연결됐다고 하지 않는다.
+    const another = { error: expect.stringContaining("other@naver.com, is connected") };
+    expect(await prepare()).toEqual(another);
+    expect(await run(args)).toEqual(another);
     // 저장한 뒤에 응답만 끊겼다.
     answers.status!.body = { connected: false, checks: true };
     afterConnect = link(mail);
@@ -231,7 +235,7 @@ describe("connect_mail", () => {
   });
 
   it("이미 연결했지만 자동 확인을 껐으면 확인하고 있다고 하지 않는다", async () => {
-    answers.status!.body = { connected: true, checks: false };
+    answers.status!.body = { connected: true, checks: false, mail };
     expect(await setup().prepare()).toEqual({ error: expect.stringContaining("is not checked") });
   });
 });
