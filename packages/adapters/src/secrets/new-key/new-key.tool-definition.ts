@@ -8,7 +8,7 @@ export const SAVE_NEW_KEY = "save_new_key";
 export const saveNewKeyTool: ConnectorTool = {
   name: SAVE_NEW_KEY,
   description:
-    "Press the button on the current page that creates or reveals an API key or access token, and save the new value for this bot and user without anyone seeing it. Use it instead of browser_act for that press, and before asking the user to paste a key: open the site's key page, let the user sign in with request_takeover if needed, fill in the key's name and choose the fewest permissions the task needs, then call this. The user approves each key on a card that shows the site and permissions. The page is closed afterwards.",
+    "Press the button on the current page that creates or reveals an API key or access token, and save the new value for this bot and user without anyone seeing it. Use it instead of browser_act for that press, and before asking the user to paste a key: open the site's key page, sign in if needed, fill in the key's name and choose the fewest permissions the task needs, then call this. The user approves each key on a card that shows the site and permissions. The page is closed afterwards.",
   inputSchema: {
     type: "object",
     properties: {

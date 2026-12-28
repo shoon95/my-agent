@@ -105,13 +105,13 @@ ${
 }`;
   if (target.google)
     return `${start}
-1. Open ${GOOGLE_REGISTRATION_URL} with browser_navigate. If Google asks to sign in, use request_takeover.
+1. Open ${GOOGLE_REGISTRATION_URL} with browser_navigate. If Google asks to sign in, sign in first.
 2. Choose or create the project it offers, enter a short name, and add this redirect URI exactly: ${redirectUri} . Keep the AI-powered agent box checked. Leave the agreement unticked. Never turn on billing.
 3. Take a browser_snapshot, then call ${SAVE_APP_REGISTRATION} (through use_tool) with the refs of the create or continue button and the agreement checkbox.
 4. ${end}`;
   const known = mcpOAuthIssuerHint(target.issuer)?.helpUrl;
   return `${start}
-1. Find the page on ${target.name} or its subdomains where developers create an app or OAuth client${known ? `: start at ${known}` : ""}. Read the service's own guide for connecting to ${normalizeMcpEndpoint(endpoint)} with web_search and web_fetch. Open the page with browser_navigate. If it asks to sign in, use request_takeover.
+1. Find the page on ${target.name} or its subdomains where developers create an app or OAuth client${known ? `: start at ${known}` : ""}. Read the service's own guide for connecting to ${normalizeMcpEndpoint(endpoint)} with web_search and web_fetch. Open the page with browser_navigate. If it asks to sign in, sign in first.
 2. Create the app there for the user's own use, with a short name, only the permissions that guide asks for, and this redirect URI exactly: ${redirectUri} . Leave any agreement unticked. Never turn on billing or a paid plan, and don't publish the app.
 3. The press that makes or shows the client secret is never yours to make with browser_act: take a browser_snapshot and call ${SAVE_APP_REGISTRATION} (through use_tool) with server ${JSON.stringify(endpoint)}, the button's ref, and the agreement checkbox's ref if there is one. If the app's page hides the secret behind a button such as Show, that is the button.
 4. ${end}`;

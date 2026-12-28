@@ -277,6 +277,16 @@ export function bindRakazo(
         );
       }
       if (req.url === mount + "installer") {
+        // 폰 앱은 새로 깔아야 하는지만 묻는다.
+        if (mobile && req.method === "GET" && actor.primary && phone) {
+          const latest = phone.latest();
+          res
+            .writeHead(latest ? 200 : 404, {
+              "Content-Type": "application/json",
+            })
+            .end(JSON.stringify(latest));
+          return;
+        }
         if (
           !actor.primary ||
           !phone ||

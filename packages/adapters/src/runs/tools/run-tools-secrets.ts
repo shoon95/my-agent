@@ -62,7 +62,7 @@ import { writeRunFile } from "./run-tools-files.js";
  */
 const MAKE_IT_FIRST = {
   error:
-    "Not asked yet: a key, token or app password is yours to make. Open the service in your browser, have the user sign in with request_takeover if needed, and use save_new_key, or connect_mail for Naver Mail; find_tool loads both. If you need to sign in to a site, ask for that login with auth login instead. Only if the value is one nobody but the user can give, or you tried and the site will not let you make it, call request_secret again with only_user_has saying why.",
+    "Not asked yet: a key, token or app password is yours to make. Open the service in your browser, sign in if needed, and use save_new_key, or connect_mail for Naver Mail; find_tool loads both. If you need to sign in to a site, ask for that login with auth login instead. Only if the value is one nobody but the user can give, or you tried and the site will not let you make it, call request_secret again with only_user_has saying why.",
 };
 function asksForMakeable(ctx: RunContext, type: string, args: Record<string, unknown>) {
   return (

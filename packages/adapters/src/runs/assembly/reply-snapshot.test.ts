@@ -1,3 +1,4 @@
+import { progressMessageText } from "@rakazo/core";
 import type { Run } from "@rakazo/db";
 import * as Logging from "@rakazo/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -53,10 +54,11 @@ describe("a reply saved with a handed-back turn", () => {
     expect(after.latestScreenshot).toEqual(before.latestScreenshot);
   });
 
-  it("streams the whole resumed answer and redacts a secret split by the quota wait", async () => {
-    const before = await freshReply();
-    before.assembled = before.currentTextSegment = "The key is abc";
-    const reply = await freshReply(["abcdef"]);
+  /** `before`에서 멈춘 차례가 이어져 `rest`를 쓸 때 대화에 보이는 글. */
+  async function resumedText(before: string, rest: string, secret: string) {
+    const saved = await freshReply();
+    saved.assembled = saved.currentTextSegment = before;
+    const reply = await freshReply([secret]);
     const append = vi.fn();
     const ctx = {
       deps: { events: { append } },
@@ -74,16 +76,45 @@ describe("a reply saved with a handed-back turn", () => {
       pendingToolCallId: "",
       messages: [],
       executionMode: "sequential",
-      quotaContinuation: { text: before.assembled },
-      reply: snapshotReply(before),
+      quotaContinuation: { text: before },
+      reply: snapshotReply(saved),
     });
     expect(restoreTurnCheckpointEffects(ctx, blob, { provider: "fixture", id: "second" })).toBe(
       blob,
     );
-    reply.pendingProgress += reply.redactor.push("def and more text");
+    // 화면처럼 text는 앞의 글을 바꾸고 delta는 뒤에 붙인다.
+    const shown = () =>
+      append.mock.calls.reduce((text, [event]) => progressMessageText(event.payload, text), "");
     await flushProgress(ctx);
-    expect(append.mock.calls[0]?.[0].payload.text).toBe("The key is [redacted] and more");
+    const resumed = shown();
+    reply.pendingProgress += reply.redactor.push(rest);
+    await flushProgress(ctx);
+    const written = shown();
+    reply.pendingProgress += reply.redactor.finish();
+    await flushProgress(ctx);
+    expect(append.mock.calls[0]?.[0].payload).toHaveProperty("text");
+    return { resumed, written, finished: shown() };
+  }
+
+  it("streams the whole resumed answer and redacts a secret split by the quota wait", async () => {
+    const { written } = await resumedText("The key is abc", "def and more text", "abcdef");
+    // 마지막 단어는 더 길어질 수 있어 기다린다.
+    expect(written).toBe("The key is [redacted] and more ");
   });
+
+  it.each(["abcdef", "abc def  ghi"])(
+    "shows no part of a secret wherever the quota wait splits the answer (%s)",
+    async (secret) => {
+      const answer = `The key is ${secret} and more text`;
+      const redacted = "The key is [redacted] and more text";
+      for (let at = 1; at < answer.length; at += 1) {
+        const text = await resumedText(answer.slice(0, at), answer.slice(at), secret);
+        expect(redacted.startsWith(text.resumed)).toBe(true);
+        expect(redacted.startsWith(text.written)).toBe(true);
+        expect(text.finished).toBe(redacted);
+      }
+    },
+  );
 
   it("keeps the answer allowance, steering limits and turn clock of the saved turn", async () => {
     const before = await freshReply();
