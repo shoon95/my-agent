@@ -56,6 +56,9 @@ import { notifyRun, secretAskPreview } from "../lifecycle/run-notifications.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 import { writeRunFile } from "./run-tools-files.js";
 
+const RUN_LOGIN_NOTE =
+  "The user chose not to save this login, so it works in this run only. When you sign in with it, leave off every option that keeps this browser signed in or skips 2-step verification.";
+
 /**
  * 봇이 직접 만들 수 있는 값의 입력 칸을 까닭 없이 먼저 띄우지 못하게 한다. 사이트 로그인, 카드, 연락처는
  * 사용자만 아는 값이라 그대로 묻는다.
@@ -218,6 +221,8 @@ export const secretTools: ToolHandlers = {
             saved: false,
             ...destination,
             fields: held.fields.map(({ label, hidden }) => ({ label, hidden })),
+            // 저장하지 않기로 했는데 봇 브라우저에 로그인이 남으면 안 된다.
+            note: RUN_LOGIN_NOTE,
           }
         : existing && sameSecretDestination(existing, destination)
           ? {

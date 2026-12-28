@@ -29,7 +29,7 @@ function signInInstruction(offered: (name: string) => boolean): string | undefin
       ? `${start} Open the sign-in form and hand over that step alone with request_takeover.`
       : undefined;
   const card =
-    "Stay signed in or use a saved login if there is one. Otherwise open the sign-in form, collect the login in this chat with a request_secret login card and type it with fill_secret. Read a code yourself if it went to an inbox you can read, or collect it with a oneTimeCode card.";
+    "Stay signed in or use a saved login if there is one. Otherwise open the sign-in form, collect the login in this chat with a request_secret login card, with both the username and the password so it can be reused, and type it with fill_secret. On every sign-in page, including one that waits for an approval on their phone, first turn on what keeps this browser signed in or lets it skip 2-step verification next time (로그인 상태 유지, 이 브라우저는 2단계 인증 없이 로그인), and only then submit or ask them to approve. Leave those off on a bank or payment site, in a browser other people share, and when the user chose not to save the login. When a site asks for the password again, to confirm it or after signing out, type the saved login yourself; ask with the card only if none is saved or the site refused it. Read a code yourself if it went to an inbox you can read, or collect it with a oneTimeCode card.";
   return screen
     ? `${start} ${card} Use request_takeover only for what a card cannot do: a CAPTCHA, a passkey, a QR code, an approval on their phone, a site that refuses the typed login, or a user who prefers to sign in on the screen.`
     : `${start} ${card}`;

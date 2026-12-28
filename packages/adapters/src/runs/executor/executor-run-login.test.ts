@@ -291,6 +291,7 @@ describe("request_secret for a website login", () => {
           { label: "Username", hidden: false },
           { label: "Password", hidden: true },
         ],
+        note: expect.stringContaining("leave off every option that keeps this browser signed in"),
       },
     ]);
     expect(JSON.stringify(toolResults)).not.toContain("fake-password-1");
