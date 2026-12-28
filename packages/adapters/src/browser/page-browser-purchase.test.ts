@@ -1581,6 +1581,12 @@ describe("sending and submitting", () => {
         `<form><fieldset><legend>인증번호</legend><fieldset><legend>123456</legend><label><input type="radio" checked>본인</label></fieldset><input placeholder="숫자 입력" value="${value}"></fieldset><textarea aria-label="연락처">010-0000-1234</textarea><button>신청하기</button></form>`,
         "신청하기",
       );
+    const digits = send(
+      `<form><fieldset><legend>인증번호</legend>${[7, 3, 9].map((digit) => `<input aria-label="칸" value="${digit}">`).join("")}<input aria-label="이름" value="김민준"></fieldset><button>신청하기</button></form>`,
+      "신청하기",
+    );
+    expect(JSON.stringify(digits?.fields)).not.toMatch(/[739]/);
+    expect(digits?.fields).toContain("이름: 김민준");
     const inside = secret("654321");
     expect(secret("654322")?.whole).not.toEqual(inside?.whole);
     expect(JSON.stringify(inside?.fields)).not.toMatch(/123456|654321/);
