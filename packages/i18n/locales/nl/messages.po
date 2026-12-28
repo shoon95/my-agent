@@ -18854,6 +18854,25 @@ msgstr "Een sleutel maken op {0} en opslaan als {1}?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Register this app with {0} for you?"
+msgstr "Deze app voor je registreren bij {0}?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Lets you connect by signing in: {0}"
+msgstr "Hiermee koppel je door in te loggen: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "You agree to: {0}"
+msgstr "Je gaat akkoord met: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "Dit vervangt de eerder opgeslagen registratie. Apps die al verbonden zijn, blijven werken."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"
 msgstr "Rechten: {0}"
 

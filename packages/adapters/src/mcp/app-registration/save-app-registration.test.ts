@@ -1,0 +1,380 @@
+import { toolAllowsStandingApproval, toolAsksInEveryMode } from "@rakazo/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { selectBuiltinToolsForRun } from "../../runs/tools/run-tool-selection.js";
+import { EncryptedSecretStore } from "../../secrets/secrets.js";
+import { SAVE_APP_REGISTRATION } from "./app-registration.tool-definition.js";
+import {
+  appRegistrationId,
+  botCanRegister,
+  GOOGLE_REGISTRATION_URL,
+  registeredClientFor,
+  saveAppRegistration,
+} from "./app-registrations.js";
+import { appRegistrationTools, prepareAppRegistration } from "./save-app-registration.js";
+
+const redirectUri = "https://moa.example.test/mcp/oauth/callback";
+const clientId = "123456789012-abc123def456.apps.googleusercontent.com";
+const clientSecret = `GOCSPX-${"a1B2".repeat(7)}`;
+const agreement = "I agree to the Google API Services: User Data Policy";
+const input = { ref: "e3", agreement_ref: "e2" };
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+type Row = { id: string; userId: string; kind: string; ciphertext: string };
+
+function setup(shown: string[] = [`Client ID ${clientId}\nClient secret ${clientSecret}`]) {
+  const elements = [
+    { ref: "e1", role: "textbox", name: "URIs 1", value: redirectUri },
+    { ref: "e2", role: "checkbox", name: agreement, value: "unchecked" },
+    { ref: "e3", role: "button", name: "Continue" },
+  ];
+  const page = { url: GOOGLE_REGISTRATION_URL, title: "Set up", tree: "Set up", elements };
+  const later = [...shown];
+  let pressed = false;
+  const browser = {
+    snapshot: vi.fn(async () => {
+      if (pressed) page.tree = later.shift() ?? page.tree;
+      return { ...page };
+    }),
+    act: vi.fn(async (_computer: unknown, _request: { actions: Array<{ ref: string }> }) => {
+      pressed = true;
+      page.tree = later.shift() ?? "Working";
+      return { ok: true, completed: 2, ...page };
+    }),
+    navigate: vi.fn(async (_computer: unknown, request: { url: string }) => ({
+      url: request.url,
+      title: "Home",
+    })),
+  };
+  let rows: Row[] = [];
+  const secret = {
+    findFirst: async ({ where }: { where: Row }) => rows.find((row) => row.userId === where.userId),
+    findMany: async ({ where }: { where: Row }) =>
+      rows.filter((row) => row.userId === where.userId),
+    deleteMany: async ({ where }: { where: { id: { in: string[] } } }) => {
+      rows = rows.filter((row) => !where.id.in.includes(row.id));
+    },
+    create: async ({ data }: { data: Row }) => rows.push(data),
+  };
+  const prisma = {
+    secret,
+    taughtSkill: { findFirst: async () => null },
+    computer: { findUnique: async () => ({ newKeyPages: {}, controlFence: 0 }) },
+    $executeRaw: async () => 1,
+    $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
+  };
+  const store = new EncryptedSecretStore("test-key".repeat(8));
+  const secrets: string[] = [];
+  const ctx = {
+    deps: { prisma, secretStore: store, mcpOAuthRedirectUri: redirectUri },
+    run: { id: "run-1", spaceId: "space-1", userId: "user-1", botId: "bot-1" },
+    bot: { id: "bot-1" },
+    context: { signal: new AbortController().signal },
+    computer: {
+      stored: { id: "c1", scope: "dedicated" },
+      checkpoint: { markDirty: () => {} },
+      get: async () => ({ id: "c1" }),
+    },
+    providers: { browser },
+    tools: {},
+    secrets,
+    state: {
+      reply: { pendingProgress: "", redactor: { finish: () => "" } },
+      screen: { unchangedVisualStreak: { count: 0 }, turn: { mustLook: false } },
+    },
+  };
+  const approve = async (args: Record<string, unknown> = input) =>
+    prepareAppRegistration(ctx as never, args);
+  const run = async (args: Record<string, unknown>) => {
+    const result = appRegistrationTools[SAVE_APP_REGISTRATION]!(
+      ctx as never,
+      { name: SAVE_APP_REGISTRATION, args, finish: async (value: unknown) => value } as never,
+    ) as Promise<Record<string, unknown>>;
+    await vi.runAllTimersAsync();
+    return result;
+  };
+  const both = async () => {
+    const prepared = await approve();
+    if ("error" in prepared) throw new Error(prepared.error);
+    return run(prepared.args);
+  };
+  return { page, elements, browser, prisma, store, secrets, rows: () => rows, approve, run, both };
+}
+
+describe("save_app_registration", () => {
+  it("주인이 직접 쓴 대화에서만, 매번 물어보고 쓴다", () => {
+    const offered = (trigger: string) =>
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: true,
+        groupId: null,
+        trigger,
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+      }).some(({ name }) => name === SAVE_APP_REGISTRATION);
+    expect(offered("user")).toBe(true);
+    for (const trigger of ["routine", "webhook", "peer"]) expect(offered(trigger)).toBe(false);
+    expect(toolAsksInEveryMode(SAVE_APP_REGISTRATION)).toBe(true);
+    expect(toolAllowsStandingApproval(SAVE_APP_REGISTRATION)).toBe(false);
+  });
+
+  it("카드에 동의할 내용을 그대로 보이고, 그 전에는 아무것도 누르지 않는다", async () => {
+    const { approve, browser } = setup();
+    const prepared = await approve();
+    if ("error" in prepared) throw new Error(prepared.error);
+    const { title, lines } = prepared.summary;
+    expect([title, ...lines].map((line) => (typeof line === "string" ? line : line.text))).toEqual([
+      "Register this app with Google for you?",
+      "Lets you connect by signing in: Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks, Chat",
+      `You agree to: ${agreement}`,
+      "Button to press: Continue",
+    ]);
+    expect(browser.act).not.toHaveBeenCalled();
+  });
+
+  it("동의와 단추를 누르고 두 값을 저장하지만 돌려주지는 않는다", async () => {
+    const done = setup(["Working", clientId, `${clientId} ${clientSecret}`]);
+    const result = await done.both();
+    expect(result).toMatchObject({ saved: true });
+    expect(JSON.stringify(result)).not.toMatch(/GOCSPX|googleusercontent/);
+    const request = done.browser.act.mock.calls[0]?.[1];
+    expect(request?.actions.map(({ ref }) => ref)).toEqual(["e2", "e3"]);
+    expect(done.secrets).toContain(clientSecret);
+    expect(JSON.stringify(done.rows())).not.toContain(clientSecret);
+    expect(done.browser.navigate).toHaveBeenCalledOnce();
+
+    const client = (endpoint: string, userId = "user-1") =>
+      registeredClientFor(done.prisma as never, done.store, userId, endpoint);
+    expect(await client("https://docsmcp.googleapis.com/mcp/v1")).toMatchObject({
+      client_id: clientId,
+      client_secret: clientSecret,
+      authorization_server: "https://accounts.google.com/",
+      scope: expect.stringContaining("auth/documents"),
+      authorization_params: "access_type=offline&prompt=consent",
+    });
+    // 다른 사람과 다른 사이트에는 주지 않는다.
+    expect(await client("https://docsmcp.googleapis.com/mcp/v1", "user-2")).toBeUndefined();
+    expect(await client("https://docsmcp.googleapis.com.example.test/mcp")).toBeUndefined();
+    expect(await appRegistrationId(done.prisma as never, "user-2")).toBeNull();
+  });
+
+  it("숫자가 없는 비밀 값도 저장한다", async () => {
+    const { both } = setup([`${clientId} GOCSPX-${"aBcD".repeat(7)}`]);
+    expect(await both()).toMatchObject({ saved: true });
+  });
+
+  it("동의 칸만 눌리고 단추는 안 눌렸으면 기다리지 않고 알린다", async () => {
+    const { both, browser, page, rows } = setup();
+    browser.act.mockResolvedValue({ ok: false, completed: 1, uncertain: false, ...page } as never);
+    expect((await both()).error).toContain("untick the agreement");
+    expect(browser.navigate).not.toHaveBeenCalled();
+    expect(rows()).toEqual([]);
+  });
+
+  it("전에 저장한 등록을 바꾸면 카드에 알린다", async () => {
+    const again = setup();
+    const card = await again.approve();
+    if ("error" in card) throw new Error(card.error);
+    // 카드를 낼 때 없던 등록이 그사이 생겼으면 바꾸지 않는다.
+    again.rows().push({ id: "s1", userId: "user-1", kind: "k", ciphertext: "c" });
+    expect((await again.run(card.args)).error).toContain("was not pressed");
+    const replacing = await again.approve();
+    if ("error" in replacing) throw new Error(replacing.error);
+    expect(JSON.stringify(replacing.summary)).toContain("replaces the registration");
+    // 바꾸겠다고 승인한 등록이 다른 것으로 바뀌었어도 그대로 둔다.
+    again.rows()[0]!.id = "s2";
+    expect((await again.run(replacing.args)).error).toContain("was not pressed");
+  });
+
+  it("값을 기다리는 동안 다른 봇이 먼저 등록했으면 지우지 않는다", async () => {
+    const { both, browser, rows } = setup();
+    const press = browser.act.getMockImplementation()!;
+    browser.act.mockImplementation(async (...args) => {
+      rows().push({ id: "other", userId: "user-1", kind: "k", ciphertext: "c" });
+      return press(...args);
+    });
+    expect((await both()).error).toContain("could not be saved");
+    expect(rows().map(({ id }) => id)).toEqual(["other"]);
+  });
+
+  it("이미 켜진 칸은 이름이 무엇이든 카드에 보인다", async () => {
+    const { approve, elements } = setup();
+    elements.push({ ref: "e4", role: "checkbox", name: "Use for an AI agent", value: "checked" });
+    const prepared = await approve();
+    if ("error" in prepared) throw new Error(prepared.error);
+    expect(JSON.stringify(prepared.summary)).toContain("Use for an AI agent");
+    // 이름이 없거나 길어 카드에 다 못 보이면 거절한다.
+    for (const name of ["", "x".repeat(200)]) {
+      elements.at(-1)!.name = name;
+      expect(await approve()).toHaveProperty("error");
+    }
+    elements.pop();
+    for (let i = 0; i < 8; i++)
+      elements.push({ ref: `c${i}`, role: "checkbox", name: "x".repeat(199), value: "checked" });
+    expect(await approve()).toHaveProperty("error");
+  });
+
+  it("도우미가 200자에서 잘랐을 수 있는 동의 문구는 거절한다", async () => {
+    const { approve, elements } = setup();
+    elements[1]!.name = agreement.padEnd(199, "x");
+    expect(await approve()).toHaveProperty("summary");
+    elements[1]!.name = `${agreement.padEnd(250, "x")} and more`.slice(0, 200);
+    expect(await approve()).toHaveProperty("error");
+  });
+
+  it("있던 앱의 번호가 본문에서 바뀌었으면 누르지 않는다", async () => {
+    const { page, elements, approve, run } = setup();
+    page.tree = `Client ID ${clientId}`;
+    elements[2]!.name = "Add secret";
+    elements.splice(1, 1);
+    const prepared = await approve({ ref: "e3" });
+    if ("error" in prepared) throw new Error(prepared.error);
+    page.tree = "Client ID 999-other.apps.googleusercontent.com";
+    expect((await run(prepared.args)).error).toContain("was not pressed");
+  });
+
+  it("비밀 값을 끝내 못 읽으면 저장하지 않는다", async () => {
+    const { both, rows, browser } = setup([clientId]);
+    expect((await both()).error).toContain("nothing was saved");
+    expect(rows()).toEqual([]);
+    expect(browser.navigate).toHaveBeenCalledOnce();
+  });
+
+  it("다시 등록하면 전에 저장한 것을 바꾼다", async () => {
+    const { prisma, store, rows } = setup();
+    const save = async (id: string) =>
+      saveAppRegistration(
+        { prisma: prisma as never, secretStore: store },
+        { userId: "user-1", spaceId: "space-1" },
+        { clientId: id, clientSecret },
+        await appRegistrationId(prisma as never, "user-1"),
+      );
+    await save("old");
+    await save("new");
+    expect(rows()).toHaveLength(1);
+    const client = await registeredClientFor(
+      prisma as never,
+      store,
+      "user-1",
+      "https://gmailmcp.googleapis.com/mcp/v1",
+    );
+    expect(client?.client_id).toBe("new");
+  });
+
+  it("있던 앱에 비밀 값만 더해도 화면에 보이던 앱 번호와 함께 저장한다", async () => {
+    const { page, elements, approve, run } = setup([`${clientId} ${clientSecret}`]);
+    page.tree = `Client ID ${clientId}`;
+    elements[2]!.name = "Add secret";
+    elements.splice(1, 1);
+    const prepared = await approve({ ref: "e3" });
+    if ("error" in prepared) throw new Error(prepared.error);
+    expect(await run(prepared.args)).toMatchObject({ saved: true });
+  });
+
+  it("앱을 새로 만들었는데 새 앱 번호를 못 읽으면 전에 보이던 번호로 저장하지 않는다", async () => {
+    const { page, both, rows } = setup([`${clientId} ${clientSecret}`]);
+    page.tree = `Client ID ${clientId}`;
+    expect((await both()).error).toContain("nothing was saved");
+    expect(rows()).toEqual([]);
+  });
+
+  it("구글의 등록 화면이 아니거나, 돌아올 주소가 다르거나, 다른 단추면 거절한다", async () => {
+    const wrong: Array<(on: ReturnType<typeof setup>) => void> = [
+      ({ page }) => {
+        page.url = "https://console.cloud.google.com.example.test/auth/overview";
+      },
+      ({ page }) => {
+        page.url = "https://console.cloud.google.com/billing/linkedaccount";
+      },
+      ({ elements }) => {
+        elements[0]!.value = "https://elsewhere.example.test/callback";
+      },
+      ({ elements }) => {
+        elements[2]!.name = "Delete client";
+      },
+      ({ elements }) => {
+        elements[1]!.value = "checked";
+      },
+      ({ elements }) => {
+        elements.push({ ref: "e4", role: "textbox", name: "URIs 2", value: "https://x.example/" });
+      },
+    ];
+    for (const change of wrong) {
+      const on = setup();
+      change(on);
+      expect(await on.approve()).toEqual({ error: expect.stringContaining("can't be used") });
+    }
+  });
+
+  it("동의 칸을 알리지 않으면 이미 켜 두었어도 거절한다", async () => {
+    for (const value of ["checked", "unchecked"]) {
+      const { approve, elements } = setup();
+      elements[1]!.value = value;
+      expect(await approve({ ref: "e3" })).toHaveProperty("error");
+    }
+  });
+
+  it("승인 뒤 동의 내용, 프로젝트, 돌아올 주소가 바뀌었으면 누르지 않는다", async () => {
+    const changes: Array<(on: ReturnType<typeof setup>) => void> = [
+      ({ elements }) => {
+        elements[1]!.name = "I agree to something else";
+      },
+      ({ page }) => {
+        page.url += "&project=other";
+      },
+      ({ elements }) => {
+        elements.push({ ref: "e4", role: "textbox", name: "URIs 2", value: `${redirectUri}/2` });
+      },
+    ];
+    for (const change of changes) {
+      const on = setup();
+      const prepared = await on.approve();
+      if ("error" in prepared) throw new Error(prepared.error);
+      change(on);
+      expect((await on.run(prepared.args)).error).toContain("was not pressed");
+      expect(on.browser.act).not.toHaveBeenCalled();
+    }
+  });
+
+  it("칸이 많아 잘린 화면에서도 필요한 칸을 찾아 읽는다", async () => {
+    const { page, elements, browser, approve } = setup();
+    // 도우미처럼, 물은 말이 이름이나 값에 있는 칸만 준다.
+    const asked = (query: string) =>
+      elements.filter((item) =>
+        `${item.name} ${item.value ?? ""}`.toLowerCase().includes(query.toLowerCase()),
+      );
+    let cut = "";
+    browser.snapshot.mockImplementation((async (_computer: unknown, request: { query?: string }) =>
+      request.query
+        ? { ...page, tree: cut, elements: asked(request.query) }
+        : { ...page, tree: "[controls: showing 80 of 140. ]\nSet up", elements: [] }) as never);
+    expect(await approve()).toHaveProperty("summary");
+    // 처음 화면에서 잘린 다른 사이트의 주소도 찾아 거절한다.
+    elements.push({ ref: "e4", role: "textbox", name: "URIs 2", value: "https://x.example/" });
+    expect(await approve()).toHaveProperty("error");
+    elements.pop();
+    expect(await approve()).toHaveProperty("summary");
+    // 답까지 잘리면 다 봤다고 할 수 없다.
+    cut = '[controls matching "http": showing 80 of 90]';
+    expect(await approve()).toHaveProperty("error");
+    cut = "";
+  });
+
+  it("필요한 칸이 다 보여도, 나머지를 찾는 검색에 답을 못 받으면 거절한다", async () => {
+    const { page, elements, browser, approve } = setup();
+    let failed: object = {};
+    browser.snapshot.mockImplementation((async (_computer: unknown, request: { query?: string }) =>
+      request.query
+        ? { ...page, tree: "", elements: [], ...(request.query === "http" ? failed : {}) }
+        : { ...page, tree: "[controls: showing 80 of 140. ]\nSet up", elements }) as never);
+    expect(await approve()).toHaveProperty("summary");
+    for (failed of [{ error: "The page could not be read" }, { fallback: true }, { url: "" }])
+      expect(await approve()).toHaveProperty("error");
+  });
+
+  it("구글 작업 도구만 봇이 등록한다", () => {
+    expect(botCanRegister("https://gmailmcp.googleapis.com/mcp/v1")).toBe(true);
+    for (const other of ["https://bigquery.googleapis.com/mcp", "https://mcp.slack.com/mcp", null])
+      expect(botCanRegister(other)).toBe(false);
+  });
+});

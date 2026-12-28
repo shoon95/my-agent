@@ -52,6 +52,7 @@ import {
   McpOAuthDefaultClientSettings,
   parseMcpOAuthDefaultClients,
 } from "../../mcp/oauth/mcp-oauth-default-clients.js";
+import { mcpOAuthCallbackUri } from "../../mcp/oauth/mcp-oauth-material.js";
 import { reconcileMediaVideos } from "../../media/media-video-poll.js";
 import { createMessagingContextLoader } from "../../messaging/messaging-context.js";
 import { MessagingDelivery } from "../../messaging/messaging-delivery.js";
@@ -400,6 +401,7 @@ export function createRunRuntime(
     },
     hasDefaultMcpOAuthClient: async (endpoint) =>
       defaultListsServer(await connectors.mcpOAuthDefaults.load(), endpoint),
+    mcpOAuthRedirectUri: mcpOAuthCallbackUri(env.webOrigin),
     searchPublicMcpCatalog:
       executorDeps.searchPublicMcpCatalog ??
       ((query, signal) =>

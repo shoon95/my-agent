@@ -18854,6 +18854,25 @@ msgstr "{0} üzerinde bir anahtar oluşturulup {1} olarak kaydedilsin mi?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Register this app with {0} for you?"
+msgstr "Bu uygulama sizin için {0} hizmetine kaydedilsin mi?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Lets you connect by signing in: {0}"
+msgstr "Oturum açarak bağlanmanızı sağlar: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "You agree to: {0}"
+msgstr "Şunu kabul ediyorsunuz: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "Bu, daha önce kaydedilen uygulama kaydının yerini alır. Zaten bağlı olan uygulamalar çalışmaya devam eder."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"
 msgstr "İzinler: {0}"
 

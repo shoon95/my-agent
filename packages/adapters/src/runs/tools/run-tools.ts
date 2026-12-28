@@ -19,6 +19,7 @@ import {
 import { phoneAppUsage } from "../../devices/tools/phone-app-usage.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { directionsToolHandlers } from "../../directions/directions-tools.js";
+import { appRegistrationTools } from "../../mcp/app-registration/save-app-registration.js";
 import { meetingAttendanceTools } from "../../meetings/attend-meeting.js";
 import { listChatTranscripts, readChatMeeting } from "../../meetings/meeting-chat.js";
 import {
@@ -172,6 +173,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   [REQUEST_SHARED_TIME, requestSharedTime],
   ...[...PAGE_BROWSER_TOOL_NAMES].map((name) => [name, pageBrowserTool] as const),
   ...Object.entries(newKeyTools),
+  ...Object.entries(appRegistrationTools),
 ]);
 
 function toolHandler(name: string): ToolHandler {
@@ -415,6 +417,13 @@ async function dispatchTool(
   // The same for asking a person: an approved request stops too once others can read the chat.
   if (name === REQUEST_SHARED_TIME && !ctx.tools.offered.some((tool) => tool.name === name)) {
     return refuse(refusal("shared_time_unavailable", SHARED_TIME_UNAVAILABLE));
+  }
+  // 키 만들기와 앱 등록도 주인이 직접 쓴 대화에서만 준다. 주지 않았으면 이름으로 불러도 막는다.
+  if (
+    (Object.hasOwn(newKeyTools, name) || Object.hasOwn(appRegistrationTools, name)) &&
+    !ctx.tools.offered.some((tool) => tool.name === name)
+  ) {
+    return refuse(refusal("tool_not_offered", `${name} is not available in this run.`));
   }
   if (COMPUTER_TOOL_NAMES.has(name) && ctx.computer?.available === false) {
     return refuse(refusal("computer_unavailable", computerUnavailableToolReason(name)));

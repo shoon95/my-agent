@@ -140,6 +140,7 @@ export * from "./mcp/mcp-transport.js";
 export * from "./mcp/oauth/mcp-oauth.js";
 export * from "./mcp/oauth/mcp-oauth-default-clients.js";
 export * from "./mcp/oauth/mcp-oauth-errors.js";
+export { mcpOAuthCallbackUri } from "./mcp/oauth/mcp-oauth-material.js";
 export * from "./mcp/oauth/mcp-oauth-secrets.js";
 export * from "./mcp/remote-mcp.js";
 export * from "./media/image-markup.js";

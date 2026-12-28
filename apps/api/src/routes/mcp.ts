@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import type { McpServerHealthUpdate, McpServerProbe } from "@rakazo/adapters";
 import {
   McpOAuthClientRequiredError,
+  mcpOAuthCallbackUri,
   persistPreparedSecret,
   recordMcpServerHealth,
   wakeRun,
@@ -70,7 +71,6 @@ import {
   filterValidMcpServerDtos,
   MCP_OAUTH_PENDING_MESSAGE,
   mcpAssignmentDto,
-  mcpOAuthCallbackUri,
   mcpServerDto,
   mcpViewer,
   newMcpServerOwner,

@@ -521,6 +521,8 @@ it.each([
   "set_proactive_frequency",
   "attend_meeting",
   "update_personal_plan",
+  "save_new_key",
+  "save_app_registration",
 ])("refuses %s in a run that was not offered it, whatever name the runtime emits", async (name) => {
   const ctx = {
     ...dispatchContext(false),

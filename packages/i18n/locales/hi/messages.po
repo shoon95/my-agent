@@ -18854,6 +18854,25 @@ msgstr "{0} पर कुंजी बनाकर उसे {1} नाम स�
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Register this app with {0} for you?"
+msgstr "क्या आपके लिए इस ऐप को {0} पर रजिस्टर करें?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Lets you connect by signing in: {0}"
+msgstr "साइन इन करके जोड़ने देता है: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "You agree to: {0}"
+msgstr "आप इससे सहमत हैं: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "यह पहले सहेजे गए पंजीकरण को बदल देगा। पहले से कनेक्ट किए गए ऐप काम करते रहेंगे।"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"
 msgstr "अनुमतियाँ: {0}"
 

@@ -536,4 +536,51 @@ describe("built-in MCP presets", () => {
       message: "Connection card shown. Wait for the user to connect the app.",
     });
   });
+
+  it("구글에 등록해 둔 앱이 없으면 카드 대신 봇이 할 일을 알리고, 등록했으면 로그인 카드를 보인다", async () => {
+    const docs: McpSourcePreset = {
+      id: "google-docs",
+      name: "Google Docs",
+      description: "Read and edit documents",
+      url: "https://docsmcp.googleapis.com/mcp/v1",
+      signIn: true,
+    };
+    const connect = async (registered: number, botRegisters: boolean, origin: string) => {
+      const f = presetFixture();
+      Object.assign(f.deps.prisma, {
+        secret: { findFirst: async () => (registered ? { id: "s1" } : null) },
+      });
+      Object.assign(f.deps, { mcpOAuthRedirectUri: `${origin}/mcp/oauth/callback` });
+      stored.length = 0;
+      const result = await connectApp(
+        f.deps,
+        [],
+        f.context,
+        f.target,
+        "google-docs",
+        "e-docs",
+        [docs],
+        botRegisters,
+      );
+      return { ...result, cards: stored.length };
+    };
+    const site = "https://moa.example.test";
+    const steps = await connect(0, true, site);
+    expect(steps).toMatchObject({ status: "registration_needed", cards: 0 });
+    expect("message" in steps && steps.message).toContain(`${site}/mcp/oauth/callback`);
+    expect(await connect(1, true, site)).toMatchObject({
+      status: "pending",
+      message: "Connection card shown. Wait for the user to connect the app.",
+      cards: 1,
+    });
+    // 봇이 등록할 수 없거나 구글이 받지 않는 주소면 전처럼 입력 칸이 있는 카드로 간다.
+    for (const [can, origin] of [
+      [false, site],
+      [true, "http://192.0.2.1:3000"],
+    ] as const) {
+      const form = await connect(0, can, origin);
+      expect(form).toMatchObject({ status: "pending", cards: 1 });
+      expect("message" in form && form.message).toContain("OAuth client ID and secret");
+    }
+  });
 });

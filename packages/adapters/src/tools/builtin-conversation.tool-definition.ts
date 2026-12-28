@@ -13,6 +13,7 @@ import {
 } from "@rakazo/contracts";
 import { botMemoryBudget } from "@rakazo/core/node/bot-memory-limit";
 import { z } from "zod";
+import { saveAppRegistrationTool } from "../mcp/app-registration/app-registration.tool-definition.js";
 import {
   SUGGEST_TEAM_LEARNING_CONTENT_DESCRIPTION,
   SUGGEST_TEAM_LEARNING_DESCRIPTION,
@@ -214,6 +215,7 @@ export const conversationTools: ConnectorTool[] = [
     inputSchema: z.toJSONSchema(GenerateSecretInput, { io: "input" }),
   },
   saveNewKeyTool,
+  saveAppRegistrationTool,
   {
     name: "list_secrets",
     description:

@@ -105,12 +105,12 @@ export function parseMcpOAuthDefaultClients(
   return clients;
 }
 
-const GOOGLE_ISSUER = "https://accounts.google.com/";
+export const GOOGLE_ISSUER = "https://accounts.google.com/";
 
-const googleScopes = (...names: string[]) =>
+export const googleScopes = (...names: string[]) =>
   names.map((name) => `https://www.googleapis.com/auth/${name}`).join(" ");
 
-const GOOGLE_SERVER_SCOPES = {
+export const GOOGLE_SERVER_SCOPES = {
   "https://gmailmcp.googleapis.com": googleScopes("gmail.readonly", "gmail.compose"),
   "https://calendarmcp.googleapis.com": googleScopes(
     "calendar.calendarlist.readonly",

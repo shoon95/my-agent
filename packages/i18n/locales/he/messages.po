@@ -18854,6 +18854,25 @@ msgstr "ליצור מפתח ב-{0} ולשמור אותו בשם {1}?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Register this app with {0} for you?"
+msgstr "לרשום את האפליקציה הזו ב-{0} עבורך?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Lets you connect by signing in: {0}"
+msgstr "מאפשר לחבר באמצעות התחברות: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "You agree to: {0}"
+msgstr "אישור התנאים הבאים: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "הפעולה מחליפה את הרישום שנשמר קודם. אפליקציות שכבר מחוברות ימשיכו לפעול."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"
 msgstr "הרשאות: {0}"
 

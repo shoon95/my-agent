@@ -9,6 +9,7 @@ import {
   redactConnectorPayload,
   sanitizeConnectorError,
 } from "../../integrations/connector-safety.js";
+import { SAVE_APP_REGISTRATION } from "../../mcp/app-registration/app-registration.tool-definition.js";
 import { mcpAppViewArguments, mcpAppViewResult } from "../../mcp/mcp-app.js";
 import { addMcpServerFromTool, removeMcpServerFromTool } from "../../mcp/mcp-server-tool.js";
 import { serviceCallFromTool } from "../../payments/paid-service-tools.js";
@@ -227,6 +228,8 @@ export const integrationTools: ToolHandlers = {
         args.app,
         applied?.effect.id ?? runScopedToolExecutionId(runId, executionId),
         presets,
+        args.setup_form !== true &&
+          ctx.tools.builtins.some((tool) => tool.name === SAVE_APP_REGISTRATION),
       ),
     );
   },

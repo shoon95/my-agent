@@ -1,3 +1,5 @@
+import { SAVE_APP_REGISTRATION } from "../mcp/app-registration/app-registration.tool-definition.js";
+import { prepareAppRegistration } from "../mcp/app-registration/save-app-registration.js";
 import { preparePlaceCall } from "../runs/tools/run-tools-phone-calls.js";
 import { SAVE_NEW_KEY } from "../secrets/new-key/new-key.tool-definition.js";
 import { prepareNewKey } from "../secrets/new-key/save-new-key.js";
@@ -6,4 +8,5 @@ import { prepareNewKey } from "../secrets/new-key/save-new-key.js";
 export const REVIEWED_ARGS = new Map([
   ["place_call", preparePlaceCall],
   [SAVE_NEW_KEY, prepareNewKey],
+  [SAVE_APP_REGISTRATION, prepareAppRegistration],
 ]);

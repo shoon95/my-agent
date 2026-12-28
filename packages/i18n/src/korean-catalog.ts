@@ -95,6 +95,7 @@ export const KOREAN_TOOL_NAMES: Readonly<Record<string, string>> = {
   routine_items: "루틴에서 이미 본 항목 확인",
   run_subagent: "보조 에이전트 실행",
   sandbox: "개발용 샌드박스",
+  save_app_registration: "앱 등록하고 저장",
   save_collection: "컬렉션 만들고 고치기",
   save_memory: "기억 저장",
   save_new_key: "새 키 만들어 저장",

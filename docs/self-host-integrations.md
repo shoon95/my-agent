@@ -128,6 +128,16 @@ keyed by.
 
 ### Servers that need your own OAuth client
 
+#### 봇이 대신 하는 구글 앱 등록
+
+Gmail, 캘린더, 드라이브, 문서, 시트, 슬라이드, 할 일, 채팅은 봇에게 연결해 달라고 하면 봇이 앱 등록까지 한다. 관리자가 넣어 둔 기본 앱이 있는 서비스는 그 앱을 그대로 쓴다.
+
+1. 봇이 자기 브라우저에서 구글의 개인용 설정 화면을 열고 이름과 돌아올 주소를 채운다. 구글 로그인이 필요하면 화면을 보여 주며 로그인만 부탁한다.
+2. 승인 카드가 동의할 내용과 누를 단추를 보여 준다. 승인하면 서버가 동의 칸과 단추를 누르고, 나온 값을 봇에게 보이지 않은 채 그 사람의 비밀로 암호화해 저장한다.
+3. 그다음부터는 여덟 서비스 모두 로그인만 하면 연결된다. 이 앱은 만든 구글 계정으로만 쓸 수 있어 다른 사용자와 나누지 않는다.
+
+앱 주소(`WEB_ORIGIN`)가 HTTPS여야 하고, 주인이 앱에서 직접 쓴 대화에서만 된다. 봇이 끝내지 못하면 아래처럼 직접 입력하는 카드로 바뀐다.
+
 Many servers offered under **Browse MCP servers** register automatically. These need an OAuth
 client you create in the provider's console first. In each, register
 `<your web origin>/mcp/oauth/callback` as the redirect URL, then paste the client ID and, if required, the secret

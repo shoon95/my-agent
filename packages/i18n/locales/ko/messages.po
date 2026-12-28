@@ -18875,6 +18875,25 @@ msgstr "{0}에서 키를 만들어 {1}(으)로 저장할까요?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Register this app with {0} for you?"
+msgstr "이 앱을 {0}에 대신 등록할까요?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Lets you connect by signing in: {0}"
+msgstr "로그인만 하면 연결할 수 있게 돼요: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "You agree to: {0}"
+msgstr "동의하는 내용: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "전에 저장한 등록을 바꿔요. 이미 연결한 앱은 그대로 쓸 수 있어요."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"
 msgstr "권한: {0}"
 

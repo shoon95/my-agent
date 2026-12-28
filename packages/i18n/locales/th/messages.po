@@ -18848,6 +18848,25 @@ msgstr "สร้างคีย์บน {0} และบันทึกเป�
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Register this app with {0} for you?"
+msgstr "ลงทะเบียนแอปนี้กับ {0} แทนคุณไหม"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Lets you connect by signing in: {0}"
+msgstr "ช่วยให้คุณเชื่อมต่อได้ด้วยการลงชื่อเข้าใช้: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "You agree to: {0}"
+msgstr "คุณยอมรับ: {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "การดำเนินการนี้จะแทนที่การลงทะเบียนที่บันทึกไว้ก่อนหน้า แอปที่เชื่อมต่อแล้วจะยังใช้งานได้"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"
 msgstr "สิทธิ์: {0}"
 
