@@ -536,6 +536,9 @@ function RoutineEditor({
     base,
   );
   const locked = routineScheduleLocked(base);
+  const usesComputer = Boolean(draft.useComputer ?? base?.useComputer);
+  // 시각을 못 바꾸는 한 번짜리는 기억 스위치 말고 펼칠 것이 없다.
+  const hasAdvanced = !locked || (!usesComputer && !started.rememberItems);
   // Triggers set up on web stay listed here so the person sees them and can remove them.
   const source = base ?? template;
   const kept = draftWebTriggers(source, draft);
@@ -857,7 +860,7 @@ function RoutineEditor({
           />
         </SettingsGroup>
       ) : null}
-      {!(draft.useComputer ?? base?.useComputer) && (advanced || started.rememberItems) ? (
+      {!usesComputer && (advanced || started.rememberItems) ? (
         <SettingsGroup>
           <SettingsSwitch
             key="remember-items"
@@ -881,7 +884,7 @@ function RoutineEditor({
           />
         </SettingsGroup>
       ) : null}
-      {advanced ? null : (
+      {advanced || !hasAdvanced ? null : (
         <SettingsGroup>
           <SettingsRow
             key="advanced"

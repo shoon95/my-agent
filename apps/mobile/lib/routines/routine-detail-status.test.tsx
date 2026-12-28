@@ -566,4 +566,20 @@ describe("suggestions for a new routine", () => {
       { addsWebhook: false },
     );
   });
+
+  it("펼쳐도 나올 것이 없는 한 번짜리에는 고급 설정을 보이지 않는다", async () => {
+    state.personal = true;
+    const once = { ...routine, crons: ["@once"] };
+    for (const [saved, shown] of [
+      [once, true],
+      [{ ...once, rememberItems: true }, false],
+      [{ ...once, useComputer: true }, false],
+    ] as const) {
+      await act(async () => root.render(null));
+      state.useBotRoutines.mockReturnValue({ routines: [saved], failedSinceShown: false });
+      await open({ routineId: "routine-1" });
+      await press("Edit routine");
+      expect(container.textContent?.includes("Advanced")).toBe(shown);
+    }
+  });
 });
