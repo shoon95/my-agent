@@ -78,6 +78,9 @@ function resolveUpdateIdentity(): AppUpdateIdentity {
 
 /** Human update line for the account footer (English source strings for i18n). */
 export function formatUpdateLabel(update: AppUpdateIdentity): string {
+  // 혼자 쓰는 앱에는 개발 용어 대신 새 화면을 만든 날만 보인다.
+  if (process.env.EXPO_PUBLIC_MOA === "1")
+    return update.kind === "ota" && update.createdAt ? `${update.createdAt} 화면` : "";
   if (update.kind === "embedded") return t`Embedded`;
   const { id, channel, createdAt } = update;
   if (channel && createdAt) return t`${channel} ${id}, ${ph({ date: createdAt })}`;

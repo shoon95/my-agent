@@ -128,6 +128,7 @@ import { clearPageWidgets } from "../lib/pages/page-widget";
 import { subscribeAppState } from "../lib/platform/app-foreground";
 import { analyticsAppVersion } from "../lib/platform/app-version";
 import { setMobileMonitoringScreen } from "../lib/platform/monitoring";
+import { watchPhoneInstall } from "../lib/platform/phone-install";
 import {
   completeMobileStartup,
   markMobileStartupMounted,
@@ -511,14 +512,12 @@ function LayoutContent() {
     return startWorkActivities();
   }, [ready]);
 
-  useEffect(
-    () =>
-      watchForegroundUpdates(
-        Date.now,
-        () => isAnsweringCall() || getSnapshot() !== null || callBackgroundActive(),
-      ),
-    [],
-  );
+  useEffect(() => watchForegroundUpdates(Date.now, onCall), []);
+
+  useEffect(() => {
+    if (!ready) return;
+    return watchPhoneInstall(onCall);
+  }, [ready]);
 
   useEffect(
     () =>
@@ -905,6 +904,8 @@ function LayoutContent() {
     </GestureHandlerRootView>
   );
 }
+
+const onCall = () => isAnsweringCall() || getSnapshot() !== null || callBackgroundActive();
 
 export default function Layout() {
   return (

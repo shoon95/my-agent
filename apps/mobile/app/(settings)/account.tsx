@@ -73,6 +73,7 @@ import { native, useMobileTokens, useThemedStyles } from "../../lib/native/nativ
 import { WORKSPACE_APP_META } from "../../lib/navigation/workspace-apps";
 import { formatUpdateLabel, getAppVersionInfo } from "../../lib/platform/app-version";
 import { openExternalUrl, openMailto } from "../../lib/platform/open-url";
+import { openPhoneInstall, usePhoneInstall } from "../../lib/platform/phone-install";
 import { openWriteReview, writeReviewUrl } from "../../lib/platform/store-review";
 import { openStoreListing, useStoreUpdateAvailable } from "../../lib/platform/store-update";
 import { useSave } from "../../lib/query/query";
@@ -137,6 +138,7 @@ export default function Account() {
   const updateLabel = formatUpdateLabel(versionInfo.update);
   const versionAccessibility = [versionInfo.nativeLabel, updateLabel].filter(Boolean).join(". ");
   const storeUpdateAvailable = useStoreUpdateAvailable();
+  const phoneInstall = usePhoneInstall();
   const approvals = useApprovalSettings(ACCOUNT_SETTINGS);
   const spending = useSpendingStatus();
   const organizations = useOrganizations().data;
@@ -757,6 +759,15 @@ export default function Account() {
             <NativeActionButton
               label={t`Update`}
               onPress={openStoreListing}
+              prominence="secondary"
+              size="compact"
+              style={styles.updateButton}
+            />
+          ) : null}
+          {phoneInstall ? (
+            <NativeActionButton
+              label="새 앱 깔기"
+              onPress={() => openPhoneInstall(phoneInstall)}
               prominence="secondary"
               size="compact"
               style={styles.updateButton}
