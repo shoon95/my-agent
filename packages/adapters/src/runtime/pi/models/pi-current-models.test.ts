@@ -6,7 +6,7 @@ import { listPiCatalog } from "./pi-models.js";
 
 describe("current model compatibility", () => {
   it.each([
-    ["openai", "openai-responses", 1_050_000],
+    ["openai", "openai-responses", 272_000],
     ["openai-codex", "openai-codex-responses", 272_000],
   ] as const)("offers GPT-6.3 Astra through %s", (provider, api, contextWindow) => {
     const id = "gpt-6.3-astra";
@@ -16,7 +16,14 @@ describe("current model compatibility", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       images: true,
-      thinkingLevels: ["low", "medium", "high", "xhigh", "max"],
+      thinkingLevels: [
+        ...(provider === "openai-codex" ? ["minimal"] : []),
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+      ],
       recommended: false,
     });
     const models = modelsForRequest({ model: { provider, id } }, provider);
@@ -48,7 +55,7 @@ describe("current model compatibility", () => {
       "Mistral 5 Flash",
       { input: 0.21, output: 0.6, cacheRead: 0.025, cacheWrite: 0 },
     ],
-  ] as const)("offers %s through mistral ahead of Pi's catalog", (id, name, cost) => {
+  ] as const)("offers %s through mistral", (id, name, cost) => {
     const provider = "mistral";
     const entries = listPiCatalog().filter(
       (entry) => entry.provider === provider && entry.id === id,
@@ -77,55 +84,6 @@ describe("current model compatibility", () => {
     });
     expect(model?.input).toContain("image");
     expect(getSupportedThinkingLevels(model!)).toEqual(["low", "high", "max"]);
-  });
-
-  it.each([
-    ["anthropic", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
-    ["openrouter", "anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5", "Claude Opus 5.6"],
-    [
-      "vercel-ai-gateway",
-      "anthropic/claude-opus-5.6",
-      "anthropic/claude-opus-5.5",
-      "Claude Opus 5.6",
-    ],
-    ["cloudflare-ai-gateway", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
-    ["github-copilot", "claude-opus-5.6", "claude-opus-5.5", "Claude Opus 5.6"],
-    ["opencode", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
-    ["anthropic", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
-    [
-      "openrouter",
-      "anthropic/claude-sonnet-5.6",
-      "anthropic/claude-sonnet-5.5",
-      "Claude Sonnet 5.6",
-    ],
-    [
-      "vercel-ai-gateway",
-      "anthropic/claude-sonnet-5.6",
-      "anthropic/claude-sonnet-5.5",
-      "Claude Sonnet 5.6",
-    ],
-    ["cloudflare-ai-gateway", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
-    ["github-copilot", "claude-sonnet-5.6", "claude-sonnet-5.5", "Claude Sonnet 5.6"],
-    ["opencode", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
-    ["azure", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
-    ["openrouter", "openai/gpt-6.3-astra", "openai/gpt-6.2-astra", "GPT-6.3 Astra"],
-    ["vercel-ai-gateway", "openai/gpt-6.3-astra", "openai/gpt-6.2-astra", "GPT-6.3 Astra"],
-    ["cloudflare-ai-gateway", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
-    ["github-copilot", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
-    ["opencode", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
-  ])("%s 연결에서 %s를 고르고 실행할 수 있다", (provider, id, baseId, label) => {
-    const catalog = listPiCatalog().filter((entry) => entry.provider === provider);
-    const entries = catalog.filter((entry) => entry.id === id);
-    const baseEntry = catalog.find((entry) => entry.id === baseId)!;
-    expect(entries).toEqual([
-      { ...baseEntry, id, label: expect.stringContaining(label), recommended: false },
-    ]);
-    const models = modelsForRequest({ model: { provider, id } }, provider);
-    expect(models.getModel(provider, id)).toEqual({
-      ...models.getModel(provider, baseId)!,
-      id,
-      name: expect.stringContaining(label),
-    });
   });
 
   it("disables strict tools for Bedrock Haiku in India", () => {
@@ -177,6 +135,28 @@ describe("current model compatibility", () => {
     ["amazon-bedrock", "us.zai.glm-5.3"],
     ["zai", "glm-5.4"],
     ["zai-coding-cn", "glm-5.4"],
+    ["anthropic", "claude-opus-5-6"],
+    ["anthropic", "claude-sonnet-5-6"],
+    ["openrouter", "anthropic/claude-opus-5.6"],
+    ["openrouter", "anthropic/claude-sonnet-5.6"],
+    ["openrouter", "openai/gpt-6.3-astra"],
+    ["vercel-ai-gateway", "anthropic/claude-opus-5.6"],
+    ["vercel-ai-gateway", "anthropic/claude-sonnet-5.6"],
+    ["vercel-ai-gateway", "openai/gpt-6.3-astra"],
+    ["cloudflare-ai-gateway", "claude-opus-5-6"],
+    ["cloudflare-ai-gateway", "claude-sonnet-5-6"],
+    ["cloudflare-ai-gateway", "gpt-6.3-astra"],
+    ["github-copilot", "claude-opus-5.6"],
+    ["github-copilot", "claude-sonnet-5.6"],
+    ["github-copilot", "gpt-6.3-astra"],
+    ["opencode", "claude-opus-5-6"],
+    ["opencode", "claude-sonnet-5-6"],
+    ["opencode", "gpt-6.3-astra"],
+    ["openai", "gpt-6.3-astra"],
+    ["azure", "gpt-6.3-astra"],
+    ["openai-codex", "gpt-6.3-astra"],
+    ["mistral", "mistral-5-nano"],
+    ["mistral", "mistral-5-flash"],
   ])("ships %s/%s natively", (provider, id) => {
     expect(builtinModels().getModel(provider, id)).toBeDefined();
     expect(listPiCatalog().some((entry) => entry.provider === provider && entry.id === id)).toBe(
