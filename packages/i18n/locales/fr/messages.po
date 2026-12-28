@@ -13785,6 +13785,19 @@ msgid "Pay on {0}?"
 msgstr "Payer sur « {0} » ?"
 
 #. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send this on {0}?"
+msgstr "Envoyer ceci sur {0} ?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send this from the page?"
+msgstr "Envoyer ceci depuis la page ?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Read from the page. The bot has not checked it."
+msgstr "Lu sur la page. Le bot ne l’a pas vérifié."
+
+#. placeholder {0}: v[0]
 #. placeholder {1}: v[1]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Pay with {0} on {1}?"

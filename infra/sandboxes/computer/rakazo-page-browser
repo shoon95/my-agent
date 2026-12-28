@@ -10,6 +10,7 @@ Saved logins, cards and pay tokens go through page_secrets instead.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import math
 import mimetypes
@@ -1035,6 +1036,8 @@ class PageBrowser:
             site = purchases.site()
         except Exception:  # noqa: BLE001
             return "", dict(UNREADABLE_PURCHASE)
+        # 자리를 못 찾아 화면 전체를 볼 때도, 보내기는 이 이름의 단추일 때만 묻는다.
+        purchases.pressing = node.name
         if node.frame is not None:
             # A control inside a frame is not placed on the page: the click asks whenever the page or any of
             # its frames shows a payment.
@@ -1103,7 +1106,8 @@ class PageBrowser:
                     "amountFrom": first.get("amountFrom", "page"), "reason": first.get("reason"),
                     **({"total": first["total"]} if first and first.get("total") else {}),
                     **({"items": first["items"]} if first and first.get("items") else {}),
-                    **({"deliverTo": first["deliverTo"]} if first.get("deliverTo") else {})} if first else None
+                    **({"deliverTo": first["deliverTo"]} if first.get("deliverTo") else {}),
+                    **({"purpose": "send", "fields": first.get("fields") or [], "contents": first.get("contents") or ""} if sends(first) else {})} if first else None
         return {"ok": True, "url": "", "title": "", **self.purchases().where(), "site": site, "purchase": purchase}
 
     # -- commands ---------------------------------------------------------------------------------
@@ -1897,6 +1901,10 @@ PURCHASE_CHANGED = ("The page changed since the user approved this purchase, so 
                     "Call browser_act again with only this click; that asks the user again.")
 PURCHASE_REFUSED = ("This click would complete a purchase, so the user must approve it. "
                     "Call browser_act again with only this click; that asks the user.")
+SEND_CHANGED = ("The page changed since the user approved sending this, so the click was not made. "
+                "Call browser_act again with only this click; that asks the user again.")
+SEND_REFUSED = ("This click would send or submit what the page holds, so the user must approve it. "
+                "Call browser_act again with only this click; that asks the user.")
 
 # The click that pays, books or orders is the one the user must approve. Read in page_secrets' isolated
 # world, so the page cannot hide a button or fake an approval; it can only word its own text.
@@ -2440,6 +2448,239 @@ PURCHASE_HELPERS = r"""
       ...(named && total && total !== named ? { total } : {}), ...(items.length ? { items } : {}),
       ...(deliverTo ? { deliverTo } : {}) };
   }
+  // -- 보내기와 제출 --
+  // 돈이 들지 않아도 밖으로 나가면 되돌릴 수 없는 마지막 단추. 결제가 아니라고 본 뒤에만 본다.
+  const FIELD = "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]):not([type=reset]), "
+    + "textarea, select, [contenteditable]:not([contenteditable=false])";
+  const DIALOG = "dialog, [role=dialog], [role=alertdialog]";
+  const MENUS = "nav, [role=navigation], [role=menu], [role=menubar], [role=tablist]";
+  // 카드와 앱에 절대 싣지 않는 칸.
+  const SECRET_FIELD = /pass(?:word|wd|code)?(?![a-z])|pwd|otp(?![a-z])|비밀\s*번호|암호|인증\s*(?:번호|코드)|주민\s*(?:등록)?\s*번호|보안\s*문자|captcha|one.?time|verification/i;
+  const SEARCH_FIELD = /(?<![a-z])(?:search|srch|query|keyword)|(?:^|\s)q(?:\s|$)|검색/i;
+  const LOGIN_FIELD = /(?<![a-z])(?:id|user|login|account|e-?mail|phone)|아이디|이메일|계정|휴대|전화/i;
+  const RECIPIENT = /받는\s*(?:사람|분|이)|받을\s*사람|수신(?:자|인|$)|참조|^(?:to|cc|bcc)(?![a-z])|recipient/i;
+  const SUBJECT = /제목|subject|^title$/i;
+  // input이 아니라 화면이 직접 그린 체크 칸과 고르기 단추.
+  const DRAWN = "[role=checkbox]:not(input), [role=radio]:not(input), [role=switch]:not(input)";
+  const isBox = (el) => ["checkbox", "radio"].includes(el.type) || el.matches(DRAWN);
+  const isOn = (el) => el.matches(DRAWN) ? el.getAttribute("aria-checked") === "true" : el.checked;
+  const isEditor = (el) => el.matches("[contenteditable]");
+  // 칸의 이름이 될 수 있는 모든 글: 화면이 붙인 이름, 표나 목록의 머리글, 코드의 이름 순서.
+  function namesOf(el) {
+    const own = (label) => Array.from(label.childNodes).filter((node) => !(node instanceof Element
+      && (node.matches(FIELD) || node.querySelector(FIELD)))).map((node) => node.textContent).join(" ");
+    const by = (el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent || "").join(" ");
+    const cell = (el.closest("td") || el.closest("dd"))?.previousElementSibling;
+    let head = cell;
+    // 그림만 있는 고르기 단추의 이름은 바로 옆의 글이다.
+    const beside = el.parentElement?.querySelectorAll(`${FIELD}, ${DRAWN}`).length === 1 ? el.parentElement.textContent : "";
+    while (head && !head.matches("th, dt")) head = head.previousElementSibling;
+    return [el.getAttribute("aria-label"), Array.from(el.labels || [], own).join(" "), by, el.getAttribute("placeholder"),
+      el.getAttribute("title"), el.matches(DRAWN) ? wordsOf(el)[0] || beside : "", cell?.matches("th, td, dt") ? cell.textContent : "", head?.textContent, el.getAttribute("name")]
+      .map(tidy).filter((name) => /[\p{L}\p{N}]/u.test(name));
+  }
+  // 이름은 설명 글이기도 해서, 섞여 있는 주민등록번호나 카드 번호를 가린다. 날짜와 호수는 남기되, 인증번호처럼 비밀을 가리키는 말이 있으면 짧은 번호도 가린다.
+  const secretly = (about) => [SECRET_FIELD, CARD_NUMBER, CARD_COMPANION].some((pattern) => pattern.test(about)) || hasCardCode(about);
+  const hushed = (text, about) => secretly(about) ? text.replace(/\d(?:[\s.-]?\d){2,}/g, "…") : text;
+  const unnumbered = (text, about) => hushed(text, about).replace(/\d(?:-?\d){8,}|\d{6}\s?-?\s?\d{7}|\d{2,4}(?:[\s.]\d{3,6}){2,}/g, "…");
+  // 이 칸을 감싼 묶음들의 제목.
+  function titlesAbove(el) {
+    const titles = [];
+    for (let box = el.parentElement; box; box = box.parentElement) {
+      if (!box.matches("fieldset, [role=group], [role=radiogroup]")) continue;
+      const by = (box.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => id && el.ownerDocument.getElementById(id)?.textContent);
+      titles.push(box.querySelector("legend")?.textContent, box.getAttribute("aria-label"), ...by);
+    }
+    return titles.filter(Boolean).join(" ");
+  }
+  const fieldName = (el, about = "") => cut(unnumbered(namesOf(el)[0] || "", [about, ...namesOf(el)].join(" ")).replace(/[\s:：*]+$|\s*\(?필수\)?$/g, ""), 24);
+  function showable(el) {
+    if (!seen(el) || el.parentElement?.closest("[contenteditable]:not([contenteditable=false])")) return false;
+    if (["password", "search", "range", "color"].includes(el.type) || el.closest("[role=search], [role=searchbox]") || cardLike(el)) return false;
+    // 보일 이름이 "뒤 7자리"여도 표 머리글이 주민등록번호면 싣지 않는다.
+    const naming = [namingOf(el), ...namesOf(el)].join(" ");
+    // 체크 칸과 고르기 단추의 값은 ✓뿐이라, "주민등록번호 수집 동의"처럼 적혀 있어도 비밀이 아니다.
+    return (isBox(el) || (![SECRET_FIELD, SEARCH_FIELD, CARD_NUMBER, CARD_COMPANION].some((pattern) => pattern.test(naming)) && !hasCardCode(naming)))
+      && !/password|one-time-code|cc-/i.test(el.getAttribute("autocomplete") || "")
+      && !(el.closest(SURROUNDINGS) && !el.closest("main, [role=main], form"));
+  }
+  function fieldValue(el) {
+    if (isBox(el)) return isOn(el) ? "✓" : "";
+    if (el instanceof HTMLSelectElement) return el.value ? Array.from(el.selectedOptions, (option) => option.text).join(", ") : "";
+    if (el.type === "file") return Array.from(el.files || [], (file) => file.name).join(", ");
+    return isEditor(el) ? el.innerText || "" : el.value || "";
+  }
+  const ADDRESSED = "[email], [data-hovercard-id*='@'], [data-email], [title*='@']";
+  const addressOf = (el) => ["email", "data-hovercard-id", "data-email", "title"].map((name) => el.getAttribute(name) || "")
+    .find((value) => value.includes("@")) || "";
+  // 메일 화면은 받는 사람을 고르면 입력칸 옆의 글자(칩)로 바꾼다. 다른 칸이 나오기 전까지 둘레에서 읽는다.
+  const CHIP = "[role=option], [role=listitem], li, [class*=chip i], [class*=token i], [class*=addr i], [class*=recipient i], [class*=user i]";
+  function chipsIn(box) {
+    const found = [];
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node && found.length < 40; node = walker.nextNode()) {
+      const text = tidy(node.data);
+      const parent = node.parentElement;
+      if (!/[\p{L}\p{N}]/u.test(text) || !seen(parent) || parent.closest("label, th, dt, script, style, textarea, select, [contenteditable]")) continue;
+      const holder = parent.closest(ADDRESSED);
+      const address = holder && box.contains(holder) ? addressOf(holder) : "";
+      const chip = parent.closest(CHIP);
+      if (!address && !text.includes("@") && (!chip || !box.contains(chip) || chip === box || parent.closest("button, [role=button], a"))) continue;
+      if (!address && !text.includes("@") && RECIPIENT.test(text)) continue;
+      const shown = !address || text.includes("@") ? text : address.includes(text) ? address : `${text} <${address}>`;
+      if (!found.some((other) => other.includes(shown))) found.push(shown);
+    }
+    return found.join(", ");
+  }
+  function chipsBeside(el, button) {
+    for (let box = el.parentElement, step = 0; box && box !== document.body && step < 6; box = box.parentElement, step++) {
+      if (box.contains(button) || [...box.querySelectorAll(FIELD)].some((other) => other !== el && visible(other))) return "";
+      const chips = chipsIn(box);
+      if (chips) return chips;
+    }
+    return "";
+  }
+  // 같은 사이트의 안쪽 문서로 된 편집기의 본문. 다른 사이트의 문서는 읽지 못한다.
+  function framedEditors(root) {
+    return [...root.querySelectorAll("iframe")].filter(seen).flatMap((frame) => {
+      try {
+        const body = frame.contentDocument?.body;
+        const edits = body && (frame.contentDocument.designMode === "on" || body.matches("[contenteditable]:not([contenteditable=false])"));
+        return edits ? [{ name: tidy(frame.title) || "✎", text: body.innerText || "" }] : [];
+      } catch {
+        return [];
+      }
+    });
+  }
+  // 이 단추가 내보낼 칸: 단추의 form, 없으면 대화상자, 없으면 화면. 칸이 하나라도 있는 첫 곳만 본다.
+  function outgoing(button) {
+    const places = [submittedForm(button) || button.form || button.closest("form"), button.closest(DIALOG), document];
+    let all = [];
+    let root = document;
+    for (const place of places.filter(Boolean)) {
+      root = place;
+      all = [...new Set([...(place.elements || []), ...place.querySelectorAll(`${FIELD}, ${DRAWN}`)])].filter((el) => el.matches(`${FIELD}, ${DRAWN}`) && visible(el));
+      if (all.length || framedEditors(place).length) break;
+    }
+    const entries = all.filter(showable).map((el) => {
+      const radios = el.type === "radio" || el.matches("[role=radio]") ? el.closest("fieldset, [role=radiogroup]") : null;
+      const group = tidy(radios?.querySelector("legend")?.textContent || radios?.getAttribute("aria-label") || (el.type === "radio" ? el.name : ""));
+      // 묶음 제목이 "인증번호"이고 항목이 번호뿐일 수 있어, 둘을 함께 보고 가린다.
+      const about = `${group} ${titlesAbove(el)}`;
+      const name = fieldName(el, about);
+      const to = !isBox(el) && !(el instanceof HTMLSelectElement) && (RECIPIENT.test(name) || /^(?:to|cc|bcc)$/i.test(el.name || ""));
+      // 한 자리씩 나눠 쓰는 인증번호도 있어, 그런 묶음에서는 숫자와 영문만 쓴 값을 길이와 관계없이 가린다.
+      const value = !isBox(el) && secretly(about) ? hushed(clean(fieldValue(el)), about).replace(/^[!-~]+$/, "…") : clean(fieldValue(el));
+      const text = [to ? chipsBeside(el, button) : "", value].filter(Boolean).join(", ");
+      return { el, to, text: group && text ? name || text : text, name: cut(unnumbered(group, [about, ...namesOf(el)].join(" ")), 60) || name,
+        rank: to ? 0 : SUBJECT.test(name) ? 1 : isBox(el) || el instanceof HTMLSelectElement ? 3 : 2,
+        // 고르는 칸은 처음부터 값이 있기 쉬워, 쓴 칸과 나누고 처음과 달라졌는지를 함께 본다.
+        changed: isBox(el) ? isOn(el) !== Boolean(el.defaultChecked) : el instanceof HTMLSelectElement
+          ? el.selectedIndex !== Math.max(0, [...el.options].findIndex((option) => option.defaultSelected)) : el.value !== el.defaultValue,
+        writes: !(el instanceof HTMLSelectElement) && !isBox(el) && el.type !== "number",
+        // 카드에서 이름이 같아 보이는 다른 항목도 가려내도록, 줄이거나 가리지 않은 이름과 실제로 나가는 선택값.
+        exact: [namesOf(el)[0], group, fieldValue(el), el instanceof HTMLSelectElement ? Array.from(el.selectedOptions, (option) => option.value) : isBox(el) && el.value] };
+    });
+    entries.push(...framedEditors(root).map(({ name, text }) => ({ name, text: clean(text), rank: 2, writes: true })));
+    if (!entries.some((entry) => entry.rank === 0 && entry.text)) {
+      // 받는 사람 칸이 접혀 글자만 남은 메일 화면(Gmail). 앞서 주고받은 메일의 주소는 빼려고 가장 가까운 묶음만 본다.
+      let box = button.parentElement;
+      while (box && !box.querySelector("textarea, [contenteditable]:not([contenteditable=false])")) box = box.parentElement;
+      const near = box && box !== document.body ? [...box.querySelectorAll(ADDRESSED)].filter((el) => seen(el) && !el.closest("[contenteditable]")) : [];
+      const people = [...new Set(near.map(addressOf))].join(", ");
+      if (people) entries.push({ name: wordsOf(button).some(inKorean) ? "받는사람" : "To", text: people, rank: 0, to: true, writes: true });
+    }
+    const texts = entries.filter((entry) => entry.writes);
+    const asksCode = all.some((el) => /인증\s*(?:번호|코드)|otp|one.?time|verification/i.test([el.id, ...namesOf(el), el.getAttribute("autocomplete")].join(" ")));
+    // 신청서의 고르는 칸은 처음 값 그대로도 나간다. form 밖에서는 목록을 거르는 칸일 수 있다.
+    const chosen = entries.some((entry) => !entry.writes && entry.text && (entry.changed || root !== document));
+    return { entries, texts, filled: chosen || texts.some((entry) => entry.text), codeOnly: asksCode && texts.length <= 2,
+      login: all.some((el) => el.type === "password") && entries.every(({ el, name, writes }) => el
+        && (writes ? LOGIN_FIELD.test(`${namingOf(el)} ${name}`) : el.matches("[type=checkbox], [role=checkbox], [role=switch]"))) };
+  }
+  // 카드에 보일 줄: 받는 사람, 제목, 쓴 칸, 고른 칸 순서로 8줄, 모두 400자까지.
+  function outgoingLines(entries) {
+    const short = (text, max) => Array.from(text).length > max ? `${cut(text, max - 1)}…` : text;
+    const filled = entries.filter((entry) => entry.text).sort((a, b) => a.rank - b.rank);
+    const lines = [];
+    let left = 396;
+    for (const entry of filled) {
+      if (left < 12 || (lines.length === 7 && filled.length > 8)) break;
+      const line = short(`${entry.name || "·"}: ${short(entry.text, entry.rank ? 60 : 120)}`, left);
+      lines.push(line);
+      left -= Array.from(line).length;
+    }
+    return filled.length > lines.length ? [...lines, `+${filled.length - lines.length}`] : lines;
+  }
+  const SEND_KO = new RegExp("(?:(?<!내)보내기|보낼게요|(?:전송|발송|제출|신청|접수|등록|응모)(?:\\s*(?:하기|완료|하겠습니다|합니다|할게요))?"
+    + "|(?:입사|즉시|온라인|바로|간편)\\s*지원|지원\\s*(?:하기|완료)|문의하기|게시(?:하기)?|(?:답글|댓글)\\s*달기)$");
+  // 채운 칸이 없어도 마지막 단계인 말.
+  const SUBMIT_KO = /제출(?:\s*(?:하기|완료|하겠습니다|합니다|할게요))?$|(?:지원서|신청서|이력서|최종)\s*(?:보내기|전송|접수|신청|지원)(?:\s*(?:하기|완료))?$/;
+  const NOT_SENT_KO = /인증(?!서)|코드|번호(?!\s*이동)|재\s*(?:전송|발송)|임시|로그인|검색|(?:파일|사진|이미지|동영상)\s*(?:등록|보내기|전송)|첨부|(?:카드|계좌|배송지|주소|서명|인증서)\s*(?:정보)?\s*[을를]?\s*등록|주소\s*(?:보내기|전송)|쿠폰|즐겨찾기|관심|알림|공유|태그|옵션|링크|필터|장바구니|(?:앱|폰|톡|기기|컴퓨터)(?:으)?로/;
+  const SENT = "e-?mail|mail|message|reply|request|in?quiry|enquiry|invit(?:e|ation)s?|application|form|feedback|report";
+  const SEND_EN = new RegExp(`^(?:send(?: (?:now|it|anyway|(?:(?:my|your|the|this|an?) )?(?:${SENT})))?|submit(?: .{1,40})?|post|reply|publish)$`);
+  const SUBMIT_EN = /^(?:submit (?:(?:my|your|the|this|an?) )?(?:\w+ )?(?:application|form|request|claim|response|assignment|survey|inquiry|proposal)|send (?:my |your )?application)$/;
+  const APPLY_EN = /^apply(?: now| for .{1,60})?$/;
+  const NOT_SENT_EN = /\b(?:code|otp|verif\w*|links?|passwords?|search|query|coupon|promo|log ?in|filters?)\b/;
+  const APPLICANT = /name|e-?mail|phone|resume|cv|cover|이름|성명|연락처/i;
+  const SEND_QUESTION = new RegExp("(?:보내|(?:전송|발송|제출|신청|접수|지원|등록|응모)\\s*(?:을|를)?\\s*하)시겠|보낼까요|(?:전송|발송|제출|신청|접수|지원|등록|응모)할까요"
+    + "|(?:^|[.!?\\n]\\s*|(?:want|like|ready|sure you want) to )(?:send|submit)\\b[^.?!]{0,80}\\?", "i");
+  const YES_EN = /^(?:ok|okay|yes|confirm|continue)$/;
+  // 단추 바로 둘레의 글이 보낼지 묻는지. 화면 어딘가의 안내 글은 보지 않는다.
+  function asksToSend(el) {
+    for (let box = el.parentElement, step = 0; box && step < 8; box = box.parentElement, step++) {
+      const text = String(box.innerText || "").trim();
+      if (text.length > 600) return "";
+      const found = text.match(SEND_QUESTION);
+      if (found) return NOT_SENT_KO.test(text.slice(Math.max(0, found.index - 15), found.index + found[0].length)) ? "" : found[0];
+      if (box.matches(DIALOG)) return "";
+    }
+    return "";
+  }
+  // `loose`: 칸이 아직 비어 있어도 본다. 화면의 키와 위치 모를 클릭은 같은 호출에서 먼저 글을 넣을 수 있다.
+  function sendOf(el, loose = false) {
+    if (!pressable(el) || isChoice(el) || el.matches(":disabled, [aria-haspopup]:not([aria-haspopup=false])") || el.closest(MENUS)) return null;
+    const words = wordsOf(el);
+    const korean = koreanTexts(words, el).map(phrase).filter((text) => text.length <= 30);
+    const english = words.map((word) => phrase(word.replace(/\s*\([^)]*\)\s*$/, "")));
+    const says = (texts, pattern, not) => texts.some((text) => pattern.test(text)) && !texts.some((text) => not.test(text));
+    const applies = Boolean(submittedForm(el)) && says(english, APPLY_EN, NOT_SENT_EN);
+    const named = says(korean, SEND_KO, NOT_SENT_KO) || says(korean, SUBMIT_KO, NOT_SENT_KO) || says(english, SEND_EN, NOT_SENT_EN) || applies;
+    const agreed = (named || korean.some((text) => KOREAN.yes.test(text)) || english.some((text) => YES_EN.test(text))) ? asksToSend(el) : "";
+    if (!named && !agreed) return null;
+    const out = outgoing(el);
+    const last = says(korean, SUBMIT_KO, NOT_SENT_KO) || says(english, SUBMIT_EN, NOT_SENT_EN) || /제출|submit/i.test(agreed);
+    if (!last && !out.filled && !(loose && !agreed && out.texts.length)) return null;
+    if (!agreed) {
+      // 조회용 비밀번호를 받는 신청서가 있어, 신청이라고 적힌 단추는 로그인으로 보지 않는다.
+      if ((out.login && !last && !korean.some((text) => /신청|접수|제출|지원|응모/.test(text))) || (out.codeOnly && [...korean, ...english].some((text) => /^(?:전송|발송|보내기|send)(?:하기)?$/.test(text)))) return null;
+      if (applies && !out.texts.some((entry) => entry.el && (entry.el.matches("textarea, [type=email], [type=tel], [type=file]")
+        || APPLICANT.test(`${namingOf(entry.el)} ${entry.name}`)))) return null;
+    }
+    return { reason: "send_step", purpose: "send", label: cut(words[0] || "", 80), amount: "", amountFrom: "page",
+      fields: outgoingLines(out.entries), whole: out.entries.map((entry) => [entry.name, entry.text, entry.exact]) };
+  }
+  // 받는 사람과 제목이 있는 메일 화면의 "보내기". 본문에 적힌 금액을 이 단추가 쓰는 돈으로 읽지 않는다.
+  const MONEY_SHOWN = new RegExp(`(?:${ANY_TOTAL.source})[\\s\\S]{0,60}?(?:${PRICE})`, "i");
+  function sendsMail(el) {
+    if (!koreanTexts(wordsOf(el), el).some((text) => /^(?:보내기|전송)$/.test(phrase(text)))) return false;
+    const { entries } = outgoing(el);
+    // 송금이나 선물 화면에도 받는 사람과 제목이 있다. 메일은 받는 사람이 메일 주소이고 본문이 편집기다.
+    const root = el.closest(DIALOG) || document.body;
+    const editors = [...root.querySelectorAll("[contenteditable]:not([contenteditable=false])")];
+    if (!entries.some((entry) => entry.rank === 0 && entry.text.includes("@")) || !entries.some((entry) => entry.rank === 1)
+      || !(editors.length || framedEditors(root).length)) return false;
+    // 그래도 본문 밖에 금액이 있으면 메일로 보지 않는다. 메일 창 뒤에는 결제 안내 메일의 제목이 보일 수 있어 창 안만 본다.
+    const outside = editors.reduce((all, editor) => all.replace(editor.innerText || "\0", ""), root.innerText || "");
+    return !entries.some((entry) => /금액|송금|이체|계좌/.test(entry.name)) && !MONEY_SHOWN.test(outside);
+  }
+  // 이 칸에서 Enter를 누르면 나가는 것. 여러 줄 칸의 Enter는 줄바꿈이고, 목록이 뜨는 칸에서는 고르기다.
+  function sentByEnter(el) {
+    if (!(el instanceof HTMLInputElement) || isBox(el) || el.matches("[role=combobox], [aria-autocomplete]:not([aria-autocomplete=none])")) return null;
+    const own = el.form && [...el.form.elements].find((control) => submittedForm(control) === el.form);
+    return own ? sendOf(own, true) : null;
+  }
   // `frame`: the page shows a payment provider's card frame, which only the caller can vouch for.
   function purchaseOf(el, frame) {
     const words = wordsOf(el);
@@ -2447,10 +2688,10 @@ PURCHASE_HELPERS = r"""
     let reason = null;
     if (form && ([...form.elements].some((field) => cardLike(field)) || (frame && form.querySelector("iframe,frame")))) reason = "card_form";
     else if ((el instanceof HTMLButtonElement || el instanceof HTMLInputElement || el instanceof HTMLAnchorElement
-        || el.getAttribute("role") === "button" || pressable(el)) && isFinalStep(words, el)) reason = "final_step";
+        || el.getAttribute("role") === "button" || pressable(el)) && isFinalStep(words, el) && !sendsMail(el)) reason = "final_step";
     else if (!selectsMethod(el) && (frame || pageCards().length) && pressable(el) && !inSurroundings(el)
         && !notPaying(words)) reason = "payment_page";
-    return reason ? shownPurchase(reason, words[0] || "", words) : null;
+    return reason ? shownPurchase(reason, words[0] || "", words) : sendOf(el);
   }
   // The control a click at this spot of the page presses, unless it lands on a field, label or nothing.
   function pressedControl(hit) {
@@ -2466,6 +2707,18 @@ PURCHASE_HELPERS = r"""
       if (pressable(node) || node.matches?.("a, button, input, [role=button]")) return node;
     }
     return null;
+  }
+  // 화면에 보이는 보내기 단추. `named`가 글이면 그 이름의 단추만. 내보낼 것이 서로 다른 단추가 여럿이면
+  // 어느 것인지 모르므로 내용 없이 답하고, 앱은 카드 대신 그 단추만 눌러 달라고 한다.
+  function sendShown(named) {
+    let only = null;
+    for (const el of document.querySelectorAll("button, input, a, [role=button], [onclick]")) {
+      if (!visible(el) || (typeof named === "string" && !wordsOf(el).includes(tidy(named)))) continue;
+      const found = sendOf(el, true);
+      if (only && found && JSON.stringify([only.label, only.whole]) !== JSON.stringify([found.label, found.whole])) return { ...only, fields: [], whole: null };
+      only = only || found;
+    }
+    return only;
   }
   const FRAMES = ["iframe", "frame", "object", "embed"];
   const hasFrames = () => Boolean(document.querySelector("iframe,frame"));
@@ -2526,34 +2779,42 @@ PURCHASE_HELPERS = r"""
       const hit = elementAtPoint(x, y);
       const inFrame = Boolean(hit) && FRAMES.includes(hit.tagName.toLowerCase());
       const control = hit && !inFrame ? pressedControl(hit) : null;
-      return { purchase: control && !control.matches(":disabled") ? purchaseOf(control, frame) : null,
+      // 같은 호출에서 이 칸을 누르고 Enter까지 치면 나가는 것.
+      const enters = hit && !inFrame && !control ? sentByEnter(hit) : null;
+      return { ...(enters ? { enters } : {}), purchase: control && !control.matches(":disabled") ? purchaseOf(control, frame) : null,
         inFrame, scroll: [window.pageXOffset, window.pageYOffset], frames: hasFrames() };
     },
     // The same for a node the browser found at a spot inside a frame of this process.
     purchaseOfNode(node, frame = false) {
       read = {};
       const control = node instanceof Element ? pressedControl(node) : null;
-      return control && !control.matches(":disabled") ? purchaseOf(control, frame) : null;
+      const enters = !control && node instanceof Element ? sentByEnter(node) : null;
+      return enters ? { enters } : control && !control.matches(":disabled") ? purchaseOf(control, frame) : null;
     },
     // A click or key whose spot is not known: the page shows a card form or a payment frame, or a control
     // worded as a final step. For a key (`enter`), the control with focus first.
-    paymentPage(frame = false, enter = false) {
+    // `send`: 화면에 보이는 보내기 단추도 답할지. 글이면 그 이름의 단추만 본다.
+    paymentPage(frame = false, enter = false, send = !enter) {
       read = {};
       const active = enter ? document.activeElement : null;
       const typingIn = active?.form && [...active.form.elements].some((field) => cardLike(field)) ? active.form : null;
       const submit = typingIn && [...typingIn.elements].find((el) => submittedForm(el) === typingIn);
       const focused = typingIn ? shownPurchase("card_form", submit ? wordsOf(submit)[0] || "" : "")
         : active && active !== document.body ? purchaseOf(pressedControl(active) || active, frame) : null;
-      if (focused) return { purchase: focused, frames: hasFrames() };
+      const sent = focused?.purpose === "send" ? focused : null;
+      if (focused && !sent) return { purchase: focused, frames: hasFrames() };
       // Enter in a field submits only that field's form.
       if (active?.matches?.("input, textarea, select")) {
         const own = active.form && [...active.form.elements].find((el) => submittedForm(el) === active.form);
-        return { purchase: own ? purchaseOf(own, frame) : null, frames: hasFrames() };
+        const bought = own ? purchaseOf(own, frame) : null;
+        const pays = bought && bought.purpose !== "send" ? bought : null;
+        return { purchase: pays || sentByEnter(active) || (send === true ? sendShown(true) : null), frames: hasFrames() };
       }
       const final = [...document.querySelectorAll("button, input, a, [role=button]")].find((el) =>
-        pressable(el) && visible(el) && !el.matches(":disabled") && isFinalStep(wordsOf(el), el));
+        pressable(el) && visible(el) && !el.matches(":disabled") && isFinalStep(wordsOf(el), el) && !sendsMail(el));
       const shown = Boolean(frame || pageCards().length || final);
-      return { purchase: shown ? shownPurchase("payment_page", final ? wordsOf(final)[0] || "" : "") : null,
+      return { purchase: shown ? shownPurchase("payment_page", final ? wordsOf(final)[0] || "" : "")
+        : sent || (send === false ? null : sendShown(send)),
         frames: hasFrames() };
     },
   };
@@ -2578,6 +2839,21 @@ FRAME_ELEMENTS = ("IFRAME", "FRAME", "OBJECT", "EMBED")
 def shown(text: Any) -> str:
     """Page text as the card shows it: no invisible characters, one space between words."""
     return " ".join(INVISIBLE.sub("", str(text or "")).split())
+
+
+def sends(found: dict[str, Any] | None) -> bool:
+    """찾은 것이 결제가 아니라 메일 보내기나 신청서 제출인지. 구분이 없으면 결제다."""
+    return bool(found) and found.get("purpose") == "send"  # type: ignore[union-attr]
+
+
+def sealed(found: Any) -> Any:
+    """나갈 내용 전체를 견줄 값(contents)으로 바꾼다. 카드는 줄여서 보여 주므로, 잘린 뒤쪽이 바뀐 것은 이 값으로 안다.
+    무엇이 나갈지 정하지 못했으면 빈 글이고, 그것으로는 승인받지 못한다."""
+    for part in (found, found.get("purchase"), found.get("enters")) if isinstance(found, dict) else ():
+        if isinstance(part, dict) and "whole" in part:
+            whole = part.pop("whole")
+            part["contents"] = hashlib.sha256(json.dumps(whole).encode()).hexdigest() if whole is not None else ""
+    return found
 
 
 class Offscreen(RuntimeError):
@@ -2619,6 +2895,11 @@ def hide_typed_cards(port: int) -> dict[str, Any]:
 class Purchases:
     """The tab's purchase checks, in page_secrets' isolated world of each frame."""
 
+    # 누르려는 단추의 이름. 화면의 클릭과 키에는 없다.
+    pressing: str | None = None
+    # 마지막으로 누른 입력칸에서 Enter를 치면 나가는 것.
+    entered: dict[str, Any] | None = None
+
     def __init__(self, port: int, target: str) -> None:
         self.client = page_secrets.connect(port)
         try:
@@ -2631,8 +2912,8 @@ class Purchases:
         self.client.close()
 
     def ask(self, session: str, world: int | None, call: str) -> Any:
-        return page_secrets.eval_json(self.client, session, f"{PURCHASE_HELPERS}, window.__rakazoPurchase.{call}",
-                                      context_id=world)
+        return sealed(page_secrets.eval_json(self.client, session, f"{PURCHASE_HELPERS}, window.__rakazoPurchase.{call}",
+                                             context_id=world))
 
     def where(self) -> dict[str, str]:
         found = page_secrets.eval_json(self.client, self.session,
@@ -2662,7 +2943,7 @@ class Purchases:
         found = self.ask(session, world, call % "false")
         if not isinstance(found, dict):
             return None
-        if found.get("purchase") is None and found.get("frames"):
+        if (found.get("purchase") is None or sends(found["purchase"])) and found.get("frames"):
             try:
                 frame = bool(page_secrets.payment_frames(self.client, session))
             except Exception:  # noqa: BLE001
@@ -2727,20 +3008,30 @@ class Purchases:
                 break
         return hidden, complete
 
-    def signals(self, enter: bool, deadline: float = float("inf"), frames: bool = True) -> dict[str, Any] | None:
-        """The purchase the page shows without a spot to look at: in the page itself, else in any of its frames."""
-        call = "paymentPage(%s, " + json.dumps(enter) + ")"
+    def signals(self, enter: bool, deadline: float = float("inf"), frames: bool = True,
+                send: bool | str | None = None) -> dict[str, Any] | None:
+        """The purchase the page shows without a spot to look at: in the page itself, else in any of its frames.
+        `send`: paymentPage가 화면의 보내기 단추도 답할지. 어느 문서에서든 결제가 보내기보다 먼저다."""
+        send = self.pressing if send is None else send
+        call = "paymentPage(%s, " + json.dumps(enter) + ("" if send is None else ", " + json.dumps(send).replace("%", "\\u0025")) + ")"
         found = self.asked_with_frames(self.session, None, call)
+        sent = None
         if found and isinstance(found.get("purchase"), dict):
-            return found["purchase"]
+            if not sends(found["purchase"]):
+                return found["purchase"]
+            sent = found["purchase"]
         for session, world in self.frames(deadline) if frames else []:
             try:
                 inside = self.ask(session, world, call % "false")
             except Exception:  # noqa: BLE001
                 continue
             if isinstance(inside, dict) and isinstance(inside.get("purchase"), dict):
-                return inside["purchase"]
-        return None
+                if not sends(inside["purchase"]):
+                    return inside["purchase"]
+                if sent and any(sent.get(key) != inside["purchase"].get(key) for key in ("label", "contents")):
+                    sent = {**sent, "fields": [], "contents": ""}
+                sent = sent or inside["purchase"]
+        return sent
 
     def signals_or_ask(self, enter: bool) -> dict[str, Any] | None:
         """After a failed check: the payment the page itself shows, and a page that cannot be read asks."""
@@ -2752,7 +3043,8 @@ class Purchases:
     def at_point(self, session: str, world: int | None, x: float, y: float, deadline: float,
                  depth: int = 0) -> tuple[str, dict[str, Any] | None]:
         """What a click at (x, y) of this page's viewport presses: ("buy", purchase), ("none", None) when it
-        lands on nothing that pays, or ("unknown", None) when a frame it lands in cannot be looked into."""
+        lands on nothing that pays, or ("unknown", None) when a frame it lands in cannot be looked into.
+        ("framed", send): 안쪽 문서의 단추는 읽었고 결제는 아니다. 둘레 화면이 결제인지만 더 본다."""
         check_deadline(deadline)
         client = self.client
         try:
@@ -2765,6 +3057,7 @@ class Purchases:
             return ("offscreen" if depth == 0 else "unknown"), None
         if isinstance(found.get("purchase"), dict):
             return "buy", found["purchase"]
+        self.entered = found.get("enters") or self.entered
         if not found.get("inFrame"):
             return "none", None
         if depth >= 3:
@@ -2786,8 +3079,11 @@ class Purchases:
                     "objectId": resolved["object"]["objectId"], "returnByValue": True,
                     "functionDeclaration": "function () { return window.__rakazoPurchase.purchaseOfNode(this, false); }",
                 }, session_id=session))
+                value = sealed(value)
+                if isinstance(value, dict) and value.get("enters"):
+                    self.entered, value = value["enters"], None
                 # Nothing paying in the frame itself: the page around it may still be the checkout.
-                return ("buy", value) if isinstance(value, dict) else ("unknown", None)
+                return ("buy", value) if isinstance(value, dict) and not sends(value) else ("framed", value)
             if not is_frame:
                 return "unknown", None
             # A frame of another process: its own session answers, for the spot as that frame's page sees it.
@@ -2827,7 +3123,7 @@ class Purchases:
         # The spot could not be looked into, perhaps a frame, or the control is still out of view: what the
         # page or any of its frames shows decides, within the same time.
         try:
-            return self.signals(False, deadline)
+            return self.signals(False, deadline, send=False) or found if verdict == "framed" else self.signals(False, deadline)
         except Exception:  # noqa: BLE001
             return dict(UNREADABLE_PURCHASE)
 
@@ -2842,7 +3138,9 @@ class Purchases:
         enter = args.get("enter") is True
         points = [(p["x"], p["y"]) for p in (args.get("points") or [])[:24]
                   if isinstance(p, dict) and all(isinstance(p.get(k), (int, float)) for k in ("x", "y"))]
-        unknown = enter or not points or args.get("unplaced") is True
+        # 어디를 누르는지 모르는 클릭이 있으면, 화면에 보이는 보내기 단추도 묻는다.
+        unknown = args.get("unplaced") is True or (not points and not enter)
+        framed, sent = False, None
         display = None
         if points:
             try:
@@ -2861,10 +3159,17 @@ class Purchases:
                     unknown = True
                 elif placed.get("inside"):
                     verdict, found = self.at_point(self.session, None, placed["x"], placed["y"], deadline)
-                    if verdict == "buy":
+                    if verdict == "buy" and not sends(found):
                         return found
-                    unknown = unknown or verdict != "none"
-            return self.signals(enter, deadline) if unknown else None
+                    sent = sent or found
+                    framed = framed or verdict == "framed"
+                    unknown = unknown or verdict not in ("buy", "none", "framed")
+            if unknown or enter or framed:
+                found = self.signals(enter, deadline, send=(True if enter else None) if unknown else None if enter else False)
+                if found and not sends(found):
+                    return found
+                sent = sent or found
+            return sent or (self.entered if enter else None)
         except Exception:  # noqa: BLE001
             # Out of time, or a lookup failed: what the page itself already shows still asks.
             return self.signals_or_ask(enter)
@@ -2875,8 +3180,8 @@ def purchase_refusal(step: dict[str, Any], site: str, buying: dict[str, Any] | N
     and total still say what the card showed. An earlier step may have changed the page since the caller asked."""
     if not buying:
         # 승인한 결제 단추가 더는 결제로 보이지 않으면, 금액도 받는 곳도 견줄 수 없으므로 누르지 않는다.
-        return {"ok": False, "completed": completed, "uncertain": False, "error": PURCHASE_CHANGED} \
-            if step.get("approved") is True else None
+        return {"ok": False, "completed": completed, "uncertain": False,
+                "error": SEND_CHANGED if sends(step) else PURCHASE_CHANGED} if step.get("approved") is True else None
     if buying.get("amount") == "?" or buying.get("total") == "?":
         return {"ok": False, "completed": completed, "uncertain": False,
                 "error": "The checkout total is ambiguous. Ask the user to verify the price and complete the payment manually."}
@@ -2885,10 +3190,14 @@ def purchase_refusal(step: dict[str, Any], site: str, buying: dict[str, Any] | N
     # 카드는 받는 곳을 160자까지만 보여 주므로 그만큼만 견준다.
     changed = approved and any(key in step and shown(step[key]) != shown(buying.get(key, ""))[:160].strip()
                                for key in ("label", "amount", "total", "deliverTo"))
+    # 결제로 받은 승인은 보내기에, 보내기로 받은 승인은 결제에 쓰지 않는다.
+    changed = changed or (approved and (sends(step) != sends(buying)
+                                        or (sends(step) and (not step.get("contents") or step["contents"] != buying.get("contents")))))
     if approved and not changed:
         return None
     return {"ok": False, "completed": completed, "uncertain": False, "purchase": {**buying, "site": site},
-            "error": PURCHASE_CHANGED if changed else PURCHASE_REFUSED}
+            "error": (SEND_CHANGED if changed else SEND_REFUSED) if sends(buying)
+            else PURCHASE_CHANGED if changed else PURCHASE_REFUSED}
 
 
 def resolve_upload_paths(paths: Any, home: str | None = None, roots: list[str] | None = None) -> list[str]:
@@ -2959,6 +3268,10 @@ def validate_actions(actions: Any) -> None:
                 step["kind"] != "click" or not isinstance(step.get("approved"), bool)
                 or not isinstance(step.get("site"), str)):
             raise RuntimeError("An approval applies only to click, with the site it was given for")
+        if any(key in step for key in ("purpose", "contents")) and (
+                step["kind"] != "click" or step.get("approved") is not True or step.get("purpose") not in ("pay", "send")
+                or not isinstance(step.get("contents", ""), str)):
+            raise RuntimeError("An approved purpose and its contents apply only to an approved click")
         if any(key in step for key in ("label", "amount", "total", "deliverTo")) and (
                 step["kind"] != "click" or not isinstance(step.get("approved"), bool)
                 or not all(isinstance(step.get(key, ""), str) for key in ("label", "amount", "total", "deliverTo"))):

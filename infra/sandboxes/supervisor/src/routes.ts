@@ -585,6 +585,8 @@ app.post("/computers/:id/browser", async (c) => {
                 amount: z.string().max(100).optional(),
                 total: z.string().max(100).optional(),
                 deliverTo: z.string().max(400).optional(),
+                purpose: z.enum(["pay", "send"]).optional(),
+                contents: z.string().max(64).optional(),
               }),
               z.object({
                 kind: z.literal("upload"),

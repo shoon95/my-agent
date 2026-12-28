@@ -1204,6 +1204,12 @@ describe("browser tools and purchase approval", () => {
       },
       { kind: "click", ref: "e4" },
     ]);
+    const sending = { ...approval, amount: "", purpose: "send", contents: "a1" };
+    expect(await actWith({ actions: [click("e1"), click("e2"), click("e3")] }, sending)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ approved: true, purpose: "send", contents: "a1" }),
+      ]),
+    );
     expect(await actWith({ actions: [{ kind: "fill", ref: "e2", text: "x" }] }, approval)).toEqual([
       { kind: "fill", ref: "e2", text: "x" },
     ]);

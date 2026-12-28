@@ -42,6 +42,7 @@ import {
   PURCHASE_CHECKED_TOOLS,
   purchaseApprovalOf,
   purchaseCardSummary,
+  sendsAlone,
 } from "../../payments/purchase-gate.js";
 import {
   routineComputerFingerprint,
@@ -753,11 +754,13 @@ export async function prepareToolRequest(
         now.total === "?" ||
         now.amount !== approved.amount ||
         (now.total ?? "") !== (approved.total ?? "") ||
-        (now.deliverTo ?? "") !== (approved.deliverTo ?? "")
+        (now.deliverTo ?? "") !== (approved.deliverTo ?? "") ||
+        now.purpose !== approved.purpose ||
+        now.contents !== approved.contents
       )
         return refusal(
           "purchase_page_changed",
-          "The page changed since the user approved this purchase, so nothing was pressed. Look at the screen and try again.",
+          `The page changed since the user approved ${approved.purpose === "send" ? "sending this" : "this purchase"}, so nothing was pressed. Look at the screen and try again.`,
         );
     }
     const detected = approved ?? (await detectPurchase(ctx, name, rest));
@@ -765,10 +768,16 @@ export async function prepareToolRequest(
     if (typeof detected === "string") return uncheckedPress(detected);
     const purchase = detected;
     // One card asks one question: a sign-in is never approved under a payment's.
+    const sending = purchase?.purpose === "send";
     if (loginUse && purchase)
       return {
-        error: "Sign in with a saved login and complete a purchase in separate browser_act calls.",
+        error: `Sign in with a saved login and ${sending ? "send or submit" : "complete a purchase"} in separate browser_act calls.`,
       };
+    if (purchase && sending && !approved && !sendsAlone(purchase, name, rest))
+      return refusal(
+        "send_needs_own_call",
+        "This call may send or submit something, but does more than press that one button or doesn't show which button it presses, so nothing was done. Fill the page first; then press the send or submit button in its own call, with its ref in browser_act or one computer_act click on it. That shows the user what goes out.",
+      );
     if (loginUse) {
       args = { ...args, loginApproval: loginUse };
       request.loginUse = loginUse;
@@ -778,13 +787,14 @@ export async function prepareToolRequest(
     if (purchase && !approved && nextApprovedTool === name)
       return refusal(
         "purchase_not_approved",
-        "This would complete a purchase, which the user has not approved, so nothing was pressed. Call the tool again with only that step; that asks the user.",
+        `This would ${sending ? "send or submit what the page holds" : "complete a purchase"}, which the user has not approved, so nothing was pressed. Call the tool again with only that step; that asks the user.`,
       );
     if (purchase) {
       args = { ...args, purchaseApproval: purchase };
       // The person approved paying at a site this run typed the approved card or pay token into: the
       // click still carries the approval to the page, with no card. Spent on the first purchase click there.
-      if (approved || request.cardUse || !ctx.state.walletHosts.delete(purchase.site)) {
+      // 보내기는 돈이 아니므로 그 허락을 쓰지도 지우지도 않고 늘 묻는다.
+      if (approved || sending || request.cardUse || !ctx.state.walletHosts.delete(purchase.site)) {
         request.purchase = purchase;
         request.fleetSummary = request.cardUse
           ? cardUseSummary(request.cardUse, ctx.secrets, purchase)

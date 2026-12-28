@@ -13802,6 +13802,19 @@ msgid "Pay on {0}?"
 msgstr "“{0}” 사이트에서 결제할까요?"
 
 #. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send this on {0}?"
+msgstr "“{0}” 사이트에서 보낼까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send this from the page?"
+msgstr "이 페이지에서 보낼까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Read from the page. The bot has not checked it."
+msgstr "화면에서 읽은 내용입니다. 봇이 확인하지는 않았습니다."
+
+#. placeholder {0}: v[0]
 #. placeholder {1}: v[1]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Pay with {0} on {1}?"

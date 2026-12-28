@@ -480,6 +480,15 @@ it("forwards an approved click on a page without a host, whose site is empty", a
   expect(JSON.parse(mock.stdin.join("")).actions[0]).toEqual(click);
 });
 
+it("forwards which contents an approved send was for", async () => {
+  const click = { kind: "click", ref: "e1", approved: true, site: "", purpose: "send" };
+  const act = async (contents: string) =>
+    (await browserRequest({ command: "act", actions: [{ ...click, contents }] })).json();
+  expect(await act("a1b2")).toMatchObject({ ok: true });
+  expect(JSON.stringify(mock.exec.mock.calls)).toContain('\\"contents\\":\\"a1b2\\"');
+  expect(await act("x".repeat(65))).toMatchObject({ code: "invalid_browser_request" });
+});
+
 it("forwards a purchase check without acting", async () => {
   const body = {
     command: "purchase_check",

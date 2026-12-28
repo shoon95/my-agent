@@ -67,6 +67,7 @@ const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   paidRequest: "{0}",
   draftMail: "{0}",
   payOn: "{0}",
+  sendOn: "{0}",
   payWith: "{1}",
   signIn: "{0}",
   codeFor: "{0}",
