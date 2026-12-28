@@ -268,7 +268,16 @@ export function injectNovncStorageShim(
               : "";
     if (!state || state === last) return;
     last = state;
-    report(state, state === "failed" ? failure || String(status?.textContent || "") : undefined);
+    // A page without connection classes reports no further than its canvas; say so, or the app
+    // would keep waiting for "connected" over a working screen.
+    report(
+      state,
+      state === "failed"
+        ? failure || String(status?.textContent || "")
+        : state === "connecting" && !classed
+          ? "canvas"
+          : undefined,
+    );
   };
   const observe = () => {
     sync();

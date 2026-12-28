@@ -189,7 +189,7 @@ function ComputerPreview({
                 style={{ pointerEvents: "none" }}
               />
             ))}
-            <ScreenPendingNotice pending={screenPending} />
+            <ScreenPendingNotice pending={screenPending} className={hideOnHover} />
           </>
         ) : (
           <div
