@@ -79,6 +79,33 @@ describe("current model compatibility", () => {
     expect(getSupportedThinkingLevels(model!)).toEqual(["low", "high", "max"]);
   });
 
+  it.each([
+    ["anthropic", "claude-opus-5-6", "claude-opus-5-5"],
+    ["openrouter", "anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5"],
+    ["vercel-ai-gateway", "anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5"],
+    ["cloudflare-ai-gateway", "claude-opus-5-6", "claude-opus-5-5"],
+    ["github-copilot", "claude-opus-5.6", "claude-opus-5.5"],
+    ["opencode", "claude-opus-5-6", "claude-opus-5-5"],
+  ])("%s 연결에서 %s를 고르고 실행할 수 있다", (provider, id, baseId) => {
+    const catalog = listPiCatalog().filter((entry) => entry.provider === provider);
+    const entries = catalog.filter((entry) => entry.id === id);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      label: expect.stringContaining("Claude Opus 5.6"),
+      images: true,
+      thinkingLevels: catalog.find((entry) => entry.id === baseId)?.thinkingLevels,
+      contextWindow: 1_000_000,
+      maxTokens: 128_000,
+    });
+    const models = modelsForRequest({ model: { provider, id } }, provider);
+    const base = models.getModel(provider, baseId)!;
+    expect(models.getModel(provider, id)).toEqual({
+      ...base,
+      id,
+      name: base.name.replace("5.5", "5.6"),
+    });
+  });
+
   it("disables strict tools for Bedrock Haiku in India", () => {
     const provider = "amazon-bedrock";
     const id = "in.anthropic.claude-haiku-4-5-20251001-v1:0";

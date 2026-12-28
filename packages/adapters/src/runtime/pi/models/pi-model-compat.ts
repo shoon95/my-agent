@@ -34,6 +34,22 @@ export function applyPiModelCompatibility(models: MutableModels): MutableModels 
       getAllModels: () => [...(endpoint.getAllModels?.() ?? current), astra],
     });
   }
+  // 지금 쓰는 Pi 목록에는 Claude Opus 5.6이 없다. 가격, 한도, 요청 형식이 Opus 5.5와 같아서 같은
+  // 연결의 5.5를 그대로 옮긴다. Bedrock은 지역마다 제공 여부가 달라 뺀다.
+  // https://platform.claude.com/docs/en/models/opus-5-6/migration-guide.md
+  for (const endpoint of models.getProviders?.() ?? []) {
+    const current = endpoint.getModels();
+    const base = current.find((model) => /^(?:anthropic\/)?claude-opus-5[-.]5$/.test(model.id));
+    if (!base) continue;
+    const id = base.id.replace(/5$/, "6");
+    if (current.some((model) => model.id === id)) continue;
+    const opus: Model<Api> = { ...base, id, name: base.name.replace("5.5", "5.6") };
+    models.setProvider({
+      ...endpoint,
+      getModels: () => [...current, opus],
+      getAllModels: () => [...(endpoint.getAllModels?.() ?? current), opus],
+    });
+  }
   // Pi's catalog predates Mistral 5 Nano and Flash; prefer its native entries once it ships them.
   // https://docs.mistral.ai/models/mistral-5-nano
   const mistral = models.getProvider?.("mistral");

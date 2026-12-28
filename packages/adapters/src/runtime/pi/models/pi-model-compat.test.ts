@@ -84,9 +84,9 @@ describe("Mistral 5 compatibility models", () => {
 describe("provider compatibility boundaries", () => {
   it("keeps other providers unchanged", () => {
     const original = builtinModels();
-    const anthropic = original.getProvider("anthropic");
-    expect(anthropic).toBeDefined();
-    expect(applyPiModelCompatibility(original).getProvider("anthropic")).toBe(anthropic);
+    const minimax = original.getProvider("minimax");
+    expect(minimax).toBeDefined();
+    expect(applyPiModelCompatibility(original).getProvider("minimax")).toBe(minimax);
   });
 });
 
