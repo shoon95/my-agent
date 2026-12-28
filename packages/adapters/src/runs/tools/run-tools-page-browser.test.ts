@@ -132,6 +132,53 @@ describe("page tools hide the run's secrets, also where a snapshot quotes them",
   });
 });
 
+describe("앱의 비밀 값 이름표 옆의 말", () => {
+  it("화면 결과에서 가리고, 비밀 값의 모양일 때만 답장에서도 가린다", async () => {
+    const page = { url: "https://acme.example/apps/1", title: "App", tree: "" };
+    const secrets: string[] = [];
+    const ctx = {
+      deps: { prisma: { taughtSkill: { findFirst: async () => null }, computer: freeComputer } },
+      run: { spaceId: "space", botId: "b1" },
+      bot: { id: "b1" },
+      context,
+      computer: {
+        heldForTakeover: false,
+        stored: { id: "c1" },
+        graphicalToolsAllowed: false,
+        mode: "private",
+        checkpoint: { markDirty: () => {} },
+        get: async () => computer,
+      },
+      tools: { disabled: new Set<string>(), builtins: [{ name: "save_app_registration" }] },
+      providers: {
+        browser: { describe: () => ({ capabilities: {} }), snapshot: async () => ({ ...page }) },
+      },
+      secrets,
+      state: {
+        screen: freshScreen(),
+        reply: { pendingProgress: "", redactor: createStreamingRedactor([]) },
+      },
+    };
+    const look = async (tree: string) => {
+      page.tree = tree;
+      const call = { name: "browser_snapshot", args: {}, finish: async (r: unknown) => r };
+      return JSON.stringify(await pageBrowserTool(ctx as never, call as never));
+    };
+    const seen = await look(
+      "Client secret\nCopy to clipboard: Abcdefghijkl\nHidden for security\ns3cr3tValue",
+    );
+    expect(seen).toContain("Copy to clipboard");
+    for (const word of ["Abcdefghijkl", "security", "s3cr3tValue"])
+      expect(seen).not.toContain(word);
+    expect(secrets).toContain("s3cr3tValue");
+    expect(secrets).not.toContain("security");
+    // 이름표가 없는 화면을 다시 읽어도 가리고, 다른 사이트에서는 가리지 않는다.
+    expect(await look("Abcdefghijkl")).not.toContain("Abcdefghijkl");
+    page.url = "https://news.example/";
+    expect(await look("security")).toContain("security");
+  });
+});
+
 describe("page tools save a page's file downloads in the calling bot's own folder", () => {
   // A saved name never has a backslash: the helper turns one into an underscore.
   const nameSecret = 'zq"xv-mk';

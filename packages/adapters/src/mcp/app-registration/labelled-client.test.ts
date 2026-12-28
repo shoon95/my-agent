@@ -39,12 +39,16 @@ describe("labelledClient", () => {
 
   it("숫자가 없어 저장하지 않는 값도, 비밀 값의 이름표 옆이면 가린다", () => {
     const letters = "aBcDeFgH".repeat(4);
-    const shown = (tree: string, elements: Array<{ name: string; value: string }> = []) =>
+    const read = (tree: string, elements: Array<{ name: string; value: string }> = []) =>
       shownSecrets({
         url: "https://acme.example/apps/1",
         tree,
         elements: elements.map((item, i) => ({ ref: `e${i}`, role: "textbox", ...item })),
       });
+    const shown = (...page: Parameters<typeof read>) => {
+      const { secrets, words } = read(...page);
+      return [...secrets, ...words];
+    };
     expect(shown(`Client ID\n1203456789012345\nClient secret\nCopy\n${letters}`)).toEqual([
       letters,
     ]);
@@ -67,10 +71,19 @@ describe("labelledClient", () => {
     for (const line of ["값:abcdefghijkl", "값：abcdefghijkl", "abcdefghijkl입니다"])
       expect(shown(`Client secret\n${line}`)).toEqual(["abcdefghijkl"]);
     // 값이 단추 이름 안에 있어도 가린다.
-    for (const name of ["Abcdefghijkl", "Abcdefghijkl Copy", "Copy Abcdefghijkl to clipboard"])
+    for (const name of [
+      "Abcdefghijkl",
+      "Abcdefghijkl Copy",
+      "Copy Abcdefghijkl to clipboard",
+      "Copy to clipboard: Abcdefghijkl",
+    ])
       expect(shown(`Client secret\n${name}`, [{ name, value: "" }])).toEqual(["Abcdefghijkl"]);
-    // 값인지 설명인지 알 수 없는 줄에서는 처음 나오는 긴 말을 가린다.
-    expect(shown("Client secret\nGenerated yesterday by you")).toEqual(["yesterday"]);
+    expect(shown("Client secret: (Abcdefghijkl).")).toContain("Abcdefghijkl");
+    // 값인지 설명인지 알 수 없는 긴 말은, 봇의 답장까지 가리지 않게 따로 준다.
+    expect(read("Client secret\nHidden for security since yesterday")).toEqual({
+      secrets: [],
+      words: ["security", "yesterday"],
+    });
     // 바로 뒤의 단추 이름은 가리면 봇이 단추를 찾지 못한다.
     for (const name of ["Generate", "Generate new secret", "クライアントシークレットを表示"])
       expect(shown(`Client secret\n${name}`, [{ name, value: "" }])).toEqual([]);

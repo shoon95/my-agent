@@ -19,12 +19,11 @@ const SECRET = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
 /** 비밀 값일 수 있는 말의 길이. 짧으면 글자와 숫자나 대소문자가 뒤섞인 말만 가려, 설명의 낱말까지 가리지 않는다. */
 const MIN_SECRET = 6;
 const LONG_WORD = 16;
-/** 한 줄에 말이 이만큼뿐이면 설명이 아니라 값과 단추로 본다. 글자로만 된 비밀 값도 이만큼 길면 가린다. */
-const FEW_WORDS = 2;
+/** 글자로만 된 말도 이만큼 길면 비밀 값일 수 있다. */
 const LONE_WORD = 8;
 /** 이름표 옆의 단추와 안내에 흔한 낱말. 가리면 봇이 단추를 찾지 못한다. */
 const PLAIN_WORD =
-  /^(?:(?:re)?generated?|continue|register|download|clipboard|created|applications?|integrations?|credentials?|permissions?|description|settings|redirect|callback|authorized|documentation)[.,]?$/i;
+  /^(?:(?:re)?generated?|continue|register|download|clipboard|created|applications?|integrations?|credentials?|permissions?|description|settings|redirect|callback|authorized|documentation)[.,:;!?]*$/i;
 const MIXED = /^(?=.*\d)(?=.*[A-Za-z])|[a-z][A-Z].*[a-z][A-Z]/;
 /** 도우미가 화면의 글자에 칸의 값을 줄여 적는 길이. */
 const SHOWN_VALUE = 100;
@@ -89,37 +88,31 @@ function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
   return new Set();
 }
 
-/** 봇에게 가릴, 비밀 값일 수 있는 말 모두. 저장할 값을 고를 때와 달리 확실하지 않아도 가린다. */
-export function shownSecrets(page: KeyPage): string[] {
-  const shown = SECRET_LABELS.flatMap((label) => {
+/**
+ * 봇에게 가릴, 비밀 값의 이름표 옆의 말. `secrets`는 비밀 값의 모양이거나 비밀 값의 입력칸에 있던 것이다.
+ * `words`는 설명의 낱말일 수도 있는 긴 말이라, 그 사이트의 화면에서만 가린다.
+ */
+export function shownSecrets(page: KeyPage): { secrets: string[]; words: string[] } {
+  const secrets = new Set<string>();
+  const words = new Set<string>();
+  for (const label of SECRET_LABELS) {
     const { texts, fields } = besideLabel(page, label);
-    const lines = texts.flat();
-    // 복사 단추나 안내가 이름표와 값 사이나 값의 앞뒤에 낄 수 있고, 값이 단추 이름 안에 있을 수도 있다.
-    // 비밀 값은 영문과 숫자, 기호로만 되어 있으므로 그 밖의 글자에서 나눈다.
-    const alone = lines.flatMap((line) => {
-      const all = line
-        .split(/[^\x21-\x7e]+/)
-        .map((word) => word.replace(/^:+/, ""))
-        .filter(Boolean);
-      const long = all.filter(
-        (word) => word.length >= LONE_WORD && !isNote(word) && !PLAIN_WORD.test(word),
-      );
-      return all.length <= FEW_WORDS ? long : long.slice(0, 1);
-    });
-    // 구분 문자로 나눈 말과 나누지 않은 말을 모두 본다. 어떤 글자가 들어 있는지는 따지지 않는다.
-    const words = [...lines.flatMap(wordsOf), ...lines.flatMap((line) => line.split(/\s+/))];
-    return [
-      ...alone,
-      // 비밀 값의 입력칸이면 모양과 상관없이 가린다. 너무 짧으면 다른 글까지 가려진다.
-      ...fields
-        .filter((value) => value.length >= MIN_SECRET)
-        .flatMap((value) => [value, value.slice(0, SHOWN_VALUE)]),
-      ...words.filter(
-        (word) => word.length >= (MIXED.test(word) ? MIN_SECRET : LONG_WORD) && !isNote(word),
-      ),
-    ];
-  });
-  return [...new Set(shown)];
+    // 비밀 값의 입력칸이면 모양과 상관없이 가린다. 너무 짧으면 다른 글까지 가려진다.
+    for (const value of fields)
+      if (value.length >= MIN_SECRET) secrets.add(value).add(value.slice(0, SHOWN_VALUE));
+    for (const line of texts.flat()) {
+      // 구분 문자로 나눈 말과 나누지 않은 말을 모두 본다. 어떤 글자가 들어 있는지는 따지지 않는다.
+      for (const word of [...wordsOf(line), ...line.split(/\s+/)])
+        if (word.length >= (MIXED.test(word) ? MIN_SECRET : LONG_WORD) && !isNote(word))
+          secrets.add(word);
+      // 비밀 값은 영문과 숫자, 기호로만 되어 있으므로 그 밖의 글자에서 나눈다.
+      // 다른 곳에 홀로 나올 수 있어, 앞뒤의 구두점을 뗀 말도 가린다.
+      for (const part of line.split(/[^\x21-\x7e]+/))
+        for (const word of [part.replace(/^:+/, ""), part.replace(/^\W+|\W+$/g, "")])
+          if (word.length >= LONE_WORD && !isNote(word) && !PLAIN_WORD.test(word)) words.add(word);
+    }
+  }
+  return { secrets: [...secrets], words: [...words].filter((word) => !secrets.has(word)) };
 }
 
 /** 값의 모양을 모르는 서비스의 화면에서, 이름표 옆의 앱 번호와 비밀 값을 읽는다. */
