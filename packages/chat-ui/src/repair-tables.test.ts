@@ -106,3 +106,10 @@ it("목록 표시 뒤의 탭은 다음 네 칸 자리까지로 센다", () => {
     `-\t예시\n\n${TABLE}`,
   );
 });
+
+it("인용 안에서 꺼낸 표 뒤의 코드도 탭의 너비를 인용 표시부터 센다", () => {
+  const code = ">   ```\n> \t\tb\n>   ```";
+  expect(
+    repairTables(`> - 가\n>\n${indent(TABLE, ">   ")}\n>\n${code}`, { liftFromLists: true }),
+  ).toBe(`> - 가\n>\n${indent(TABLE, "> ")}\n>\n> \`\`\`\n> \tb\n> \`\`\``);
+});

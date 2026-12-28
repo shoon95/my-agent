@@ -29,6 +29,9 @@ function expandTabs(text: string, column: number): string {
   return expanded;
 }
 
+/** 인용 표시와 그 뒤의 한 칸이 차지하는 칸 수. */
+const quoteWidth = (quote: string) => (quote ? quote.length + 1 : 0);
+
 /** `depth`를 주면 인용 표시를 그만큼만 벗긴다. 코드 칸 안의 `>`는 내용이다. */
 function readLine(source: string, depth = Number.POSITIVE_INFINITY): Line {
   let quote = "";
@@ -39,7 +42,7 @@ function readLine(source: string, depth = Number.POSITIVE_INFINITY): Line {
   }
   const rest = quote ? source.slice(quote.length).replace(/^ /, "") : source;
   const spaced = rest.replace(/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*/, (start) =>
-    expandTabs(start, quote ? quote.length + 1 : 0),
+    expandTabs(start, quoteWidth(quote)),
   );
   const marker = LIST_MARKERS.exec(spaced)?.[0] ?? "";
   const text = spaced.slice(marker.length).trimStart();
@@ -55,11 +58,12 @@ function readLine(source: string, depth = Number.POSITIVE_INFINITY): Line {
 }
 
 /** 앞의 빈칸을 `columns`칸 뺀다. 나머지 글과 탭은 그대로 둔다. */
-function outdent(rest: string, columns: number): string {
+function outdent({ quote, rest }: Line, columns: number): string {
+  const start = quoteWidth(quote);
   let index = 0;
   let removed = 0;
   while (removed < columns && (rest[index] === " " || rest[index] === "\t")) {
-    removed += rest[index] === "\t" ? 4 - (removed % 4) : 1;
+    removed += rest[index] === "\t" ? 4 - ((start + removed) % 4) : 1;
     index++;
   }
   return " ".repeat(Math.max(0, removed - columns)) + rest.slice(index);
@@ -107,7 +111,7 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
   };
   const keep = (line: Line, original: string) => {
     const cut = Math.min(lift, line.indent);
-    if (cut > 0) put(line, outdent(line.rest, cut));
+    if (cut > 0) put(line, outdent(line, cut));
     else repaired.push(original);
   };
 
