@@ -25,7 +25,11 @@ const Input = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9._-]{2,50}@naver\.com$/),
 });
-const Status = z.object({ connected: z.boolean(), checks: z.boolean() });
+const Status = z.object({
+  connected: z.boolean(),
+  checks: z.boolean(),
+  mail: z.string().nullish(),
+});
 
 const BAD_ARGS =
   "connect_mail needs ref and mail, a full address ending in @naver.com. Read the address from the signed-in Naver page.";
@@ -41,6 +45,8 @@ const NOT_FOUND_NEXT =
 const NOT_CONNECTED =
   "The app password was made, but the mail could not be connected, and the page was closed. Delete the unused app password on the site, check that IMAP is on and the address is right, then try once more. If that fails too, tell the user why; never ask them to type a password.";
 
+const DISCONNECTED =
+  "The user disconnected the mail while it was being connected, so it is not connected. Do not connect it again unless they ask. Delete the unused app password on the site and tell the user.";
 const UNSURE =
   "The app password was made, but whether the mail was connected is not known yet. Do not delete the app password: it may be in use. Wait a minute and call connect_mail again with a fresh snapshot of the app password page; it says so if the mail is connected.";
 
@@ -140,9 +146,11 @@ export const connectMailTools: ToolHandlers = {
     // 답을 못 받았어도 저장은 끝났을 수 있다. 쓰는 중일지 모를 비밀번호를 지우라고 하지 않는다.
     const answer = connected ?? (await askMail(ctx, { action: "status" }, STATUS_TIMEOUT_MS));
     const status = Status.safeParse(answer && "answer" in answer ? answer.answer : undefined);
-    if (status.data?.connected)
+    // 그사이 사용자가 다른 메일을 연결했을 수도 있어 주소까지 같아야 한다.
+    if (status.data?.connected && status.data.mail === mail)
       return call.finish({ connected: true, mail, checksNewMail: status.data.checks });
-    // 확인하는 동안 사용자가 연결을 끊었으면 비서가 연결되지 않았다고 답한다.
-    return call.finish({ error: connected && status.success ? NOT_CONNECTED : UNSURE });
+    return call.finish({
+      error: connected && status.data?.connected === false ? DISCONNECTED : UNSURE,
+    });
   },
 };

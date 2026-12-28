@@ -1303,8 +1303,14 @@ async function connectMail(
 ) {
   if (request.action === "connect") {
     const { mail, password, startChecks } = request;
+    const before = mailbox.status().connected;
     try {
-      await mailbox.check({ action: "attachMail", mail, password });
+      try {
+        await mailbox.check({ action: "attachMail", mail, password });
+      } catch (e) {
+        // 비밀번호를 보관한 뒤 첫 메일을 정리하다 실패했으면 연결은 된 것이다. 다음 확인에서 다시 읽는다.
+        if (before || mailbox.connectedMail() !== mail) throw e;
+      }
       // 메일 서버를 확인하는 동안 사용자가 연결을 끊었으면 꺼 둔 자동 확인도 그대로 둔다.
       if (startChecks === true && mailbox.status().connected)
         planAction(db, { action: "preferences", enabled: true });
@@ -1314,7 +1320,8 @@ async function connectMail(
   } else if (request.action !== "status")
     throw new Problem("요청한 작업을 찾지 못했어요.");
   const checks = setting(db, "proactive") !== "off";
-  return { connected: mailbox.status().connected, checks };
+  const mail = mailbox.connectedMail();
+  return { connected: mail !== null, checks, mail };
 }
 if (accountId.test(owner)) {
   const folder = join(root, "assistant-link");

@@ -547,8 +547,9 @@ describe("built-in MCP presets", () => {
     });
     const figma = preset("figma", "https://mcp.figma.com/mcp");
     const acme = preset("acme", "https://mcp.acme.com/mcp");
-    const connect = async (app: McpSourcePreset, servers: object[] = []) => {
+    const connect = async (app: McpSourcePreset, servers: object[] = [], own?: object) => {
       const f = presetFixture([], servers as never);
+      Object.assign(f.deps.prisma, { secret: { findFirst: async () => own ?? null } });
       stored.length = 0;
       const result = await connectApp(f.deps, [], f.context, f.target, app.id, "e", [app]);
       return { ...result, cards: stored.length };
@@ -561,6 +562,13 @@ describe("built-in MCP presets", () => {
     expect(await connect(acme, [server])).toMatchObject({ status: "pending", cards: 1 });
     const saved = { ...server, endpoint: figma.url, secretId: "own-client" };
     expect(await connect(figma, [saved])).toMatchObject({ status: "pending", cards: 1 });
+    expect(await connect(figma, [], { id: "s1" })).toMatchObject({ status: "pending", cards: 1 });
+    // 관리자가 허락받은 앱을 기본 앱으로 넣었다.
+    const f = presetFixture();
+    const deps = { ...f.deps, hasDefaultMcpOAuthClient: async () => true };
+    expect(await connectApp(deps, [], f.context, f.target, figma.id, "e2", [figma])).toMatchObject({
+      status: "pending",
+    });
   });
 
   it("구글에 등록해 둔 앱이 없으면 카드 대신 봇이 할 일을 알리고, 등록했으면 로그인 카드를 보인다", async () => {

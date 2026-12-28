@@ -27,6 +27,7 @@ fs.writeFileSync(
 asked = json.load(sys.stdin)
 if os.path.exists("${base}/slow"): time.sleep(1.5)
 files = [{"part": "2", "name": "계약서.pdf", "size": 9, "kind": "unsupported"}]
+if os.path.exists("${base}/broken"): del files[0]["name"]
 mail = {"sender": "a@example.com", "title": "자료", "excerpt": "확인"}
 print(json.dumps({"data": "JVBERgD/"} if asked.get("whole") else [{**mail, "uid": "9", "validity": "7", "files": files}]))
 `,
@@ -90,15 +91,21 @@ try {
     return JSON.parse(answer.data);
   };
   await connect({ action: "status", run: nextRun }, 403);
-  const off = { connected: false, checks: true };
+  const off = { connected: false, checks: true, mail: null };
   assert.deepEqual(await connect({ action: "status" }), off);
   await today({ action: "preferences", enabled: false });
   const made = { action: "connect", mail, password, startChecks: true };
   await connect({ ...made, mail: "example@example.com" }, 422);
   await sleep(3100);
-  const on = { connected: true, checks: true };
+  const on = { connected: true, checks: true, mail };
   assert.deepEqual(await connect(made), on);
   assert.match((await connect(made, 422)).problem, /잠시 후|기존 메일/);
+  // 보관한 뒤 첫 메일을 정리하다 실패해도 연결은 된 것이다.
+  await today({ action: "disconnectMail" });
+  fs.writeFileSync(base + "/broken", "");
+  await sleep(3100);
+  assert.deepEqual(await connect(made), on);
+  fs.rmSync(base + "/broken");
   assert.ok(fs.existsSync(home + "/data/mail.private"));
   await today({ action: "disconnectMail" });
   await sleep(3100);
@@ -108,7 +115,11 @@ try {
   const stopped = connect(made);
   await sleep(500);
   await today({ action: "disconnectMail" });
-  assert.deepEqual(await stopped, { connected: false, checks: false });
+  assert.deepEqual(await stopped, {
+    connected: false,
+    checks: false,
+    mail: null,
+  });
   fs.rmSync(base + "/slow");
   await today({ action: "preferences", enabled: true });
   await sleep(3100);

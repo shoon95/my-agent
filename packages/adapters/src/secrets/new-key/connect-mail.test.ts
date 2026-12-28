@@ -28,7 +28,7 @@ beforeEach(async () => {
   afterConnect = () => {};
   answers = {
     status: { status: 200, body: { connected: false, checks: true } },
-    connect: { status: 200, body: { connected: true, checks: true } },
+    connect: { status: 200, body: { connected: true, checks: true, mail } },
   };
   server = createServer(async (req, res) => {
     let text = "";
@@ -211,10 +211,15 @@ describe("connect_mail", () => {
     answers.connect = { status: 500, body: {} };
     const unsure = await run(args);
     expect(unsure).toEqual({ error: expect.stringContaining("Do not delete the app password") });
-    // 저장한 뒤에 응답만 끊겼다.
-    afterConnect = () => {
-      answers.status!.body = { connected: true, checks: true };
+    // 그사이 다른 메일이 연결됐다.
+    const link = (address: string) => () => {
+      answers.status!.body = { connected: true, checks: true, mail: address };
     };
+    afterConnect = link("other@naver.com");
+    expect(await run(args)).toEqual(unsure);
+    // 저장한 뒤에 응답만 끊겼다.
+    answers.status!.body = { connected: false, checks: true };
+    afterConnect = link(mail);
     expect(await run(args)).toMatchObject({ connected: true, mail });
   });
 
@@ -222,7 +227,7 @@ describe("connect_mail", () => {
     answers.connect!.body = { connected: false, checks: true };
     const { approve, run } = setup();
     const { args } = await approve();
-    expect(await run(args)).toEqual({ error: expect.stringContaining("could not be connected") });
+    expect(await run(args)).toEqual({ error: expect.stringContaining("Do not connect it again") });
   });
 
   it("이미 연결했지만 자동 확인을 껐으면 확인하고 있다고 하지 않는다", async () => {

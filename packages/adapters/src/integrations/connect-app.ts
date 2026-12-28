@@ -302,8 +302,9 @@ export async function connectApp(
   // A saved secret may already contain a client. Let sign-in discover whether setup is needed.
   const presetUrl = parent?.secretId ? undefined : preset?.url;
   const requirement = mcpPresetClientRequirement(presetUrl);
+  const approvedOnly = mcpAllowsApprovedAppsOnly(presetUrl);
   const hasClient =
-    presetUrl && requirement
+    presetUrl && (requirement || approvedOnly)
       ? ((await bestEffort(
           "check the MCP OAuth client",
           (async () =>
@@ -316,8 +317,7 @@ export async function connectApp(
     const needed = await registrationNeeded(deps, context, presetUrl, entry.slug);
     if (needed) return needed;
   }
-  if (oauthEndpoint && !parent?.secretId && mcpAllowsApprovedAppsOnly(oauthEndpoint))
-    return { error: APPROVED_APPS_ONLY };
+  if (oauthEndpoint && approvedOnly && !hasClient) return { error: APPROVED_APPS_ONLY };
   const block = {
     ...appConnectCard({ ...entry, connected: false }),
     ...(oauthEndpoint ? { requestedByUserId: context.userId } : {}),
