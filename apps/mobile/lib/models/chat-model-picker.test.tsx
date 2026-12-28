@@ -820,6 +820,17 @@ describe("chat model list", () => {
     });
   });
 
+  it("returns a pick for a bot still being made to the New bot screen", async () => {
+    mocks.params = { value: "" };
+    await act(async () => root.render(<BotModelScreen />));
+    search("vendor/model-7g");
+    act(() => (rows()[0] as HTMLButtonElement).click());
+    expect(mocks.dismissTo).toHaveBeenCalledExactlyOnceWith({
+      pathname: "/new-bot",
+      params: { spaceId: undefined, model: "openrouter::vendor/model-7g" },
+    });
+  });
+
   it("remounts the list only when the search query changes", async () => {
     mocks.params = { botId: "bot-fixture", value: "" };
     await act(async () => root.render(<BotModelScreen />));

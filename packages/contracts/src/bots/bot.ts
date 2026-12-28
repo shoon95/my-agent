@@ -217,33 +217,86 @@ export const BOT_INSTRUCTIONS_MAX_LENGTH = 20000;
 
 export const AVATAR_DESIGNER_PREFIX = "avatar-designer:";
 
-export const CreateBotInput = z.object({
-  /** Optional reserved identity so a creation preview uses the final bot seed. */
-  id: z
-    .string()
-    .regex(/^c[a-z0-9]{24}$/)
-    .optional(),
-  name: z.string().trim().min(1).max(BOT_NAME_MAX_LENGTH),
-  description: z.string().max(BOT_DESCRIPTION_MAX_LENGTH).default(""),
-  instructions: z.string().max(BOT_INSTRUCTIONS_MAX_LENGTH).default(""),
-  notifyOnFinish: z.boolean().default(true),
-  dailyCheckIns: z.boolean().optional(),
-  fleetManagement: z.boolean().optional(),
-  color: BotAvatarValueSchema.optional(),
-  /** Ignored: a new bot takes its owner's set. Older apps still send one. */
-  avatarSet: BotAvatarSetSchema.optional(),
-  /** Organic body family (0-9); the server picks a matching id unless one is reserved. */
-  avatarFamily: z.number().int().min(0).max(9).optional(),
-  /** Unset follows the deployment's default computer. */
-  computerMode: ComputerModeSchema.optional(),
-  /** Idempotency key within a space (unique with spaceId). */
-  spawnKey: z
-    .string()
-    .trim()
-    .min(1)
-    .max(120)
-    .refine((key) => !key.startsWith(AVATAR_DESIGNER_PREFIX))
-    .optional(),
-  conversationMode: ConversationModeSchema.optional(),
-});
+/** A bot's own model, as creating and updating it both take it. */
+export const BotModelFields = {
+  modelProvider: z.string().trim().min(1).max(80).nullable().optional(),
+  modelId: z.string().trim().min(1).max(200).nullable().optional(),
+  /** The connection to run the model on; a model change without it clears the pin. */
+  modelCredentialId: Id.nullable().optional(),
+};
+
+/** Refuse a model without its provider, or a connection without its model. */
+export function checkBotModel(
+  value: {
+    modelProvider?: string | null;
+    modelId?: string | null;
+    modelCredentialId?: string | null;
+  },
+  ctx: z.RefinementCtx,
+) {
+  const providerProvided = value.modelProvider !== undefined;
+  const modelProvided = value.modelId !== undefined;
+  if (value.modelCredentialId && !value.modelProvider) {
+    ctx.addIssue({
+      code: "custom",
+      message: "A model connection needs its model",
+      path: ["modelCredentialId"],
+    });
+    return;
+  }
+  if (!providerProvided && !modelProvided) return;
+  // Reject partial shapes like `{ modelId: null }` (provider omitted) so a
+  // clear cannot succeed without updating both persisted fields.
+  if (providerProvided !== modelProvided) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Model provider and model id must both be set or both cleared",
+      path: ["modelId"],
+    });
+    return;
+  }
+  const bothNull = value.modelProvider === null && value.modelId === null;
+  const bothSet = Boolean(value.modelProvider) && Boolean(value.modelId);
+  if (!bothNull && !bothSet) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Model provider and model id must both be set or both cleared",
+      path: ["modelId"],
+    });
+  }
+}
+
+export const CreateBotInput = z
+  .object({
+    /** Optional reserved identity so a creation preview uses the final bot seed. */
+    id: z
+      .string()
+      .regex(/^c[a-z0-9]{24}$/)
+      .optional(),
+    name: z.string().trim().min(1).max(BOT_NAME_MAX_LENGTH),
+    description: z.string().max(BOT_DESCRIPTION_MAX_LENGTH).default(""),
+    instructions: z.string().max(BOT_INSTRUCTIONS_MAX_LENGTH).default(""),
+    notifyOnFinish: z.boolean().default(true),
+    dailyCheckIns: z.boolean().optional(),
+    fleetManagement: z.boolean().optional(),
+    color: BotAvatarValueSchema.optional(),
+    /** Ignored: a new bot takes its owner's set. Older apps still send one. */
+    avatarSet: BotAvatarSetSchema.optional(),
+    /** Organic body family (0-9); the server picks a matching id unless one is reserved. */
+    avatarFamily: z.number().int().min(0).max(9).optional(),
+    /** Unset follows the deployment's default computer. */
+    computerMode: ComputerModeSchema.optional(),
+    /** Idempotency key within a space (unique with spaceId). */
+    spawnKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .refine((key) => !key.startsWith(AVATAR_DESIGNER_PREFIX))
+      .optional(),
+    conversationMode: ConversationModeSchema.optional(),
+    /** Unset follows the Space default. */
+    ...BotModelFields,
+  })
+  .superRefine(checkBotModel);
 export type CreateBotInput = z.infer<typeof CreateBotInput>;

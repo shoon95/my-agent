@@ -5,17 +5,20 @@ import {
   existingBotsForSpace,
   newBotLook,
   newBotLookInput,
+  newBotModelInput,
   newBotPreviewIdentity,
   ORGANIC_PREVIEW_IDENTITIES,
   reseedBotLook,
 } from "@rakazo/core";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import type { NativeStackNavigationProp } from "expo-router";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, BackHandler, ScrollView, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { BotLookPicker } from "../components/bots/bot-look-picker";
+import { NEW_BOT_DEFAULT_MODEL, NewBotModel } from "../components/bots/new-bot-model";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { cancelHeaderOptions } from "../components/native/sheet-header";
 import { MenuPicker } from "../components/ui/menu-picker";
@@ -31,6 +34,12 @@ import { native, useMobileTokens } from "../lib/native/native";
 import { accountRpcQuery, queryClient, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 
+type NewBotParams = {
+  spaceId?: string;
+  avatarSet?: BotAvatarSet;
+  /** The pick made on the model list, which returns here with it. */
+  model?: string;
+};
 type NewBotInput = Parameters<typeof createInboxBot>[0]["input"];
 
 /** Names a new bot and picks its look before creating it, as web's New bot dialog does. */
@@ -41,7 +50,8 @@ export default function NewBot() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const router = useRouter();
-  const params = useLocalSearchParams<{ spaceId?: string; avatarSet?: BotAvatarSet }>();
+  const navigation = useNavigation<NativeStackNavigationProp<{ "new-bot": NewBotParams }>>();
+  const params = useLocalSearchParams<NewBotParams>();
   // The account's set: the server gives it to the new bot, so the preview draws it too. Home's
   // copy can predate a change in Account settings, so the current one replaces it.
   const meRead = useScreenQuery(accountRpcQuery("me"));
@@ -54,6 +64,16 @@ export default function NewBot() {
     useScreenQuery(rpcQuery("spacePolicy/get", undefined, spaceId)).data,
   );
   const [name, setName] = useState("");
+  // A model belongs to its Space's connections, so another Space starts on its own default again.
+  const [model, setModel] = useState({ spaceId, key: "" });
+  const modelKey = model.spaceId === spaceId ? model.key : "";
+  // Taken once and cleared, so the same pick made on the list again still counts.
+  useEffect(() => {
+    if (params.model === undefined) return;
+    navigation.setParams({ model: undefined });
+    const key = params.model === NEW_BOT_DEFAULT_MODEL ? "" : params.model;
+    setModel({ spaceId: params.spaceId, key });
+  }, [navigation, params.model, params.spaceId]);
   const targetBots = existingBotsForSpace(
     spaceId,
     spaces,
@@ -167,7 +187,7 @@ export default function NewBot() {
     if (!trimmed || !spacesReady || botsLocked) return;
     started.current = true;
     tappedIn.current = createdIn;
-    creation.run({ name: trimmed, ...appearance });
+    creation.run({ name: trimmed, ...appearance, ...newBotModelInput(modelKey) });
   }
 
   return (
@@ -235,6 +255,15 @@ export default function NewBot() {
               textAlign: "center",
               paddingHorizontal: 14,
             }}
+          />
+          <NewBotModel
+            spaceId={spaceId}
+            modelKey={modelKey}
+            onChange={(key) => setModel({ spaceId, key })}
+            onOpenList={(value) =>
+              router.push({ pathname: "/bot-model", params: { spaceId, value } })
+            }
+            disabled={pending}
           />
           <View style={{ marginTop: 24 }}>
             <BotLookPicker

@@ -17,22 +17,31 @@ import { queryClient, rpcQuery } from "../query/query";
 const {
   rpc,
   router,
+  navigation,
   params,
   selected,
   header,
   createInboxBot,
   askForModelBeforeFirstBot,
   announce,
-} = vi.hoisted(() => ({
-  announce: vi.fn(),
-  rpc: vi.fn(),
-  selected: { spaceId: "space-1" },
-  router: { back: vi.fn(), dismiss: vi.fn(), push: vi.fn() },
-  params: { current: {} as { spaceId?: string } },
-  header: { cancel: (): void => undefined },
-  createInboxBot: vi.fn(),
-  askForModelBeforeFirstBot: vi.fn(),
-}));
+} = vi.hoisted(() => {
+  const params = { current: {} as { spaceId?: string; model?: string } };
+  return {
+    announce: vi.fn(),
+    rpc: vi.fn(),
+    selected: { spaceId: "space-1" },
+    router: { back: vi.fn(), dismiss: vi.fn(), push: vi.fn() },
+    params,
+    navigation: {
+      setParams: (next: object) => {
+        params.current = { ...params.current, ...next };
+      },
+    },
+    header: { cancel: (): void => undefined },
+    createInboxBot: vi.fn(),
+    askForModelBeforeFirstBot: vi.fn(),
+  };
+});
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../api/api", () => ({
   rpc,
@@ -53,6 +62,7 @@ vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useFocusEffect: () => undefined,
   useLocalSearchParams: () => params.current,
+  useNavigation: () => navigation,
   useRouter: () => router,
 }));
 vi.mock("react-native-keyboard-controller", () => ({
@@ -94,6 +104,9 @@ vi.mock("react-native", () => {
 });
 vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
 vi.mock("../../components/bots/bot-look-picker", () => ({ BotLookPicker: () => null }));
+vi.mock("../../components/settings/settings-group", () => ({
+  SettingsGroup: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock("../../components/ui/menu-picker", () => ({
   MenuPicker: ({
     label,
@@ -163,6 +176,7 @@ afterEach(async () => {
 
 // A Space without limits, and the account settings every other read is answered with.
 function answer(path: string) {
+  if (path.startsWith("models/")) return [];
   return path === "spacePolicy/get"
     ? { model: null, membersCreateBots: true, allowedTools: null, canEdit: false }
     : { botAvatarSet: "organic" };
@@ -392,4 +406,102 @@ it("closes when the Space changed during the create", async () => {
   await act(async () => root.render(<NewBot />));
   await act(async () => creating.resolve("stale"));
   expect(router.back).toHaveBeenCalledOnce();
+});
+
+function answerWithModels(path: string) {
+  if (path === "me")
+    return { botAvatarSet: "organic", defaultProvider: "acme", defaultModel: "fast" };
+  if (path === "models/credentials") return [{ id: "key-1", provider: "acme", label: "Acme" }];
+  if (path === "models/list") {
+    return [
+      { provider: "acme", id: "fast", label: "Fast" },
+      { provider: "acme", id: "plain", label: "Plain" },
+    ];
+  }
+  return answer(path);
+}
+const modelRow = () => container.querySelector<HTMLElement>('[aria-label="Model"]');
+const modelSent = () =>
+  (createInboxBot.mock.calls[0] as [{ input: Record<string, unknown> }])[0].input;
+
+it("starts on the default model, and sends none so the bot follows it", async () => {
+  rpc.mockImplementation(async (path: string) => answerWithModels(path));
+  await start();
+  expect(modelRow()?.dataset.value).toBe("acme::fast");
+  await act(async () => button("Create")!.click());
+  expect(modelSent()).not.toHaveProperty("modelId");
+});
+
+it("creates the bot on the picked model", async () => {
+  rpc.mockImplementation(async (path: string) => answerWithModels(path));
+  await start();
+  const plain = [...modelRow()!.querySelectorAll("button")].find((row) =>
+    row.textContent?.includes("Plain"),
+  )!;
+  await act(async () => plain.click());
+  expect(modelRow()?.dataset.value).toBe("acme::plain");
+  await act(async () => button("Create")!.click());
+  expect(modelSent()).toMatchObject({ modelProvider: "acme", modelId: "plain" });
+});
+
+it("takes the pick the model list returns with, and its return to the default", async () => {
+  rpc.mockImplementation(async (path: string) => answerWithModels(path));
+  await start();
+  params.current = { spaceId: "space-1", model: "acme::plain" };
+  await act(async () => root.render(<NewBot />));
+  expect(modelRow()?.dataset.value).toBe("acme::plain");
+  params.current = { spaceId: "space-1", model: "default" };
+  await act(async () => root.render(<NewBot />));
+  expect(modelRow()?.dataset.value).toBe("acme::fast");
+});
+
+it("takes the same pick from the list again after another Space's", async () => {
+  const spaces = [
+    { id: "space-1", name: "Home" },
+    { id: "space-b", name: "Beta" },
+  ];
+  rpc.mockImplementation(async (path: string) =>
+    path === "spaces/list" ? { current: spaces[0], spaces } : answerWithModels(path),
+  );
+  const press = (row: string, text: string) =>
+    act(async () =>
+      [...container.querySelectorAll<HTMLElement>(`[aria-label="${row}"] button`)]
+        .find((item) => item.textContent?.includes(text))!
+        .click(),
+    );
+  const returnWithPlain = async () => {
+    params.current = { spaceId: "space-1", model: "acme::plain" };
+    await act(async () => root.render(<NewBot />));
+  };
+  await start();
+  await returnWithPlain();
+  await press("Space", "Beta");
+  await press("Model", "Plain");
+  await press("Space", "Home");
+  expect(modelRow()?.dataset.value).toBe("acme::fast");
+  await returnWithPlain();
+  expect(modelRow()?.dataset.value).toBe("acme::plain");
+});
+
+it("drops the pick once its last connection is gone", async () => {
+  rpc.mockImplementation(async (path: string) => answerWithModels(path));
+  await start();
+  const plain = [...modelRow()!.querySelectorAll("button")].find((row) =>
+    row.textContent?.includes("Plain"),
+  )!;
+  await act(async () => plain.click());
+  await act(async () =>
+    queryClient.setQueryData(rpcQuery("models/credentials", undefined, "space-1").queryKey, []),
+  );
+  expect(modelRow()).toBeNull();
+  await act(async () => button("Create")!.click());
+  expect(modelSent()).not.toHaveProperty("modelId");
+});
+
+it("offers no model while none is connected", async () => {
+  rpc.mockImplementation(async (path: string) =>
+    path === "models/credentials" ? [] : answerWithModels(path),
+  );
+  await start();
+  expect(modelRow()).toBeNull();
 });

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { BotAvatarSet, Space } from "@rakazo/contracts";
+import type { BotAvatarSet, CreateBotInput, Space } from "@rakazo/contracts";
 import { BOT_NAME_MAX_LENGTH } from "@rakazo/contracts";
 import type { ExistingBotLook } from "@rakazo/core";
 import {
@@ -7,6 +7,7 @@ import {
   existingBotsForSpace,
   newBotLook,
   newBotLookInput,
+  newBotModelInput,
   newBotPreviewIdentity,
   ORGANIC_PREVIEW_IDENTITIES,
   reseedBotLook,
@@ -31,8 +32,10 @@ import { errorText } from "../../../lib/query/user-error";
 import { useMemberLimits } from "../../../lib/spaces/space-policy";
 import { AvatarDownloadMenu } from "./avatar-download-menu";
 import { BotLookPicker } from "./avatar-studio-popover";
+import { NewBotModel } from "./new-bot-model";
 
-export interface CreateBotDialogInput {
+export interface CreateBotDialogInput
+  extends Pick<CreateBotInput, "modelProvider" | "modelId" | "modelCredentialId"> {
   name: string;
   color: string;
   /** Reserve the logo preview's persistent seed through creation and retries. */
@@ -69,6 +72,9 @@ export function CreateBotDialog({
     if (spaces.length === 0) return;
     setSpaceId((current) => chooseSpaceId(current, spaces, currentSpaceId));
   }, [spaces, currentSpaceId]);
+  // A model belongs to its Space's connections, so another Space starts on its own default again.
+  const [model, setModel] = useState({ spaceId, key: "" });
+  const modelKey = model.spaceId === spaceId ? model.key : "";
   const targetBots = existingBotsForSpace(
     spaceId,
     spaces,
@@ -101,6 +107,7 @@ export function CreateBotDialog({
     save.run({
       name: trimmed,
       ...appearance,
+      ...newBotModelInput(modelKey),
       ...(spaceId && spaceId !== currentSpaceId ? { spaceId } : {}),
     });
   }
@@ -182,6 +189,12 @@ export function CreateBotDialog({
               userPickedLook.current = true;
               setLook((current) => ({ ...current, color, identity: picked ?? current.identity }));
             }}
+          />
+          <NewBotModel
+            spaceId={spaceId}
+            modelKey={modelKey}
+            onChange={(key) => setModel({ spaceId, key })}
+            disabled={submitting}
           />
           <DialogFooter>
             <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>

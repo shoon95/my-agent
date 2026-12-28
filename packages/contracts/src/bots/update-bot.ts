@@ -12,6 +12,8 @@ import {
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
+  BotModelFields,
+  checkBotModel,
 } from "./bot.js";
 import {
   BOT_AVATAR_VALUE_MAX_LENGTH,
@@ -44,10 +46,7 @@ export const UpdateBotInput = z
     autoSpeak: z.boolean().optional(),
     speakInInternalMeetings: z.boolean().optional(),
     speakInExternalMeetings: z.boolean().optional(),
-    modelProvider: z.string().trim().min(1).max(80).nullable().optional(),
-    modelId: z.string().trim().min(1).max(200).nullable().optional(),
-    /** The connection to run the model on; a model change without it clears the pin. */
-    modelCredentialId: Id.nullable().optional(),
+    ...BotModelFields,
     thinkingLevel: ThinkingLevelSchema.nullable().optional(),
     teamChatAmbientEnabled: z.boolean().optional(),
     teamChatRules: z.string().max(TEAM_CHAT_RULES_MAX_LENGTH).optional(),
@@ -63,36 +62,5 @@ export const UpdateBotInput = z
     /** Write only while these settings still hold, as an undo does. */
     expectedSettings: BotSettingsValuesSchema.optional(),
   })
-  .superRefine((value, ctx) => {
-    const providerProvided = value.modelProvider !== undefined;
-    const modelProvided = value.modelId !== undefined;
-    if (value.modelCredentialId && !value.modelProvider) {
-      ctx.addIssue({
-        code: "custom",
-        message: "A model connection needs its model",
-        path: ["modelCredentialId"],
-      });
-      return;
-    }
-    if (!providerProvided && !modelProvided) return;
-    // Reject partial shapes like `{ modelId: null }` (provider omitted) so a
-    // clear cannot succeed without updating both persisted fields.
-    if (providerProvided !== modelProvided) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Model provider and model id must both be set or both cleared",
-        path: ["modelId"],
-      });
-      return;
-    }
-    const bothNull = value.modelProvider === null && value.modelId === null;
-    const bothSet = Boolean(value.modelProvider) && Boolean(value.modelId);
-    if (!bothNull && !bothSet) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Model provider and model id must both be set or both cleared",
-        path: ["modelId"],
-      });
-    }
-  });
+  .superRefine(checkBotModel);
 export type UpdateBotInput = z.infer<typeof UpdateBotInput>;
