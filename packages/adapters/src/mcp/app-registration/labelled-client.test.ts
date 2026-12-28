@@ -51,6 +51,12 @@ describe("labelledClient", () => {
     expect(shown("App", [{ name: "Client secret", value: letters }])).toContain(letters);
     for (const value of ["abcdef123,456xyz789", "Ab!defghijklmnopqrstuvwxyz$12345", "s3cr3t!"])
       expect(shown("App", [{ name: "Client secret", value }])).toEqual([value]);
+    // 화면의 글자에는 칸의 값이 앞부분만 나온다.
+    const long = "aB3!".repeat(32);
+    expect(shown("App", [{ name: "Client secret", value: long }])).toEqual([
+      long,
+      long.slice(0, 100),
+    ]);
     expect(shown("Client secret: Ab!defghijklmnopqrs$12345")).toContain(
       "Ab!defghijklmnopqrs$12345",
     );

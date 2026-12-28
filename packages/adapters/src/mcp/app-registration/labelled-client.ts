@@ -19,6 +19,8 @@ const SECRET = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
 /** 이보다 짧은 말은 비밀 값으로 보고 가리지 않는다. 숫자나 기호가 없거나 있어도 가린다. */
 const MIN_SECRET = 16;
 const MIN_FIELD_SECRET = 6;
+/** 도우미가 화면의 글자에 칸의 값을 줄여 적는 길이. */
+const SHOWN_VALUE = 100;
 /** 값의 모양이지만 값이 아닌 것: 주소, 경로, 날짜, 시각, 규격 이름. */
 const NOT_VALUE = /^(?:https?:|\d{4}-\d\d-\d\d|\d{1,2}:\d\d|oauth)/i;
 /** 소문자로만 된 경로. base64로 적은 비밀 값도 /로 시작할 수 있다. */
@@ -89,7 +91,9 @@ export function shownSecrets(page: KeyPage): string[] {
     const words = [...lines.flatMap(wordsOf), ...lines.flatMap((line) => line.split(/\s+/))];
     return [
       // 비밀 값의 입력칸이면 모양과 상관없이 가린다. 너무 짧으면 다른 글까지 가려진다.
-      ...fields.filter((value) => value.length >= MIN_FIELD_SECRET),
+      ...fields
+        .filter((value) => value.length >= MIN_FIELD_SECRET)
+        .flatMap((value) => [value, value.slice(0, SHOWN_VALUE)]),
       ...words.filter((word) => word.length >= MIN_SECRET && !isNote(word)),
     ];
   });

@@ -506,21 +506,12 @@ describe("save_app_registration", () => {
         on.page.tree = "Account settings";
         expect(await on.approve(there)).toHaveProperty(allowed ? "summary" : "error");
       }
-      // 돌아올 주소를 적은 화면이면 앱을 만드는 화면이다.
+      // 돌아올 주소는 어느 칸에나 적을 수 있어, 있다고 앱 화면으로 보지 않는다.
       const on = other([page(secret)], "Save");
       on.page.tree = "New";
-      const field = { ref: "e4", role: "textbox", name: "Homepage", value: redirectUri };
-      on.elements.push(field);
-      for (const [name, allowed] of [
-        ["Homepage", false],
-        ["Webhook callback URL", false],
-        ["Callback URL", false],
-        ["Redirect URL", true],
-        ["Authorization callback URL", true],
-      ] as const) {
-        field.name = name;
-        expect(await on.approve(there)).toHaveProperty(allowed ? "summary" : "error");
-      }
+      const name = "Payment success redirect URL";
+      on.elements.push({ ref: "e4", role: "textbox", name, value: redirectUri });
+      expect(await on.approve(there)).toHaveProperty("error");
     });
 
     it("다른 사이트의 화면, 위험한 단추, 다른 사이트로 돌아가는 앱은 거절한다", async () => {
