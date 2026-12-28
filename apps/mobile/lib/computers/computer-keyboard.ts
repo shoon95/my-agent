@@ -12,6 +12,7 @@ export type ComputerKeyName =
 
 export type ComputerKeyboardCommand =
   | { type: "text"; text: string }
+  | { type: "paste"; text: string }
   | { type: "backspace"; count: number }
   | { type: "key"; name: ComputerKeyName; control?: boolean }
   | { type: "char"; text: string; control?: boolean };
@@ -87,12 +88,24 @@ export function commandsForKeyboardChange(
 }
 
 /** JSON embedded as a JS expression. Escapes break out of the injected call. */
-export function computerKeyboardScript(command: ComputerKeyboardCommand): string {
-  const json = JSON.stringify(command)
+function scriptJson(value: unknown): string {
+  return JSON.stringify(value)
     .replace(/</g, "\\u003c")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
-  return `window.rakazoComputerKeyboard?.run(${json});true;`;
+}
+
+export function computerKeyboardScript(command: ComputerKeyboardCommand): string {
+  if (command.type === "paste") {
+    // A computer from before this app cannot paste, so it is typed there on one line: a line
+    // break would press Enter and could send an unfinished message.
+    const typed = computerKeyboardScript({
+      type: "text",
+      text: command.text.replace(/\s*[\r\n]+\s*/g, " "),
+    });
+    return `if(window.rakazoComputerKeyboard?.paste){window.rakazoComputerKeyboard.paste(${scriptJson(command.text)});}else{${typed}}true;`;
+  }
+  return `window.rakazoComputerKeyboard?.run(${scriptJson(command)});true;`;
 }
 
 /** What a tap on the screen landed on: true for text to type into, null for any other message. */

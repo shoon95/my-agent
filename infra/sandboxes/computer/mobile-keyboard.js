@@ -400,7 +400,10 @@ export function attachTouchScreen(
     const touches = surfaceTouches(event);
     if (touches.length < 2) landed.clear();
     for (const touch of event.changedTouches ?? []) landed.set(touch.identifier, pointOf(touch));
-    threeFingerTap = touches.length === 3 && gesture === "pinch" && pinch.canTap;
+    // Fingers that land together can arrive in one event, without the steps between.
+    threeFingerTap =
+      touches.length === 3 &&
+      (gesture === null || gesture === "tap" || (gesture === "pinch" && pinch.canTap));
     if (touches.length === 2 && (gesture === null || gesture === "tap" || gesture === "scroll")) {
       const canTap = gesture !== "scroll";
       endGesture("pinch");
@@ -442,6 +445,7 @@ export function attachTouchScreen(
       )
         return;
       field = null;
+      lastTap = null;
       view.zoomTo((view.zoom * next.distance) / Math.max(1, pinch.distance), pinch, next);
       pinch = { ...next, canTap: false };
       return;
@@ -453,6 +457,8 @@ export function attachTouchScreen(
     if (gesture === "tap" || gesture === "hold") {
       if (Math.hypot(at.x - start.x, at.y - start.y) <= TAP_SLOP) return;
       clearTimeout(holdTimer);
+      // The person moved the view or the page, so the next tap means what is there now.
+      lastTap = null;
       if (gesture === "hold") {
         mouse("mousemove", start);
         mouse("mousedown", start);
@@ -504,6 +510,7 @@ export function attachTouchScreen(
       }
     } else if (action === "zoom-in" || action === "zoom-out") {
       field = null;
+      lastTap = null;
       const next =
         action === "zoom-in"
           ? ZOOM_STEPS.find((step) => step > view.zoom)
@@ -732,6 +739,10 @@ export function attachMobileKeyboard(
     if (!key) return;
     sendTap(key[0], key[1], command.control === true);
   };
+  // The whole text goes in at once, so its line breaks never press Enter in what takes it.
+  const paste = (text) => {
+    if (typeof text === "string" && text) pasteText?.(text);
+  };
   let composing = false;
   const restoreCaret = () => {
     if (composing || documentTarget.activeElement !== input) return;
@@ -914,7 +925,7 @@ export function attachMobileKeyboard(
   } else {
     input.setAttribute("aria-hidden", "true");
   }
-  if (windowTarget) windowTarget.rakazoComputerKeyboard = { run, field, toggle };
+  if (windowTarget) windowTarget.rakazoComputerKeyboard = { run, paste, field, toggle };
   for (const type of keepOpenEvents) button.addEventListener(type, onButtonPressStart);
   button.addEventListener("touchend", onKeyboardTouchEnd, { passive: false });
   button.addEventListener("click", onKeyboardClick);

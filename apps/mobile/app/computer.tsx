@@ -474,6 +474,7 @@ export default function Computer() {
     <ComputerKeyboardBar
       ref={keyboardBarRef}
       active={computerOpen && !releasing}
+      screen={keyboardSession}
       onCommand={(command) => {
         injectKeyboardCommands(keyboardGate.current.bridge.push(command));
       }}

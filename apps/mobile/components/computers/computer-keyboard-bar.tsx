@@ -28,12 +28,15 @@ export type ComputerKeyboardBarHandle = {
 
 export function ComputerKeyboardBar({
   active,
+  screen,
   onCommand,
   ref,
 }: {
   ref?: Ref<ComputerKeyboardBarHandle>;
   /** False once the screen is closing; the bar can stay mounted while it animates away. */
   active: boolean;
+  /** Changes whenever the bar starts typing into another connection of the screen. */
+  screen: string;
   onCommand: (command: ComputerKeyboardCommand) => void;
 }) {
   const { t } = useLingui();
@@ -52,6 +55,7 @@ export function ComputerKeyboardBar({
   // The keyboard a tapped text field opened closes on a tap elsewhere; one opened by its button stays.
   const openedByTap = useRef(false);
   const control = useRef(false);
+  const live = useRef({ active, screen });
   const [open, setOpen] = useState(false);
   const [controlLatched, setControlLatched] = useState(false);
 
@@ -63,6 +67,10 @@ export function ComputerKeyboardBar({
     },
     [],
   );
+
+  useLayoutEffect(() => {
+    live.current = { active, screen };
+  }, [active, screen]);
 
   useLayoutEffect(() => {
     if (active) return;
@@ -123,11 +131,12 @@ export function ComputerKeyboardBar({
   }
 
   async function paste() {
+    if (!active) return;
+    const from = screen;
     const text = await bestEffort("read the clipboard", Clipboard.getStringAsync());
-    if (!text || !active) return;
-    for (const command of commandsForKeyboardChange({ backspaces: 0, text }, false)) {
-      onCommand(command);
-    }
+    // What was asked for on one screen never lands on the next one, or after control has ended.
+    if (!text || !live.current.active || live.current.screen !== from) return;
+    onCommand({ type: "paste", text });
   }
 
   function toggle() {

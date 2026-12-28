@@ -54,8 +54,13 @@ vi.mock("react-native", () => ({
 vi.mock("react-native-keyboard-controller", () => ({
   useKeyboardState: () => input.keyboardVisible,
 }));
-const clipboard = vi.hoisted(() => ({ text: "" }));
-vi.mock("expo-clipboard", () => ({ getStringAsync: async () => clipboard.text }));
+const clipboard = vi.hoisted(() => ({ text: "", wait: undefined as Promise<void> | undefined }));
+vi.mock("expo-clipboard", () => ({
+  getStringAsync: async () => {
+    await clipboard.wait;
+    return clipboard.text;
+  },
+}));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({}),
@@ -90,8 +95,10 @@ async function renderBar() {
   let now = 1_000;
   vi.spyOn(Date, "now").mockImplementation(() => now);
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-  const render = (active: boolean) =>
-    act(async () => root.render(createElement(ComputerKeyboardBar, { active, onCommand, ref })));
+  const render = (active: boolean, screen = "1") =>
+    act(async () =>
+      root.render(createElement(ComputerKeyboardBar, { active, screen, onCommand, ref })),
+    );
   await render(true);
   const button = (name: string) => view.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
   // Whatever the field starts with; typed values below are what it holds after each keystroke.
@@ -472,10 +479,32 @@ describe("computer keyboard accessory", () => {
       clipboard.text = "";
       await bar.click("Paste");
       expect(bar.onCommand).not.toHaveBeenCalled();
-      clipboard.text = "안녕 hi";
+      // Both lines go as one paste; a typed line break would press Enter between them.
+      clipboard.text = "안녕\nhi";
       await bar.click("Paste");
-      expect(bar.onCommand.mock.calls).toEqual([[{ type: "text", text: "안녕 hi" }]]);
+      expect(bar.onCommand.mock.calls).toEqual([[{ type: "paste", text: "안녕\nhi" }]]);
     } finally {
+      await bar.unmount();
+    }
+  });
+
+  it.each([
+    ["the screen connected anew", true, "2"],
+    ["control ended", false, "1"],
+  ])("drops a paste when %s while the clipboard was read", async (_what, active, screen) => {
+    const bar = await renderBar();
+    let read = () => {};
+    clipboard.text = "secret";
+    clipboard.wait = new Promise((resolve) => {
+      read = resolve;
+    });
+    try {
+      await bar.click("Paste");
+      await bar.setActive(active, screen);
+      await act(async () => read());
+      expect(bar.onCommand).not.toHaveBeenCalled();
+    } finally {
+      clipboard.wait = undefined;
       await bar.unmount();
     }
   });

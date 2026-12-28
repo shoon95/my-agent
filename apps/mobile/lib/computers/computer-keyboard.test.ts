@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   COMPUTER_KEYBOARD_READY_MESSAGE,
   commandsForKeyboardChange,
@@ -84,6 +84,19 @@ describe("computer keyboard edits", () => {
     const json = script.slice("window.rakazoComputerKeyboard?.run(".length, -");true;".length);
     expect(json).not.toContain("<");
     expect(JSON.parse(json)).toEqual({ type: "text", text: '</script>\u2028");alert(1)' });
+  });
+
+  it("pastes at once, or types on one line where the computer cannot paste", () => {
+    const script = computerKeyboardScript({ type: "paste", text: "첫 줄\n</b> 둘째" });
+    const typed = vi.fn();
+    const pasted = vi.fn();
+    const inject = (bridge: object) =>
+      new Function("window", script)({ rakazoComputerKeyboard: bridge });
+    inject({ run: typed, paste: pasted });
+    expect(pasted.mock.calls).toEqual([["첫 줄\n</b> 둘째"]]);
+    expect(typed).not.toHaveBeenCalled();
+    inject({ run: typed });
+    expect(typed.mock.calls).toEqual([[{ type: "text", text: "첫 줄 </b> 둘째" }]]);
   });
 
   it("queues commands until the screen keyboard bridge is ready", () => {

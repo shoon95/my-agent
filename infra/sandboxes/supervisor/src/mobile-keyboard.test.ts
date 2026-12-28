@@ -313,6 +313,7 @@ function keyboardFixture(
         control?: boolean;
         count?: number;
       }) => void;
+      paste: (text: string) => void;
       field: (isText: boolean) => void;
       toggle: () => void;
     };
@@ -563,6 +564,16 @@ describe("mobile computer keyboard", () => {
     expect(pasteText).toHaveBeenCalledWith("from-phone");
     expect(keys).toEqual([]);
     expect(input.value).toBe(seed);
+  });
+
+  it("pastes what the native app hands over whole, without pressing Enter", () => {
+    const { keys, pasteText, windowTarget } = keyboardFixture({
+      nativeKeys: true,
+      pasteText: vi.fn(() => true),
+    });
+    windowTarget.rakazoComputerKeyboard?.paste("첫 줄\n둘째 줄");
+    expect(pasteText).toHaveBeenCalledWith("첫 줄\n둘째 줄");
+    expect(keys).toEqual([]);
   });
 
   it("forwards typed text, Enter, and special keys through the native bridge", () => {
@@ -926,6 +937,31 @@ describe("touches on the computer's screen", () => {
     expect(fixture.onThreeFingerTap).toHaveBeenCalledTimes(1);
     expect(presses(fixture)).toEqual([]);
     expect(fixture.style.transform).toBe("");
+  });
+
+  it("knows a three-finger tap whose fingers arrive in one event", () => {
+    const at = (identifier: number, clientX: number) => ({ identifier, clientX, clientY: 150 });
+    const fixture = touchFixture();
+    fixture.touch("touchstart", 1, 60, 150, [], [at(2, 100), at(3, 140)]);
+    fixture.touch("touchend", 1, 60, 150, [], [at(2, 100), at(3, 140)]);
+    expect(fixture.onThreeFingerTap).toHaveBeenCalledTimes(1);
+    fixture.touch("touchstart", 1, 60, 150);
+    fixture.touch("touchstart", 2, 100, 150, [at(1, 60)], [at(3, 140)]);
+    fixture.touch("touchend", 1, 60, 150, [], [at(2, 100), at(3, 140)]);
+    expect(fixture.onThreeFingerTap).toHaveBeenCalledTimes(2);
+    expect(presses(fixture)).toEqual([]);
+  });
+
+  it("clicks what is under the finger after the view was moved, however soon", () => {
+    const fixture = touchFixture();
+    pinch(fixture, 10, 20);
+    tapAt(fixture, 100, 150);
+    drag(fixture, [100, 150], [60, 150]);
+    tapAt(fixture, 100, 150);
+    const [first, second] = presses(fixture).map(({ clientX }) => clientX);
+    // The view went 40px to the left at twice the size: 20px further on the desktop, on a canvas
+    // whose left edge moved 40px.
+    expect(second).toBe((first ?? 0) - 20);
   });
 
   it("takes back a two-finger tap when the finger left over moves away or it misses the desktop", () => {
