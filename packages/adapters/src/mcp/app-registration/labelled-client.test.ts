@@ -64,10 +64,15 @@ describe("labelledClient", () => {
       for (const gap of [": ", "\n"])
         for (const value of ["abcdefghijkl", "Abcdefghijkl", "ABCDEFGHIJKL"])
           expect(shown(`Client secret${gap}${value} ${copy}`)).toEqual([value]);
-    // 값인지 설명인지 알 수 없는 줄의 첫 말은 가린다.
-    expect(shown("Client secret\nGenerated yesterday by you")).toEqual(["Generated"]);
+    for (const line of ["값:abcdefghijkl", "값：abcdefghijkl", "abcdefghijkl입니다"])
+      expect(shown(`Client secret\n${line}`)).toEqual(["abcdefghijkl"]);
+    // 값이 단추 이름 안에 있어도 가린다.
+    for (const name of ["Abcdefghijkl", "Abcdefghijkl Copy", "Copy Abcdefghijkl to clipboard"])
+      expect(shown(`Client secret\n${name}`, [{ name, value: "" }])).toEqual(["Abcdefghijkl"]);
+    // 값인지 설명인지 알 수 없는 줄에서는 처음 나오는 긴 말을 가린다.
+    expect(shown("Client secret\nGenerated yesterday by you")).toEqual(["yesterday"]);
     // 바로 뒤의 단추 이름은 가리면 봇이 단추를 찾지 못한다.
-    for (const name of ["Generate", "Generate new secret"])
+    for (const name of ["Generate", "Generate new secret", "クライアントシークレットを表示"])
       expect(shown(`Client secret\n${name}`, [{ name, value: "" }])).toEqual([]);
     expect(shown("Client secret\nNever share this value with anyone")).toEqual([]);
     // 화면의 글자에는 칸의 값이 앞부분만 나온다.

@@ -22,6 +22,9 @@ const LONG_WORD = 16;
 /** 한 줄에 말이 이만큼뿐이면 설명이 아니라 값과 단추로 본다. 글자로만 된 비밀 값도 이만큼 길면 가린다. */
 const FEW_WORDS = 2;
 const LONE_WORD = 8;
+/** 이름표 옆의 단추와 안내에 흔한 낱말. 가리면 봇이 단추를 찾지 못한다. */
+const PLAIN_WORD =
+  /^(?:(?:re)?generated?|continue|register|download|clipboard|created|applications?|integrations?|credentials?|permissions?|description|settings|redirect|callback|authorized|documentation)[.,]?$/i;
 const MIXED = /^(?=.*\d)(?=.*[A-Za-z])|[a-z][A-Z].*[a-z][A-Z]/;
 /** 도우미가 화면의 글자에 칸의 값을 줄여 적는 길이. */
 const SHOWN_VALUE = 100;
@@ -88,16 +91,21 @@ function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
 
 /** 봇에게 가릴, 비밀 값일 수 있는 말 모두. 저장할 값을 고를 때와 달리 확실하지 않아도 가린다. */
 export function shownSecrets(page: KeyPage): string[] {
-  const controls = new Set((page.elements ?? []).map(({ name }) => name.trim()));
   const shown = SECRET_LABELS.flatMap((label) => {
     const { texts, fields } = besideLabel(page, label);
     const lines = texts.flat();
-    // 복사 단추나 안내가 이름표와 값 사이나 값의 옆에 낄 수 있다. 줄의 첫 말은 설명의 낱말이어도 가린다.
-    const alone = lines
-      .filter((line) => !controls.has(line.trim()))
-      .map((line) => line.split(/[\s:]+/).filter(Boolean))
-      .flatMap((line) => (line.length <= FEW_WORDS ? line : line.slice(0, 1)))
-      .filter((word) => word.length >= LONE_WORD && !isNote(word) && !controls.has(word));
+    // 복사 단추나 안내가 이름표와 값 사이나 값의 앞뒤에 낄 수 있고, 값이 단추 이름 안에 있을 수도 있다.
+    // 비밀 값은 영문과 숫자, 기호로만 되어 있으므로 그 밖의 글자에서 나눈다.
+    const alone = lines.flatMap((line) => {
+      const all = line
+        .split(/[^\x21-\x7e]+/)
+        .map((word) => word.replace(/^:+/, ""))
+        .filter(Boolean);
+      const long = all.filter(
+        (word) => word.length >= LONE_WORD && !isNote(word) && !PLAIN_WORD.test(word),
+      );
+      return all.length <= FEW_WORDS ? long : long.slice(0, 1);
+    });
     // 구분 문자로 나눈 말과 나누지 않은 말을 모두 본다. 어떤 글자가 들어 있는지는 따지지 않는다.
     const words = [...lines.flatMap(wordsOf), ...lines.flatMap((line) => line.split(/\s+/))];
     return [
