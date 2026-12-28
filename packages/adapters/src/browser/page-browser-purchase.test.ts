@@ -1570,6 +1570,8 @@ describe("sending and submitting", () => {
       expect(room(`카드 ${number}`)?.fields).toEqual(["예약: 카드 …"]);
       expect(room("본인", `카드 ${number}`)?.fields).toEqual(["카드 …: 본인"]);
     }
+    expect(room("인증번호 123456")?.fields).toEqual(["예약: 인증번호 …"]);
+    expect(room("본인", "CVC 123")?.fields).toEqual(["CVC …: 본인"]);
     expect(room("900101-1234567")?.fields).toEqual(room("900101-1234568")?.fields);
     expect(room("900101-1234567")?.whole).not.toEqual(room("900101-1234568")?.whole);
     const branch = (value: string) =>
