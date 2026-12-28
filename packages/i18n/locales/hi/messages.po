@@ -623,6 +623,11 @@ msgstr "{from} ने {to} को संदेश भेजा"
 msgid "{from} to {to}"
 msgstr "{from} से {to} तक"
 
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{groups, plural, one {# group was archived too} other {# groups were archived too}}"
+msgstr "{groups, plural, one {# समूह भी संग्रहीत किया गया} other {# समूह भी संग्रहीत किए गए}}"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "{header}, column {index}"
 msgstr "{header}, स्तंभ {index}"
@@ -742,6 +747,11 @@ msgstr "{name} (असमर्थित प्रकार)"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "{name} {part}"
 msgstr "{name} {part}"
+
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{name} archived"
+msgstr "{name} को संग्रहीत किया गया"
 
 #: packages/i18n/src/activity-preview.ts
 msgid "{name} asked"

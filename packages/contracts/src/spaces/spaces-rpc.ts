@@ -160,7 +160,10 @@ export const spacesRpc = {
     duplicate: oc.input(groupId).output(GroupSchema),
     update: oc.input(UpdateGroupInput).output(GroupSchema),
     archive: oc.input(groupId).output(z.object({ ok: z.literal(true) })),
-    restore: oc.input(groupId).output(z.object({ ok: z.literal(true) })),
+    /** `groupOnly`는 방금 한 그룹 보관만 되돌린다. 그 전에 따로 보관한 봇은 보관함에 남는다. */
+    restore: oc
+      .input(groupId.extend({ groupOnly: z.boolean().optional() }))
+      .output(z.object({ ok: z.literal(true) })),
     remove: oc.input(groupId).output(z.object({ ok: z.literal(true) })),
   },
   /** Which account settings the bound Space overrides for the member. */

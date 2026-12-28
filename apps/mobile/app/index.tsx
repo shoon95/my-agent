@@ -21,6 +21,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ArchiveNotice } from "../components/inbox/archive-notice";
 import { BotOrganizeModal } from "../components/inbox/bot-organize-modal";
 import { BotReorderList } from "../components/inbox/bot-reorder-list";
 import { ActivitySection } from "../components/inbox/inbox-activity";
@@ -956,6 +957,7 @@ function Home({
                   : unreadJump.overlay}
               </>
             )}
+            {onShareSelect ? null : <ArchiveNotice bottom={contentBottomInset + bottomBarRoom} />}
           </View>
         </CompactRowsContext.Provider>
       </SelectedChatContext.Provider>

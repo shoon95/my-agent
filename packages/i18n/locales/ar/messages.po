@@ -623,6 +623,11 @@ msgstr "راسل {from} {to}"
 msgid "{from} to {to}"
 msgstr "من {from} إلى {to}"
 
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{groups, plural, one {# group was archived too} other {# groups were archived too}}"
+msgstr "{groups, plural, zero {لم تتم أرشفة أي مجموعة أخرى} one {تمت أرشفة مجموعة واحدة أيضًا} two {تمت أرشفة مجموعتين أيضًا} few {تمت أرشفة # مجموعات أيضًا} many {تمت أرشفة # مجموعة أيضًا} other {تمت أرشفة # مجموعة أيضًا}}"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "{header}, column {index}"
 msgstr "{header}، العمود {index}"
@@ -742,6 +747,11 @@ msgstr "{name} (نوع غير مدعوم)"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "{name} {part}"
 msgstr "{name} {part}"
+
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{name} archived"
+msgstr "تمت أرشفة {name}"
 
 #: packages/i18n/src/activity-preview.ts
 msgid "{name} asked"
