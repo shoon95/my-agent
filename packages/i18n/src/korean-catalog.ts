@@ -97,6 +97,7 @@ export const KOREAN_TOOL_NAMES: Readonly<Record<string, string>> = {
   sandbox: "개발용 샌드박스",
   save_collection: "컬렉션 만들고 고치기",
   save_memory: "기억 저장",
+  save_new_key: "새 키 만들어 저장",
   save_page: "페이지 만들기",
   schedule_cancel: "예약 취소",
   schedule_create: "예약 만들기",

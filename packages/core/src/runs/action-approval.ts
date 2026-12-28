@@ -7,6 +7,11 @@ import {
 } from "@rakazo/contracts";
 
 export { isSecretAskBlock } from "../asks/ask-kind.js";
+export {
+  approvalCardExpires,
+  UNATTENDED_APPROVAL_EXPIRE_AFTER_MS,
+  unattendedApprovalExpireAfterMs,
+} from "./approval/unattended-approval.js";
 
 import { urlSite } from "../primitives/egress.js";
 import { isRecord } from "../primitives/records.js";
@@ -108,8 +113,12 @@ const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set<string>([
   "create_space",
   "set_child_bot_model",
 ]);
-// Speaks as the owner to someone else, so no mode or rule sends it without them.
-const ASKS_IN_EVERY_MODE_BUILTIN_TOOLS = new Set(["send_mac_message", "request_shared_time"]);
+// Speaks as the owner to someone else, or makes a key, so no mode or rule sends it without them.
+const ASKS_IN_EVERY_MODE_BUILTIN_TOOLS = new Set([
+  "send_mac_message",
+  "request_shared_time",
+  "save_new_key",
+]);
 const EXPLICIT_APPROVAL_BUILTIN_TOOLS = new Set([
   // Permanent: the owner sees the exact address before it is theirs for good.
   "claim_email_address",
@@ -292,40 +301,6 @@ export function isOwnerStartedRun(
 }
 
 /**
- * Runs nobody is watching when they ask: a schedule, a webhook, another bot (a message or a new
- * bot's first task) or a ticket started them. An approval card one of them posts expires unanswered after this long, and the action does
- * not run; a card from a chat someone is in stays open until answered.
- */
-export const UNATTENDED_APPROVAL_EXPIRE_AFTER_MS = 30 * 60 * 1000;
-
-/** One minute to thirty days, the same span the stuck-work settings accept. */
-const UNATTENDED_APPROVAL_MIN_MS = 60 * 1000;
-const UNATTENDED_APPROVAL_MAX_MS = 30 * 24 * 60 * 60 * 1000;
-
-/**
- * How long an unattended approval card stays open, in ms: the deployment's
- * `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` when it names a span from one minute to thirty days,
- * else the 30-minute default. A routine that should wait for an evening approval and one that
- * should give up before the next tick cannot both use one constant.
- */
-export function unattendedApprovalExpireAfterMs(
-  raw: string | undefined = process.env.UNATTENDED_APPROVAL_EXPIRE_AFTER_MS,
-): number {
-  const value = raw?.trim() ? Number(raw) : Number.NaN;
-  return Number.isFinite(value) &&
-    value >= UNATTENDED_APPROVAL_MIN_MS &&
-    value <= UNATTENDED_APPROVAL_MAX_MS
-    ? value
-    : UNATTENDED_APPROVAL_EXPIRE_AFTER_MS;
-}
-
-const UNATTENDED_TRIGGERS = new Set(["routine", "webhook", "bot_message", "spawn", "tickets"]);
-
-export function approvalCardExpires(trigger: string): boolean {
-  return UNATTENDED_TRIGGERS.has(trigger);
-}
-
-/**
  * Tools whose results bring in nothing from outside during the run: confirmations of the bot's own
  * writes, the owner's answers, and the product's own saved state (memory, skills, history), which
  * is treated like the conversation already in context. save_page confirms the bot's own write; its
@@ -347,6 +322,7 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "end_call",
   "feedback",
   "generate_secret",
+  "save_new_key",
   // Only confirms the call was placed; what the other side said comes from read_phone_call.
   "place_call",
   // Only the name the user gave a person, and whether the request was sent.

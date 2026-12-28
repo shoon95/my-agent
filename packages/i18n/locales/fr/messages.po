@@ -18842,6 +18842,36 @@ msgstr "Ce modèle n'est plus disponible."
 msgid "This template was just updated. Check it again."
 msgstr "Ce modèle vient d'être mis à jour. Vérifiez-le à nouveau."
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create a key on {0} and save it as {1}?"
+msgstr "Créer une clé sur {0} et l’enregistrer sous le nom {1} ?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Permissions: {0}"
+msgstr "Autorisations : {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Selected on the page: {0}"
+msgstr "Sélectionné sur la page : {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Button to press: {0}"
+msgstr "Bouton à actionner : {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used only at {0}"
+msgstr "Utilisée uniquement sur {0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used by commands this bot runs"
+msgstr "Utilisée par les commandes que ce bot exécute"
+
 #: packages/i18n/src/chat/approval-card.ts
 msgid "This types the login's authenticator code."
 msgstr "Saisit le code d’authentification de cet identifiant."

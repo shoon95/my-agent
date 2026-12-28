@@ -18842,6 +18842,36 @@ msgstr "התבנית הזו כבר לא זמינה."
 msgid "This template was just updated. Check it again."
 msgstr "התבנית הזו עודכנה עכשיו. כדאי לבדוק אותה שוב."
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create a key on {0} and save it as {1}?"
+msgstr "ליצור מפתח ב-{0} ולשמור אותו בשם {1}?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Permissions: {0}"
+msgstr "הרשאות: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Selected on the page: {0}"
+msgstr "נבחר בדף: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Button to press: {0}"
+msgstr "הלחצן שיילחץ: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used only at {0}"
+msgstr "בשימוש רק ב-{0}"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Used by commands this bot runs"
+msgstr "בשימוש הפקודות שהבוט הזה מריץ"
+
 #: packages/i18n/src/chat/approval-card.ts
 msgid "This types the login's authenticator code."
 msgstr "פעולה זו מקלידה את קוד המאמת של פרטי ההתחברות האלה."

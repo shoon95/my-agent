@@ -18,6 +18,7 @@ import {
   catalogApprovalRequest,
 } from "../../approvals/approval-effect.js";
 import { changesUnattended } from "../../approvals/approval-redo.js";
+import { REVIEWED_ARGS } from "../../approvals/reviewed-args.js";
 import { prepareAgentConnectionResponse } from "../../bots/agent-connections.js";
 import { childSettingsGiven, prepareChildBotUpdate } from "../../bots/child-bot-settings.js";
 import { listDefaultVoices } from "../../bots/own-bot-settings.js";
@@ -85,7 +86,6 @@ import {
 } from "./run-tools-approval-rules.js";
 import { currentModelNames } from "./run-tools-fleet.js";
 import { holdSharedPageSave } from "./run-tools-pages.js";
-import { preparePlaceCall } from "./run-tools-phone-calls.js";
 import {
   followUpChainError,
   scheduleCreateRefusal,
@@ -636,8 +636,9 @@ export async function prepareToolRequest(
       }
     }
   }
-  if (name === "place_call" && nextApprovedTool !== name) {
-    const prepared = await preparePlaceCall(ctx, args);
+  const prepare = REVIEWED_ARGS.get(name);
+  if (prepare && nextApprovedTool !== name) {
+    const prepared = await prepare(ctx, args);
     if ("error" in prepared) return prepared;
     ({ args, summary: request.fleetSummary } = prepared);
   }
@@ -806,7 +807,7 @@ export async function prepareToolRequest(
     name === "update_bot" ||
     name === "schedule_create" ||
     name === "schedule_update" ||
-    name === "place_call" ||
+    REVIEWED_ARGS.has(name) ||
     isFleetApprovalTool(name)
   )
     request.effectRequest = args;

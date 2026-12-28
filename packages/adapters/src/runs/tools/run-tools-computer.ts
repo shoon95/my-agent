@@ -66,6 +66,11 @@ import {
   shellCommandEnvironment,
 } from "../../secrets/bot-secrets.js";
 import {
+  KEY_ON_SCREEN,
+  keyPageOf,
+  navigateAwayFromKey,
+} from "../../secrets/new-key/new-key-lock.js";
+import {
   LOGIN_CODE_FIELD,
   vaultCardUseOf,
   vaultLoginUseOf,
@@ -164,7 +169,11 @@ function formatObservation(
  * once it has lapsed. Looking (a screenshot or snapshot) is how the bot catches up after a person
  * used the screen.
  */
-async function screenBlocked(ctx: RunContext, look = false): Promise<string | undefined> {
+export async function screenBlocked(
+  ctx: RunContext,
+  look = false,
+  opensPage = false,
+): Promise<string | undefined> {
   if (ctx.computer.heldForTakeover) return DESKTOP_HELD_FOR_TAKEOVER_MESSAGE;
   // A member's own computer is held only by that member's lesson.
   const { stored } = ctx.computer;
@@ -173,7 +182,7 @@ async function screenBlocked(ctx: RunContext, look = false): Promise<string | un
     return "Teaching is in progress. Stop teaching before using the computer.";
   }
   const { signal } = ctx.context;
-  return awaitScreenTurn({
+  const blocked = await awaitScreenTurn({
     turn: ctx.state.screen.turn,
     look,
     readControl: async () => {
@@ -184,9 +193,11 @@ async function screenBlocked(ctx: RunContext, look = false): Promise<string | un
           controlLeaseId: true,
           controlBotId: true,
           controlFence: true,
+          newKeyPages: true,
         },
       });
       if (!computer) return null;
+      ctx.state.screen.keyPage = keyPageOf(computer.newKeyPages, ctx.bot.id);
       return {
         held:
           computer.controlHolder === "user" &&
@@ -197,6 +208,7 @@ async function screenBlocked(ctx: RunContext, look = false): Promise<string | un
     },
     sleep: (ms) => sleep(ms, undefined, { signal }),
   });
+  return blocked ?? (ctx.state.screen.keyPage && !opensPage ? KEY_ON_SCREEN : undefined);
 }
 
 /**
@@ -238,7 +250,11 @@ function releaseUnpressedPayment(ctx: RunContext, call: ToolCall): Promise<void>
 export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   const { deps, run, bot, context } = ctx;
   const { name, args } = call;
-  const blocked = await screenBlocked(ctx, name === "browser_snapshot");
+  const blocked = await screenBlocked(
+    ctx,
+    name === "browser_snapshot",
+    name === "browser_navigate",
+  );
   if (blocked) return call.finish({ error: blocked });
   if (name !== "browser_snapshot") ctx.computer.checkpoint.markDirty();
   // Pages can echo a filled login (e.g. a username field), so scrub every page result.
@@ -275,7 +291,16 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   };
   const pageUrlTrackingBrowser: BrowserProvider = {
     describe: () => raw.describe(),
-    navigate: async (...args) => seen(await raw.navigate(...args)),
+    navigate: async (computer, request, context) =>
+      seen(
+        await navigateAwayFromKey(ctx, request.url, (saveDownloads) =>
+          raw.navigate(
+            computer,
+            saveDownloads ? request : { ...request, downloads: undefined },
+            context,
+          ),
+        ),
+      ),
     snapshot: async (...args) => seen(await raw.snapshot(...args)),
     act: async (...args) => seen(await raw.act(...args)),
     ...(raw.purchaseCheck && { purchaseCheck: (...args) => raw.purchaseCheck!(...args) }),

@@ -9,7 +9,10 @@ import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { FakeSandboxProvider } from "../providers/computer/fake/fake-sandbox.js";
+import type { RunContext } from "../runs/assembly/run-context.js";
+import { screenBlocked } from "../runs/tools/run-tools-computer.js";
 import { takeoverContinuePlan } from "../runs/turn/takeover-resume.js";
+import { KEY_ON_SCREEN, setKeyPage } from "../secrets/new-key/new-key-lock.js";
 import { LocalAgentHomeStore } from "../storage/home.js";
 import { sleepComputerIfIdle } from "./computer-idle.js";
 import {
@@ -61,6 +64,28 @@ describePostgres("Team Computer takeover recovery (PostgreSQL)", () => {
   });
 
   afterAll(async () => close?.());
+
+  it("새 키가 보일 수 있는 화면은 다른 화면을 열 때까지 다음 실행에서도 막는다", async () => {
+    const newRun = (botId = identity.botId) =>
+      ({
+        deps: { prisma },
+        computer: { stored: { id: computerId, scope: "dedicated" } },
+        bot: { id: botId },
+        run: { userId: identity.userId },
+        context: { signal: new AbortController().signal },
+        state: { screen: { turn: { mustLook: false } } },
+      }) as unknown as RunContext;
+    await setKeyPage(newRun(), "https://console.example.test/keys");
+    expect(await screenBlocked(newRun())).toBe(KEY_ON_SCREEN);
+    expect(await screenBlocked(newRun(), false, true)).toBeUndefined();
+    // 같은 컴퓨터의 다른 봇은 자기 화면을 쓰고, 그 봇이 떠나도 이 잠금은 남는다.
+    expect(await screenBlocked(newRun("other-bot"))).toBeUndefined();
+    await setKeyPage(newRun("other-bot"), "https://other.example.test/keys");
+    await setKeyPage(newRun("other-bot"), null);
+    expect(await screenBlocked(newRun())).toBe(KEY_ON_SCREEN);
+    await setKeyPage(newRun(), null);
+    expect(await screenBlocked(newRun())).toBeUndefined();
+  });
 
   it("backs off oversized run saves across workers but still checkpoints before stop", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "rakazo-save-limit-"));

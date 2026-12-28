@@ -43,6 +43,7 @@ import {
 } from "../../routines/items/routine-items.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import { strategicInitiativeToolAllowed } from "../../routines/strategic-initiative.js";
+import { newKeyTools } from "../../secrets/new-key/save-new-key.js";
 import { personalPlanTools } from "../../tasks/personal-plan.js";
 import { macAppTools } from "../../tools/builtin.tool-definition.js";
 import { EMAIL_ADDRESS_SETUP } from "../../tools/builtin-memory.tool-definition.js";
@@ -170,6 +171,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...personalClockTools.map(({ name }) => [name, clockTool] as const),
   [REQUEST_SHARED_TIME, requestSharedTime],
   ...[...PAGE_BROWSER_TOOL_NAMES].map((name) => [name, pageBrowserTool] as const),
+  ...Object.entries(newKeyTools),
 ]);
 
 function toolHandler(name: string): ToolHandler {

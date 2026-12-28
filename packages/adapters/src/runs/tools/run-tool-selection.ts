@@ -39,6 +39,7 @@ import { READ_PHONE_HEALTH } from "../../personal-health/personal-health.tool-de
 import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import { routineGoesOn } from "../../routines/routine-end.js";
+import { SAVE_NEW_KEY } from "../../secrets/new-key/new-key.tool-definition.js";
 import { UPDATE_PERSONAL_PLAN } from "../../tasks/personal-plan.tool-definition.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
@@ -488,6 +489,8 @@ export function selectBuiltinToolsForRun(options: {
       // code, in a chat they are in: a routine's narration is not shown while it waits.
       ((Boolean(options.credentialProxy) && ownChatRun && options.trigger !== "routine") ||
         tool.name !== CONNECT_CREDENTIAL_PROXY) &&
+      // 키는 주인이 직접 말한 대화에서만 만든다. 그룹, 자동 실행, 다른 봇의 부탁에서는 못 만든다.
+      (ownWrittenTurn || tool.name !== SAVE_NEW_KEY) &&
       // Alone in its Space a bot has nobody to message. A bot it creates gets its first task
       // from spawn_bot, and its reply starts a run that offers message_bot.
       (options.hasTeammates !== false || tool.name !== "message_bot") &&
@@ -643,6 +646,7 @@ export const PAGE_BROWSER_TOOL_NAMES = new Set([
   "browser_navigate",
   "browser_snapshot",
   "browser_act",
+  SAVE_NEW_KEY,
 ]);
 
 /** Tools the private assistant service answers, in the owner's own chat with their main bot. */
