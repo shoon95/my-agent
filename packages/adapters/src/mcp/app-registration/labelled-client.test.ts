@@ -60,7 +60,10 @@ describe("labelledClient", () => {
       "Client secret: aBcDeFgHiJkL Copy to clipboard",
     ])
       expect(shown(tree)).toEqual(["aBcDeFgHiJkL"]);
-    expect(shown("Client secret: abcdefghijkl Copy")).toEqual(["abcdefghijkl"]);
+    for (const copy of ["Copy", "Copy to clipboard"])
+      for (const gap of [": ", "\n"])
+        expect(shown(`Client secret${gap}abcdefghijkl ${copy}`)).toEqual(["abcdefghijkl"]);
+    expect(shown("Client secret\nGenerated yesterday by you")).toEqual([]);
     // 바로 뒤의 단추 이름은 가리면 봇이 단추를 찾지 못한다.
     expect(shown("Client secret\nGenerate", [{ name: "Generate", value: "" }])).toEqual([]);
     expect(shown("Client secret\nNever share this value with anyone")).toEqual([]);

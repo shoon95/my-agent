@@ -22,6 +22,8 @@ const LONG_WORD = 16;
 /** 한 줄에 말이 이만큼뿐이면 설명이 아니라 값과 단추로 본다. 글자로만 된 비밀 값도 이만큼 길면 가린다. */
 const FEW_WORDS = 2;
 const LONE_WORD = 8;
+/** 첫 글자만 대문자인 말. */
+const SENTENCE = /^[A-Z][a-z]+$/;
 const MIXED = /^(?=.*\d)(?=.*[A-Za-z])|[a-z][A-Z].*[a-z][A-Z]/;
 /** 도우미가 화면의 글자에 칸의 값을 줄여 적는 길이. */
 const SHOWN_VALUE = 100;
@@ -92,11 +94,12 @@ export function shownSecrets(page: KeyPage): string[] {
   const shown = SECRET_LABELS.flatMap((label) => {
     const { texts, fields } = besideLabel(page, label);
     const lines = texts.flat();
-    // 복사 단추나 안내가 이름표와 값 사이나 값의 옆에 낄 수 있다.
+    // 복사 단추나 안내가 이름표와 값 사이나 값의 옆에 낄 수 있다. 줄의 첫 말은 설명의 첫 낱말이 아니면 가린다.
     const alone = lines
       .map((line) => line.split(/[\s:]+/).filter(Boolean))
-      .filter((line) => line.length <= FEW_WORDS)
-      .flat()
+      .flatMap((line) =>
+        line.length <= FEW_WORDS ? line : line.slice(0, 1).filter((word) => !SENTENCE.test(word)),
+      )
       .filter((word) => word.length >= LONE_WORD && !isNote(word) && !controls.has(word));
     // 구분 문자로 나눈 말과 나누지 않은 말을 모두 본다. 어떤 글자가 들어 있는지는 따지지 않는다.
     const words = [...lines.flatMap(wordsOf), ...lines.flatMap((line) => line.split(/\s+/))];

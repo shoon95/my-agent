@@ -56,12 +56,22 @@ const REVEALS =
 /** 다른 서비스에서 앱을 만들거나 비밀 값을 보여 주는 단추. */
 const ANY_BUTTON =
   /\b(?:create|register|generate|issue|add|new|show|reveal|view|continue|next|save|submit|done)\b|만들기|생성|등록|발급|추가|보기|표시|계속|다음|저장|완료|作成|登録|生成|発行|追加|表示|続行|次へ|保存|创建|注册|添加|显示|继续|下一步|建立|註冊|新增|顯示|繼續|儲存/i;
-/** 이름만으로 앱을 만드는 것이 분명한 단추. */
-const MAKES_APP =
-  /\b(?:create|register|generate|add|new)\b.*\b(?:app|application|client|integration)\b|(?:앱|애플리케이션|클라이언트).*(?:만들기|생성|등록|추가)|(?:アプリ|クライアント).*(?:作成|登録|追加)|(?:创建|注册|添加|建立|註冊|新增).*(?:应用|客户端|應用|用戶端)/i;
-/** 앱을 만드는 화면의 제목 한 줄 전체. */
-const NEW_APP_TITLE =
-  /^(?:create|register|add|new)\s+(?:(?:an?|new|your|oauth(?:\s*2(?:\.0)?)?|developer|web|connected|client)\s+)*(?:app|application|client)$|^(?:새\s*)?(?:oauth\s*)?(?:앱|애플리케이션|클라이언트)\s*(?:만들기|생성|등록|추가)$/i;
+/**
+ * 앱을 만드는 단추나 화면 제목의 이름 전체. 일부만 맞으면 "Add allowed client ID"처럼 있던 설정을 바꾸는
+ * 단추도 맞는다. 있던 앱을 붙이는 뜻일 수 있는 "추가"는 새 앱일 때만 맞는다.
+ */
+const NEW_APP = new RegExp(
+  [
+    String.raw`(?:create|register|generate|(?:add\s+(?:an?\s+)?)?new)\s+(?:(?:an?|new|your|my|oauth(?:\s*2(?:\.0)?)?|developer|web|connected|client)\s+)*(?:app|application|client(?:\s+id)?|integration)`,
+    String.raw`(?:새\s*)?(?:oauth\s*)?(?:앱|애플리케이션|클라이언트)\s*(?:만들기|생성|생성하기|등록|등록하기)`,
+    String.raw`새\s*(?:oauth\s*)?(?:앱|애플리케이션|클라이언트)(?:\s*추가)?`,
+    "(?:新しい|新規)?(?:oauth)?(?:アプリ|アプリケーション|クライアント)(?:を|の)?(?:新規)?(?:作成|登録)(?:する)?",
+    "(?:创建|注册|新建|建立|註冊)(?:新的?)?(?:oauth)?(?:应用|应用程序|客户端|應用|應用程式|用戶端)",
+  ]
+    .map((name) => `^${name}$`)
+    .join("|"),
+  "i",
+);
 /** 이미 있는 앱의 화면에서 비밀 값을 만드는 단추. */
 const MAKES_SECRET = /^(?:generate|issue|생성|발급)(?:하기)?$/i;
 /** 이미 적힌 값을 보내는 단추. 외부 로그인 같은 다른 설정을 바꿀 수 있다. */
@@ -143,8 +153,7 @@ async function readControls(
  * 누르지 않는다. 봇이 칸에 적은 것과 다른 화면으로 가는 링크는 앱을 만드는 화면이라는 근거가 되지 않는다.
  */
 function isAppButton(page: BrowserSnapshotResult, button: string, redirectUri: string): boolean {
-  // "Save new client secret"도 앱을 만드는 단추가 아니다.
-  if (MAKES_APP.test(button) && !SENDS_FORM.test(button) && !ADDS_SECRET.test(button)) return true;
+  if (NEW_APP.test(button)) return true;
   if (givesSecret(button)) return showsClient(page);
   const elements = page.elements ?? [];
   const controls = new Set(
@@ -155,7 +164,7 @@ function isAppButton(page: BrowserSnapshotResult, button: string, redirectUri: s
     pageText(page)
       .split("\n")
       .map(oneLine)
-      .some((line) => NEW_APP_TITLE.test(line) && !controls.has(line))
+      .some((line) => NEW_APP.test(line) && !controls.has(line))
   );
 }
 

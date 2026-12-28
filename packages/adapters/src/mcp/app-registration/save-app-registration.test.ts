@@ -530,10 +530,19 @@ describe("save_app_registration", () => {
       // 다른 서비스의 앱 번호와 비밀 값을 적는 외부 로그인 설정의 저장도 누르지 않는다.
       on.page.tree = "Single sign-on\nClient ID\nClient secret";
       expect(await on.approve(there)).toHaveProperty("error");
-      for (const name of ["Save client secret", "Save new client secret", "Update new client"]) {
-        on.elements[0]!.name = name;
-        expect(await on.approve(there)).toHaveProperty("error");
-      }
+      for (const [names, allowed] of [
+        [
+          "Save client secret,Save new client secret,Update new client,Add allowed client ID",
+          false,
+        ],
+        ["Add client,Add app,Create app password,앱 추가", false],
+        ["Create app,Register application,Create new integration,Add new app", true],
+        ["Create OAuth client ID,새 앱 만들기,アプリを作成,创建应用", true],
+      ] as const)
+        for (const name of names.split(",")) {
+          on.elements[0]!.name = name;
+          expect(await on.approve(there), name).toHaveProperty(allowed ? "summary" : "error");
+        }
     });
 
     it("다른 사이트의 화면, 위험한 단추, 다른 사이트로 돌아가는 앱은 거절한다", async () => {
