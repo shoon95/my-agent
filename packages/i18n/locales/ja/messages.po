@@ -12954,6 +12954,11 @@ msgstr "1日 {time}"
 
 #: apps/mobile/components/cards/ask-receipt.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+msgid "Deliver to"
+msgstr "お届け先"
+
+#: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "ボタンの金額"
 

@@ -549,6 +549,23 @@ describe("purchase detection for the page tools", () => {
     expect(purchaseApprovalOf({ ...stored, items: [] })).not.toHaveProperty("items");
   });
 
+  it("shows where the order goes as the page words it, with the run's secrets hidden", async () => {
+    const deliverTo = `홍길동, 서울시 중구 ${"9".repeat(16)}`;
+    const ctx = contextWith(async () => ({ purchase: { ...found, deliverTo } }) as never, {
+      secrets: ["9".repeat(16)],
+    });
+    const purchase = await detectPurchase(ctx, "browser_act", {
+      actions: [{ kind: "click", ref: "e1" }],
+    });
+    if (!purchase || typeof purchase === "string") throw new Error("no purchase");
+    expect(purchase.deliverTo).toMatch(/^홍길동, 서울시 중구/);
+    expect(purchase.deliverTo).not.toContain("9999");
+    expect(purchaseCardSummary(purchaseApprovalOf(purchase)!)).toMatchObject({
+      receipt: { deliverTo: purchase.deliverTo },
+      lines: expect.arrayContaining([`Deliver to: ${purchase.deliverTo}`]),
+    });
+  });
+
   it("stores the page's order lines bounded, without a value the run keeps secret", async () => {
     const items = [
       { name: "Gift for 4242424242424242", amount: "$5" },

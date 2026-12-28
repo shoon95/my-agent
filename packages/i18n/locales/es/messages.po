@@ -12954,6 +12954,11 @@ msgstr "el día 1 a las {time}"
 
 #: apps/mobile/components/cards/ask-receipt.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+msgid "Deliver to"
+msgstr "Entregar a"
+
+#: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "En el botón"
 

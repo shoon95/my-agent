@@ -12954,6 +12954,11 @@ msgstr "am 1. um {time}"
 
 #: apps/mobile/components/cards/ask-receipt.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+msgid "Deliver to"
+msgstr "Lieferung an"
+
+#: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "Auf der Schaltfläche"
 

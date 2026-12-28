@@ -9,6 +9,7 @@ type Purchase = {
   amount: string;
   amountFrom: "button" | "page";
   items?: Array<{ name: string; amount: string }>;
+  deliverTo?: string;
 } | null;
 type Helper = {
   paymentPage: (frame?: boolean, enter?: boolean) => { purchase: Purchase };
@@ -36,7 +37,7 @@ function nameOf(el: Element) {
 }
 
 /** The live page helper's isolated-world script, run here against a page. */
-function page(html: string) {
+function page(html: string, framed = false) {
   const source = readFileSync(
     new URL("../../../../infra/sandboxes/computer/rakazo-page-browser", import.meta.url),
     "utf8",
@@ -60,7 +61,11 @@ function page(html: string) {
       return this.textContent ?? "";
     },
   });
-  vm.runInContext(script, dom.getInternalVMContext());
+  // jsdom does not let window.top be replaced, so a framed document is told so in the script.
+  vm.runInContext(
+    framed ? script.replaceAll("window.top !== window", "true") : script,
+    dom.getInternalVMContext(),
+  );
   const helper = (win as unknown as { __rakazoPurchase: Helper }).__rakazoPurchase;
   return {
     win,
@@ -314,6 +319,45 @@ describe("purchase detection in the page helper", () => {
     expect(intent("Confirm")).toBeNull();
     // A click on the screen that cannot be placed asks only on a page that shows a payment.
     expect(helper.paymentPage().purchase).toBeNull();
+  });
+
+  it("hides a security code and expiry beside a card, and leaves them alone without one", () => {
+    const hide = (html: string, paying?: boolean) => {
+      const { win, helper } = page(html);
+      Object.assign(win, {
+        __rakazoPageBrowser: { nextBoxes: (el: unknown) => [el], hideCard: () => {} },
+      });
+      return (helper as unknown as { hideCards(paying?: boolean): string[] }).hideCards(paying);
+    };
+    const beside = `<label>보안 코드<input value="321"></label><input placeholder="MM / YY" value="12/30">
+      <label>수량<input value="2"></label>`;
+    expect(hide(`<label>Card number<input value="4242"></label>${beside}`)).toEqual([
+      "4242",
+      "321",
+      "12/30",
+    ]);
+    expect(hide(beside)).toEqual([]);
+    // 카드 번호가 같은 탭의 다른 문서에 있을 때.
+    expect(hide(beside, true)).toEqual(["321", "12/30"]);
+    // 접혀 있는 칸도, 보안 코드만 안쪽 프레임에 있는 화면의 번호 칸도 가린다.
+    const folded = `<div style="display:none"><label>Card number<input value="4242"></label>
+      <label>CVC<input value="321"></label></div>`;
+    expect(hide(folded).sort()).toEqual(["321", "4242"]);
+    const number = `<label>Card number<input value="4242"></label>`;
+    expect(hide(`${number}<iframe></iframe>`)).toEqual(["4242"]);
+    expect(hide(number)).toEqual([]);
+  });
+
+  it("tells whether a document holds the card number, alone only inside a frame", () => {
+    const holds = (html: string, framed = false) => {
+      const { helper } = page(html, framed);
+      return (helper as unknown as { holdsCard(): boolean }).holdsCard();
+    };
+    const number = `<label>Card number<input></label>`;
+    expect(holds(`${number}<label>CVC<input></label>`)).toBe(true);
+    expect(holds(number)).toBe(false);
+    expect(holds(number, true)).toBe(true);
+    expect(holds(`<label>보안 코드<input></label><label>수량<input></label>`, true)).toBe(false);
   });
 
   it("still finds a card form by its security code, or by the words credit card", () => {
@@ -653,6 +697,23 @@ describe("a key on the screen", () => {
       amountFrom: "button",
       total: "$250",
     });
+  });
+
+  it.each([
+    [
+      "<p>배송지 홍길동, 서울시 중구 세종대로 110 <a>변경</a></p>",
+      "홍길동, 서울시 중구 세종대로 110",
+    ],
+    [
+      "<h3>배송지 정보</h3><div>홍길동 010-0000-0000<br>서울시 중구</div>",
+      "홍길동 010-0000-0000 서울시 중구",
+    ],
+    ["<p>Ship to: Ada Lovelace, 12 Main St</p>", "Ada Lovelace, 12 Main St"],
+    ["<h3>배송지</h3><button>배송지 입력</button>", undefined],
+    ["<p>배송지는 주문한 뒤에도 바꿀 수 있습니다</p>", undefined],
+  ])("reads where the order goes only when the page says so: %s", (html, to) => {
+    const shop = page(`${html}<p>총 결제금액 12,000원</p><button>결제하기</button>`);
+    expect(shop.intent("결제하기")?.deliverTo).toBe(to);
   });
 
   it("does not let a gift card or voucher field make a form a card form", () => {

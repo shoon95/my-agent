@@ -147,6 +147,8 @@ export type BrowserActStep =
       amount?: string;
       /** The page's total the card showed beside the button, or empty when it showed none. */
       total?: string;
+      /** 승인 카드가 보여 준 받는 곳. 보여 주지 않았으면 빈 글. */
+      deliverTo?: string;
     }
   /** Attaches computer files to a file input without opening a native file chooser. */
   | { kind: "upload"; ref: string; paths: string[]; roots?: string[] }
@@ -219,6 +221,8 @@ export interface BrowserPurchase {
   total?: string;
   /** The order lines the page lists above its total, as page text; none when it lists none or is older. */
   items?: BrowserPurchaseItem[];
+  /** 화면에 적힌 받는 사람과 주소. 화면이 보여 주지 않으면 없다. */
+  deliverTo?: string;
 }
 
 /** An order line as the checkout page shows it, such as an item with its quantity, or delivery. */
@@ -239,6 +243,8 @@ export interface BrowserPurchaseCheckRequest {
   points?: Array<{ x: number; y: number }>;
   /** A click whose spot cannot be told (the page may have changed under it): the page decides. */
   unplaced?: boolean;
+  /** 결제를 보는 대신, 화면 사진을 찍기 전에 사람이 직접 넣은 카드 정보를 모든 탭에서 가린다. */
+  hideCards?: boolean;
   signal?: AbortSignal;
 }
 
@@ -250,6 +256,8 @@ export interface BrowserPurchaseCheckResult {
    * prompt, beforeunload). The caller decides whether a press may answer it.
    */
   dialog?: string;
+  /** `hideCards`의 답: 지금 보이는 탭을 모두 가렸는지. 이 기능이 없는 컴퓨터는 답하지 않는다. */
+  cardsHidden?: boolean;
 }
 
 /** A sandbox must route these commands through its owned screen, never generic host execution. */
@@ -264,6 +272,7 @@ export type PageBrowserCommand =
       enter?: boolean;
       points?: BrowserPurchaseCheckRequest["points"];
       unplaced?: boolean;
+      hideCards?: boolean;
     };
 
 export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult> & {
@@ -274,4 +283,5 @@ export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult
   /** A purchase check: the page's host, and what the purchase is as the page shows it. */
   site?: string;
   purchase?: unknown;
+  cardsHidden?: boolean;
 };

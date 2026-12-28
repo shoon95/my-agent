@@ -1282,6 +1282,7 @@ it("draws a payment's order as a receipt in place of the text detail", async () 
       amount: "$20.00",
       amountSource: "button",
       total: "$17.40",
+      deliverTo: "홍길동, 서울시 중구 세종대로 110",
     },
     status: "pending",
     actions: [
@@ -1298,6 +1299,7 @@ it("draws a payment's order as a receipt in place of the text detail", async () 
     "Total$17.40",
     "On the button$20.00",
   ]);
+  expect(receipt?.textContent).toContain("Deliver to 홍길동, 서울시 중구 세종대로 110");
   expect(receipt?.textContent).toContain("Button “Place order” · read from the page, not checked");
   expect(container.querySelector('[data-testid="ask-detail"]')).toBeNull();
 

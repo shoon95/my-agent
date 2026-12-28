@@ -153,6 +153,8 @@ export const AskReceipt = z.object({
   amountSource: z.enum(["button", "page"]),
   /** The page's total beside a button that names its own amount. */
   total: z.string().max(100).optional(),
+  /** 화면에 적힌 받는 사람과 주소. */
+  deliverTo: z.string().max(200).optional(),
 });
 export type AskReceipt = z.infer<typeof AskReceipt>;
 

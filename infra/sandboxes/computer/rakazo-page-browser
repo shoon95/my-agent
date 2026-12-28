@@ -523,6 +523,8 @@ class Node:
         return found.group(1) if found else None
 
 
+# 카드 칸을 다 읽지 못했을 때 뺄 값: 카드 번호, 나뉜 네 자리, 보안 코드, 유효기간일 수 있는 숫자.
+CARD_DIGITS = re.compile(r"(?=(?:\D*\d){3})[\d\s/.-]+")
 LINE = re.compile(r"^(?P<indent> *)- (?P<role>[^\s\"\[]+)(?P<rest>.*)$")
 
 
@@ -856,6 +858,15 @@ class PageBrowser:
         sites = {id(node): frame_site(urljoin(str(state.get("url") or ""), str((found or {}).get("value") or "")))
                  for node, found in zip(frames, sources)}
         masked = {str(value) for value in state.get("masked") or [] if value}
+        # 숫자가 든 칸이나 프레임이 있을 때만 카드 칸을 찾는다. 다 읽지 못하면 카드일 수 있는 숫자는 모두 뺀다.
+        unread_cards = False
+        if state.get("frames") or any(re.search(r"\d", node.value or "") for node in walk(roots)):
+            try:
+                hidden, complete = self.purchases().hide_cards()
+                masked |= hidden
+                unread_cards = not complete
+            except Exception:  # noqa: BLE001
+                unread_cards = True
         choices = {" ".join(str(text).split()) for text in state.get("choices") or [] if text}
         # A frame's documents are out of the page's reach, so its dropdowns are read through page_secrets,
         # only when one shows a choice. Unread, none of them shows it.
@@ -884,7 +895,9 @@ class PageBrowser:
                     if payment_frame_origin(site):
                         # Card details reach a payment provider's frame only through fill_card.
                         continue
-                    text = " ".join(n.name for n in walk(node.children) if n.role == "StaticText").strip()
+                    text = " ".join(n.name for n in walk(node.children) if n.role == "StaticText"
+                                    # 입력 칸에 든 값은 화면 글이 아니다. 아래 칸 목록에서 가릴 것을 가려 따로 보여 준다.
+                                    and not (n.parent and n.parent.role in ("textbox", "searchbox", "spinbutton"))).strip()
                     if text:
                         frame_text.append(f"[frame {site or 'unknown'}]\n{unframed(text)}")
                 if node.role == "option" and inside == "select":
@@ -899,7 +912,8 @@ class PageBrowser:
                     continue
                 value = node.value
                 hide_choice = hides_choice(node, frame_choices if node.frame else choices)
-                if value is not None and (hide_choice or value in masked or set(value) <= {"•"}):
+                if value is not None and (hide_choice or value in masked or set(value) <= {"•"}
+                                          or (unread_cards and CARD_DIGITS.fullmatch(value))):
                     value = None
                 entry: dict[str, Any] = {"ref": ref, "role": node.role, "name": node.name[:200]}
                 checked = re.search(r"\bchecked=(true|false)\b", node.attrs)
@@ -1088,7 +1102,8 @@ class PageBrowser:
         purchase = {"steps": steps, "label": first.get("label", ""), "amount": first.get("amount", ""),
                     "amountFrom": first.get("amountFrom", "page"), "reason": first.get("reason"),
                     **({"total": first["total"]} if first and first.get("total") else {}),
-                    **({"items": first["items"]} if first and first.get("items") else {})} if first else None
+                    **({"items": first["items"]} if first and first.get("items") else {}),
+                    **({"deliverTo": first["deliverTo"]} if first.get("deliverTo") else {})} if first else None
         return {"ok": True, "url": "", "title": "", **self.purchases().where(), "site": site, "purchase": purchase}
 
     # -- commands ---------------------------------------------------------------------------------
@@ -1937,8 +1952,9 @@ PURCHASE_HELPERS = r"""
   const inKorean = (text) => /[가-힣ᄀ-ᇿ]/.test(text || "") ? text : "";
   const namingOf = (el) => [el.name, el.id, el.placeholder, el.getAttribute("aria-label"), inKorean(el.getAttribute("title")),
     ...Array.from(el.labels || [], (label) => label.textContent)].join(" ").normalize("NFKC");
-  function cardLike(el) {
-    if (!(el instanceof HTMLInputElement) || !["text", "tel", "number", "password"].includes(el.type) || !visible(el)) return false;
+  // `shown`: 화면에 보이는 칸만. 카드 정보를 가릴 때는 접혀 있어 나중에 드러날 칸도 본다.
+  function cardLike(el, shown = true) {
+    if (!(el instanceof HTMLInputElement) || !["text", "tel", "number", "password"].includes(el.type) || (shown && !visible(el))) return false;
     const tokens = (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/);
     if (CARD_TOKENS.some((token) => tokens.includes(token))) return true;
     const naming = namingOf(el);
@@ -1951,7 +1967,7 @@ PURCHASE_HELPERS = r"""
     const around = el.form ? [...el.form.elements] : [...el.getRootNode().querySelectorAll("input, select")];
     return around.some((other) => {
       const name = namingOf(other);
-      if (other === el || !visible(other)
+      if (other === el || (shown && !visible(other))
           || !(other instanceof HTMLInputElement || (other instanceof HTMLSelectElement && inKorean(name)))) return false;
       return hasCardCode(name) || CARD_COMPANION.test(name);
     });
@@ -1964,7 +1980,7 @@ PURCHASE_HELPERS = r"""
     }
     return found;
   }
-  const pageCards = () => deepInputs().filter(cardLike);
+  const pageCards = () => deepInputs().filter((el) => cardLike(el));
   // What the control says, in each way it can say it: its own text or value, its aria label, its title.
   // Direction marks and no-break spaces read as spaces; zero-width characters, which split a word without
   // showing, are dropped.
@@ -2074,7 +2090,7 @@ PURCHASE_HELPERS = r"""
   const selectsMethod = (el) => el && !submittedForm(el) && ["tab", "radio"].includes(el.getAttribute("role"));
   const inPaymentForm = (el) => {
     const form = el.form || el.closest("form");
-    return Boolean(form) && (submittedForm(el) !== null || [...form.elements].some(cardLike));
+    return Boolean(form) && (submittedForm(el) !== null || [...form.elements].some((field) => cardLike(field)));
   };
   // What a Korean label says, part by part and then whole, since a note beside "결제" does not unsay it. In each
   // part spaced-out letters are joined ("결 제"), the price is a bare "₩", and notes in brackets after a word are
@@ -2393,6 +2409,23 @@ PURCHASE_HELPERS = r"""
     }
     return [];
   }
+  // 물건을 받는 사람과 주소. 화면이 "배송지"처럼 이름을 붙여 보여 줄 때만 그 글을 그대로 읽는다.
+  const DELIVERY = /^(?:배송지(?:\s*정보)?|배송\s*주소|받(?:는|으실)\s*(?:분|사람|곳)|수령인|(?:deliver(?:y|ing)?|ship(?:ping)?)\s*(?:to|address)|recipient)(?![\p{L}])\s*[:：]?\s*/iu;
+  const DELIVERY_ACTION = /\s*(?:배송지\s*)?(?:변경|수정|선택|추가|입력|관리|edit|change)(?:하기)?$/i;
+  function deliveryShown() {
+    const until = performance.now() + ITEMS_BUDGET_MS;
+    const read = (el) => shownText(el).replaceAll(APART, " ").replace(DELIVERY, "").replace(DELIVERY_ACTION, "").trim();
+    for (const el of document.body?.querySelectorAll("*") || []) {
+      if (performance.now() > until) return "";
+      const own = el.textContent || "";
+      if (own.length > 400 || !DELIVERY.test(own.trim()) || el.closest(CONTROLS) || el.closest(PAGE_EDGES) || !seen(el)) continue;
+      // 이름만 있는 제목이면 바로 다음 칸이 값이다.
+      const next = el.nextElementSibling;
+      const to = read(el) || (next && (next.textContent || "").length <= 400 && seen(next) ? read(next) : "");
+      if (/\p{L}{2}/u.test(to)) return to;
+    }
+    return "";
+  }
   // What the card shows: the button's text, and the amount the button names or else the page's total.
   // `words`: everything the control says, so an amount only its aria label names is the one shown.
   // A button that names another amount than the page's total also reports the total, which the spending
@@ -2402,15 +2435,17 @@ PURCHASE_HELPERS = r"""
     const named = prices.length > 1 ? "?" : prices[0] || "";
     const total = totalShown();
     const items = orderItems();
+    const deliverTo = deliveryShown();
     return { reason, label: cut(label, 80), amount: named || total, amountFrom: named ? "button" : "page",
-      ...(named && total && total !== named ? { total } : {}), ...(items.length ? { items } : {}) };
+      ...(named && total && total !== named ? { total } : {}), ...(items.length ? { items } : {}),
+      ...(deliverTo ? { deliverTo } : {}) };
   }
   // `frame`: the page shows a payment provider's card frame, which only the caller can vouch for.
   function purchaseOf(el, frame) {
     const words = wordsOf(el);
     const form = submittedForm(el);
     let reason = null;
-    if (form && ([...form.elements].some(cardLike) || (frame && form.querySelector("iframe,frame")))) reason = "card_form";
+    if (form && ([...form.elements].some((field) => cardLike(field)) || (frame && form.querySelector("iframe,frame")))) reason = "card_form";
     else if ((el instanceof HTMLButtonElement || el instanceof HTMLInputElement || el instanceof HTMLAnchorElement
         || el.getAttribute("role") === "button" || pressable(el)) && isFinalStep(words, el)) reason = "final_step";
     else if (!selectsMethod(el) && (frame || pageCards().length) && pressable(el) && !inSurroundings(el)
@@ -2438,6 +2473,29 @@ PURCHASE_HELPERS = r"""
   // panel or docked tools: anything else moves the page, so a spot cannot be placed.
   const TOOLBAR_HEIGHT = 87;
   window.__rakazoPurchase = {
+    // 이 문서에 카드 번호 칸이 있는지. 결제 프레임에는 그 칸만 홀로 있기도 하다.
+    holdsCard() {
+      return deepInputs().some((el) => cardLike(el, false) || (window.top !== window
+        && CARD_NUMBER.test(namingOf(el)) && !NON_PAYMENT_CARD.test(namingOf(el))));
+    },
+    // 이 문서의 카드 칸에 들어 있는 값을 가리고, 스냅샷에서 뺄 수 있게 그 값을 답한다. 값은 이 컴퓨터 밖으로 나가지 않는다.
+    // `paying`: 같은 탭의 다른 문서에 카드 번호 칸이 있다.
+    hideCards(paying) {
+      const { nextBoxes, hideCard } = window.__rakazoPageBrowser;
+      const cards = deepInputs().filter((el) => cardLike(el, false));
+      // "보안 코드"나 "유효기간"은 카드 칸이 있는 문서나, 칸마다 나뉜 결제 프레임에서만 카드 정보로 본다.
+      // 그런 화면에는 카드 번호 칸만 홀로 있기도 하다.
+      const framed = window.top !== window || paying === true;
+      const beside = cards.length || framed || hasFrames() ? deepInputs().filter((el) => {
+        const naming = namingOf(el);
+        return ["text", "tel", "number", "password"].includes(el.type)
+          && (((cards.length || framed) && CARD_COMPANION.test(naming)) || ((framed || hasFrames()) && CARD_NUMBER.test(naming) && !NON_PAYMENT_CARD.test(naming)));
+      }) : [];
+      // 네 칸 사이에 숨은 칸이 끼어 있을 수 있어, 보이는 칸끼리 이은 것과 모두 이은 것을 다 가린다.
+      const filled = [...new Set([...cards, ...beside].flatMap((el) => [...nextBoxes(el), ...nextBoxes(el, false)]))].filter((el) => el.value);
+      filled.forEach(hideCard);
+      return filled.map((el) => el.value);
+    },
     // Where a physical screen point lands in the page's CSS pixels.
     pagePoint(x, y, display) {
       const ratio = window.devicePixelRatio;
@@ -2482,7 +2540,7 @@ PURCHASE_HELPERS = r"""
     paymentPage(frame = false, enter = false) {
       read = {};
       const active = enter ? document.activeElement : null;
-      const typingIn = active?.form && [...active.form.elements].some(cardLike) ? active.form : null;
+      const typingIn = active?.form && [...active.form.elements].some((field) => cardLike(field)) ? active.form : null;
       const submit = typingIn && [...typingIn.elements].find((el) => submittedForm(el) === typingIn);
       const focused = typingIn ? shownPurchase("card_form", submit ? wordsOf(submit)[0] || "" : "")
         : active && active !== document.body ? purchaseOf(pressedControl(active) || active, frame) : null;
@@ -2533,6 +2591,29 @@ class Deadline(RuntimeError):
 def check_deadline(deadline: float) -> None:
     if time.monotonic() > deadline:
         raise Deadline()
+
+
+HIDE_CARD_FRAMES = 200
+
+
+def hide_typed_cards(port: int) -> dict[str, Any]:
+    """화면 사진을 찍기 전에 모든 탭의 카드 칸을 가린다. 사진에는 뒤에 있는 창도 함께 보일 수 있으므로,
+    `cardsHidden`은 모든 탭을 빠짐없이 가렸을 때만 참이다."""
+    complete = True
+    for tab in [] if browser_closed(port) else page_tabs(port):
+        complete = internal(str(tab.get("url") or ""))
+        if not complete:
+            try:
+                purchases = Purchases(port, str(tab["id"]))
+                try:
+                    _, complete = purchases.hide_cards()
+                finally:
+                    purchases.close()
+            except Exception:  # noqa: BLE001
+                complete = False
+        if not complete:
+            break
+    return {"ok": True, "url": "", "title": "", "site": "", "purchase": None, "cardsHidden": complete}
 
 
 class Purchases:
@@ -2616,6 +2697,35 @@ class Purchases:
                 except Exception:  # noqa: BLE001
                     continue
         return found
+
+    def hide_cards(self) -> tuple[set[str], bool]:
+        """사람이 직접 넣은 것까지, 읽을 수 있는 모든 프레임의 카드 칸을 가린다. 그 값과, 빠진 프레임이 없는지를 답한다."""
+        self.site()
+        hidden: set[str] = set()
+        # 그 사이 닫힌 프레임은 문제가 아니므로, 빠진 것이 있으면 한 번 더 본다.
+        for _ in range(2):
+            complete = True
+            try:
+                frames = page_secrets.all_frames(self.client, self.session, complete=True, limit=HIDE_CARD_FRAMES)
+            except Exception:  # noqa: BLE001
+                complete = False
+                frames = page_secrets.all_frames(self.client, self.session, limit=HIDE_CARD_FRAMES)
+            worlds, paying = [], False
+            for session, frame, _parent in frames:
+                try:
+                    worlds.append((session, page_secrets.world_in(self.client, session, frame)))
+                    # 카드 번호와 보안 코드가 서로 다른 문서에 있을 수 있어, 탭 전체에서 카드 번호 칸을 먼저 찾는다.
+                    paying = self.ask(*worlds[-1], "holdsCard()") is True or paying
+                except Exception:  # noqa: BLE001
+                    complete = False
+            for session, world in worlds:
+                try:
+                    hidden.update(str(value) for value in self.ask(session, world, f"hideCards({json.dumps(paying)})") or [])
+                except Exception:  # noqa: BLE001
+                    complete = False
+            if complete:
+                break
+        return hidden, complete
 
     def signals(self, enter: bool, deadline: float = float("inf"), frames: bool = True) -> dict[str, Any] | None:
         """The purchase the page shows without a spot to look at: in the page itself, else in any of its frames."""
@@ -2764,14 +2874,17 @@ def purchase_refusal(step: dict[str, Any], site: str, buying: dict[str, Any] | N
     """Why a click that buys is not made: bought only on the user's word, for this site, while the button
     and total still say what the card showed. An earlier step may have changed the page since the caller asked."""
     if not buying:
-        return None
+        # 승인한 결제 단추가 더는 결제로 보이지 않으면, 금액도 받는 곳도 견줄 수 없으므로 누르지 않는다.
+        return {"ok": False, "completed": completed, "uncertain": False, "error": PURCHASE_CHANGED} \
+            if step.get("approved") is True else None
     if buying.get("amount") == "?" or buying.get("total") == "?":
         return {"ok": False, "completed": completed, "uncertain": False,
                 "error": "The checkout total is ambiguous. Ask the user to verify the price and complete the payment manually."}
     approved = step.get("approved") is True and step.get("site") == site
     # A total the card showed beside the button (empty when it showed none) must still be the page's.
-    changed = approved and any(key in step and shown(step[key]) != shown(buying.get(key, ""))
-                               for key in ("label", "amount", "total"))
+    # 카드는 받는 곳을 160자까지만 보여 주므로 그만큼만 견준다.
+    changed = approved and any(key in step and shown(step[key]) != shown(buying.get(key, ""))[:160].strip()
+                               for key in ("label", "amount", "total", "deliverTo"))
     if approved and not changed:
         return None
     return {"ok": False, "completed": completed, "uncertain": False, "purchase": {**buying, "site": site},
@@ -2846,9 +2959,9 @@ def validate_actions(actions: Any) -> None:
                 step["kind"] != "click" or not isinstance(step.get("approved"), bool)
                 or not isinstance(step.get("site"), str)):
             raise RuntimeError("An approval applies only to click, with the site it was given for")
-        if ("label" in step or "amount" in step or "total" in step) and (
+        if any(key in step for key in ("label", "amount", "total", "deliverTo")) and (
                 step["kind"] != "click" or not isinstance(step.get("approved"), bool)
-                or not all(isinstance(step.get(key, ""), str) for key in ("label", "amount", "total"))):
+                or not all(isinstance(step.get(key, ""), str) for key in ("label", "amount", "total", "deliverTo"))):
             raise RuntimeError("An approved label and amount apply only to an approved click")
         # A card detail is hidden and checked only on an origin-bound fill.
         if step.get("field") == "card" and not step.get("origin"):
@@ -2947,6 +3060,9 @@ def run(argv: list[str]) -> int:
         return fields
 
     try:
+        if command == "purchase_check" and args.get("hideCards") is True:
+            print(json.dumps(hide_typed_cards(port)))
+            return 0
         if command == "purchase_check":
             # No browser running, no tab open, or one of Chromium's own pages: nothing on it can be bought.
             # Any other failure is a failed check, which asks.

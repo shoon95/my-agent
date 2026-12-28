@@ -333,6 +333,7 @@ export async function browserActFromTool(
           label,
           amount,
           total: approved.total ?? "",
+          deliverTo: approved.deliverTo ?? "",
         };
       }
     }

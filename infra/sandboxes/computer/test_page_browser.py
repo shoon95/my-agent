@@ -207,6 +207,69 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(result["title"], "Portal")
         self.assertNotIn("loading", result)
 
+    CARD_PAGE = """- textbox "카드번호" [ref=e2]: 5555666677778888
+- textbox "수량" [ref=e3]: 2
+- Iframe [ref=e9]
+  - StaticText "CVC"
+  - textbox "CVC" [ref=e10]: 321
+    - StaticText "321"
+"""
+
+    def test_card_details_a_person_typed_never_reach_the_snapshot(self):
+        cards = Mock(hide_cards=Mock(return_value=({"5555666677778888", "321"}, True)))
+        with patch.object(helper, "Purchases", return_value=cards):
+            result, _ = self.snapshot(FakeAgentBrowser(self.CARD_PAGE))
+        self.assertNotIn("5555", json.dumps(result))
+        self.assertNotIn("321", json.dumps(result))
+        self.assertIn('- textbox "수량" [ref=e3]: 2', result["tree"])
+
+    def test_numbers_are_left_out_when_the_card_fields_cannot_all_be_read(self):
+        split = self.CARD_PAGE + '- textbox "2" [ref=e11]: 4444\n- textbox "MM/YY" [ref=e12]: 12/30\n'
+        for cards in (Mock(side_effect=RuntimeError("gone")), Mock(return_value=Mock(hide_cards=Mock(return_value=(set(), False))))):
+            with patch.object(helper, "Purchases", cards):
+                result, _ = self.snapshot(FakeAgentBrowser(split))
+            for typed in ("5555", "321", "4444", "12/30"):
+                self.assertNotIn(typed, json.dumps(result))
+            self.assertIn('- textbox "수량" [ref=e3]: 2', result["tree"])
+
+    def test_one_unreadable_frame_does_not_keep_the_others_from_being_hidden(self):
+        asked = []
+
+        def ask(_self, session, _world, call):
+            asked.append(call)
+            if session == "ad":
+                raise RuntimeError("gone")
+            return True if call == "holdsCard()" else ["4242"]
+        purchases = RealPurchases.__new__(RealPurchases)
+        purchases.client, purchases.session = Mock(), "top"
+        with patch.object(RealPurchases, "site"), patch.object(RealPurchases, "ask", ask), \
+                patch.object(secrets, "world_in", return_value=1), \
+                patch.object(secrets, "all_frames", return_value=[("ad", "F1", None), ("top", "F2", None)]):
+            self.assertEqual(purchases.hide_cards(), ({"4242"}, False))
+        # 한 문서에 카드 번호 칸이 있으면 다른 문서의 보안 코드도 가리게 알린다.
+        self.assertIn("hideCards(true)", asked)
+
+    def test_a_picture_needs_every_tab_hidden(self):
+        tabs = [{"id": tab, "url": "https://shop.example.test/"} for tab in ("front", "back")]
+        for unread, answer in ((None, True), ("back", False), ("front", False)):
+            def purchases(_port, tab, unread=unread):
+                return Mock(hide_cards=Mock(return_value=(set(), tab != unread)))
+            with self.subTest(unread=unread), patch.object(helper, "browser_closed", return_value=False), \
+                    patch.object(helper, "page_tabs", return_value=tabs), patch.object(helper, "Purchases", purchases):
+                result = helper.hide_typed_cards(1)
+            self.assertEqual((result["url"], result["title"]), ("", ""))
+            self.assertIs(result["cardsHidden"], answer)
+
+    def test_a_purchase_is_refused_once_its_destination_changed(self):
+        step = {"kind": "click", "ref": "e8", "approved": True, "site": "shop", "label": "Pay", "deliverTo": "Home"}
+        self.assertIsNone(helper.purchase_refusal(step, "shop", {"label": "Pay", "deliverTo": "Home"}, 0))
+        for now in ({"label": "Pay", "deliverTo": "Office"}, {"label": "Pay"}, None):
+            self.assertEqual(helper.purchase_refusal(step, "shop", now, 0)["error"], helper.PURCHASE_CHANGED)
+        # 받는 곳이 없는 결제도, 단추가 더는 결제로 읽히지 않으면 누르지 않는다.
+        del step["deliverTo"]
+        self.assertEqual(helper.purchase_refusal(step, "shop", None, 0)["error"], helper.PURCHASE_CHANGED)
+        self.assertIsNone(helper.purchase_refusal({"kind": "click", "ref": "e8"}, "shop", None, 0))
+
     def test_a_native_dropdown_lists_its_options_on_its_own_line(self):
         result, _ = self.snapshot()
         self.assertIn('- combobox "Country" [expanded=false, ref=e4]: France options: "Choose", "France" (selected)',

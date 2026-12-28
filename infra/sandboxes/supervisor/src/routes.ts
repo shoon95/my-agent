@@ -560,6 +560,7 @@ app.post("/computers/:id/browser", async (c) => {
           .max(24)
           .optional(),
         desktop: z.boolean().optional(),
+        hideCards: z.boolean().optional(),
         enter: z.boolean().optional(),
         unplaced: z.boolean().optional(),
         points: z
@@ -582,6 +583,8 @@ app.post("/computers/:id/browser", async (c) => {
                 site: z.string().max(253).optional(),
                 label: z.string().max(200).optional(),
                 amount: z.string().max(100).optional(),
+                total: z.string().max(100).optional(),
+                deliverTo: z.string().max(400).optional(),
               }),
               z.object({
                 kind: z.literal("upload"),
@@ -640,8 +643,12 @@ app.post("/computers/:id/browser", async (c) => {
     );
   }
   const body = parsed.data;
-  const carriesSavedLogin =
-    body.command === "act" && body.actions.some((step) => "origin" in step && step.origin);
+  // 저장한 로그인과 카드, 그리고 이름과 주소가 든 받는 곳.
+  const carriesPrivate =
+    body.command === "act" &&
+    body.actions.some(
+      (step) => ("origin" in step && step.origin) || ("deliverTo" in step && step.deliverTo),
+    );
   const screen = (reuseRecent: boolean) =>
     managedScreen(
       c.req.param("id"),
@@ -662,7 +669,7 @@ app.post("/computers/:id/browser", async (c) => {
       [
         "/usr/local/bin/rakazo-page-browser",
         body.command,
-        ...(carriesSavedLogin ? [] : [JSON.stringify(body)]),
+        ...(carriesPrivate ? [] : [JSON.stringify(body)]),
       ],
       {
         env: [

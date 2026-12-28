@@ -348,6 +348,7 @@ const approvals: Scenario = {
           ],
           amount: "$17.40",
           amountSource: "page",
+          deliverTo: "Ada Lovelace, 12 Main St",
         },
         status: "pending",
         actions: [

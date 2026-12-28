@@ -383,6 +383,48 @@ EVAL_HELPERS = r"""
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
   }
+  // el부터 이어지는 네 자리 칸 넷. 카드 번호를 네 칸에 나눠 받는 화면일 수 있다. 아니면 el만 답한다.
+  function nextBoxes(el, shown = true) {
+    if (el.maxLength !== 4) return [el];
+    const inputs = [...(el.form || el.getRootNode()).querySelectorAll("input")]
+      .filter((box) => ["text", "tel", "number", "password"].includes(box.type) && (!shown || visible(box)));
+    const at = inputs.indexOf(el);
+    const boxes = at < 0 ? [] : inputs.slice(at, at + 4);
+    return boxes.length === 4 && boxes.every((box) => box.maxLength === 4) ? boxes : [el];
+  }
+  const CARD_WORDS = /^(?:cc|card|number|num|no|input|box|신용|카드|번호|자리|숫자|입력|첫|두|세|네|번째|off|on)*$/i;
+  // 카드 번호를 나눠 넣을 칸. 뒤쪽 칸의 이름이 첫 칸과 같거나 카드 번호를 뜻하는 말뿐이고, 칸 사이에 다른 글이 없고,
+  // 넷이 한 묶음일 때만 나눈다.
+  function cardBoxes(el) {
+    const boxes = nextBoxes(el);
+    if (boxes.length === 1) return boxes;
+    const words = (text) => (text || "").replace(/[^\p{L}]+/gu, "").toLowerCase();
+    const names = (box) => [box.name, box.id, box.placeholder, box.title, box.getAttribute("aria-label"),
+      box.getAttribute("autocomplete"), ...[...(box.labels || [])].map((label) => label.textContent),
+      ...(box.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean)
+        .map((id) => box.getRootNode().getElementById?.(id)?.textContent)].map(words);
+    const first = names(el).filter(Boolean);
+    if (boxes.slice(1).some((box) => names(box).some((name) => !first.includes(name) && !CARD_WORDS.test(name)))) return [el];
+    const between = document.createRange();
+    between.setStartAfter(boxes[0]);
+    between.setEndBefore(boxes[3]);
+    if (!CARD_WORDS.test(words(between.toString()))) return [el];
+    const same = (naming) => Boolean(naming(el)) && boxes.every((box) => naming(box) === naming(el));
+    if (same((box) => words(box.name || box.id))) return boxes;
+    let group = el.parentElement;
+    while (group && !boxes.every((box) => group.contains(box))) group = group.parentElement;
+    if (!group) return [el];
+    // 이름으로 알 수 없으면 마지막 칸 뒤, 다음 입력칸이나 그 이름표 전까지의 글도 카드 번호와 관계없는 것이 아니어야 한다.
+    const next = [...group.querySelectorAll("input,select,textarea,button,label")]
+      .find((field) => boxes[3].compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
+        && (!(field instanceof HTMLLabelElement) || (field.control && !boxes.includes(field.control))));
+    const after = document.createRange();
+    after.setStartAfter(boxes[3]);
+    if (next) after.setEndBefore(next); else after.setEndAfter(group.lastChild);
+    if (!CARD_WORDS.test(words(after.toString()))) return [el];
+    const inside = [...group.querySelectorAll("input")].filter((box) => box.type !== "hidden" && visible(box));
+    return inside.length === 4 || same((box) => words(box.className)) ? boxes : [el];
+  }
   let cardTarget = null;
   function cardFields(token) {
     return [...document.querySelectorAll("input")].filter((el) => ["text", "tel", "password"].includes(el.type)
@@ -430,6 +472,12 @@ EVAL_HELPERS = r"""
     return el && el !== document.body && el !== document.documentElement ? el : null;
   }
   window.__rakazoPageBrowser = {
+    nextBoxes,
+    // 사람이 직접 넣은 카드 정보도 화면 사진과 스냅샷에 나오지 않게 가린다.
+    hideCard(el) {
+      el.setAttribute(FILLED, "");
+      maskCard(el);
+    },
     // The frame element holding focus in this document, when focus is inside one of its frames.
     focusedFrame() {
       const el = focused();
@@ -482,21 +530,31 @@ EVAL_HELPERS = r"""
       // A numeric box takes the digits of a code written with dashes.
       if (code && numericBox(input)) value = String(value).replaceAll("-", "");
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-      setter.call(input, String(value));
-      if (input.value !== String(value)) {
+      const boxes = card && /^\d{13,16}$/.test(value) ? cardBoxes(input) : [input];
+      if (boxes.some((box) => box.readOnly || box.disabled)) throw refused("Element is read-only");
+      if (card && boxes.length === 1 && input.maxLength === 4 && /^\d{13,16}$/.test(value)) {
+        throw refused("The card number is split over boxes that could not be told apart, so nothing was typed; ask the user to take over.");
+      }
+      const parts = boxes.map((_, index) => (boxes.length === 1 ? String(value) : value.slice(index * 4, index * 4 + 4)));
+      boxes.forEach((box, index) => setter.call(box, parts[index]));
+      if (boxes.some((box, index) => box.value !== parts[index])) {
         // A partly accepted login (an email field trimming a username) is not left on the page.
-        setter.call(input, "");
+        for (const box of boxes) setter.call(box, "");
         throw refused(card ? "This field didn't accept the card, so it was cleared."
           : code ? "This field didn't accept the code, so it was cleared."
           : "This field didn't accept the saved login, so it was cleared.");
       }
       // Snapshots never show the value again, whatever the page later does with the field.
-      input.setAttribute(FILLED, "");
       // Screenshots reach the model too, so a card or a code is drawn as dots, like a password.
-      if (card || code) maskCard(input);
-      else unmaskCard(input);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      for (const box of boxes) {
+        box.setAttribute(FILLED, "");
+        if (card || code) maskCard(box);
+        else unmaskCard(box);
+      }
+      for (const box of boxes) {
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        box.dispatchEvent(new Event("change", { bubbles: true }));
+      }
       if (code) {
         // The widget may draw its slots right away or a moment later.
         maskCodeSlots(input, value);
@@ -689,12 +747,13 @@ def pay_token_frames(client: CdpClient, frames: list[tuple[str, str, int]]) -> l
             if origin == PAY_TOKEN_FRAME_ORIGIN]
 
 
-def all_frames(client: CdpClient, session_id: str, complete: bool = False) -> list[tuple[str, str, str | None]]:
-    """The tab's frames, up to MAX_FRAME_SESSIONS processes: (session, frame, parent frame). Frames in
+def all_frames(client: CdpClient, session_id: str, complete: bool = False,
+               limit: int = MAX_FRAME_SESSIONS) -> list[tuple[str, str, str | None]]:
+    """The tab's frames, up to `limit` processes: (session, frame, parent frame). Frames in
     another process are found through their own sessions. With complete, raises unless every frame is in."""
     frames: list[tuple[str, str, str | None]] = []
     sessions, seen = [session_id], set()
-    while sessions and len(seen) < MAX_FRAME_SESSIONS:
+    while sessions and len(seen) < limit:
         session = sessions.pop(0)
         if session in seen:
             continue
@@ -702,8 +761,9 @@ def all_frames(client: CdpClient, session_id: str, complete: bool = False) -> li
         try:
             if session != session_id:
                 client.call("Page.enable", session_id=session)
-            sessions += auto_attach(client, session)
-            if complete and len(client.frame_sessions(session)) > MAX_FRAME_SESSIONS:
+            auto_attach(client, session)
+            sessions += client.frame_sessions(session)[:limit]
+            if complete and len(client.frame_sessions(session)) > limit:
                 raise RuntimeError("too many frames")
             stack = [client.call("Page.getFrameTree", session_id=session)["frameTree"]]
         except Exception:  # noqa: BLE001

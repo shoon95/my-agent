@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { BrowserProvider, ComputerObservation, SandboxProvider } from "@rakazo/adapter-kit";
+import type {
+  BrowserProvider,
+  ComputerObservation,
+  ComputerRef,
+  SandboxProvider,
+} from "@rakazo/adapter-kit";
 import { SandboxCwdMissingError } from "@rakazo/adapter-kit";
 import type { ComputerCommand } from "@rakazo/contracts";
 import { COMPUTER_COMMAND_OUTPUT_MAX_CHARS } from "@rakazo/contracts";
@@ -561,6 +566,41 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   }, call.finish);
 }
 
+const CARDS_NOT_HIDDEN =
+  "No screenshot was taken: the page could not be checked for card details the user may have typed. Read it with browser_snapshot, or try again in a moment.";
+const PICTURE_FAILED =
+  "The action was done, but no screenshot could be taken. Do not repeat it; look with computer_observe.";
+
+/**
+ * 화면 사진을 찍기 직전에, 사람이 직접 넣은 카드 정보를 가린다. 사진을 찍어도 되는지 답한다. 조작하면 쇼핑몰이 카드 칸을 새로 그릴 수
+ * 있어 사진마다 한다. 가리는 기능이 없는 컴퓨터는 그대로 찍는다.
+ */
+async function hideTypedCards(ctx: RunContext, computer: ComputerRef): Promise<boolean> {
+  const { browser } = ctx.providers;
+  if (!browser.purchaseCheck || !ctx.computer.pageBrowserAllowed) return true;
+  const checked = await bestEffort(
+    "hide card details typed by the user",
+    browser.purchaseCheck(computer, { hideCards: true, signal: ctx.context.signal }, ctx.context),
+  );
+  ctx.context.signal.throwIfAborted();
+  // 옛 컴퓨터 이미지는 `cardsHidden`을 답하지 않는다. 막으면 화면을 아예 볼 수 없어 예전처럼 찍는다.
+  return checked !== undefined && checked.cardsHidden !== false;
+}
+
+/** 조작을 마친 뒤 카드 정보를 가리고 찍은 사진. 조작은 이미 끝났으므로, 찍지 못해도 실패로 답하지 않고 그 까닭을 알린다. */
+async function pictureAfter(
+  ctx: RunContext,
+  computer: ComputerRef,
+): Promise<{ observation?: ComputerObservation; notice?: string }> {
+  if (!(await hideTypedCards(ctx, computer))) return { notice: CARDS_NOT_HIDDEN };
+  const observation = await bestEffort(
+    "take a screenshot after a screen action",
+    ctx.deps.sandbox.observe(computer, ctx.context),
+  );
+  ctx.context.signal.throwIfAborted();
+  return observation ? { observation } : { notice: PICTURE_FAILED };
+}
+
 /** Capture only the screen assigned to this run, subject to its screen turn. */
 export async function captureBotScreen(
   ctx: RunContext,
@@ -570,7 +610,7 @@ export async function captureBotScreen(
   if (blocked) return { error: blocked };
   return withComputerScreenAvailability(async () => {
     const computer = await ctx.computer.get("tool", toolName);
-    ctx.context.signal.throwIfAborted();
+    if (!(await hideTypedCards(ctx, computer))) return { error: CARDS_NOT_HIDDEN };
     return ctx.deps.sandbox.observe(computer, ctx.context);
   });
 }
@@ -601,19 +641,25 @@ export const computerTools: ToolHandlers = {
         computer,
         {
           actions,
-          observe: args.observe !== false,
+          observe: false,
           settleMs: settleMsArg(args.settle_ms),
         },
         context,
       );
-      return result.observation
+      const { observation, notice } =
+        args.observe === false ? {} : await pictureAfter(ctx, computer);
+      return observation
         ? formatObservation(
             ctx,
-            result.observation,
+            observation,
             `completed ${result.completed} computer action${result.completed === 1 ? "" : "s"}`,
             visualActionKey,
           )
-        : { ok: true, completed: result.completed };
+        : {
+            ok: true,
+            completed: result.completed,
+            ...(notice ? { notice } : {}),
+          };
     }, call.finish);
   },
   async shell(ctx, call) {
@@ -820,8 +866,9 @@ export const computerTools: ToolHandlers = {
     ctx.computer.checkpoint.markDirty();
     return computerScreenToolResult(async () => {
       try {
-        const result = await deps.sandbox.act(
-          await ctx.computer.get("tool", name),
+        const computer = await ctx.computer.get("tool", name);
+        await deps.sandbox.act(
+          computer,
           {
             actions: [
               {
@@ -831,15 +878,16 @@ export const computerTools: ToolHandlers = {
                   : resolveBotWorkspacePath(ctx.computer.mode, bot.id, requestedPath),
               },
             ],
-            observe: true,
+            observe: false,
             settleMs: 600,
           },
           context,
         );
         await recordComputerAction(ctx, call, "open_path", requestedPath);
-        return result.observation
-          ? formatObservation(ctx, result.observation, `opened ${requestedPath}`)
-          : { ok: true };
+        const { observation, notice } = await pictureAfter(ctx, computer);
+        return observation
+          ? formatObservation(ctx, observation, `opened ${requestedPath}`)
+          : { ok: true, ...(notice ? { notice } : {}) };
       } catch (error) {
         await recordComputerAction(ctx, call, "open_path", requestedPath, {
           error: error instanceof Error ? error.message : "could not open path",
@@ -857,8 +905,9 @@ export const computerTools: ToolHandlers = {
     ctx.computer.checkpoint.markDirty();
     return computerScreenToolResult(async () => {
       try {
-        const result = await deps.sandbox.act(
-          await ctx.computer.get("tool", name),
+        const computer = await ctx.computer.get("tool", name);
+        await deps.sandbox.act(
+          computer,
           {
             actions: [
               {
@@ -867,15 +916,16 @@ export const computerTools: ToolHandlers = {
                 uri: args.uri ? String(args.uri) : undefined,
               },
             ],
-            observe: true,
+            observe: false,
             settleMs: 600,
           },
           context,
         );
         await recordComputerAction(ctx, call, "launch_app", application);
-        return result.observation
-          ? formatObservation(ctx, result.observation, `launched ${application}`)
-          : { ok: true };
+        const { observation, notice } = await pictureAfter(ctx, computer);
+        return observation
+          ? formatObservation(ctx, observation, `launched ${application}`)
+          : { ok: true, ...(notice ? { notice } : {}) };
       } catch (error) {
         await recordComputerAction(ctx, call, "launch_app", application, {
           error: error instanceof Error ? error.message : "could not launch app",

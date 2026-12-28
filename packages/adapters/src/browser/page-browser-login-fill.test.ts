@@ -78,6 +78,69 @@ function filled(window: JSDOM["window"], label: string) {
     .hasAttribute("data-rakazo-filled");
 }
 
+describe("live page helper card number over four boxes", () => {
+  const origin = "https://shop.example.test";
+  const names = ["카드번호 1", "카드번호 2", "카드번호 3", "카드번호 4"];
+  const boxes = (extra = "") =>
+    names
+      .map(
+        (name) => `<input aria-label="${name}" maxlength="4" ${name === names[2] ? extra : ""} />`,
+      )
+      .join("");
+  const values = (window: JSDOM["window"]) => names.map((name) => fieldValue(window, name));
+
+  it("types four digits into each box and hides them all", () => {
+    const { domWindow, browser } = installPageHelper(`${origin}/pay`, `<form>${boxes()}</form>`);
+    browser.fill(names[0]!, "4111222233334444", origin, "card");
+    expect(values(domWindow)).toEqual(["4111", "2222", "3333", "4444"]);
+    for (const name of names) expect(filled(domWindow, name)).toBe(true);
+  });
+
+  it.each([
+    ["expYear", "cvc", "authNo"],
+    ["card", "card", "point"],
+  ])("does not spread the number into boxes named %s, %s and %s", (...others) => {
+    const { domWindow, browser } = installPageHelper(
+      `${origin}/pay`,
+      `<form>${["card", ...others]
+        .map((name, at) => `<input aria-label="${names[at]}" name="${name}" maxlength="4" />`)
+        .join("")}</form>`,
+    );
+    expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/told apart/);
+    expect(values(domWindow)).toEqual(["", "", "", ""]);
+  });
+
+  it("does not spread the number when other words stand before an unnamed box", () => {
+    const { domWindow, browser } = installPageHelper(
+      `${origin}/pay`,
+      `<form><input aria-label="${names[0]}" maxlength="4" />-<input maxlength="4" />-<input maxlength="4" />
+        <span>포인트</span><input maxlength="4" /></form>`,
+    );
+    expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/told apart/);
+    expect(fieldValue(domWindow, names[0]!)).toBe("");
+  });
+
+  it.each([
+    `<input maxlength="4" /><span>포인트</span>`,
+    `<input maxlength="4" /><label>포인트</label>`,
+    `<input maxlength="4" aria-labelledby="points" /><label id="points">포인트</label>`,
+  ])("does not spread the number when the last box is captioned after it: %s", (last) => {
+    const box = `<input maxlength="4" />`;
+    const { domWindow, browser } = installPageHelper(
+      `${origin}/pay`,
+      `<form><input aria-label="${names[0]}" maxlength="4" />${box}${box}${last}</form>`,
+    );
+    expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/told apart/);
+    expect(fieldValue(domWindow, names[0]!)).toBe("");
+  });
+
+  it("types nothing when one of the boxes takes only a keypad", () => {
+    const { domWindow, browser } = installPageHelper(`${origin}/pay`, boxes("readonly"));
+    expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/read-only/);
+    expect(values(domWindow)).toEqual(["", "", "", ""]);
+  });
+});
+
 describe("live page helper saved-login fill", () => {
   const html = `
     <input aria-label="Email" />
