@@ -1554,6 +1554,15 @@ describe("sending and submitting", () => {
     expect(send(pictured(""), "신청하기")?.fields).toEqual(["강좌: ✓"]);
     const noted = `<form><p><i role="checkbox" aria-checked="true"></i>주민등록번호 900101-1234567</p><button>신청하기</button></form>`;
     expect(send(noted, "신청하기")?.fields).toEqual(["주민등록번호 …: ✓"]);
+    const room = (name: string, group = "예약") =>
+      send(
+        `<form><fieldset><legend>${group}</legend><label><input type="radio" checked>${name}</label></fieldset><button>신청하기</button></form>`,
+        "신청하기",
+      );
+    expect(room("2027-01-05 101호")?.fields).toEqual(["예약: 2027-01-05 101호"]);
+    expect(room("본인", "신청인 900101-1234567")?.fields).toEqual(["신청인 …: 본인"]);
+    expect(room("900101-1234567")?.fields).toEqual(room("900101-1234568")?.fields);
+    expect(room("900101-1234567")?.whole).not.toEqual(room("900101-1234568")?.whole);
     const branch = (value: string) =>
       send(
         form(`<select><option value="${value}">오전반</option></select>`, "신청하기"),
