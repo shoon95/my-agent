@@ -94,6 +94,16 @@ describe("live page helper card number over four boxes", () => {
     for (const name of ["A", "B", "C", "D"]) expect(filled(domWindow, name)).toBe(true);
   });
 
+  it("does not spread the number into boxes meant for something else", () => {
+    const { domWindow, browser } = installPageHelper(
+      `${origin}/pay`,
+      `<form><input aria-label="A" maxlength="4" /><input aria-label="B" name="expYear" maxlength="4" />
+        <input aria-label="C" name="cvc" maxlength="4" /><input aria-label="D" title="인증번호" maxlength="4" /></form>`,
+    );
+    expect(() => browser.fill("A", "4111222233334444", origin, "card")).toThrow(/told apart/);
+    expect(values(domWindow)).toEqual(["", "", "", ""]);
+  });
+
   it("types nothing when one of the boxes takes only a keypad", () => {
     const { domWindow, browser } = installPageHelper(`${origin}/pay`, boxes("readonly"));
     expect(() => browser.fill("A", "4111222233334444", origin, "card")).toThrow(/read-only/);

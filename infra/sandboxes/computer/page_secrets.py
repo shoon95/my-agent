@@ -383,14 +383,29 @@ EVAL_HELPERS = r"""
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
   }
-  // 카드 번호를 네 자리씩 네 칸에 나눠 받는 화면이면 el부터 네 칸을, 아니면 el만 답한다.
-  function cardBoxes(el) {
+  // el부터 이어지는 네 자리 칸 넷. 카드 번호를 네 칸에 나눠 받는 화면일 수 있다. 아니면 el만 답한다.
+  function nextBoxes(el) {
     if (el.maxLength !== 4) return [el];
     const inputs = [...(el.form || el.getRootNode()).querySelectorAll("input")]
       .filter((box) => ["text", "tel", "number", "password"].includes(box.type) && visible(box));
     const at = inputs.indexOf(el);
     const boxes = at < 0 ? [] : inputs.slice(at, at + 4);
     return boxes.length === 4 && boxes.every((box) => box.maxLength === 4) ? boxes : [el];
+  }
+  const OTHER_BOX = /cvv|cvc|csc|cvn|security|보안|비밀|인증|유효|만료|year|month|exp|(?:^|\s)(?:yy|mm|년|월)|otp|\bpin\b|pass|pwd|verif/i;
+  // 카드 번호를 나눠 넣을 칸. 넷이 한 묶음이고 뒤쪽 칸이 다른 용도로 적혀 있지 않을 때만 나눈다.
+  function cardBoxes(el) {
+    const boxes = nextBoxes(el);
+    if (boxes.length === 1) return boxes;
+    const naming = (box) => [box.name, box.id, box.placeholder, box.title, box.getAttribute("aria-label"),
+      box.getAttribute("autocomplete"), ...[...(box.labels || [])].map((label) => label.textContent)].join(" ");
+    if (boxes.slice(1).some((box) => OTHER_BOX.test(naming(box)))) return [el];
+    const stem = (box) => (box.name || box.id || box.className).replace(/[\d_[\]-]+/g, "");
+    if (stem(el) && boxes.every((box) => stem(box) === stem(el))) return boxes;
+    let group = el.parentElement;
+    while (group && !boxes.every((box) => group.contains(box))) group = group.parentElement;
+    const inside = [...(group?.querySelectorAll("input") || [])].filter((box) => box.type !== "hidden" && visible(box));
+    return inside.length === 4 ? boxes : [el];
   }
   let cardTarget = null;
   function cardFields(token) {
@@ -439,7 +454,7 @@ EVAL_HELPERS = r"""
     return el && el !== document.body && el !== document.documentElement ? el : null;
   }
   window.__rakazoPageBrowser = {
-    cardBoxes,
+    nextBoxes,
     // 사람이 직접 넣은 카드 정보도 화면 사진과 스냅샷에 나오지 않게 가린다.
     hideCard(el) {
       el.setAttribute(FILLED, "");
@@ -499,6 +514,9 @@ EVAL_HELPERS = r"""
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
       const boxes = card && /^\d{13,16}$/.test(value) ? cardBoxes(input) : [input];
       if (boxes.some((box) => box.readOnly || box.disabled)) throw refused("Element is read-only");
+      if (card && boxes.length === 1 && input.maxLength === 4 && /^\d{13,16}$/.test(value)) {
+        throw refused("The card number is split over boxes that could not be told apart, so nothing was typed; ask the user to take over.");
+      }
       const parts = boxes.map((_, index) => (boxes.length === 1 ? String(value) : value.slice(index * 4, index * 4 + 4)));
       boxes.forEach((box, index) => setter.call(box, parts[index]));
       if (boxes.some((box, index) => box.value !== parts[index])) {
@@ -711,12 +729,13 @@ def pay_token_frames(client: CdpClient, frames: list[tuple[str, str, int]]) -> l
             if origin == PAY_TOKEN_FRAME_ORIGIN]
 
 
-def all_frames(client: CdpClient, session_id: str, complete: bool = False) -> list[tuple[str, str, str | None]]:
-    """The tab's frames, up to MAX_FRAME_SESSIONS processes: (session, frame, parent frame). Frames in
+def all_frames(client: CdpClient, session_id: str, complete: bool = False,
+               limit: int = MAX_FRAME_SESSIONS) -> list[tuple[str, str, str | None]]:
+    """The tab's frames, up to `limit` processes: (session, frame, parent frame). Frames in
     another process are found through their own sessions. With complete, raises unless every frame is in."""
     frames: list[tuple[str, str, str | None]] = []
     sessions, seen = [session_id], set()
-    while sessions and len(seen) < MAX_FRAME_SESSIONS:
+    while sessions and len(seen) < limit:
         session = sessions.pop(0)
         if session in seen:
             continue
@@ -724,8 +743,9 @@ def all_frames(client: CdpClient, session_id: str, complete: bool = False) -> li
         try:
             if session != session_id:
                 client.call("Page.enable", session_id=session)
-            sessions += auto_attach(client, session)
-            if complete and len(client.frame_sessions(session)) > MAX_FRAME_SESSIONS:
+            auto_attach(client, session)
+            sessions += client.frame_sessions(session)[:limit]
+            if complete and len(client.frame_sessions(session)) > limit:
                 raise RuntimeError("too many frames")
             stack = [client.call("Page.getFrameTree", session_id=session)["frameTree"]]
         except Exception:  # noqa: BLE001

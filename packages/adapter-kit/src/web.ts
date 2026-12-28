@@ -147,6 +147,8 @@ export type BrowserActStep =
       amount?: string;
       /** The page's total the card showed beside the button, or empty when it showed none. */
       total?: string;
+      /** 승인 카드가 보여 준 받는 곳. 보여 주지 않았으면 빈 글. */
+      deliverTo?: string;
     }
   /** Attaches computer files to a file input without opening a native file chooser. */
   | { kind: "upload"; ref: string; paths: string[]; roots?: string[] }
@@ -241,6 +243,8 @@ export interface BrowserPurchaseCheckRequest {
   points?: Array<{ x: number; y: number }>;
   /** A click whose spot cannot be told (the page may have changed under it): the page decides. */
   unplaced?: boolean;
+  /** 결제를 보는 대신, 화면 사진을 찍기 전에 사람이 직접 넣은 카드 정보를 모든 탭에서 가린다. */
+  hideCards?: boolean;
   signal?: AbortSignal;
 }
 
@@ -252,6 +256,10 @@ export interface BrowserPurchaseCheckResult {
    * prompt, beforeunload). The caller decides whether a press may answer it.
    */
   dialog?: string;
+  /** `hideCards`의 답: 지금 보이는 탭을 모두 가렸는지. 이 기능이 없는 컴퓨터는 답하지 않는다. */
+  cardsHidden?: boolean;
+  /** 뒤에 있는 탭 가운데 가리지 못한 것이 있어 다음 사진 전에 다시 가려야 한다. */
+  cardsLeft?: boolean;
 }
 
 /** A sandbox must route these commands through its owned screen, never generic host execution. */
@@ -266,6 +274,7 @@ export type PageBrowserCommand =
       enter?: boolean;
       points?: BrowserPurchaseCheckRequest["points"];
       unplaced?: boolean;
+      hideCards?: boolean;
     };
 
 export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult> & {
@@ -276,4 +285,6 @@ export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult
   /** A purchase check: the page's host, and what the purchase is as the page shows it. */
   site?: string;
   purchase?: unknown;
+  cardsHidden?: boolean;
+  cardsLeft?: boolean;
 };

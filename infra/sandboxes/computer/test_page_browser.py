@@ -216,18 +216,49 @@ class SnapshotTest(unittest.TestCase):
 """
 
     def test_card_details_a_person_typed_never_reach_the_snapshot(self):
-        cards = Mock(hide_cards=Mock(return_value={"5555666677778888", "321"}))
+        cards = Mock(hide_cards=Mock(return_value=({"5555666677778888", "321"}, True)))
         with patch.object(helper, "Purchases", return_value=cards):
             result, _ = self.snapshot(FakeAgentBrowser(self.CARD_PAGE))
         self.assertNotIn("5555", json.dumps(result))
         self.assertNotIn("321", json.dumps(result))
         self.assertIn('- textbox "수량" [ref=e3]: 2', result["tree"])
 
-    def test_a_long_number_is_left_out_when_the_card_fields_cannot_be_read(self):
-        with patch.object(helper, "Purchases", side_effect=RuntimeError("gone")):
-            result, _ = self.snapshot(FakeAgentBrowser(self.CARD_PAGE))
-        self.assertNotIn("5555", json.dumps(result))
-        self.assertIn('- textbox "수량" [ref=e3]: 2', result["tree"])
+    def test_numbers_are_left_out_when_the_card_fields_cannot_all_be_read(self):
+        split = self.CARD_PAGE + '- textbox "2" [ref=e11]: 4444\n- textbox "MM/YY" [ref=e12]: 12/30\n'
+        for cards in (Mock(side_effect=RuntimeError("gone")), Mock(return_value=Mock(hide_cards=Mock(return_value=(set(), False))))):
+            with patch.object(helper, "Purchases", cards):
+                result, _ = self.snapshot(FakeAgentBrowser(split))
+            for typed in ("5555", "321", "4444", "12/30"):
+                self.assertNotIn(typed, json.dumps(result))
+            self.assertIn('- textbox "수량" [ref=e3]: 2', result["tree"])
+
+    def test_one_unreadable_frame_does_not_keep_the_others_from_being_hidden(self):
+        def ask(_self, session, _world, _call):
+            if session == "ad":
+                raise RuntimeError("gone")
+            return ["4242"]
+        purchases = RealPurchases.__new__(RealPurchases)
+        purchases.client, purchases.session = Mock(), "top"
+        with patch.object(RealPurchases, "site"), patch.object(RealPurchases, "ask", ask), \
+                patch.object(secrets, "world_in", return_value=1), \
+                patch.object(secrets, "all_frames", return_value=[("ad", "F1", None), ("top", "F2", None)]):
+            self.assertEqual(purchases.hide_cards(), ({"4242"}, False))
+
+    def test_every_tab_is_hidden_and_the_one_in_front_decides(self):
+        tabs = [{"id": tab, "url": "https://shop.example.test/"} for tab in ("front", "back")]
+        for unread, answer in ((None, (True, False)), ("back", (True, True)), ("front", (False, True))):
+            def purchases(_port, tab, unread=unread):
+                return Mock(hide_cards=Mock(return_value=(set(), tab != unread)))
+            with self.subTest(unread=unread), patch.object(helper, "browser_closed", return_value=False), \
+                    patch.object(helper, "page_tabs", return_value=tabs), patch.object(helper, "Purchases", purchases):
+                result = helper.hide_typed_cards(1)
+            self.assertEqual((result["cardsHidden"], result["cardsLeft"]), answer)
+
+    def test_a_purchase_is_refused_once_its_destination_changed(self):
+        step = {"kind": "click", "ref": "e8", "approved": True, "site": "shop", "label": "Pay", "deliverTo": "Home"}
+        self.assertIsNone(helper.purchase_refusal(step, "shop", {"label": "Pay", "deliverTo": "Home"}, 0))
+        for now in ({"label": "Pay", "deliverTo": "Office"}, {"label": "Pay"}):
+            self.assertEqual(helper.purchase_refusal(step, "shop", now, 0)["error"], helper.PURCHASE_CHANGED)
 
     def test_a_native_dropdown_lists_its_options_on_its_own_line(self):
         result, _ = self.snapshot()

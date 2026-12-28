@@ -566,27 +566,30 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   }, call.finish);
 }
 
+const CARDS_NOT_HIDDEN =
+  "No screenshot was taken: the page could not be checked for card details the user may have typed. Read it with browser_snapshot, or try again in a moment.";
+
 /**
- * 화면 사진을 찍는 도구가 쓸 컴퓨터. 사람이 화면에 직접 넣은 카드 정보를 사진 찍기 전에 가린다. 이 실행의 첫 사진과, 사람이 화면을 쓰고 돌려준
- * 뒤에만 한다. 브라우저가 없거나 읽히지 않으면 사진은 그대로 찍는다.
+ * 화면 사진을 찍는 도구가 쓸 컴퓨터와, 사진을 찍어도 되는지. 사람이 직접 넣은 카드 정보를 사진 찍기 전에 가린다. 이 실행의 첫 사진과, 사람이
+ * 화면을 쓰고 돌려준 뒤에 하고, 가리지 못했으면 사진을 막고 다음에 다시 한다. 가리는 기능이 없는 컴퓨터는 그대로 찍는다.
  */
-async function screenComputer(ctx: RunContext, toolName: string): Promise<ComputerRef> {
+async function screenComputer(
+  ctx: RunContext,
+  toolName: string,
+): Promise<{ computer: ComputerRef; pictured: boolean }> {
   const computer = await ctx.computer.get("tool", toolName);
   const { turn } = ctx.state.screen;
-  if (turn.cardsHidden && !turn.mustLook) return computer;
   const { browser } = ctx.providers;
-  if (browser.purchaseCheck && ctx.computer.pageBrowserAllowed)
-    await bestEffort(
-      "hide card details typed by the user",
-      browser.purchaseCheck(
-        computer,
-        { desktop: true, points: [], signal: ctx.context.signal },
-        ctx.context,
-      ),
-    );
+  if (turn.cardsHidden || !browser.purchaseCheck || !ctx.computer.pageBrowserAllowed)
+    return { computer, pictured: true };
+  const checked = await bestEffort(
+    "hide card details typed by the user",
+    browser.purchaseCheck(computer, { hideCards: true, signal: ctx.context.signal }, ctx.context),
+  );
   ctx.context.signal.throwIfAborted();
-  turn.cardsHidden = true;
-  return computer;
+  const pictured = checked !== undefined && checked.cardsHidden !== false;
+  turn.cardsHidden = pictured && !checked?.cardsLeft;
+  return { computer, pictured };
 }
 
 /** Capture only the screen assigned to this run, subject to its screen turn. */
@@ -597,8 +600,8 @@ export async function captureBotScreen(
   const blocked = await screenBlocked(ctx, true);
   if (blocked) return { error: blocked };
   return withComputerScreenAvailability(async () => {
-    const computer = await screenComputer(ctx, toolName);
-    ctx.context.signal.throwIfAborted();
+    const { computer, pictured } = await screenComputer(ctx, toolName);
+    if (!pictured) return { error: CARDS_NOT_HIDDEN };
     return ctx.deps.sandbox.observe(computer, ctx.context);
   });
 }
@@ -621,7 +624,7 @@ export const computerTools: ToolHandlers = {
     }
     ctx.computer.checkpoint.markDirty();
     return computerScreenToolResult(async () => {
-      const computer = await screenComputer(ctx, name);
+      const { computer, pictured } = await screenComputer(ctx, name);
       // Counted just before the press; a desktop press is never known not to have happened.
       const refused = await countPayment(ctx, call);
       if (refused) return { error: refused };
@@ -629,7 +632,7 @@ export const computerTools: ToolHandlers = {
         computer,
         {
           actions,
-          observe: args.observe !== false,
+          observe: args.observe !== false && pictured,
           settleMs: settleMsArg(args.settle_ms),
         },
         context,
@@ -641,7 +644,11 @@ export const computerTools: ToolHandlers = {
             `completed ${result.completed} computer action${result.completed === 1 ? "" : "s"}`,
             visualActionKey,
           )
-        : { ok: true, completed: result.completed };
+        : {
+            ok: true,
+            completed: result.completed,
+            ...(pictured ? {} : { notice: CARDS_NOT_HIDDEN }),
+          };
     }, call.finish);
   },
   async shell(ctx, call) {
@@ -848,8 +855,9 @@ export const computerTools: ToolHandlers = {
     ctx.computer.checkpoint.markDirty();
     return computerScreenToolResult(async () => {
       try {
+        const { computer, pictured } = await screenComputer(ctx, name);
         const result = await deps.sandbox.act(
-          await screenComputer(ctx, name),
+          computer,
           {
             actions: [
               {
@@ -859,7 +867,7 @@ export const computerTools: ToolHandlers = {
                   : resolveBotWorkspacePath(ctx.computer.mode, bot.id, requestedPath),
               },
             ],
-            observe: true,
+            observe: pictured,
             settleMs: 600,
           },
           context,
@@ -867,7 +875,7 @@ export const computerTools: ToolHandlers = {
         await recordComputerAction(ctx, call, "open_path", requestedPath);
         return result.observation
           ? formatObservation(ctx, result.observation, `opened ${requestedPath}`)
-          : { ok: true };
+          : { ok: true, ...(pictured ? {} : { notice: CARDS_NOT_HIDDEN }) };
       } catch (error) {
         await recordComputerAction(ctx, call, "open_path", requestedPath, {
           error: error instanceof Error ? error.message : "could not open path",
@@ -885,8 +893,9 @@ export const computerTools: ToolHandlers = {
     ctx.computer.checkpoint.markDirty();
     return computerScreenToolResult(async () => {
       try {
+        const { computer, pictured } = await screenComputer(ctx, name);
         const result = await deps.sandbox.act(
-          await screenComputer(ctx, name),
+          computer,
           {
             actions: [
               {
@@ -895,7 +904,7 @@ export const computerTools: ToolHandlers = {
                 uri: args.uri ? String(args.uri) : undefined,
               },
             ],
-            observe: true,
+            observe: pictured,
             settleMs: 600,
           },
           context,
@@ -903,7 +912,7 @@ export const computerTools: ToolHandlers = {
         await recordComputerAction(ctx, call, "launch_app", application);
         return result.observation
           ? formatObservation(ctx, result.observation, `launched ${application}`)
-          : { ok: true };
+          : { ok: true, ...(pictured ? {} : { notice: CARDS_NOT_HIDDEN }) };
       } catch (error) {
         await recordComputerAction(ctx, call, "launch_app", application, {
           error: error instanceof Error ? error.message : "could not launch app",

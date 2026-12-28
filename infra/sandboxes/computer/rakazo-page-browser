@@ -523,7 +523,8 @@ class Node:
         return found.group(1) if found else None
 
 
-CARD_DIGITS = re.compile(r"[\d\s-]{12,}")
+# 카드 칸을 다 읽지 못했을 때 뺄 값: 카드 번호, 나뉜 네 자리, 보안 코드, 유효기간일 수 있는 숫자.
+CARD_DIGITS = re.compile(r"(?=(?:\D*\d){3})[\d\s/.-]+")
 LINE = re.compile(r"^(?P<indent> *)- (?P<role>[^\s\"\[]+)(?P<rest>.*)$")
 
 
@@ -857,11 +858,13 @@ class PageBrowser:
         sites = {id(node): frame_site(urljoin(str(state.get("url") or ""), str((found or {}).get("value") or "")))
                  for node, found in zip(frames, sources)}
         masked = {str(value) for value in state.get("masked") or [] if value}
-        # 숫자가 든 칸이나 프레임이 있을 때만 카드 칸을 찾는다. 다 읽지 못하면 카드일 수 있는 긴 숫자는 모두 뺀다.
+        # 숫자가 든 칸이나 프레임이 있을 때만 카드 칸을 찾는다. 다 읽지 못하면 카드일 수 있는 숫자는 모두 뺀다.
         unread_cards = False
         if state.get("frames") or any(re.search(r"\d", node.value or "") for node in walk(roots)):
             try:
-                masked |= self.purchases().hide_cards()
+                hidden, complete = self.purchases().hide_cards()
+                masked |= hidden
+                unread_cards = not complete
             except Exception:  # noqa: BLE001
                 unread_cards = True
         choices = {" ".join(str(text).split()) for text in state.get("choices") or [] if text}
@@ -1076,9 +1079,6 @@ class PageBrowser:
         if not isinstance(actions, list) or len(actions) > 24:
             raise RuntimeError("Expected up to 24 actions")
         site = self.purchases().site()
-        # 화면 사진을 찍기 전에도 이 검사를 부르므로, 사람이 넣은 카드 정보를 여기서도 가린다.
-        with contextlib.suppress(Exception):
-            self.purchases().hide_cards()
         steps: list[int] = []
         first: dict[str, Any] | None = None
         for index, step in enumerate(actions):
@@ -2474,8 +2474,12 @@ PURCHASE_HELPERS = r"""
   window.__rakazoPurchase = {
     // 이 문서의 카드 칸에 들어 있는 값을 가리고, 스냅샷에서 뺄 수 있게 그 값을 답한다. 값은 이 컴퓨터 밖으로 나가지 않는다.
     hideCards() {
-      const { cardBoxes, hideCard } = window.__rakazoPageBrowser;
-      const filled = [...new Set(pageCards().flatMap(cardBoxes))].filter((el) => el.value);
+      const { nextBoxes, hideCard } = window.__rakazoPageBrowser;
+      const cards = pageCards();
+      // "보안 코드"나 "유효기간"은 카드 칸이 있는 문서나, 칸마다 나뉜 결제 프레임에서만 카드 정보로 본다.
+      const beside = cards.length || window.top !== window
+        ? deepInputs().filter((el) => ["text", "tel", "number", "password"].includes(el.type) && CARD_COMPANION.test(namingOf(el))) : [];
+      const filled = [...new Set([...cards.flatMap(nextBoxes), ...beside])].filter((el) => el.value);
       filled.forEach(hideCard);
       return filled.map((el) => el.value);
     },
@@ -2576,6 +2580,30 @@ def check_deadline(deadline: float) -> None:
         raise Deadline()
 
 
+HIDE_CARD_FRAMES = 200
+
+
+def hide_typed_cards(port: int) -> dict[str, Any]:
+    """화면 사진을 찍기 전에 모든 탭의 카드 칸을 가린다. `cardsHidden`: 지금 보이는 탭을 빠짐없이 가렸다.
+    `cardsLeft`: 뒤에 있는 탭 가운데 읽지 못한 것이 있어, 다음 사진 전에 다시 가려야 한다."""
+    done: list[bool] = []
+    for tab in [] if browser_closed(port) else page_tabs(port):
+        complete = internal(str(tab.get("url") or ""))
+        if not complete:
+            try:
+                purchases = Purchases(port, str(tab["id"]))
+                try:
+                    _, complete = purchases.hide_cards()
+                finally:
+                    purchases.close()
+            except Exception:  # noqa: BLE001
+                complete = False
+        done.append(complete)
+        if not done[0]:
+            break
+    return {"ok": True, "site": "", "purchase": None, "cardsHidden": all(done[:1]), "cardsLeft": not all(done)}
+
+
 class Purchases:
     """The tab's purchase checks, in page_secrets' isolated world of each frame."""
 
@@ -2658,14 +2686,27 @@ class Purchases:
                     continue
         return found
 
-    def hide_cards(self) -> set[str]:
-        """사람이 직접 넣은 것까지, 모든 프레임의 카드 칸을 가리고 그 값을 답한다. 읽지 못한 프레임이 있으면 실패한다."""
+    def hide_cards(self) -> tuple[set[str], bool]:
+        """사람이 직접 넣은 것까지, 읽을 수 있는 모든 프레임의 카드 칸을 가린다. 그 값과, 빠진 프레임이 없는지를 답한다."""
         self.site()
         hidden: set[str] = set()
-        for session, frame, _ in page_secrets.all_frames(self.client, self.session, complete=True):
-            world = page_secrets.world_in(self.client, session, frame)
-            hidden.update(str(value) for value in self.ask(session, world, "hideCards()") or [])
-        return hidden
+        # 그 사이 닫힌 프레임은 문제가 아니므로, 빠진 것이 있으면 한 번 더 본다.
+        for _ in range(2):
+            complete = True
+            try:
+                frames = page_secrets.all_frames(self.client, self.session, complete=True, limit=HIDE_CARD_FRAMES)
+            except Exception:  # noqa: BLE001
+                complete = False
+                frames = page_secrets.all_frames(self.client, self.session, limit=HIDE_CARD_FRAMES)
+            for session, frame, _parent in frames:
+                try:
+                    world = page_secrets.world_in(self.client, session, frame)
+                    hidden.update(str(value) for value in self.ask(session, world, "hideCards()") or [])
+                except Exception:  # noqa: BLE001
+                    complete = False
+            if complete:
+                break
+        return hidden, complete
 
     def signals(self, enter: bool, deadline: float = float("inf"), frames: bool = True) -> dict[str, Any] | None:
         """The purchase the page shows without a spot to look at: in the page itself, else in any of its frames."""
@@ -2820,8 +2861,9 @@ def purchase_refusal(step: dict[str, Any], site: str, buying: dict[str, Any] | N
                 "error": "The checkout total is ambiguous. Ask the user to verify the price and complete the payment manually."}
     approved = step.get("approved") is True and step.get("site") == site
     # A total the card showed beside the button (empty when it showed none) must still be the page's.
-    changed = approved and any(key in step and shown(step[key]) != shown(buying.get(key, ""))
-                               for key in ("label", "amount", "total"))
+    # 카드는 받는 곳을 160자까지만 보여 주므로 그만큼만 견준다.
+    changed = approved and any(key in step and shown(step[key]) != shown(buying.get(key, ""))[:160].strip()
+                               for key in ("label", "amount", "total", "deliverTo"))
     if approved and not changed:
         return None
     return {"ok": False, "completed": completed, "uncertain": False, "purchase": {**buying, "site": site},
@@ -2896,9 +2938,9 @@ def validate_actions(actions: Any) -> None:
                 step["kind"] != "click" or not isinstance(step.get("approved"), bool)
                 or not isinstance(step.get("site"), str)):
             raise RuntimeError("An approval applies only to click, with the site it was given for")
-        if ("label" in step or "amount" in step or "total" in step) and (
+        if any(key in step for key in ("label", "amount", "total", "deliverTo")) and (
                 step["kind"] != "click" or not isinstance(step.get("approved"), bool)
-                or not all(isinstance(step.get(key, ""), str) for key in ("label", "amount", "total"))):
+                or not all(isinstance(step.get(key, ""), str) for key in ("label", "amount", "total", "deliverTo"))):
             raise RuntimeError("An approved label and amount apply only to an approved click")
         # A card detail is hidden and checked only on an origin-bound fill.
         if step.get("field") == "card" and not step.get("origin"):
@@ -2997,6 +3039,9 @@ def run(argv: list[str]) -> int:
         return fields
 
     try:
+        if command == "purchase_check" and args.get("hideCards") is True:
+            print(json.dumps(hide_typed_cards(port)))
+            return 0
         if command == "purchase_check":
             # No browser running, no tab open, or one of Chromium's own pages: nothing on it can be bought.
             # Any other failure is a failed check, which asks.

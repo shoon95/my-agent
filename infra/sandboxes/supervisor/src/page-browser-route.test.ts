@@ -462,7 +462,16 @@ it("forwards a purchase approval on a click step, and nothing else on it", async
 });
 
 it("forwards an approved click on a page without a host, whose site is empty", async () => {
-  const click = { kind: "click", ref: "e1", approved: true, site: "", label: "Pay", amount: "" };
+  const click = {
+    kind: "click",
+    ref: "e1",
+    approved: true,
+    site: "",
+    label: "Pay",
+    amount: "",
+    total: "",
+    deliverTo: "서울시 중구",
+  };
   expect(await (await browserRequest({ command: "act", actions: [click] })).json()).toMatchObject({
     ok: true,
   });
@@ -477,6 +486,7 @@ it("forwards a purchase check without acting", async () => {
     enter: false,
     points: [{ x: 640, y: 400 }],
     unplaced: true,
+    hideCards: true,
   };
   expect(await (await browserRequest(body)).json()).toMatchObject({ ok: true });
   expect(JSON.parse(mock.stdin.join(""))).toEqual(body);

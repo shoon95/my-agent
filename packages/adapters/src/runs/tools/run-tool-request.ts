@@ -752,7 +752,8 @@ export async function prepareToolRequest(
         now.amount === "?" ||
         now.total === "?" ||
         now.amount !== approved.amount ||
-        (now.total ?? "") !== (approved.total ?? "")
+        (now.total ?? "") !== (approved.total ?? "") ||
+        (now.deliverTo ?? "") !== (approved.deliverTo ?? "")
       )
         return refusal(
           "purchase_page_changed",

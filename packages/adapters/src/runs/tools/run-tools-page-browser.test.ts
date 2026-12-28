@@ -301,11 +301,13 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
     screen = freshScreen(),
     controlFence = 0,
     observeFails = false,
+    hidden: { cardsHidden: boolean; cardsLeft?: boolean } | null = { cardsHidden: true },
   ) {
     const steps: string[] = [];
     const purchaseCheck = vi.fn(async () => {
       steps.push("hide cards");
-      return { purchase: null };
+      if (!hidden) throw new Error("The purchase check could not read the page.");
+      return { purchase: null, ...hidden };
     });
     const act = vi.fn(async () => {
       steps.push("act");
@@ -409,6 +411,29 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
     expect(await look(1)).toEqual(["hide cards", "observe"]);
     expect(await look(1)).toEqual(["observe"]);
     expect(await look(2)).toEqual(["hide cards", "observe"]);
+  });
+
+  it("takes no screenshot while card details cannot be hidden, and tries again", async () => {
+    const screen = freshScreen();
+    const look = (hidden: { cardsHidden: boolean; cardsLeft?: boolean } | null, name: string) =>
+      runScreenTool(name, false, false, screen, 1, false, hidden);
+    for (const hidden of [null, { cardsHidden: false }]) {
+      const seen = await look(hidden, "computer_observe");
+      expect(seen.steps).toEqual(["hide cards"]);
+      expect(seen.result).toEqual({ error: expect.stringContaining("No screenshot was taken") });
+      const opened = await look(hidden, "launch_app");
+      expect(opened.act).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ observe: false }),
+        expect.anything(),
+      );
+      expect(opened.result).toMatchObject({ ok: true, notice: expect.any(String) });
+    }
+    // 뒤에 있는 탭을 못 가렸으면 사진은 찍되 다음에 다시 가린다.
+    const left = { cardsHidden: true, cardsLeft: true };
+    expect((await look(left, "computer_observe")).steps).toEqual(["hide cards", "observe"]);
+    expect((await look({ cardsHidden: true }, "computer_observe")).steps[0]).toBe("hide cards");
+    expect((await look({ cardsHidden: true }, "computer_observe")).steps).toEqual(["observe"]);
   });
 
   it("looks again before acting once a person has used the screen in between", async () => {

@@ -317,6 +317,24 @@ describe("purchase detection in the page helper", () => {
     expect(helper.paymentPage().purchase).toBeNull();
   });
 
+  it("hides a security code and expiry beside a card, and leaves them alone without one", () => {
+    const hide = (html: string) => {
+      const { win, helper } = page(html);
+      Object.assign(win, {
+        __rakazoPageBrowser: { nextBoxes: (el: unknown) => [el], hideCard: () => {} },
+      });
+      return (helper as unknown as { hideCards(): string[] }).hideCards();
+    };
+    const beside = `<label>보안 코드<input value="321"></label><input placeholder="MM / YY" value="12/30">
+      <label>수량<input value="2"></label>`;
+    expect(hide(`<label>Card number<input value="4242"></label>${beside}`)).toEqual([
+      "4242",
+      "321",
+      "12/30",
+    ]);
+    expect(hide(beside)).toEqual([]);
+  });
+
   it("still finds a card form by its security code, or by the words credit card", () => {
     const coded = page(`<form><label>Card number<input name="cardNo"></label>
       <label>CVN2<input name="cvn2"></label><button>Continue</button></form>`);

@@ -6744,6 +6744,7 @@ describe("a click that completes a purchase on a website", () => {
           label: "Pay $113",
           amount: "$113",
           total: "",
+          deliverTo: "",
         },
       ],
     ]);

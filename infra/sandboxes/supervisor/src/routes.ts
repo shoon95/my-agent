@@ -560,6 +560,7 @@ app.post("/computers/:id/browser", async (c) => {
           .max(24)
           .optional(),
         desktop: z.boolean().optional(),
+        hideCards: z.boolean().optional(),
         enter: z.boolean().optional(),
         unplaced: z.boolean().optional(),
         points: z
@@ -582,6 +583,8 @@ app.post("/computers/:id/browser", async (c) => {
                 site: z.string().max(253).optional(),
                 label: z.string().max(200).optional(),
                 amount: z.string().max(100).optional(),
+                total: z.string().max(100).optional(),
+                deliverTo: z.string().max(400).optional(),
               }),
               z.object({
                 kind: z.literal("upload"),

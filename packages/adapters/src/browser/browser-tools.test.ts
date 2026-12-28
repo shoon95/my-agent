@@ -1200,6 +1200,7 @@ describe("browser tools and purchase approval", () => {
         label: "Pay $5",
         amount: "$5",
         total: "",
+        deliverTo: "",
       },
       { kind: "click", ref: "e4" },
     ]);

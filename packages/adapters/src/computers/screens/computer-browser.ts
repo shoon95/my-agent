@@ -260,6 +260,7 @@ export class ComputerBrowserProvider implements BrowserProvider {
       enter: request.enter,
       points: request.points,
       unplaced: request.unplaced,
+      ...(request.hideCards ? { hideCards: true } : {}),
     };
     let live = await this.runLive(computer, probe, context);
     // A busy page often answers the next probe; the probe presses nothing, so one retry is safe.
@@ -274,6 +275,12 @@ export class ComputerBrowserProvider implements BrowserProvider {
       }
       return { purchase: null };
     }
+    if (typeof live.cardsHidden === "boolean")
+      return {
+        purchase: null,
+        cardsHidden: live.cardsHidden,
+        cardsLeft: live.cardsLeft === true,
+      };
     // A JavaScript dialog open on the page: the page takes no input until it closes, so a press reaches
     // only the dialog. Whether it may answer it is decided with the rest of the call (detectPurchase).
     if (typeof live.dialog === "string" && live.dialog)
