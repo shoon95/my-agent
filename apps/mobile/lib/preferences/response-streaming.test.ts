@@ -27,6 +27,15 @@ describe("mobile response streaming preference", () => {
     expect(getCachedResponseStreamingEnabled()).toBe(false);
   });
 
+  it("shows no reply being written until the account's own choice is read", async () => {
+    const { accountStreamReplies } = await import("./response-streaming");
+    expect(accountStreamReplies(undefined)).toBe(false);
+    expect(accountStreamReplies({ chatPreferences: { streamReplies: false } } as never)).toBe(
+      false,
+    );
+    expect(accountStreamReplies({ chatPreferences: { streamReplies: null } } as never)).toBeNull();
+  });
+
   it("loads a saved off preference and notifies subscribers", async () => {
     const { loadResponseStreamingPreference, subscribeResponseStreaming } = await import(
       "./response-streaming"

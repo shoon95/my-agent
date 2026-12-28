@@ -160,7 +160,8 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
   const chatPreferences = useChatPreferences(me?.chatPreferences);
   const enterToSend = composerEnterToSendPreference.use();
   const showToolActivity = toolActivityPreference.use();
-  const thread = useThreadState(chatPreferences.streamReplies);
+  // Until the account is read, someone who turned this off must not see a reply being written.
+  const thread = useThreadState(me ? chatPreferences.streamReplies : false);
   const { snapshot } = thread;
   const botsSidebarDensity = botsSidebarDensityPreference.use();
   const rightPanel = useRightPanel({ searchParams, setSearchParams });

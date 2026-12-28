@@ -297,42 +297,44 @@ function scanningMatcher(values: readonly string[]): SecretMatcher {
   };
 }
 
+const isSpace = (char: string) => /\s/.test(char);
+
 /**
- * 글의 끝이 비밀 값의 앞부분과 같으면 그 시작 자리를, 아니면 글의 길이를 돌려준다. 그 앞은 뒤에 무엇이
- * 이어져도 비밀 값이 되지 않아 바로 보여 줄 수 있다.
+ * 이어질 글이 비밀 값을 완성하더라도 그 시작이 될 수 없는 자리까지의 길이를 돌려준다. 그 앞은 바로 보여 줄
+ * 수 있다. 비밀 값의 길이와 띄어 쓴 횟수만 쓰고 내용은 보지 않는다. 내용에 따라 멈추는 자리가 달라지면
+ * 대화를 보는 사람이 비밀 값을 한 글자씩 맞혀 볼 수 있기 때문이다.
  */
-export function unfinishedSecretFinder(values: readonly string[]): (text: string) => number {
-  const byFirst = new Map<string, string[]>();
-  let longest = 0;
+export function settledTextFinder(values: readonly string[]): (text: string) => number {
+  let longest = 1;
+  let mostGaps = 0;
   for (const value of values) {
-    if (!value) continue;
     longest = Math.max(longest, value.length);
-    const list = byFirst.get(value[0]!);
-    if (list) list.push(value);
-    else byFirst.set(value[0]!, [value]);
+    mostGaps = Math.max(mostGaps, value.match(/\s+/g)?.length ?? 0);
   }
   return (text) => {
-    for (let at = Math.max(0, text.length - longest + 1); at < text.length; at += 1) {
-      const candidates = byFirst.get(text[at]!);
-      if (!candidates) continue;
-      const tail = text.slice(at);
-      if (candidates.some((value) => value.length > tail.length && value.startsWith(tail)))
-        return at;
+    const floor = Math.max(0, text.length - longest + 1);
+    let gaps = 0;
+    for (let at = text.length; at > floor; at -= 1) {
+      if (!isSpace(text[at - 1]!) || (at < text.length && isSpace(text[at]!))) continue;
+      // Reaching back past this gap would take one more than any value has.
+      gaps += 1;
+      if (gaps > mostGaps) return at;
     }
-    return text.length;
+    return floor;
   };
 }
 
-/** 넣은 빈 줄이 있는 글과 없는 글 모두에서 찾아 앞선 자리를 고른다. */
-export function unfinishedAcrossBreaks(
-  unfinishedFrom: (text: string) => number,
+/** 넣은 빈 줄이 있는 글과 없는 글 모두에서 찾아 앞선 자리를 고른다. 넣은 빈 줄은 나누지 않는다. */
+export function settledAcrossBreaks(
+  settledIn: (text: string) => number,
   text: string,
   breaks: number[],
 ): number {
-  const shown = unfinishedFrom(text);
+  const shown = settledIn(text);
   if (!breaks.length) return shown;
   const { plain, displayed } = withoutBreaks(text, breaks);
-  return Math.min(shown, displayed(unfinishedFrom(plain)));
+  const cut = Math.min(shown, displayed(settledIn(plain)));
+  return breaks.find((at) => at < cut && cut < at + 2) ?? cut;
 }
 
 /** The text without its inserted blank lines. `displayed` maps ascending offsets back. */

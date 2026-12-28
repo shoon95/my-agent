@@ -25,8 +25,8 @@ import {
   coordinateValues,
   protectedMatcher,
   rangesAcrossBreaks,
-  unfinishedAcrossBreaks,
-  unfinishedSecretFinder,
+  settledAcrossBreaks,
+  settledTextFinder,
 } from "./secret-matcher.js";
 
 export {
@@ -909,7 +909,7 @@ export function createStreamingRedactor(secrets: string[]) {
   // Angles and encoded coordinates have no fixed maximum length. Only release
   // those streams at finish, when a subsequent chunk cannot extend a match.
   const holdUntilFinish = numeric.size > 0;
-  const unfinishedFrom = unfinishedSecretFinder(values);
+  const settledIn = settledTextFinder(values);
   let buffer = "";
   let covered = 0;
   let breaks: number[] = [];
@@ -920,10 +920,10 @@ export function createStreamingRedactor(secrets: string[]) {
       output = buffer;
       buffer = "";
     } else {
-      // A match a later chunk completes starts where the text's end is already the start of a
-      // value, so text before that is final. A stretch reaching past it is shown now and its rest
-      // kept as `covered`: a later match starting inside it extends the same placeholder.
-      const cut = final ? buffer.length : unfinishedAcrossBreaks(unfinishedFrom, buffer, breaks);
+      // No match a later chunk completes starts before `cut`, so text before it is final. A stretch
+      // reaching past it is shown now and its rest kept as `covered`: a later match starting inside
+      // it extends the same placeholder.
+      const cut = final ? buffer.length : settledAcrossBreaks(settledIn, buffer, breaks);
       let offset = covered;
       output = "";
       for (const [start, end] of rangesAcrossBreaks(matcher, buffer, breaks)) {
