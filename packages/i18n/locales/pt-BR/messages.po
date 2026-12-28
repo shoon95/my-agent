@@ -12938,6 +12938,11 @@ msgstr "no dia 1 às {time}"
 
 #: apps/mobile/components/cards/ask-receipt.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+msgid "Deliver to"
+msgstr "Entregar para"
+
+#: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "No botão"
 

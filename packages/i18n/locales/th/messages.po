@@ -12932,6 +12932,11 @@ msgstr "วันที่ 1 เวลา {time}"
 
 #: apps/mobile/components/cards/ask-receipt.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+msgid "Deliver to"
+msgstr "จัดส่งไปที่"
+
+#: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "จำนวนเงินบนปุ่ม"
 
