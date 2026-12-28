@@ -39,10 +39,10 @@ import { paidRequestEffect, restorePaidRequest } from "../../payments/paid-reque
 import type { PurchaseApproval, UncheckedPress } from "../../payments/purchase-gate.js";
 import {
   detectPurchase,
-  fillsPage,
   PURCHASE_CHECKED_TOOLS,
   purchaseApprovalOf,
   purchaseCardSummary,
+  sendsAlone,
 } from "../../payments/purchase-gate.js";
 import {
   routineComputerFingerprint,
@@ -756,7 +756,7 @@ export async function prepareToolRequest(
         (now.total ?? "") !== (approved.total ?? "") ||
         (now.deliverTo ?? "") !== (approved.deliverTo ?? "") ||
         now.purpose !== approved.purpose ||
-        (now.fields ?? []).join("\n") !== (approved.fields ?? []).join("\n")
+        now.contents !== approved.contents
       )
         return refusal(
           "purchase_page_changed",
@@ -773,10 +773,10 @@ export async function prepareToolRequest(
       return {
         error: `Sign in with a saved login and ${sending ? "send or submit" : "complete a purchase"} in separate browser_act calls.`,
       };
-    if (sending && !approved && fillsPage(rest.actions))
+    if (purchase && sending && !approved && !sendsAlone(purchase, name, rest))
       return refusal(
         "send_needs_own_call",
-        "This call types or attaches something and may also send or submit it, so nothing was done. Fill the page first; then press the send or submit button in its own call, which shows the user what goes out.",
+        "This call may send or submit something, but does more than press that one button or doesn't show which button it presses, so nothing was done. Fill the page first; then press the send or submit button in its own call, with its ref in browser_act or one computer_act click on it. That shows the user what goes out.",
       );
     if (loginUse) {
       args = { ...args, loginApproval: loginUse };

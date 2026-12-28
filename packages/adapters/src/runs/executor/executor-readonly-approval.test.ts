@@ -6790,7 +6790,9 @@ describe("a click that completes a purchase on a website", () => {
 
   it("keeps a denied send and a denied purchase on one site apart, and counts no send as spending", async () => {
     const page = pageBrowser();
-    const send = { ...purchase, steps: [0], label: "보내기", amount: "", purpose: "send" as const };
+    const amount = "";
+    const sent = { purpose: "send" as const, contents: "a1" };
+    const send = { ...purchase, ...sent, steps: [0], label: "보내기", amount };
     const f = fixture({
       builtin: true,
       browser: page.provider,

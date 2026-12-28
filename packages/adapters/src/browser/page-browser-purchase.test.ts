@@ -14,7 +14,11 @@ type Purchase = {
   fields?: string[];
 } | null;
 type Helper = {
-  paymentPage: (frame?: boolean, enter?: boolean) => { purchase: Purchase };
+  paymentPage: (
+    frame?: boolean,
+    enter?: boolean,
+    send?: boolean | string,
+  ) => { purchase: Purchase };
   pagePoint: (x: number, y: number) => { x: number; y: number; inside: boolean } | null;
   purchaseAt: (
     x: number,
@@ -1490,6 +1494,8 @@ describe("sending and submitting", () => {
       <div role="button" tabindex="0" aria-haspopup="true" aria-label="전송 옵션 더보기"></div></div>`;
   const form = (inner: string, button: string, rest = "") =>
     `<form><label>이름<input value="홍길동"></label>${inner}<button>${button}</button></form>${rest}`;
+  const pick = (chosen = "") =>
+    `<label>강좌<select><option>요가</option><option${chosen}>수영</option></select></label>`;
   const send = (html: string, name: string, at = 0) => {
     const { helper, win } = page(html);
     const all = [...win.document.querySelectorAll("a, button, input, [role=button], [role=tab]")];
@@ -1505,7 +1511,7 @@ describe("sending and submitting", () => {
       amountFrom: "page",
     };
     const fields = ["받는사람: 홍길동<hong@example.test>", "제목: 회의 자료"];
-    expect(send(naver(), "보내기", 1)).toEqual({
+    expect(send(naver(), "보내기", 1)).toMatchObject({
       ...mail,
       fields: [...fields, "본문: 안녕하세요"],
     });
@@ -1514,6 +1520,10 @@ describe("sending and submitting", () => {
     expect(send(gmail, "보내기 (Ctrl-Enter)")).toMatchObject({
       fields: ["받는사람: 김하나 <kim@example.test>", "제목: 안부", "메일 본문: 잘 지내?"],
     });
+    // 받는 사람과 제목이 있어도 보낼 금액이 있으면 송금이다.
+    const transfer = `<label>받는 사람<input value="김하나"></label><label>제목<input value="회비"></label>
+      <p>이체금액 50,000원</p><button>보내기</button>`;
+    expect(send(transfer, "보내기")).toMatchObject({ reason: "final_step", amount: "50,000원" });
     // 받는 사람 칸이 접혀 주소만 글자로 남은 화면.
     const folded = gmail.replace(
       /<div aria-label="받는사람">[\s\S]*?<input role="combobox"[^>]*><\/div>/,
@@ -1537,6 +1547,9 @@ describe("sending and submitting", () => {
       `${naver()}<div class="layer"><p>제목 없이 메일을 보내시겠습니까?</p><button>확인</button></div>`,
       "확인",
     ],
+    ...["카드 신청하기", "계좌 개설 신청", "전자서명 접수"].map((name) => [form("", name), name]),
+    [`<form>${pick()}<button>신청하기</button></form>`, "신청하기"],
+    [`<form><input aria-label="인원" type="number" value="2"><button>신청</button></form>`, "신청"],
     [`<div role="dialog"><p>신청서를 제출하시겠습니까?</p><button>예</button></div>`, "예"],
     [
       form(`<label>휴대폰<input value="010"></label><label>인증번호<input></label>`, "신청하기"),
@@ -1556,12 +1569,16 @@ describe("sending and submitting", () => {
       "장바구니 담기",
       "적용",
       "내보내기",
+      "카드 등록",
+      "계좌 등록",
     ].map((name) => [form("", name), name]),
     ...["사진 등록", "링크 보내기", "Send code", "Apply", "Apply filters", "Search"].map((name) => [
       form("", name).replace("이름", "값"),
       name,
     ]),
     [form("", "저장", `<a href="/apply">신청하기</a>`), "신청하기"],
+    // form 밖의 고르는 칸은 처음 값 그대로면 목록을 거르는 칸으로 본다.
+    [`${pick()}<button>신청하기</button>`, "신청하기"],
     [form("", "저장", `<button role="tab">보내기</button>`), "보내기"],
     [form("", "저장", `<div role="menu"><button>보내기</button></div>`), "보내기"],
     [
@@ -1589,7 +1606,8 @@ describe("sending and submitting", () => {
       form(
         `<input type="password" aria-label="비밀번호" value="pw-1"><label>카드번호<input value="4242"></label>
         <input type="hidden" name="token" value="t-1"><label>숨김<input value="h-1" style="display:none"></label>
-        <label>인증번호<input value="9999"></label><input type="search" value="s-1">
+        <label>인증번호<input value="9999"></label><table><tr><th>주민등록번호</th><td><input name="j1" placeholder="앞 6자리"
+        value="900101"></td><td>-</td><td><input name="j2" placeholder="뒤 7자리" value="1"></td></tr></table><input type="search" value="s-1">
         <label>분야<select><option value="">선택</option><option selected value="d">개발</option></select></label>
         <label><input type="checkbox" checked>동의</label>`,
         "제출하기",
@@ -1621,5 +1639,12 @@ describe("sending and submitting", () => {
       "payment_page",
     );
     expect(page(`<button>저장</button>`).helper.paymentPage().purchase).toBeNull();
+    // 안쪽 문서의 입력칸도 Enter로 나갈 것을 알린다. 서로 다른 신청서가 둘이면 어느 것인지 모른다.
+    const two = page(inquiry + form(pick(), "신청하기"));
+    expect(two.helper.purchaseOfNode(two.win.document.querySelector("input")!)).toMatchObject({
+      enters: { purpose: "send" },
+    });
+    expect(two.helper.paymentPage().purchase).toMatchObject({ fields: [], whole: null });
+    expect(two.helper.paymentPage(false, false, "신청하기").purchase?.fields).toHaveLength(2);
   });
 });

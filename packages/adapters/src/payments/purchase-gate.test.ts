@@ -577,6 +577,7 @@ describe("purchase detection for the page tools", () => {
         `본문: ${secret} 안녕`,
         `메모: ${secret.slice(0, 9)}…`,
       ],
+      contents: "a1",
     };
     let now: Record<string, unknown> = sent;
     const ctx = contextWith(async () => ({ purchase: now }) as never, {
@@ -610,12 +611,22 @@ describe("purchase detection for the page tools", () => {
       expect((await prepare("browser_act", [filling, click])).refused).toEqual({
         error: expect.stringContaining("Fill the page first"),
       });
-    // 화면의 클릭은 누르기 직전에 내용과 구분을 다시 견준다.
     const press = [{ kind: "click", x: 1, y: 2 }];
+    // 어느 단추인지 모르거나 화면을 여러 번 누르면, 카드에 보인 것과 다른 것이 나갈 수 있다.
+    now = { ...sent, contents: "" };
+    expect((await prepare("browser_act", [click])).refused).toBeDefined();
+    now = sent;
+    for (const more of [
+      [{ kind: "wait" }, ...press],
+      [...press, { kind: "key", key: "Return" }],
+    ])
+      expect((await prepare("computer_act", more)).refused).toBeDefined();
+    expect((await prepare("computer_act", press)).refused).toBeUndefined();
+    // 화면의 클릭은 누르기 직전에 내용과 구분을 다시 견준다.
     const approval = request.purchase;
     expect((await prepare("computer_act", press, approval)).refused).toBeUndefined();
     const changed = { error: expect.stringContaining("approved sending this") };
-    now = { ...sent, fields: ["받는사람: lee@example.test"] };
+    now = { ...sent, contents: "b2" };
     expect((await prepare("computer_act", press, approval)).refused).toEqual(changed);
     const { purpose: _purpose, fields: _fields, ...paid } = sent;
     now = paid;

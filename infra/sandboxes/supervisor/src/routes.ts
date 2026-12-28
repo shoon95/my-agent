@@ -586,7 +586,7 @@ app.post("/computers/:id/browser", async (c) => {
                 total: z.string().max(100).optional(),
                 deliverTo: z.string().max(400).optional(),
                 purpose: z.enum(["pay", "send"]).optional(),
-                fields: z.array(z.string().max(400)).max(8).optional(),
+                contents: z.string().max(64).optional(),
               }),
               z.object({
                 kind: z.literal("upload"),
@@ -645,14 +645,11 @@ app.post("/computers/:id/browser", async (c) => {
     );
   }
   const body = parsed.data;
-  // 저장한 로그인과 카드, 이름과 주소가 든 받는 곳, 그리고 보낼 내용.
+  // 저장한 로그인과 카드, 그리고 이름과 주소가 든 받는 곳.
   const carriesPrivate =
     body.command === "act" &&
     body.actions.some(
-      (step) =>
-        ("origin" in step && step.origin) ||
-        ("deliverTo" in step && step.deliverTo) ||
-        ("fields" in step && step.fields?.length),
+      (step) => ("origin" in step && step.origin) || ("deliverTo" in step && step.deliverTo),
     );
   const screen = (reuseRecent: boolean) =>
     managedScreen(

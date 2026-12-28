@@ -30,6 +30,8 @@ export type PurchaseApproval = {
   purpose?: "send";
   /** `send`일 때 나갈 내용. 화면의 글 그대로 "이름: 값" 줄이다. */
   fields?: string[];
+  /** 줄이기 전 내용 전체의 지문. 승인한 뒤 카드에 안 보이는 곳이 바뀐 것도 이것으로 안다. */
+  contents?: string;
 };
 
 const MAX_FIELDS = 8;
@@ -73,8 +75,19 @@ function withItems(
 /** A purchase approval as the persisted request holds it, or nothing when it is not one. */
 export function purchaseApprovalOf(value: unknown): PurchaseApproval | undefined {
   if (!value || typeof value !== "object") return undefined;
-  const { steps, site, label, amount, amountSource, total, items, deliverTo, purpose, fields } =
-    value as Record<string, unknown>;
+  const {
+    steps,
+    site,
+    label,
+    amount,
+    amountSource,
+    total,
+    items,
+    deliverTo,
+    purpose,
+    fields,
+    contents,
+  } = value as Record<string, unknown>;
   if (
     !Array.isArray(steps) ||
     !steps.every((step) => Number.isInteger(step) && step >= 0 && step < 24) ||
@@ -99,6 +112,7 @@ export function purchaseApprovalOf(value: unknown): PurchaseApproval | undefined
           fields: (Array.isArray(fields) ? fields : [])
             .filter((line): line is string => typeof line === "string")
             .slice(0, MAX_FIELDS),
+          contents: typeof contents === "string" ? contents : "",
         }
       : {}),
   };
@@ -110,10 +124,23 @@ export const purchaseKey = (purchase: PurchaseApproval | undefined) =>
 
 const FILLS_PAGE = /^(?:type|upload|fill(?:_secret|_code|_card|_pay_token)?)$/;
 
-/** 카드는 지금 화면에 있는 내용만 보여 주므로, 글이나 카드를 넣는 호출에서는 보내기를 묻지 않는다. */
-export const fillsPage = (actions: unknown) =>
-  Array.isArray(actions) &&
-  actions.some((step) => FILLS_PAGE.test(String((step as { kind?: unknown } | null)?.kind)));
+/**
+ * 카드 하나가 보내기 하나를 보여 줄 수 있는 호출인지. 글을 넣는 호출은 나갈 내용이 아직 화면에 없고, 화면 클릭이
+ * 여럿이거나 자리를 모르면 카드에 보인 것과 다른 것이 나갈 수 있다. browser_act는 승인한 단추만 누른다.
+ */
+export function sendsAlone(
+  purchase: PurchaseApproval,
+  name: string,
+  args: Record<string, unknown>,
+) {
+  const probe = purchaseProbe(name, args);
+  const { actions } = args as { actions?: Array<{ kind?: unknown } | null> };
+  if (!purchase.contents || actions?.some((step) => FILLS_PAGE.test(String(step?.kind))))
+    return false;
+  return (
+    !probe || !("desktop" in probe) || (probe.acts === 1 && probe.presses === 1 && !probe.unplaced)
+  );
+}
 
 /** 컴퓨터가 "…"로 자른 줄의 끝에 비밀 값의 앞부분이 남았으면 그것도 가린다. */
 function withoutCutSecret(line: string, secrets: readonly string[]): string {
@@ -344,6 +371,7 @@ export async function detectPurchase(
           fields: (found.fields ?? [])
             .slice(0, MAX_FIELDS)
             .map((line) => withoutCutSecret(shown(line, 200), ctx.secrets)),
+          contents: found.contents ?? "",
         }
       : {}),
   };
