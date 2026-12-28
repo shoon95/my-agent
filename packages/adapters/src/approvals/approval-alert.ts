@@ -21,6 +21,7 @@ const KOREAN_NAMES: Partial<Record<BuiltinToolName, string>> = {
   create_group: "그룹 만들기",
   create_note: "메모 만들기",
   create_reminder: "미리 알림 추가",
+  connect_mail: "메일 연결하기",
   create_space: "스페이스 만들기",
   delete_email: "메일 지우기",
   delete_shared_memory: "공유 기억 지우기",

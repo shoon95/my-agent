@@ -291,8 +291,8 @@ function secretGuidance(pageBrowserAllowed: boolean, disabled?: ReadonlySet<stri
   if (builtinOffered(disabled, "request_secret")) {
     clauses.push(
       builtinOffered(disabled, "shell")
-        ? "Use request_secret to collect an API credential, a website login the user wants saved, or a value your shell commands need."
-        : "Use request_secret to collect an API credential or a website login the user wants saved.",
+        ? "Use request_secret for a value only the user has: a website login they want saved, or a credential or shell value you cannot make yourself."
+        : "Use request_secret for a value only the user has: a website login they want saved, or a credential you cannot make yourself.",
     );
   }
   if (builtinOffered(disabled, "request_secret") && builtinOffered(disabled, "browser_act")) {
@@ -302,7 +302,12 @@ function secretGuidance(pageBrowserAllowed: boolean, disabled?: ReadonlySet<stri
   }
   if (pageBrowserAllowed && builtinOffered(disabled, "save_new_key")) {
     clauses.push(
-      "When a service needs an API key or token and you have save_new_key, make it yourself in your browser and save it with that tool: the user only signs in on your screen and approves its permissions. Ask them to paste one only when that is not possible.",
+      "When a service needs an API key or token, make it yourself in your browser and save it with save_new_key, which find_tool lists when you can use it: the user only signs in on your screen and approves its permissions. Ask them to paste one only when that is not possible.",
+    );
+  }
+  if (pageBrowserAllowed && builtinOffered(disabled, "connect_mail")) {
+    clauses.push(
+      "To connect the user's Naver Mail, load connect_mail with find_tool; it makes the app password, so never ask the user for one.",
     );
   }
   if (builtinOffered(disabled, "generate_secret")) {
@@ -416,6 +421,18 @@ export function userComputerTurnInstruction(connected: boolean): string {
     : "The user's computer is offline. If the task needs it, ask them to open the Rakazo desktop app.";
 }
 
+/**
+ * 어떤 일이든 봇이 끝까지 하고, 본인만 할 수 있는 것만 그때 부탁한다. 봇의 옛 지침이나 전에 한 안내가
+ * 사용자에게 순서를 시켰더라도 이것이 이긴다.
+ */
+function wholeJobClause(disabled?: ReadonlySet<string>): string {
+  const asks = ["request_takeover", "request_secret"].filter((name) =>
+    builtinOffered(disabled, name),
+  );
+  const how = asks.length ? ` with ${asks.join(" or ")}` : "";
+  return `Do the whole job the user asked for yourself, start to finish: open the sites, change the settings, fill in the forms, make the keys, and check the result. Never answer with steps for the user to follow, settings for them to change or values for them to fetch and type. Ask only for what nobody but them can give, such as a sign-in, proof of who they are, a card number or an approval. Ask for one such thing at a time, when you reach it, by opening it${how} instead of asking whether they are ready, then carry on to the end. A sign-in or password is where your work starts, not where it ends. This replaces any older instruction or earlier reply of yours that left the rest to the user; only a user who now asks to do it themselves gets steps.`;
+}
+
 function toolUsageLine(parts: {
   computerInstruction: string;
   pageBrowserAllowed: boolean;
@@ -424,6 +441,7 @@ function toolUsageLine(parts: {
 }): string {
   const disabled = parts.disabledBuiltinTools;
   const clauses = [
+    wholeJobClause(disabled),
     pageWorkClause(parts.pageBrowserAllowed, disabled),
     webLookupClause(disabled),
     ...secretGuidance(parts.pageBrowserAllowed, disabled),

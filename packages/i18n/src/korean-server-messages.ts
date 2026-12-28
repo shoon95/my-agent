@@ -73,6 +73,10 @@ export const KOREAN_SERVER_MESSAGES: Readonly<Record<string, string>> = {
   "This routine can't use your computer.": "이 자동 실행은 내 컴퓨터를 쓸 수 없어요.",
   "This server changed. Reopen it to edit tool access.":
     "서버가 바뀌었어요. 다시 연 뒤에 도구 권한을 고쳐 주세요.",
+  "The sign-in address does not match this server's configuration.":
+    "지금 연 주소에서는 앱 로그인을 할 수 없어요. 폰 앱에서 연결하거나, 평소 쓰는 앱 주소로 다시 열어 주세요.",
+  "This service only lets apps it has approved sign in.":
+    "이 서비스는 미리 허락한 앱만 연결을 받아요. 대신 대화에서 할 일을 말해 주세요. 봇이 웹사이트를 열어 직접 할게요.",
   "This sign-in expired. Start it again.": "로그인 시간이 지났어요. 다시 시작해 주세요.",
   "This skill changed. Reload and try again.": "스킬이 바뀌었어요. 다시 열어서 해 주세요.",
   "This transcript couldn’t be read.": "대화 기록을 읽지 못했어요.",

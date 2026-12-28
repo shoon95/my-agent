@@ -29,7 +29,7 @@ export function MailBrowser({ connected }: { connected: boolean }) {
   function setup() {
     Alert.alert(
       "메일 설정을 맡길까요?",
-      "네이버 비서가 메일 설정을 확인하고 외부 메일 앱의 접근(IMAP)을 허용해요. 로그인과 2단계 인증, 앱 비밀번호 발급은 직접 진행해 주세요.",
+      "네이버 비서가 메일 설정을 바꾸고 연결까지 해요. 로그인이나 2단계 인증처럼 직접 해야 하는 것만 화면을 보여 주며 부탁해요.",
       [
         { text: "취소", style: "cancel" },
         { text: "설정 맡기기", onPress: () => void start("setup") },
@@ -95,7 +95,7 @@ export function MailBrowser({ connected }: { connected: boolean }) {
         {connected ? null : (
           <SettingsRow
             title="메일 설정 맡기기"
-            detail="메일 접근(IMAP)을 대신 켜 드려요"
+            detail="로그인만 하면 연결까지 대신 해 드려요"
             chevron="right"
             disabled={pending}
             dimmed={pending}

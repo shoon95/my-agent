@@ -12,6 +12,7 @@ import {
   returnedFromPrompt,
   useAppForeground,
 } from "../platform/app-foreground";
+import { useHoldReload } from "../platform/reload-hold";
 import { ensureVoiceConsent } from "../voice/voice";
 import type { VoiceClip } from "../voice/voice-clip";
 import { microphonePermission, recordClip, transcribeClip } from "../voice/voice-clip";
@@ -95,6 +96,7 @@ export function useFaceToFace(
       microphone.current?.drop.abort();
     };
   }, []);
+  useHoldReload(turns.length > 0);
   const live = speaking?.since !== undefined;
   useEffect(() => {
     // A permission prompt also reads as leaving the app, so that only counts once it is over.

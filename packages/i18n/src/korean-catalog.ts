@@ -31,6 +31,7 @@ export const KOREAN_TOOL_NAMES: Readonly<Record<string, string>> = {
   computer_act: "봇 컴퓨터 조작",
   computer_observe: "봇 컴퓨터 화면 보기",
   connect_agent: "다른 사람의 에이전트 연결",
+  connect_mail: "메일 연결",
   connect_app: "앱 연결",
   connect_credential_proxy: "API 키 대리 연결",
   create_calendar_event: "일정 만들기",

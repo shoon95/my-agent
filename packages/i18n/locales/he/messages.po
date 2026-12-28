@@ -18888,6 +18888,28 @@ msgstr "נבחר בדף: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "לחבר את {0}?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "קורא דואר שהתקבל ונשלח. לעולם לא שולח, משנה או מוחק אותו."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "יוצר סיסמת אפליקציה ב-{0} עבור החיבור הזה. איש אינו רואה אותה, והשרת שומר אותה מוצפנת."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "בודק דואר חדש ארבע פעמים ביום ומעדכן אותך במה שחשוב."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "מפעיל מחדש את ההצעות היזומות של העוזר שלך. כרגע הן כבויות."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "הלחצן שיילחץ: {0}"
 

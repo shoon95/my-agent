@@ -4,6 +4,7 @@ import { openMailBrowser, naverRequest } from "../src/mail-browser";
 import {
   mailBrowserInstructions,
   originalMailInstructions,
+  previousNaverInstructions,
 } from "../src/mail-browser.prompt";
 
 export function fixture(userId: string) {
@@ -53,6 +54,10 @@ export function fixture(userId: string) {
         return bots.map((row) => ({ ...row, instructions: "" }));
       case "bots/get":
         assert.equal(data.botId, bot.id);
+        return bot;
+      case "bots/update":
+        assert.equal(data.expectedInstructions, bot.instructions);
+        bot.instructions = String(data.instructions);
         return bot;
       case "bots/create":
         bots.push(bot);
@@ -111,6 +116,29 @@ test("previous mail-only profiles are kept without expanding their scope", async
     ),
     false,
   );
+});
+test("앱 비밀번호를 직접 만들라던 비서는 새 지침으로 바꾸고, 바꾸지 못해도 연다", async () => {
+  for (const [i, old] of previousNaverInstructions.entries()) {
+    const f = fixture("manual" + i);
+    f.bot.instructions = old;
+    f.bots.push(f.bot);
+    await f.launch();
+    assert.equal(f.bot.instructions, mailBrowserInstructions);
+  }
+  assert.doesNotMatch(
+    mailBrowserInstructions,
+    /사용자가 직접 입력|사람이 직접/,
+  );
+  const f = fixture("changed");
+  f.bot.instructions = previousNaverInstructions[0];
+  f.bots.push(f.bot);
+  const { core } = f;
+  const failing = async (method: string, data?: Record<string, unknown>) => {
+    if (method === "bots/update") throw Error("conflict");
+    return core(method, data);
+  };
+  const session = await openMailBrowser("changed", failing, true);
+  assert.ok("leaseId" in session);
 });
 test("mail launch restricts access first, opens the official sign-in, reuses only its own computer", async () => {
   const f = fixture("first");

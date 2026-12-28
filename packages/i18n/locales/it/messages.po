@@ -18882,6 +18882,28 @@ msgstr "Selezionato nella pagina: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "Collegare {0}?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "Legge le email ricevute e inviate. Non le invia, modifica o elimina mai."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "Crea una password per app su {0} per questo collegamento. Nessuno la vede e il server la conserva cifrata."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "Controlla le nuove email quattro volte al giorno e ti segnala ciò che conta."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "Riattiva i suggerimenti del tuo assistente. Al momento sono disattivati."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "Pulsante da premere: {0}"
 

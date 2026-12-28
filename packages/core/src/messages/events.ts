@@ -21,7 +21,13 @@ import { activityBlock, clearQuotaWaitActivity } from "./live-activity.js";
 import { payloadAuthor } from "./message-replies.js";
 import { isMidTurnCardMessage } from "./message-text.js";
 import type { SecretMatcher } from "./secret-matcher.js";
-import { coordinateValues, protectedMatcher, rangesAcrossBreaks } from "./secret-matcher.js";
+import {
+  coordinateValues,
+  protectedMatcher,
+  rangesAcrossBreaks,
+  settledAcrossBreaks,
+  settledTextFinder,
+} from "./secret-matcher.js";
 
 export {
   clearQuotaWaitActivity,
@@ -264,14 +270,14 @@ export function isRunTerminalEvent(event: { type: string }): boolean {
 export const RESPONSE_STREAMING_STORAGE_KEY = "rakazo.responseStreaming";
 export type ResponseStreamingPreference = "on" | "off";
 
-/** Missing and unknown values stay off; only an explicit "on" enables streaming. */
+/** 답은 쓰는 대로 보인다. 직접 끈 사람만 다 쓴 뒤에 본다. */
 export function normalizeResponseStreamingPreference(
   raw: string | null | undefined,
 ): ResponseStreamingPreference {
-  return raw?.trim().toLowerCase() === "on" ? "on" : "off";
+  return raw?.trim().toLowerCase() === "off" ? "off" : "on";
 }
 
-export function responseStreamingEnabled(preference: ResponseStreamingPreference = "off"): boolean {
+export function responseStreamingEnabled(preference: ResponseStreamingPreference = "on"): boolean {
   return preference === "on";
 }
 
@@ -903,7 +909,7 @@ export function createStreamingRedactor(secrets: string[]) {
   // Angles and encoded coordinates have no fixed maximum length. Only release
   // those streams at finish, when a subsequent chunk cannot extend a match.
   const holdUntilFinish = numeric.size > 0;
-  const maxLength = values.reduce((longest, value) => Math.max(longest, value.length), 0);
+  const settledIn = settledTextFinder(values);
   let buffer = "";
   let covered = 0;
   let breaks: number[] = [];
@@ -914,14 +920,10 @@ export function createStreamingRedactor(secrets: string[]) {
       output = buffer;
       buffer = "";
     } else {
-      // A match a later chunk completes starts in the last maxLength - 1 units, so text before
-      // that is final. A stretch reaching past it is shown now and its rest kept as `covered`: a
-      // later match starting inside it extends the same placeholder, so nothing is held for long.
-      let cut = final ? buffer.length : Math.max(0, buffer.length - maxLength + 1);
-      // Keep the last maxLength - 1 model characters, excluding inserted blank lines.
-      for (let i = breaks.length - 1; i >= 0 && breaks[i]! + 2 > cut; i--) {
-        cut = Math.max(0, cut - 2);
-      }
+      // No match a later chunk completes starts before `cut`, so text before it is final. A stretch
+      // reaching past it is shown now and its rest kept as `covered`: a later match starting inside
+      // it extends the same placeholder.
+      const cut = final ? buffer.length : settledAcrossBreaks(settledIn, buffer, breaks);
       let offset = covered;
       output = "";
       for (const [start, end] of rangesAcrossBreaks(matcher, buffer, breaks)) {

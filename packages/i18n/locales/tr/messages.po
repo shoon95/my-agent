@@ -18888,6 +18888,28 @@ msgstr "Sayfada seçilenler: {0}"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Connect {0}?"
+msgstr "{0} bağlansın mı?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads received and sent mail. Never sends, changes or deletes it."
+msgstr "Gelen ve gönderilen e-postaları okur. Asla göndermez, değiştirmez veya silmez."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Creates an app password on {0} for this connection. Nobody sees it, and the server keeps it encrypted."
+msgstr "Bu bağlantı için {0} üzerinde bir uygulama şifresi oluşturur. Kimse görmez, sunucu şifrelenmiş olarak saklar."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Checks new mail four times a day and tells you what matters."
+msgstr "Yeni e-postaları günde dört kez denetler ve önemli olanları bildirir."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turns your assistant's own suggestions back on. They are off now."
+msgstr "Asistanınızın kendi önerilerini yeniden açar. Şu anda kapalılar."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Button to press: {0}"
 msgstr "Basılacak düğme: {0}"
 

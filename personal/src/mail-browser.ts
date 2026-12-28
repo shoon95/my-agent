@@ -206,7 +206,7 @@ export async function openMailBrowser(
       (b.instructions !== mailBrowserInstructions &&
         !(
           existing &&
-          (b.instructions === previousNaverInstructions ||
+          (previousNaverInstructions.includes(b.instructions) ||
             b.instructions === originalMailInstructions)
         )) ||
       b.ownerId !== account ||
@@ -249,6 +249,13 @@ export async function openMailBrowser(
       );
     }
     if (access.access !== "selected") throw new Problem(unavailable);
+    // 앱 비밀번호를 직접 만들라고 안내하던 봇이다. 바꾸지 못해도 화면은 열고 다음에 다시 바꾼다.
+    if (previousNaverInstructions.includes(b.instructions))
+      await core("bots/update", {
+        ...target,
+        instructions: mailBrowserInstructions,
+        expectedInstructions: b.instructions,
+      }).catch(() => {});
     const readStatus = async () =>
       statusSchema.parse(await core("computer/status", target));
     let status = await readStatus();

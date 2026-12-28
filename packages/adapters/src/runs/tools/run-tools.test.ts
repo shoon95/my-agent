@@ -585,6 +585,7 @@ it.each([
   "attend_meeting",
   "update_personal_plan",
   "save_new_key",
+  "connect_mail",
   "save_app_registration",
 ])("refuses %s in a run that was not offered it, whatever name the runtime emits", async (name) => {
   const ctx = {

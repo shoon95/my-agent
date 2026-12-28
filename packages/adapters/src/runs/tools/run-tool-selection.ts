@@ -40,6 +40,7 @@ import { READ_PHONE_HEALTH } from "../../personal-health/personal-health.tool-de
 import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import { routineGoesOn } from "../../routines/routine-end.js";
+import { CONNECT_MAIL } from "../../secrets/new-key/connect-mail.tool-definition.js";
 import { SAVE_NEW_KEY } from "../../secrets/new-key/new-key.tool-definition.js";
 import { UPDATE_PERSONAL_PLAN } from "../../tasks/personal-plan.tool-definition.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
@@ -76,7 +77,7 @@ import {
   routineRunToolUnavailableReason,
   temporaryChatToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
-import { mailAttachmentsOffered } from "./run-tools-mail-attachments.js";
+import { mailAttachmentsOffered, privateAssistantReachable } from "./run-tools-mail-attachments.js";
 import {
   USER_COMPUTER_ACT_TOOL,
   USER_COMPUTER_OBSERVE_TOOL,
@@ -285,6 +286,7 @@ export async function deploymentToolOptions(
     transit: services.transit,
     weatherEnabled: Boolean(services.weather),
     mailAttachments: await mailAttachmentsOffered(...mail),
+    mailConnection: privateAssistantReachable(...mail),
   };
 }
 
@@ -376,6 +378,8 @@ export function selectBuiltinToolsForRun(options: {
   phoneAppUsage?: boolean;
   /** The owner's own chat with their main bot, with the private assistant (see mailAttachmentsOffered). */
   mailAttachments?: boolean;
+  /** connect_mail: 개인 비서가 있고, 주인이 자기 봇과 나누는 1:1 대화(privateAssistantReachable). */
+  mailConnection?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -492,6 +496,7 @@ export function selectBuiltinToolsForRun(options: {
         tool.name !== CONNECT_CREDENTIAL_PROXY) &&
       // 키는 주인이 직접 말한 대화에서만 만든다. 그룹, 자동 실행, 다른 봇의 부탁에서는 못 만든다.
       (ownWrittenTurn || (tool.name !== SAVE_NEW_KEY && tool.name !== SAVE_APP_REGISTRATION)) &&
+      ((options.mailConnection && ownWrittenTurn) || tool.name !== CONNECT_MAIL) &&
       // Alone in its Space a bot has nobody to message. A bot it creates gets its first task
       // from spawn_bot, and its reply starts a run that offers message_bot.
       (options.hasTeammates !== false || tool.name !== "message_bot") &&
@@ -648,6 +653,7 @@ export const PAGE_BROWSER_TOOL_NAMES = new Set([
   "browser_snapshot",
   "browser_act",
   SAVE_NEW_KEY,
+  CONNECT_MAIL,
   SAVE_APP_REGISTRATION,
 ]);
 

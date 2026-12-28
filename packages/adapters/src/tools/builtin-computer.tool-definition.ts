@@ -407,7 +407,7 @@ export const computerTools: ConnectorTool[] = [
   {
     name: "request_takeover",
     description:
-      "Ask the user to take over the computer screen for CAPTCHA, payment, passkeys, or other protected input request_secret cannot take. Never ask the user to paste protected values in chat.",
+      "Show the user your screen for a step only they can do: signing in, proving who they are, two-step verification, CAPTCHA, passkeys, a payment password, or an approval on their phone. Open that page, ask for only that step, then do the rest yourself. Never ask the user to paste protected values in chat.",
     inputSchema: {
       type: "object",
       properties: { reason: { type: "string" } },

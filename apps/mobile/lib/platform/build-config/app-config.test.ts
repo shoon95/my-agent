@@ -3,6 +3,12 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import appConfig from "../../../app.config";
 
+const certificate = vi.hoisted(() => ({ present: true }));
+vi.mock("node:fs", async (original) => ({
+  ...(await original<typeof import("node:fs")>()),
+  existsSync: () => certificate.present,
+}));
+
 beforeEach(() => {
   vi.stubEnv("EAS_BUILD_PROFILE", "production");
   vi.stubEnv("CONFIGURATION", undefined);
@@ -53,6 +59,28 @@ describe("mobile app config", () => {
     expect(appConfig(context(config)).plugins ?? []).not.toContain(plugin);
     vi.stubEnv("MOA_PERSONAL", "1");
     expect(appConfig(context(config)).plugins).toContain(plugin);
+  });
+
+  it("개인용 앱은 집 서버에서 우리 서명이 있는 새 화면만 받는다", () => {
+    vi.stubEnv("MOA_PERSONAL", "1");
+    expect(appConfig(context(config)).updates).toEqual({ enabled: false });
+    vi.stubEnv("RAKAZO_IOS_BUNDLE_ID", "com.example.own");
+    const personal = appConfig(context({ ...config, runtimeVersion: "1" }));
+    expect(personal.runtimeVersion).toEqual({ policy: "fingerprint" });
+    expect(personal.updates).toEqual({
+      enabled: true,
+      url: "https://app.example.com/app-update",
+      fallbackToCacheTimeout: 0,
+      codeSigningCertificate: "./personal-update-cert.pem",
+      codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },
+    });
+    // 서명을 확인할 수 없으면 아무것도 받지 않는다.
+    certificate.present = false;
+    try {
+      expect(appConfig(context(config)).updates).toEqual({ enabled: false });
+    } finally {
+      certificate.present = true;
+    }
   });
 
   it("loads the Firebase file path while preserving the existing config", () => {

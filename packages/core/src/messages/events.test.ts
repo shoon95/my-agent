@@ -87,15 +87,15 @@ describe("isRunTerminalEvent", () => {
 });
 
 describe("response streaming preference", () => {
-  it("enables streaming only for an explicit on value", () => {
+  it("streams unless the person turned it off", () => {
     expect(normalizeResponseStreamingPreference("on")).toBe("on");
     expect(normalizeResponseStreamingPreference(" ON ")).toBe("on");
     expect(normalizeResponseStreamingPreference("off")).toBe("off");
     expect(normalizeResponseStreamingPreference(" OFF ")).toBe("off");
-    expect(normalizeResponseStreamingPreference("")).toBe("off");
-    expect(normalizeResponseStreamingPreference(null)).toBe("off");
-    expect(normalizeResponseStreamingPreference("maybe")).toBe("off");
-    expect(responseStreamingEnabled()).toBe(false);
+    expect(normalizeResponseStreamingPreference("")).toBe("on");
+    expect(normalizeResponseStreamingPreference(null)).toBe("on");
+    expect(normalizeResponseStreamingPreference("maybe")).toBe("on");
+    expect(responseStreamingEnabled()).toBe(true);
     expect(responseStreamingEnabled("off")).toBe(false);
     expect(responseStreamingEnabled("on")).toBe(true);
   });
@@ -1370,14 +1370,43 @@ describe("createStreamingRedactor", () => {
     expect(redactor.finish()).toBe("");
   });
 
+  it("shows each finished word at once, however long a known secret is", () => {
+    const secret = `eyJ${"k9".repeat(1_000)}`;
+    const redactor = createStreamingRedactor([secret]);
+    expect(redactor.push("내일 일정은 세 개예요. ")).toBe("내일 일정은 세 개예요. ");
+    expect(redactor.push(`열쇠는 ${secret.slice(0, 900)}`)).toBe("열쇠는 ");
+    expect(redactor.push(`${secret.slice(900)} 끝`)).toBe("[redacted] ");
+    expect(redactor.finish()).toBe("끝");
+  });
+
+  it("pauses in the same places whatever a secret says, so a viewer cannot guess it", () => {
+    const pieces = ["값은 sk-", "ab", "cd 이고 ", "sk-zz", " 입니다"];
+    const shown = (secret: string) => {
+      const redactor = createStreamingRedactor([secret]);
+      return pieces.map((piece) => redactor.push(piece));
+    };
+    expect(shown("sk-abcdef99")).toEqual(shown("qq-zzzzzz11"));
+    expect(shown("sk-ab two words")).toEqual(shown("qq-zz six seven"));
+  });
+
+  it("never leaves half of a break between turns, which a value could then match", () => {
+    const redactor = createStreamingRedactor(["\nabcdef"]);
+    const output =
+      redactor.push("x") +
+      redactor.push("abc", "\n\n") +
+      redactor.push("def", "\n\n") +
+      redactor.finish();
+    expect(output).toBe("x\n\nabc\n\ndef");
+  });
+
   it("does not emit a high surrogate when the secret hold window would split an emoji pair", () => {
     const redactor = createStreamingRedactor(["abcdefghij"]); // length 10
     const high = "\uD83D";
     const low = "\uDE00";
     // The hold-window cut lands between high and low; the pair must stay buffered together.
     expect(redactor.push(`x${high}${low}abcdefgh`)).toBe("x");
-    expect(redactor.push("ij done")).toBe("😀[redacted]");
-    expect(redactor.finish()).toBe(" done");
+    expect(redactor.push("ij done")).toBe("😀[redacted] ");
+    expect(redactor.finish()).toBe("done");
   });
 
   it("replaces an orphaned high surrogate at end of stream", () => {

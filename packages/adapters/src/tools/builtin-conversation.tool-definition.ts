@@ -21,6 +21,7 @@ import {
 import { ASKED_DESCRIPTION } from "../memory/sensitive-memory.prompt.js";
 import { messageUserMaxLength } from "../runs/lifecycle/user-progress.js";
 import { allowPrivateHttpSecretOrigins } from "../secrets/bot-secrets.js";
+import { connectMailTool } from "../secrets/new-key/connect-mail.tool-definition.js";
 import { saveNewKeyTool } from "../secrets/new-key/new-key.tool-definition.js";
 
 const memoryEntryUntil = z
@@ -88,7 +89,7 @@ function secretAskToolSurface() {
       allowPrivateHttpOrigins
         ? "HTTPS origin, or, for API credentials only, a private LAN HTTP origin"
         : "HTTPS origin"
-    }; connectionId collects a one-use connector code. Names start with a lowercase letter and use lowercase letters, digits, hyphens or underscores (max 64). A website login the user wants saved, including one without a password such as ID number and Phone: auth {type:"login"}, the HTTPS origin of the sign-in form's page or frame, and fields with the labels the site uses (default Username and Password); browser_act fill_secret types each by its label. Fields labeled ID, phone, email or username start visible and the rest hidden, and the user decides which are hidden; a hidden field is typed only into a password field. If a text input refuses it, ask again with replace true and tell the user which field to mark visible. If the result says saved false, the login lasts only this run: never say it was saved. A value shell commands need: auth {type:"command"}, no origin, exported as the name in upper case with hyphens as underscores (netbird-setup-key becomes $NETBIRD_SETUP_KEY); fill_secret cannot type it. auth {type:"card"} is a payment card you see only as brand, last four and expiry; {type:"contact"} is an address, phone or email named for who or where (home, mom); neither has an origin. Saved credentials and logins are reused unless replace is true. A code the site sent where you cannot read it: oneTimeCode {origin}; you never see it, browser_act fill_code types it, and a rejected or new code needs a fresh request. Never ask for credentials or codes in chat or on the screen; CAPTCHA, passkeys and other live-desktop steps need request_takeover.`,
+    }; connectionId collects a one-use connector code. Names start with a lowercase letter and use lowercase letters, digits, hyphens or underscores (max 64). A website login the user wants saved, including one without a password such as ID number and Phone: auth {type:"login"}, the HTTPS origin of the sign-in form's page or frame, and fields with the labels the site uses (default Username and Password); browser_act fill_secret types each by its label. Fields labeled ID, phone, email or username start visible and the rest hidden, and the user decides which are hidden; a hidden field is typed only into a password field. If a text input refuses it, ask again with replace true and tell the user which field to mark visible. If the result says saved false, the login lasts only this run: never say it was saved. A value shell commands need: auth {type:"command"}, no origin, exported as the name in upper case with hyphens as underscores (netbird-setup-key becomes $NETBIRD_SETUP_KEY); fill_secret cannot type it. auth {type:"card"} is a payment card you see only as brand, last four and expiry; {type:"contact"} is an address, phone or email named for who or where (home, mom); neither has an origin. Saved credentials and logins are reused unless replace is true. A code the site sent where you cannot read it: oneTimeCode {origin}; you never see it, browser_act fill_code types it, and a rejected or new code needs a fresh request. Never ask for credentials or codes in chat. To sign in once, or for CAPTCHA, passkeys and other live-desktop steps, use request_takeover; ask for a login here to save it, then sign in with it yourself.`,
     inputSchema: {
       oneOf: [
         {
@@ -104,6 +105,12 @@ function secretAskToolSurface() {
             replace: {
               type: "boolean",
               description: "Ask the user to replace a saved value or a login's site.",
+            },
+            only_user_has: {
+              type: "string",
+              maxLength: 300,
+              description:
+                "For a key, token, app password or command value: why you can't make it yourself with save_new_key.",
             },
             fields: {
               type: "array",
@@ -215,6 +222,7 @@ export const conversationTools: ConnectorTool[] = [
     inputSchema: z.toJSONSchema(GenerateSecretInput, { io: "input" }),
   },
   saveNewKeyTool,
+  connectMailTool,
   saveAppRegistrationTool,
   {
     name: "list_secrets",

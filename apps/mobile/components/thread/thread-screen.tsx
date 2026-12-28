@@ -60,6 +60,7 @@ import { NewestPageCards } from "../../lib/pages/page-card";
 import { useChatOnScreen } from "../../lib/pages/page-card-detail";
 import { useDeviceCalendar } from "../../lib/personal-calendar/use-device-calendar";
 import { useAppForeground } from "../../lib/platform/app-foreground";
+import { accountStreamReplies } from "../../lib/preferences/response-streaming";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { useInboxBot } from "../../lib/search/search-inbox";
@@ -227,7 +228,7 @@ function OpenThread({ sessionEpoch, userId, comments }: ThreadProps & { comments
   activeGroupId.current = groupId;
   // Refresh chat preferences and model availability on focus and when the app returns.
   const uploadConfig = useScreenQuery(rpcQuery("me")).data;
-  const history = useThreadSnapshot(uploadConfig?.chatPreferences?.streamReplies);
+  const history = useThreadSnapshot(accountStreamReplies(uploadConfig));
   const { snap, composingBots, showingSaved } = history;
   const sideKind = sideThreadId ? shownSideChatKind(sideThreadId, snap) : "ordinary";
   // 종류를 아직 모르는 곁가지도 임시 대화로 다룬다: 폰에 적지 않고 말을 밖으로 보내지 않는다.

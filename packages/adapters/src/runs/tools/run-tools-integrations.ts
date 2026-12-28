@@ -5,6 +5,8 @@ import { getLogger } from "@rakazo/logging";
 import { executeCloudAgentTool } from "../../cloud-agents/cloud-agent-service.js";
 import {
   APP_NOT_LISTED,
+  APPROVED_APPS_ONLY,
+  CONNECT_BLOCKED,
   CONNECT_UNLISTED,
   connectApp,
   registrationNeeded,
@@ -251,10 +253,14 @@ export const integrationTools: ToolHandlers = {
       args.setup_form !== true && botRegistersApps(ctx),
     );
     // 목록에 없어도 끝이 아니다. 봇이 스스로 연결할 길을 알린다.
-    return call.finish(
-      "error" in result && result.error === APP_NOT_LISTED && botRegistersApps(ctx)
-        ? { error: `${APP_NOT_LISTED} ${CONNECT_UNLISTED}` }
-        : result,
-    );
+    const error = "error" in result ? result.error : undefined;
+    const next =
+      error === APPROVED_APPS_ONLY
+        ? CONNECT_BLOCKED
+        : error === APP_NOT_LISTED
+          ? CONNECT_UNLISTED
+          : undefined;
+    if (next && botRegistersApps(ctx)) return call.finish({ error: `${error} ${next}` });
+    return call.finish(result);
   },
 };

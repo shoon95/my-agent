@@ -10,6 +10,7 @@ import { browserRpc, openMailBrowser, naverRequest } from "./mail-browser";
 import { Problem } from "./domain";
 import type { loginSettings } from "./login-settings";
 import type { PhoneDownload } from "./phone";
+import { updatePath } from "./phone-update";
 import type { naverPages } from "./naver-page";
 
 export const appHost = "127.0.0.1:18494";
@@ -133,6 +134,20 @@ export function bindRakazo(
       req.url!.startsWith("/install/")
     ) {
       phone.serve(req.url!, res, req.method === "HEAD");
+      return;
+    }
+    if (
+      external &&
+      phone &&
+      (req.method === "GET" || req.method === "HEAD") &&
+      (req.url === updatePath || req.url!.startsWith(updatePath + "/"))
+    ) {
+      phone.updates.serve(
+        req.url!,
+        req.headers["expo-runtime-version"],
+        res,
+        req.method === "HEAD",
+      );
       return;
     }
     if (req.url!.startsWith(mount)) {

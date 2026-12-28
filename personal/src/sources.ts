@@ -181,6 +181,12 @@ export class Mailbox {
       error: this.db.one("select v from settings where k='mailError'")?.v || "",
     };
   }
+  /** 지금 연결된 메일 주소. 비밀번호는 내주지 않는다. */
+  connectedMail(): string | null {
+    const link = this.link();
+    if (!link) return null;
+    return link.keeper === "phone" ? link.mail : this.read().mail;
+  }
   private key() {
     if (!existsSync(this.keyFile))
       writeFileSync(this.keyFile, randomBytes(32), { mode: 0o600, flag: "wx" });

@@ -96,6 +96,45 @@ export function acceptActivity(
   if (changed && before) wake(db, now);
   return changed;
 }
+/** 본체 DB에 읽기만 하는 SQL을 보낸다. 셸은 거치지 않는다. */
+async function askCore(cwd: string, sql: string) {
+  const command = `compose exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -U rakazo -d rakazo -c`;
+  const { stdout } = await execute("docker", [...command.split(" "), sql], {
+    cwd,
+    timeout: 6000,
+    maxBuffer: 30000000,
+  });
+  return JSON.parse(stdout.trim());
+}
+
+/** 다른 회원이 없는, 본인이 만든 공간(s)과 그 주인(u). */
+const aloneIn = (account: string) =>
+  `from spaces s join "user" u on u.id=s."createdByUserId" where u.id='${account}' and u."deactivatedAt" is null
+ and s."deletingAt" is null and s."pausedAt" is null
+ and exists(select 1 from space_members m where m."spaceId"=s.id and m."userId"=u.id)
+ and not exists(select 1 from space_members m where m."spaceId"=s.id and m."userId"<>u.id)`;
+
+/** 주인이 앱의 1:1 대화에 직접 쓴 글로 지금 도는, 본인 봇의 실행. bot으로 봇을 더 좁힌다. */
+const askedRun = (run: string, bot = "TRUE") =>
+  `exists(select 1 from runs r join bots b on b.id=r."botId"
+ join threads t on t.id=r."threadId" where r.id='${run}' and r."userId"=u.id and r."spaceId"=s.id
+ and r.status='running' and r.trigger='user'
+ and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b."userId"=u.id and b."archivedAt" is null
+ and ${bot}
+ and t."groupId" is null and t."externalConversationId" is null and t."memberBotId" is null and t."sideChatOfMessageId" is null
+ and t."userId"=u.id and (t."memberUserId" is null or t."memberUserId"=u.id) and r."delegatedFromRunId" is null)`;
+
+/** 이 실행이 주인의 어느 봇에게든 직접 부탁한 것인지. 메일 연결은 내 비서가 아닌 봇도 할 수 있다. */
+export async function askedByOwner(root: string, account: string, run: string) {
+  const cwd = join(root, "..", "rakazo-core");
+  if (!uuid.test(account) || !runId.test(run)) return false;
+  if (!existsSync(join(cwd, "compose.yaml"))) return false;
+  const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
+ select to_json(exists(select 1 ${aloneIn(account)} and ${askedRun(run)})) as asked;
+ ROLLBACK;`;
+  return (await askCore(cwd, sql)) === true;
+}
+
 /**
  * 혼자 쓰는 공간의 대화와 앱 상태를 읽는다. 그런 공간이 없으면 계정 설정인 방해 금지 시간과 시간대만 준다.
  * run을 주면 그 실행이 읽어도 되는지도 보고, 안 되면 null이다.
@@ -131,15 +170,12 @@ export async function readCore(
   const guard =
     run === undefined
       ? "TRUE"
-      : `exists(select 1 from runs r join bots b on b.id=r."botId"
- join threads t on t.id=r."threadId" where r.id='${run}' and r."userId"=u.id and r."spaceId"=s.id
- and r.status='running' and r.trigger='user'
- and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b."userId"=u.id and b."archivedAt" is null
- and b.id=coalesce((select c.id from bots c where c.id=to_jsonb(u)->>'mainBotId' and c."archivedAt" is null
+      : askedRun(
+          run,
+          `b.id=coalesce((select c.id from bots c where c.id=to_jsonb(u)->>'mainBotId' and c."archivedAt" is null
  and exists(select 1 from space_members m where m."spaceId"=c."spaceId" and m."userId"=u.id
- and (m.role='owner' or c.access='space' or c."userId"=u.id or exists(select 1 from bot_members v where v."botId"=c.id and v."userId"=u.id)))), case when b.name='Chief' then b.id end)
- and t."groupId" is null and t."externalConversationId" is null and t."memberBotId" is null and t."sideChatOfMessageId" is null
- and t."userId"=u.id and (t."memberUserId" is null or t."memberUserId"=u.id) and r."delegatedFromRunId" is null)`;
+ and (m.role='owner' or c.access='space' or c."userId"=u.id or exists(select 1 from bot_members v where v."botId"=c.id and v."userId"=u.id)))), case when b.name='Chief' then b.id end)`,
+        );
   // Text is stored encrypted or, in an older row, plain. A cut ciphertext does not open.
   const cell = (
     table: Cell["table"],
@@ -186,10 +222,7 @@ export async function readCore(
   const gap = `interval '${nearGap / 60_000} minutes'`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
  WITH private AS (
- select s.id, u.id uid from spaces s join "user" u on u.id=s."createdByUserId" where u.id='${account}' and u."deactivatedAt" is null
- and s."deletingAt" is null and s."pausedAt" is null
- and exists(select 1 from space_members m where m."spaceId"=s.id and m."userId"=u.id)
- and not exists(select 1 from space_members m where m."spaceId"=s.id and m."userId"<>u.id)
+ select s.id, u.id uid ${aloneIn(account)}
  and ${guard}
  ), allowed AS (
  select t.id,t."spaceId",t."groupId",p.uid,g.name as grp,b.name from threads t join private p on t."spaceId"=p.id
@@ -249,27 +282,7 @@ export async function readCore(
  'runs',coalesce((select json_agg(work) from work),'[]'),'memory',coalesce((select json_agg(memories) from memories),'[]'),
  'broken',coalesce((select json_agg(broken) from broken),'[]'),${soon}${quiet}) else ${otherwise} end;
  ROLLBACK;`;
-  const { stdout } = await execute(
-    "docker",
-    [
-      "compose",
-      "exec",
-      "-T",
-      "postgres",
-      "psql",
-      "-XqAt",
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-U",
-      "rakazo",
-      "-d",
-      "rakazo",
-      "-c",
-      sql,
-    ],
-    { cwd, timeout: 6000, maxBuffer: 30000000 },
-  );
-  const core = JSON.parse(stdout.trim());
+  const core = await askCore(cwd, sql);
   if (!core) return null;
   type Row = { cell: Cell };
   const {
