@@ -76,6 +76,13 @@ test("the computer opens beside the chat, which stays usable, and can fill the w
   await expect(overlay).toHaveAttribute("data-beside", "true");
   expect(loads).toBe(before);
 
+  // 나란히 놓이는 가장 좁은 창에서도 대화의 너비가 남는다.
+  const sidebar = 1440 - chat.width - screen.width;
+  await page.setViewportSize({ width: Math.ceil(sidebar) + 1080, height: 900 });
+  await expect(overlay).toHaveAttribute("data-beside", "true");
+  const narrowChat = (await page.locator('main[data-space-switch="main"]').boundingBox())!;
+  expect(narrowChat.width).toBeGreaterThanOrEqual(359);
+
   // 좁아지면 창을 채우고, 닫으면 있던 패널이 돌아온다.
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(overlay).not.toHaveAttribute("data-beside", "true");

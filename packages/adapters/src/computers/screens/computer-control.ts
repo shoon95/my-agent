@@ -1,4 +1,9 @@
-import type { AdapterContext, JobPublisher, SandboxProvider } from "@rakazo/adapter-kit";
+import type {
+  AdapterContext,
+  JobPublisher,
+  SandboxProvider,
+  TakeoverReturn,
+} from "@rakazo/adapter-kit";
 import {
   computerControlExpireJob,
   computerControlExpireJobKey,
@@ -112,7 +117,7 @@ type ControlDeps = {
 export async function releaseComputerControlLease(
   deps: ControlDeps,
   computer: Parameters<typeof revokeScreenControl>[1] &
-    Parameters<typeof runsOnComputer>[0] & { spaceId: string; controlUserId: string | null },
+    Parameters<typeof scheduleTakeoverReturn>[1] & { spaceId: string },
   botId: string | null,
   leaseId: string,
   context: AdapterContext,
@@ -141,7 +146,11 @@ export async function releaseComputerControlLease(
 
 async function scheduleTakeoverReturn(
   deps: Pick<ControlDeps, "prisma" | "jobs">,
-  computer: Parameters<typeof runsOnComputer>[0] & { controlUserId: string | null },
+  computer: Parameters<typeof runsOnComputer>[0] & {
+    id: string;
+    controlUserId: string | null;
+    controlFence: number;
+  },
   botId: string,
 ): Promise<void> {
   const waiting = await deps.prisma.run.findFirst({
@@ -156,31 +165,47 @@ async function scheduleTakeoverReturn(
     select: { id: true, updatedAt: true },
   });
   if (!waiting) return;
-  await deps.jobs.enqueue(
-    takeoverReturnedJob(
-      waiting.id,
-      waiting.updatedAt,
-      new Date(Date.now() + TAKEOVER_RETURN_GRACE_MS),
-    ),
+  await enqueueTakeoverReturn(deps.jobs, {
+    runId: waiting.id,
+    waitingSince: waiting.updatedAt.toISOString(),
+    computerId: computer.id,
+    controlFence: computer.controlFence,
+  });
+}
+
+function enqueueTakeoverReturn(jobs: JobPublisher, returned: TakeoverReturn): Promise<unknown> {
+  return jobs.enqueue(
+    takeoverReturnedJob(returned, new Date(Date.now() + TAKEOVER_RETURN_GRACE_MS)),
   );
 }
 
 /** Continue a run whose person closed the screen without Done or Skip and has not come back. */
 export async function continueReturnedTakeover(
   deps: Pick<ControlDeps, "prisma" | "jobs" | "events">,
-  input: { runId: string; waitingSince: Date },
+  returned: TakeoverReturn,
 ): Promise<void> {
   const run = await deps.prisma.run.findUnique({
-    where: { id: input.runId },
+    where: { id: returned.runId },
     select: { spaceId: true, botId: true },
   });
   if (!run) return;
   const answered = await deps.events.answerTakeoverRequest({
     ...run,
-    ...input,
+    runId: returned.runId,
     reason: "returned",
+    returned: {
+      waitingSince: new Date(returned.waitingSince),
+      controlFence: returned.controlFence,
+    },
   });
-  if (answered) await enqueueTakeoverContinuation(deps.jobs, input.runId);
+  if (answered) return enqueueTakeoverContinuation(deps.jobs, returned.runId);
+  // The screen was used again since: wait as long once more, counted from now.
+  const computer = await deps.prisma.computer.findUnique({
+    where: { id: returned.computerId },
+    select: { controlFence: true },
+  });
+  if (computer && computer.controlFence !== returned.controlFence)
+    await enqueueTakeoverReturn(deps.jobs, { ...returned, controlFence: computer.controlFence });
 }
 
 /**

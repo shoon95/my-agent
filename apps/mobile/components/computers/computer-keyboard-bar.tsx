@@ -65,6 +65,19 @@ export function ComputerKeyboardBar({
   const live = useRef({ active, screen });
   const [open, setOpen] = useState(false);
   const [controlLatched, setControlLatched] = useState(false);
+  // Android's Back hides the keyboard and leaves the field focused; its row goes with it. A
+  // hardware keyboard never shows one, so only a keyboard that was seen can be put away.
+  const [putAway, setPutAway] = useState(false);
+  const wasVisible = useRef(keyboardVisible);
+  useLayoutEffect(() => {
+    if (wasVisible.current !== keyboardVisible) setPutAway(!keyboardVisible);
+    wasVisible.current = keyboardVisible;
+  }, [keyboardVisible]);
+  const shown = open && !putAway;
+  useLayoutEffect(() => {
+    onOpenChange?.(shown);
+    return () => onOpenChange?.(false);
+  }, [shown, onOpenChange]);
 
   // Backgrounding is left to iOS, which keeps the keyboard and brings it back on return. A blur
   // while in the background is never seen by the keyboard tracking, which leaves a gap.
@@ -138,12 +151,14 @@ export function ComputerKeyboardBar({
       inputRef.current?.focus();
       return;
     }
-    changeOpen(false);
+    setOpen(false);
   }
 
-  function changeOpen(next: boolean) {
-    setOpen(next);
-    onOpenChange?.(next);
+  /** Focusing a focused field does nothing; its blur gives focus straight back, with the keyboard. */
+  function show() {
+    keepOpen.current = true;
+    if (open) inputRef.current?.blur();
+    else inputRef.current?.focus();
   }
 
   async function paste() {
@@ -158,13 +173,12 @@ export function ComputerKeyboardBar({
   function toggle() {
     if (!active) return;
     openedByTap.current = false;
-    if (open) {
+    if (shown) {
       keepOpen.current = false;
       inputRef.current?.blur();
       return;
     }
-    keepOpen.current = true;
-    inputRef.current?.focus();
+    show();
   }
 
   useImperativeHandle(ref, () => ({
@@ -180,11 +194,7 @@ export function ComputerKeyboardBar({
       }
       if (open && keyboardVisible) return;
       if (!open) openedByTap.current = true;
-      keepOpen.current = true;
-      // Android's Back hides the keyboard but leaves the field focused, and focusing it again does
-      // nothing. The blur gives focus straight back, which shows the keyboard.
-      if (open) inputRef.current?.blur();
-      else inputRef.current?.focus();
+      show();
     },
   }));
 
@@ -206,11 +216,11 @@ export function ComputerKeyboardBar({
   return (
     <View
       style={[
-        open ? styles.bar : null,
+        shown ? styles.bar : null,
         {
           borderTopColor: tokens.border,
           backgroundColor: tokens.background,
-          paddingBottom: open && keyboardVisible ? 8 : Math.max(insets.bottom, open ? 8 : 0),
+          paddingBottom: shown && keyboardVisible ? 8 : Math.max(insets.bottom, shown ? 8 : 0),
         },
       ]}
     >
@@ -221,7 +231,10 @@ export function ComputerKeyboardBar({
         onSelectionChange={(event) =>
           onSelectionChange(event.nativeEvent.selection.start, event.nativeEvent.selection.end)
         }
-        onFocus={() => changeOpen(true)}
+        onFocus={() => {
+          setOpen(true);
+          setPutAway(false);
+        }}
         onBlur={onBlur}
         onSubmitEditing={() => press("Return")}
         submitBehavior="submit"
@@ -235,7 +248,7 @@ export function ComputerKeyboardBar({
         accessibilityLabel={t`Computer keyboard`}
         style={styles.input}
       />
-      {open ? (
+      {shown ? (
         <>
           {keys.slice(0, 2).map((key) => (
             <NativeActionButton

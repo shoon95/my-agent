@@ -434,8 +434,8 @@ export function createBackgroundJobHandlers(deps: {
         );
       }
     }),
-    "takeover.returned": spaceWork(run, async ({ runId, waitingSince }) => {
-      await continueReturnedTakeover(deps, { runId, waitingSince: new Date(waitingSince) });
+    "takeover.returned": spaceWork(run, async (returned) => {
+      await continueReturnedTakeover(deps, returned);
     }),
     "skill.teaching-expire": spaceWork(skill, async (payload) => {
       await expireTaughtSkillTeaching(deps, payload.skillId);

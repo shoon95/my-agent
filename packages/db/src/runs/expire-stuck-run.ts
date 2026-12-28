@@ -15,8 +15,8 @@ import {
 import { createThreadMessageInTransaction } from "../threads/messages.js";
 import { createPendingSteeringRun, discardAnsweredSteering } from "../threads/thread-steering.js";
 import {
+  lockTakeoverScreen,
   settleReleasedTakeoverCardsInTransaction,
-  userHasTakeoverScreen,
 } from "../threads/thread-takeover.js";
 import { clearEndedRunState } from "./run-secrets.js";
 
@@ -69,7 +69,7 @@ export async function expireStuckRun(
   ) {
     return null;
   }
-  if (input.status === "waiting_takeover" && (await userHasTakeoverScreen(tx, input.runId))) {
+  if (input.status === "waiting_takeover" && (await lockTakeoverScreen(tx, input.runId)).held) {
     return null;
   }
   // Settled while the run can still write its history: the card asking for the screen would

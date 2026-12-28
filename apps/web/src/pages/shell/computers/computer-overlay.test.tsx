@@ -34,8 +34,10 @@ vi.mock("../../../components/teach/TeachRecordingChrome", () => ({
   TeachStopButton: () => null,
 }));
 
+import type { RightPanel } from "../use-right-panel";
 import { ComputerOverlay } from "./computer-overlay";
-import { computerFitsBeside } from "./use-computer-beside";
+import type { ComputerState } from "./use-computer";
+import { computerFitsBeside, usePanelInPlaceOfComputer } from "./use-computer-beside";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -173,8 +175,8 @@ it("offers no screenshot of the user's own machine, which has no screen in the a
 });
 
 it("sits beside the chat only where both stay readable", () => {
-  expect(computerFitsBeside(1440, 312)).toBe(true);
-  expect(computerFitsBeside(1280, 312)).toBe(false);
+  expect(computerFitsBeside(1392, 312)).toBe(true);
+  expect(computerFitsBeside(1391, 312)).toBe(false);
   expect(computerFitsBeside(1280, 64)).toBe(true);
 });
 
@@ -193,4 +195,30 @@ it("remembers a computer the user made fill the window", async () => {
   expect(toggle("Fill the window")).toBeNull();
   await act(async () => toggle("Show beside the chat")?.click());
   expect(onBesideChange).toHaveBeenLastCalledWith(true);
+});
+
+it("gives its place to any panel asked for, also one of another chat", async () => {
+  const setComputerOpen = vi.fn();
+  const setPanel = vi.fn();
+  const openPanelInChat = vi.fn();
+  let panel!: RightPanel;
+  function Probe({ computerBeside }: { computerBeside: boolean }) {
+    const computer = { computerBeside, setComputerOpen } as unknown as ComputerState;
+    [panel] = usePanelInPlaceOfComputer(computer, {
+      setPanel,
+      openPanelInChat,
+    } as unknown as RightPanel);
+    return null;
+  }
+  await act(async () => root.render(<Probe computerBeside />));
+  panel.setPanel(null);
+  expect(setComputerOpen).not.toHaveBeenCalled();
+  panel.setPanel("side-chat");
+  panel.openPanelInChat("key", "settings", vi.fn());
+  expect(setComputerOpen.mock.calls).toEqual([[false], [false]]);
+  expect(setPanel).toHaveBeenLastCalledWith("side-chat");
+  expect(openPanelInChat).toHaveBeenCalledOnce();
+  await act(async () => root.render(<Probe computerBeside={false} />));
+  panel.setPanel("settings");
+  expect(setComputerOpen).toHaveBeenCalledTimes(2);
 });

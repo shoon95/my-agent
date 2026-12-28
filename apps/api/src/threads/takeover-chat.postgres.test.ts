@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { AgentRunRequest, JobPublisher } from "@rakazo/adapter-kit";
+import type { AgentRunRequest, JobPublisher, TakeoverReturn } from "@rakazo/adapter-kit";
 import { computerControlExpireJobKey, runJobKey } from "@rakazo/adapter-kit";
 import {
   acquireComputerExecutionLease,
@@ -85,6 +85,19 @@ describePostgres("chat replies during screen takeover (PostgreSQL)", () => {
     const blocks = messages.flatMap(({ blocks }) => blocks as Array<Record<string, unknown>>);
     return blocks.find((block) => block.kind === "computer")?.state;
   }
+
+  type Fixture = Awaited<ReturnType<typeof setup>>;
+  const returnedJobs = (fixture: Fixture) =>
+    fixture.enqueue.mock.calls
+      .map(([queued]) => queued)
+      .filter((queued) => queued.name === "takeover.returned");
+  const look = (fixture: Fixture, job: { payload: unknown }) =>
+    runAsSystem("test takeover return", () =>
+      continueReturnedTakeover(
+        { prisma, jobs: fixture.jobs, events: fixture.events },
+        job.payload as TakeoverReturn,
+      ),
+    );
 
   async function setup(mode: "opened" | "unopened" = "opened", trigger = "user") {
     const id = randomUUID();
@@ -339,52 +352,57 @@ describePostgres("chat replies during screen takeover (PostgreSQL)", () => {
   it("lets the bot look for itself after the screen closes without an answer, unless they came back", async () => {
     const fixture = await setup();
     expect((await fixture.call("release")).status).toBe(200);
-    const job = fixture.enqueue.mock.calls
-      .map(([queued]) => queued)
-      .find((queued) => queued.name === "takeover.returned")!;
-    expect(job.payload).toMatchObject({ runId: fixture.run.id });
-    expect(job.availableAt!.getTime()).toBeGreaterThan(Date.now() + 60_000);
-    const look = () =>
-      runAsSystem("test takeover return", () =>
-        continueReturnedTakeover(
-          { prisma, jobs: fixture.jobs, events: fixture.events },
-          {
-            runId: fixture.run.id,
-            waitingSince: new Date((job.payload as { waitingSince: string }).waitingSince),
-          },
-        ),
-      );
+    const first = returnedJobs(fixture)[0]!;
+    expect(first.payload).toMatchObject({ runId: fixture.run.id });
+    expect(first.availableAt!.getTime()).toBeGreaterThan(Date.now() + 60_000);
     const state = () => system.run.findUniqueOrThrow({ where: { id: fixture.run.id } });
 
     expect((await fixture.call("takeover")).status).toBe(200);
-    await look();
+    await look(fixture, first);
     expect(await state()).toMatchObject({ status: "waiting_takeover", checkpoint: null });
 
+    // The check of the first closing never answers for the second one; it only waits again.
     expect((await fixture.call("release")).status).toBe(200);
-    await look();
+    await look(fixture, first);
+    expect(await state()).toMatchObject({ status: "waiting_takeover", checkpoint: null });
+    const second = returnedJobs(fixture).at(-1)!;
+    expect(second.payload).not.toEqual(first.payload);
+    expect(second.availableAt!.getTime()).toBeGreaterThan(Date.now() + 60_000);
+
+    await look(fixture, second);
     expect(await state()).toMatchObject({ status: "queued", checkpoint: "takeover-returned" });
     expect(fixture.queuedStates).toHaveLength(1);
     expect(await cardState(fixture.thread.id)).toBe(TAKEOVER_COMPUTER_DONE_STATE);
   });
 
+  it("never deadlocks when the screen closes as the bot looks", async () => {
+    const fixture = await setup();
+    await fixture.call("release");
+    const [job] = returnedJobs(fixture);
+    for (let round = 0; round < 10; round += 1) {
+      expect((await fixture.call("takeover")).status).toBe(200);
+      const [released] = await Promise.all([fixture.call("release"), look(fixture, job!)]);
+      expect(released.status).toBe(200);
+    }
+    expect(await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } })).toMatchObject({
+      status: "waiting_takeover",
+    });
+  });
+
   it("leaves a later request of the same run open, and one Done already answered", async () => {
     const fixture = await setup();
     await fixture.call("release");
-    const before = await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } });
+    const [job] = returnedJobs(fixture);
     await system.run.update({ where: { id: fixture.run.id }, data: { wakeAt: null } });
-    const look = (waitingSince: Date) =>
-      runAsSystem("test takeover return", () =>
-        continueReturnedTakeover(
-          { prisma, jobs: fixture.jobs, events: fixture.events },
-          { runId: fixture.run.id, waitingSince },
-        ),
-      );
-    await look(before.updatedAt);
+    await look(fixture, job!);
     expect(fixture.queuedStates).toEqual([]);
     expect(await cardState(fixture.thread.id)).toBe(TAKEOVER_COMPUTER_PENDING_STATE);
 
     expect((await fixture.release("done")).status).toBe(200);
-    await look((await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } })).updatedAt);
+    const { updatedAt } = await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } });
+    await look(fixture, {
+      payload: { ...(job!.payload as TakeoverReturn), waitingSince: updatedAt.toISOString() },
+    });
     expect(await system.run.findUniqueOrThrow({ where: { id: fixture.run.id } })).toMatchObject({
       status: "queued",
       checkpoint: "takeover",

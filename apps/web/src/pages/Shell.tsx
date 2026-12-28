@@ -165,8 +165,8 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
   const thread = useThreadState(me ? chatPreferences.streamReplies : false);
   const { snapshot } = thread;
   const botsSidebarDensity = botsSidebarDensityPreference.use();
-  const rightPanel = useRightPanel({ searchParams, setSearchParams });
-  const { panel, modelFocusRequest, setModelFocusRequest } = rightPanel;
+  const chatPanel = useRightPanel({ searchParams, setSearchParams });
+  const { panel, modelFocusRequest, setModelFocusRequest } = chatPanel;
   const [peerConversation, setPeerConversation] = usePreloadRecoveryState<{
     peerBotId: string;
     peerBotName: string;
@@ -218,7 +218,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
   );
   const computerState = useComputerState({ rpc, panel, activeId: active?.id, activeBotId });
   const { computerOpen, setComputerOpen, computerCovers, commitComputer } = computerState;
-  const setPanel = usePanelInPlaceOfComputer(computerState, rightPanel.setPanel);
+  const [rightPanel, setPanel] = usePanelInPlaceOfComputer(computerState, chatPanel);
   useReportedUiLocale(rpc, bootstrapMe?.locale);
   const dialogs = useShellDialogs();
   const rosterSignals = useSpaceBootstrap({

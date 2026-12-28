@@ -23,8 +23,11 @@ export interface AnswerTakeoverRequestInput {
   botId: string;
   runId: string;
   reason: TakeoverAnswer;
-  /** The wait this answers, by its run's updatedAt; a later request of the run stays open. */
-  waitingSince?: Date;
+  /**
+   * For `returned`: the wait, by its run's updatedAt, and the control of the screen that ended. A
+   * later request of the run, or one whose screen was opened again since, stays open.
+   */
+  returned?: { waitingSince: Date; controlFence: number };
 }
 
 export interface ReleaseUserControlInput {
@@ -197,9 +200,12 @@ export async function answerTakeoverRequest(
     // Each request is answered once: its card is published before the run pauses and settled by
     // the answer, so a second Done or Skip finds nothing pending and never stamps a later request.
     if (!(await hasPendingTakeoverCard(tx, run.threadId, input.runId))) return null;
-    const returned = input.reason === "returned";
-    // Someone back on the screen is still working on the step.
-    if (returned && (await userHasTakeoverScreen(tx, input.runId))) return null;
+    const { returned } = input;
+    if (returned) {
+      // Someone back on the screen is still working on the step.
+      const screen = await lockTakeoverScreen(tx, input.runId);
+      if (screen.held || screen.controlFence !== returned.controlFence) return null;
+    }
     const checkpoint = {
       done: "takeover",
       skipped: "takeover-skipped",
@@ -209,7 +215,7 @@ export async function answerTakeoverRequest(
       where: {
         id: input.runId,
         status: "waiting_takeover",
-        ...(input.waitingSince ? { updatedAt: input.waitingSince } : {}),
+        ...(returned ? { updatedAt: returned.waitingSince } : {}),
       },
       data: { status: "queued", checkpoint },
     });
@@ -256,6 +262,15 @@ export async function releaseUserControl(
   realtime?: RealtimeFanout,
 ): Promise<boolean> {
   const committed = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const bot = input.botId
+      ? await tx.bot.findFirst({
+          where: { id: input.botId, spaceId: input.spaceId },
+          select: { thread: { select: { id: true } } },
+        })
+      : null;
+    // The chat before the computer, as answers and expiry lock them, so none waits on another.
+    if (bot?.thread)
+      await tx.$queryRaw`SELECT id FROM threads WHERE id = ${bot.thread.id} FOR UPDATE`;
     const cleared = await tx.computer.updateMany({
       where: { id: input.computerId, spaceId: input.spaceId, controlLeaseId: input.leaseId },
       data: RELEASED_CONTROL,
@@ -265,12 +280,6 @@ export async function releaseUserControl(
     const notices = drafted.flatMap((ended) =>
       "seq" in ended ? [{ threadId: ended.threadId, seq: ended.seq }] : [],
     );
-    const bot = input.botId
-      ? await tx.bot.findFirst({
-          where: { id: input.botId, spaceId: input.spaceId },
-          select: { thread: { select: { id: true } } },
-        })
-      : null;
     if (input.botId && bot?.thread) {
       const event = await appendEventInTransaction(tx, {
         spaceId: input.spaceId,
@@ -394,10 +403,10 @@ export async function settleCancelledTakeoverCards(
  * under them. Locks the computer row, so a concurrent takeover
  * grant either lands first and is seen here, or waits for this cancel.
  */
-export async function userHasTakeoverScreen(
+export async function lockTakeoverScreen(
   tx: Prisma.TransactionClient,
   runId: string,
-): Promise<boolean> {
+): Promise<{ held: boolean; controlFence?: number }> {
   const [computer] = await tx.$queryRaw<
     Array<{
       botId: string;
@@ -406,10 +415,11 @@ export async function userHasTakeoverScreen(
       controlLeaseId: string | null;
       controlUserId: string | null;
       computerUserId: string;
+      controlFence: number;
     }>
   >`
     SELECT r."botId", r."userId", c."controlBotId", c."controlLeaseId", c."controlUserId",
-      c."userId" AS "computerUserId"
+      c."userId" AS "computerUserId", c."controlFence"
     FROM runs r
     JOIN bots b ON b.id = r."botId"
     JOIN threads t ON t.id = r."threadId"
@@ -421,9 +431,10 @@ export async function userHasTakeoverScreen(
     WHERE r.id = ${runId}
     FOR UPDATE OF c`;
   // Only the person the run asked counts: another member on the screen is not doing its step.
-  return Boolean(
+  const held = Boolean(
     computer?.controlLeaseId &&
       computer.controlBotId === computer.botId &&
       (computer.controlUserId ?? computer.computerUserId) === computer.userId,
   );
+  return { held, controlFence: computer?.controlFence };
 }

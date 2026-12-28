@@ -1,16 +1,15 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 import { useEventListener } from "../../../lib/use-event-listener";
-import type { Panel } from "../right-panel-state";
 import { useBotsSidebarWidth } from "../sidebar/sidebar-layout";
+import type { RightPanel } from "../use-right-panel";
 import type { ComputerState } from "./use-computer";
 
 const FULL_WINDOW_KEY = "rakazo:computer-full-window";
-/** 대화를 읽고 쓰기에 편한 너비와, 봇 화면의 글자를 읽을 수 있는 너비. */
+/** 대화를 읽고 쓰기에 편한 너비. 남은 자리는 대화와 봇 화면이 1대 2로 나누므로 화면은 720px 이상이다. */
 const MIN_CHAT_WIDTH = 360;
-const MIN_SCREEN_WIDTH = 640;
 
 export function computerFitsBeside(viewportWidth: number, sidebarWidth: number): boolean {
-  return viewportWidth - sidebarWidth >= MIN_CHAT_WIDTH + MIN_SCREEN_WIDTH;
+  return viewportWidth - sidebarWidth >= MIN_CHAT_WIDTH * 3;
 }
 
 function readFullWindow(): boolean {
@@ -48,16 +47,28 @@ export function useComputerBeside(onBesideChange?: (beside: boolean) => void) {
   return { fits, beside, toggleFullWindow };
 }
 
-/** 대화 옆의 봇 화면은 패널 자리에 있으므로, 패널을 부르면 화면을 닫는다. */
+/** 대화 옆의 봇 화면은 패널 자리에 있으므로, 어디서든 패널을 부르면 화면을 닫는다. */
 export function usePanelInPlaceOfComputer(
   { computerBeside, setComputerOpen }: ComputerState,
-  setPanel: (panel: Panel) => void,
-) {
-  return useCallback(
-    (panel: Panel) => {
+  rightPanel: RightPanel,
+): [RightPanel, RightPanel["setPanel"]] {
+  const { setPanel: showPanel, openPanelInChat } = rightPanel;
+  const setPanel = useCallback<RightPanel["setPanel"]>(
+    (panel) => {
       if (computerBeside && panel !== null) setComputerOpen(false);
-      setPanel(panel);
+      showPanel(panel);
     },
-    [computerBeside, setComputerOpen, setPanel],
+    [computerBeside, setComputerOpen, showPanel],
   );
+  return [
+    {
+      ...rightPanel,
+      setPanel,
+      openPanelInChat: (destKey, panel, navigateToChat) => {
+        if (computerBeside && panel !== null) setComputerOpen(false);
+        openPanelInChat(destKey, panel, navigateToChat);
+      },
+    },
+    setPanel,
+  ];
 }

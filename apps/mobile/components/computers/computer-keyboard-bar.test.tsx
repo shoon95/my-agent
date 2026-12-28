@@ -86,6 +86,7 @@ async function renderBar() {
   const view = document.createElement("div");
   const root = createRoot(view);
   const onCommand = vi.fn();
+  const onOpenChange = vi.fn();
   const ref = createRef<ComputerKeyboardBarHandle>();
   input.keyboardVisible = false;
   // A focused field: focus() and blur() report back the way the native input does.
@@ -98,7 +99,9 @@ async function renderBar() {
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
   const render = (active: boolean, screen = "1") =>
     act(async () =>
-      root.render(createElement(ComputerKeyboardBar, { active, screen, onCommand, ref })),
+      root.render(
+        createElement(ComputerKeyboardBar, { active, screen, onCommand, onOpenChange, ref }),
+      ),
     );
   await render(true);
   const button = (name: string) => view.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
@@ -107,6 +110,7 @@ async function renderBar() {
   return {
     view,
     onCommand,
+    onOpenChange,
     toggle: async () => act(async () => ref.current!.toggle()),
     tapped: async (isTextField: boolean) => act(async () => ref.current!.tapped(isTextField)),
     button,
@@ -198,6 +202,32 @@ describe("computer keyboard accessory", () => {
     } finally {
       await bar.unmount();
     }
+  });
+
+  it("puts its keys away with Android's Back, and one press of the button brings both back", async () => {
+    const bar = await renderBar();
+    const keyboard = async (visible: boolean) => {
+      input.keyboardVisible = visible;
+      await bar.setActive(true);
+    };
+    try {
+      await bar.toggle();
+      await keyboard(true);
+      expect(bar.onOpenChange).toHaveBeenLastCalledWith(true);
+      // The field keeps its focus, so nothing but the keyboard itself tells.
+      await keyboard(false);
+      expect(bar.isOpen()).toBe(false);
+      expect(bar.onOpenChange).toHaveBeenLastCalledWith(false);
+      await bar.toggle();
+      expect(input.focus).toHaveBeenCalledTimes(2);
+      expect(bar.isOpen()).toBe(true);
+      await keyboard(true);
+      expect(bar.isOpen()).toBe(true);
+    } finally {
+      await bar.unmount();
+    }
+    // Losing control takes the bar away while open; the button above must not stay pressed.
+    expect(bar.onOpenChange).toHaveBeenLastCalledWith(false);
   });
 
   it("keeps a keyboard opened by its button through taps elsewhere", async () => {
