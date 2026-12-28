@@ -1527,7 +1527,8 @@ describe("sending and submitting", () => {
     for (const text of [transfer, transfer.replace("금액", "금액 (수수료 1% 포함)")])
       expect(send(text, "보내기")).toMatchObject({ reason: "final_step", amount: "50,000원" });
     const away = transfer.replace(/<p>.*<\/p>/, "").replace(/^/, `<div role="dialog">`);
-    expect(send(`<p>이체금액 50,000원</p>${away}</div>`, "보내기")?.reason).toBe("final_step");
+    for (const name of ["이체금액", "총 결제금액"])
+      expect(send(`<p>${name} 50,000원</p>${away}</div>`, "보내기")?.reason).toBe("final_step");
     expect(send(`<p>Total 3</p>${naver("총 결제금액 12,000원")}`, "보내기", 1)).toMatchObject(mail);
     // 받는 사람 칸이 접혀 주소만 글자로 남은 화면.
     const folded = gmail.replace(
@@ -1551,6 +1552,8 @@ describe("sending and submitting", () => {
         <button>신청하기</button></form>`;
     expect(send(pictured("<b>수영</b>"), "신청하기")?.fields).toEqual(["강좌: 수영"]);
     expect(send(pictured(""), "신청하기")?.fields).toEqual(["강좌: ✓"]);
+    const noted = `<form><p><i role="checkbox" aria-checked="true"></i>주민등록번호 900101-1234567</p><button>신청하기</button></form>`;
+    expect(send(noted, "신청하기")?.fields).toEqual(["주민등록번호 …: ✓"]);
     const branch = (value: string) =>
       send(
         form(`<select><option value="${value}">오전반</option></select>`, "신청하기"),
