@@ -143,7 +143,8 @@ async function readControls(
  * 누르지 않는다. 봇이 칸에 적은 것과 다른 화면으로 가는 링크는 앱을 만드는 화면이라는 근거가 되지 않는다.
  */
 function isAppButton(page: BrowserSnapshotResult, button: string, redirectUri: string): boolean {
-  if (MAKES_APP.test(button)) return true;
+  // "Save new client secret"도 앱을 만드는 단추가 아니다.
+  if (MAKES_APP.test(button) && !SENDS_FORM.test(button) && !ADDS_SECRET.test(button)) return true;
   if (givesSecret(button)) return showsClient(page);
   const elements = page.elements ?? [];
   const controls = new Set(

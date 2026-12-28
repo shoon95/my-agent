@@ -16,12 +16,13 @@ const SECRET_LABELS = [
 // 가리거나 줄여 보여 준 값("••••", "ab12…")은 맞지 않는다.
 const ID = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~:]{6,200}$/;
 const SECRET = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
-/** 비밀 값일 수 있는 말의 길이. 짧으면 글자와 숫자가 섞인 말만 가려, 설명의 낱말까지 가리지 않는다. */
+/** 비밀 값일 수 있는 말의 길이. 짧으면 글자와 숫자나 대소문자가 뒤섞인 말만 가려, 설명의 낱말까지 가리지 않는다. */
 const MIN_SECRET = 6;
 const LONG_WORD = 16;
-/** 이름표 가까이에 한 줄을 혼자 차지한 말. 글자로만 된 짧은 비밀 값일 수 있다. */
-const ALONE = /^\S{8,}$/;
-const MIXED = /^(?=.*\d)(?=.*[a-z])/i;
+/** 한 줄에 말이 이만큼뿐이면 설명이 아니라 값과 단추로 본다. 글자로만 된 비밀 값도 이만큼 길면 가린다. */
+const FEW_WORDS = 2;
+const LONE_WORD = 8;
+const MIXED = /^(?=.*\d)(?=.*[A-Za-z])|[a-z][A-Z].*[a-z][A-Z]/;
 /** 도우미가 화면의 글자에 칸의 값을 줄여 적는 길이. */
 const SHOWN_VALUE = 100;
 /** 값의 모양이지만 값이 아닌 것: 주소, 경로, 날짜, 시각, 규격 이름. */
@@ -91,10 +92,12 @@ export function shownSecrets(page: KeyPage): string[] {
   const shown = SECRET_LABELS.flatMap((label) => {
     const { texts, fields } = besideLabel(page, label);
     const lines = texts.flat();
-    // 이름표와 값 사이에 복사 단추나 안내가 낄 수 있다.
+    // 복사 단추나 안내가 이름표와 값 사이나 값의 옆에 낄 수 있다.
     const alone = lines
-      .map((line) => line.replace(/^[\s:]+/, "").trim())
-      .filter((line) => ALONE.test(line) && !isNote(line) && !controls.has(line));
+      .map((line) => line.split(/[\s:]+/).filter(Boolean))
+      .filter((line) => line.length <= FEW_WORDS)
+      .flat()
+      .filter((word) => word.length >= LONE_WORD && !isNote(word) && !controls.has(word));
     // 구분 문자로 나눈 말과 나누지 않은 말을 모두 본다. 어떤 글자가 들어 있는지는 따지지 않는다.
     const words = [...lines.flatMap(wordsOf), ...lines.flatMap((line) => line.split(/\s+/))];
     return [
