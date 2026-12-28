@@ -15,7 +15,6 @@ import * as Notifications from "expo-notifications";
 import * as Updates from "expo-updates";
 import type { AppStateStatus } from "react-native";
 import { Alert, AppState, Linking, Platform } from "react-native";
-import { callBackgroundActive } from "../calls/call-background";
 import { phoneName } from "../devices/phone-name";
 import { androidInstallSource } from "../platform/install-source";
 import { reloadHeld } from "../platform/reload-hold";
@@ -37,8 +36,6 @@ type DownloadOutcome = "update" | "rollback" | "none";
 
 let downloading: Promise<DownloadOutcome> | null = null;
 let reloading: Promise<boolean> | null = null;
-/** 받아 두었지만 아직 돌리지 않는 새 버전이 있다. */
-let downloaded = false;
 
 /**
  * The running JavaScript bundle's build: when its update (embedded or downloaded) was created.
@@ -75,7 +72,6 @@ function downloadUpdate(): Promise<DownloadOutcome> {
     const check = await Updates.checkForUpdateAsync();
     if (!check.isAvailable && !check.isRollBackToEmbedded) return "none";
     const fetched = await Updates.fetchUpdateAsync();
-    downloaded ||= fetched.isNew || fetched.isRollBackToEmbedded;
     if (fetched.isNew) return "update";
     if (fetched.isRollBackToEmbedded) return "rollback";
     return "none";
@@ -206,12 +202,16 @@ export function installClientUpdates(appVersion: string | undefined): void {
  * expo-updates checks only at launch. Check again when the app returns to the foreground, and
  * download what it finds so the next launch runs it; nothing reloads under the user.
  *
- * 안드로이드에서는 연결을 지키는 서비스 때문에 앱이 며칠씩 꺼지지 않는다. 그래서 오래 떠났다가
- * 돌아왔을 때도 받아 둔 새 버전으로 바꾼다. 통화·녹음 중이거나, 알림이나 링크를 눌러 돌아왔으면
- * 누른 화면을 잃지 않게 다음으로 미룬다.
+ * 개인용 안드로이드 앱은 연결을 지키는 서비스 때문에 며칠씩 꺼지지 않는다. 그래서 오래 떠났다가
+ * 돌아왔을 때도 받아 둔 새 버전으로 바꾼다. 통화·녹음 중(`busy`)이거나 저장하지 않은 것이 있거나,
+ * 알림이나 링크를 눌러 돌아왔으면 다음으로 미룬다.
  */
-export function watchForegroundUpdates(now: () => number = Date.now): () => void {
+export function watchForegroundUpdates(
+  now: () => number = Date.now,
+  busy: () => boolean = () => false,
+): () => void {
   if (!Updates.isEnabled) return () => {};
+  const reloads = Platform.OS === "android" && process.env.EXPO_PUBLIC_MOA === "1";
   let lastCheck = now();
   let leftAt: number | null = null;
   let opened = false;
@@ -233,19 +233,20 @@ export function watchForegroundUpdates(now: () => number = Date.now): () => void
     if (state !== "active" || leftAt === null) return;
     const away = now() - leftAt;
     leftAt = null;
-    if (Platform.OS !== "android" || !downloaded || away < AWAY_RELOAD_MS) return check();
+    // 앱을 켤 때 expo-updates가 스스로 받아 둔 것도 여기에 나온다.
+    const waiting = Updates.latestContext.isUpdatePending;
+    if (!reloads || !waiting || away < AWAY_RELOAD_MS) return check();
     settling = setTimeout(() => {
-      if (opened || callBackgroundActive() || reloadHeld()) return check();
+      if (opened || busy() || reloadHeld()) return check();
       void reloadBundle();
     }, RETURN_SETTLE_MS);
   });
-  const opens =
-    Platform.OS === "android"
-      ? [
-          Linking.addEventListener("url", noteOpened),
-          Notifications.addNotificationResponseReceivedListener(noteOpened),
-        ]
-      : [];
+  const opens = reloads
+    ? [
+        Linking.addEventListener("url", noteOpened),
+        Notifications.addNotificationResponseReceivedListener(noteOpened),
+      ]
+    : [];
   return () => {
     clearTimeout(settling);
     subscription.remove();

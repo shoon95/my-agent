@@ -86,9 +86,10 @@ import { capTextScaling } from "../lib/appearance/text-scale";
 import { replaceWithSignIn } from "../lib/auth/auth-routing";
 import { useReferral } from "../lib/billing/referral";
 import { AvatarScreenFocus } from "../lib/bots/avatar-life";
+import { callBackgroundActive } from "../lib/calls/call-background";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
-import { useCallActive } from "../lib/calls/call-session";
-import { startIncomingCalls } from "../lib/calls/incoming-calls";
+import { getSnapshot, useCallActive } from "../lib/calls/call-session";
+import { isAnsweringCall, startIncomingCalls } from "../lib/calls/incoming-calls";
 import { loadComposerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-preference";
 import { loadComposerModelPickerPreference } from "../lib/composer/composer-model-picker-preference";
 import { useDeviceRuntime } from "../lib/devices/device-runtime";
@@ -510,7 +511,14 @@ function LayoutContent() {
     return startWorkActivities();
   }, [ready]);
 
-  useEffect(() => watchForegroundUpdates(), []);
+  useEffect(
+    () =>
+      watchForegroundUpdates(
+        Date.now,
+        () => isAnsweringCall() || getSnapshot() !== null || callBackgroundActive(),
+      ),
+    [],
+  );
 
   useEffect(
     () =>

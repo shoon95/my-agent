@@ -4,4 +4,7 @@
 module.exports = {
   nativeModuleSourceType: "files",
   configPluginSourceType: "files",
+  // 앱을 만들면 패키지 안에 생기는 결과물. 기본 목록은 android/build만 뺀다. Sentry처럼 그 아래 모듈이
+  // 더 있는 패키지까지 빼지 않으면, 앱을 만든 폴더와 새로 꺼낸 폴더의 지문이 달라 새 화면을 못 받는다.
+  ignorePaths: ["**/android/*/build/**/*", "**/android/*/.cxx/**/*"],
 };

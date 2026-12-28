@@ -14,6 +14,7 @@ import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
+import { useHoldReload } from "../../lib/platform/reload-hold";
 import { formRead, queryClient, rpcQuery, taggedQueryKey, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 
@@ -132,6 +133,7 @@ export default function MemoryNoteScreen() {
   // A note deleted elsewhere keeps its draft on screen, read-only, with nothing left to save,
   // and leaving still asks before the draft is lost.
   const writable = state === "ready" && !busy && !closing && !locked;
+  useHoldReload(dirty);
   usePreventRemove(dirty && !closing && !discarding, ({ repeat }) => {
     // A save in flight decides the outcome; discarding now could not stop it.
     if (busy) return;
