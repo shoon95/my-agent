@@ -111,3 +111,16 @@ describe("app version footer helpers", () => {
     expect(analyticsAppVersion()).toBe("1.0.17+ee3d3f95");
   });
 });
+
+it("혼자 쓰는 앱에는 새 화면을 만든 날만 보인다", async () => {
+  vi.stubEnv("EXPO_PUBLIC_MOA", "1");
+  try {
+    const { formatUpdateLabel } = await import("./app-version");
+    expect(formatUpdateLabel({ kind: "embedded" })).toBe("");
+    expect(
+      formatUpdateLabel({ kind: "ota", id: "ab", channel: null, createdAt: "2026-12-28" }),
+    ).toBe("2026-12-28 화면");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

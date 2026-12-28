@@ -378,6 +378,10 @@ vi.mock("../platform/store-review", () => ({
   writeReviewUrl: () => storeReview.url,
 }));
 const storeUpdate = vi.hoisted(() => ({ available: false, open: vi.fn() }));
+vi.mock("../platform/phone-install", () => ({
+  openPhoneInstall: vi.fn(),
+  usePhoneInstall: () => null,
+}));
 vi.mock("../platform/store-update", () => ({
   openStoreListing: storeUpdate.open,
   useStoreUpdateAvailable: () => storeUpdate.available,

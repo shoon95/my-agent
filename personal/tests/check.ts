@@ -9,6 +9,7 @@ import "./meeting-prep.test";
 import "./naver-connect.test";
 import "./overlaps.test";
 import "./phone-update.test";
+import "./phone-install.test";
 import "./promises.test";
 import "./signed-out.test";
 import "./payments.test";
