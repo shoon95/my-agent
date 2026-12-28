@@ -10,7 +10,8 @@ import {
   ORGANIC_PREVIEW_IDENTITIES,
   reseedBotLook,
 } from "@rakazo/core";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import type { NativeStackNavigationProp } from "expo-router";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, BackHandler, ScrollView, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -33,6 +34,12 @@ import { native, useMobileTokens } from "../lib/native/native";
 import { accountRpcQuery, queryClient, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 
+type NewBotParams = {
+  spaceId?: string;
+  avatarSet?: BotAvatarSet;
+  /** The pick made on the model list, which returns here with it. */
+  model?: string;
+};
 type NewBotInput = Parameters<typeof createInboxBot>[0]["input"];
 
 /** Names a new bot and picks its look before creating it, as web's New bot dialog does. */
@@ -43,12 +50,8 @@ export default function NewBot() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const router = useRouter();
-  const params = useLocalSearchParams<{
-    spaceId?: string;
-    avatarSet?: BotAvatarSet;
-    /** The pick made on the model list, which returns here with it. */
-    model?: string;
-  }>();
+  const navigation = useNavigation<NativeStackNavigationProp<{ "new-bot": NewBotParams }>>();
+  const params = useLocalSearchParams<NewBotParams>();
   // The account's set: the server gives it to the new bot, so the preview draws it too. Home's
   // copy can predate a change in Account settings, so the current one replaces it.
   const meRead = useScreenQuery(accountRpcQuery("me"));
@@ -64,11 +67,13 @@ export default function NewBot() {
   // A model belongs to its Space's connections, so another Space starts on its own default again.
   const [model, setModel] = useState({ spaceId, key: "" });
   const modelKey = model.spaceId === spaceId ? model.key : "";
+  // Taken once and cleared, so the same pick made on the list again still counts.
   useEffect(() => {
     if (params.model === undefined) return;
+    navigation.setParams({ model: undefined });
     const key = params.model === NEW_BOT_DEFAULT_MODEL ? "" : params.model;
     setModel({ spaceId: params.spaceId, key });
-  }, [params.model, params.spaceId]);
+  }, [navigation, params.model, params.spaceId]);
   const targetBots = existingBotsForSpace(
     spaceId,
     spaces,

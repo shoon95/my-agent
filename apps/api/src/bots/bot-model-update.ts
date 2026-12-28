@@ -61,12 +61,14 @@ export async function validateBotModelUpdate(
       ? undefined
       : { modelProvider: provider, modelId: model, modelCredentialId: credentialId },
     thinkingLevel: level,
+    locked: Boolean(locked),
   };
 }
 
 /**
  * The model a new bot is saved with, checked as a change to it would be, so none starts on a model
- * that cannot run. A bot without one follows the Space default.
+ * that cannot run. A bot without one follows the Space default. Under a lock only the locked model
+ * was checked, so the one asked for is dropped: the lock can lift before the bot is saved.
  */
 export async function newBotModel(
   prisma: Pick<PrismaClient, "spacePolicy">,
@@ -76,12 +78,12 @@ export async function newBotModel(
 ) {
   const { modelProvider, modelId, modelCredentialId } = input;
   const none = { modelProvider: null, modelId: null, modelCredentialId: null };
-  const { modelPatch } = await validateBotModelUpdate(
+  const { modelPatch, locked } = await validateBotModelUpdate(
     prisma,
     validation(actor),
     actor,
     { ...none, thinkingLevel: null },
     { modelProvider, modelId, modelCredentialId },
   );
-  return modelPatch ?? none;
+  return locked ? none : (modelPatch ?? none);
 }

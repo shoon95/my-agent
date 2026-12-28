@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { memberLimits } from "@rakazo/contracts";
 import { botModelState, MODEL_SEARCH_THRESHOLD } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
+import { useEffect } from "react";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { SettingsGroup } from "../settings/settings-group";
@@ -36,15 +37,22 @@ export function NewBotModel({
   const locked = memberLimits(
     useScreenQuery(rpcQuery("spacePolicy/get", undefined, spaceId)).data,
   ).model;
-  if (!me || !catalog || !credentials || locked) return null;
   // Read each render, so model names follow a change of language.
-  const state = botModelState({
-    credentials,
-    catalog: catalog.map(localizeModelEntry),
-    me,
-    modelKey,
-  });
-  if (state.nothingConnected) return null;
+  const state =
+    me && catalog && credentials
+      ? botModelState({
+          credentials,
+          catalog: catalog.map(localizeModelEntry),
+          me,
+          modelKey,
+        })
+      : null;
+  // Nothing is left to choose from, so an earlier pick goes with the row that would undo it.
+  const pickLost = Boolean(modelKey && (locked || state?.nothingConnected));
+  useEffect(() => {
+    if (pickLost) onChange("");
+  }, [pickLost, onChange]);
+  if (!state || locked || state.nothingConnected) return null;
   return (
     <SettingsGroup>
       <MenuPicker

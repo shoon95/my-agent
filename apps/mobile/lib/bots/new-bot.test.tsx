@@ -17,22 +17,31 @@ import { queryClient, rpcQuery } from "../query/query";
 const {
   rpc,
   router,
+  navigation,
   params,
   selected,
   header,
   createInboxBot,
   askForModelBeforeFirstBot,
   announce,
-} = vi.hoisted(() => ({
-  announce: vi.fn(),
-  rpc: vi.fn(),
-  selected: { spaceId: "space-1" },
-  router: { back: vi.fn(), dismiss: vi.fn(), push: vi.fn() },
-  params: { current: {} as { spaceId?: string; model?: string } },
-  header: { cancel: (): void => undefined },
-  createInboxBot: vi.fn(),
-  askForModelBeforeFirstBot: vi.fn(),
-}));
+} = vi.hoisted(() => {
+  const params = { current: {} as { spaceId?: string; model?: string } };
+  return {
+    announce: vi.fn(),
+    rpc: vi.fn(),
+    selected: { spaceId: "space-1" },
+    router: { back: vi.fn(), dismiss: vi.fn(), push: vi.fn() },
+    params,
+    navigation: {
+      setParams: (next: object) => {
+        params.current = { ...params.current, ...next };
+      },
+    },
+    header: { cancel: (): void => undefined },
+    createInboxBot: vi.fn(),
+    askForModelBeforeFirstBot: vi.fn(),
+  };
+});
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../api/api", () => ({
   rpc,
@@ -53,6 +62,7 @@ vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useFocusEffect: () => undefined,
   useLocalSearchParams: () => params.current,
+  useNavigation: () => navigation,
   useRouter: () => router,
 }));
 vi.mock("react-native-keyboard-controller", () => ({
@@ -443,6 +453,49 @@ it("takes the pick the model list returns with, and its return to the default", 
   params.current = { spaceId: "space-1", model: "default" };
   await act(async () => root.render(<NewBot />));
   expect(modelRow()?.dataset.value).toBe("acme::fast");
+});
+
+it("takes the same pick from the list again after another Space's", async () => {
+  const spaces = [
+    { id: "space-1", name: "Home" },
+    { id: "space-b", name: "Beta" },
+  ];
+  rpc.mockImplementation(async (path: string) =>
+    path === "spaces/list" ? { current: spaces[0], spaces } : answerWithModels(path),
+  );
+  const press = (row: string, text: string) =>
+    act(async () =>
+      [...container.querySelectorAll<HTMLElement>(`[aria-label="${row}"] button`)]
+        .find((item) => item.textContent?.includes(text))!
+        .click(),
+    );
+  const returnWithPlain = async () => {
+    params.current = { spaceId: "space-1", model: "acme::plain" };
+    await act(async () => root.render(<NewBot />));
+  };
+  await start();
+  await returnWithPlain();
+  await press("Space", "Beta");
+  await press("Model", "Plain");
+  await press("Space", "Home");
+  expect(modelRow()?.dataset.value).toBe("acme::fast");
+  await returnWithPlain();
+  expect(modelRow()?.dataset.value).toBe("acme::plain");
+});
+
+it("drops the pick once its last connection is gone", async () => {
+  rpc.mockImplementation(async (path: string) => answerWithModels(path));
+  await start();
+  const plain = [...modelRow()!.querySelectorAll("button")].find((row) =>
+    row.textContent?.includes("Plain"),
+  )!;
+  await act(async () => plain.click());
+  await act(async () =>
+    queryClient.setQueryData(rpcQuery("models/credentials", undefined, "space-1").queryKey, []),
+  );
+  expect(modelRow()).toBeNull();
+  await act(async () => button("Create")!.click());
+  expect(modelSent()).not.toHaveProperty("modelId");
 });
 
 it("offers no model while none is connected", async () => {

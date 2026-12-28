@@ -110,7 +110,9 @@ describe("CreateBotDialog", () => {
       defaultProvider: "acme",
       defaultModel: "fast",
     } as never);
-    const onCreate = vi.fn(async (_input: CreateBotDialogInput) => undefined);
+    const onCreate = vi
+      .fn(async (_input: CreateBotDialogInput) => undefined)
+      .mockRejectedValueOnce(new Error("Try again"));
     await render(onCreate, "organic", twoSpaces, "space-b");
     await typeName("Scout");
     vi.stubGlobal(
@@ -130,6 +132,13 @@ describe("CreateBotDialog", () => {
     await click(labelled('[role="option"]', "Plain"));
     await click(button("Create"));
     expect(onCreate.mock.lastCall?.[0]).toMatchObject({ modelProvider: "acme", modelId: "plain" });
+    // The last connection went away elsewhere: the row goes, and the pick with it.
+    await act(async () => {
+      queryClient.setQueryData(queries.models.credentials.queryKey(), [] as never);
+    });
+    await vi.waitFor(() => expect(labelled("button", "Plain")).toBeUndefined());
+    await click(button("Create"));
+    expect(onCreate.mock.lastCall?.[0]).not.toHaveProperty("modelId");
   });
 
   it("creates only once the name is not blank", async () => {
