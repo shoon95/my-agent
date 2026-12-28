@@ -362,6 +362,16 @@ describe("native markdown view", () => {
     expect(nativeProps().streamingAnimation).toBe(false);
   });
 
+  it("제목 바로 다음 줄의 표를 떼어 놓고, 줄바꿈은 쓴 대로 보여 준다", () => {
+    renderToStaticMarkup(
+      <ChatMarkdown>{"**일정**\n| A | B |\n|---|---|\n| 1 | 2 |"}</ChatMarkdown>,
+    );
+    expect(nativeProps()).toMatchObject({
+      markdown: "**일정**\n\n| A | B |\n|---|---|\n| 1 | 2 |",
+      md4cFlags: { hardSoftBreaks: true },
+    });
+  });
+
   it("draws tables on the message's own background", () => {
     renderToStaticMarkup(<ChatMarkdown>{"| A |\n| - |\n| 1 |"}</ChatMarkdown>);
     expect(nativeProps().markdownStyle?.table).toMatchObject({
