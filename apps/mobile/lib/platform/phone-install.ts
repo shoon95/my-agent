@@ -6,7 +6,8 @@ import { currentApiBase } from "../api/api";
 import { currentSessionGeneration } from "../api/session";
 import { requestPersonal } from "../meetings/personal-api";
 import { queryClient } from "../query/query";
-import { isAppVisible, subscribeAppState } from "./app-foreground";
+import { personalServer } from "../settings/personal-server";
+import { isAppVisible, subscribeAppVisible } from "./app-foreground";
 import { openExternalUrl } from "./open-url";
 
 type Install = { url: string; runtime: string };
@@ -14,15 +15,20 @@ type Install = { url: string; runtime: string };
 const ASKED_KEY = "moa.phone-install.asked";
 const CHECK_MS = 60 * 60_000;
 
-/** 새 화면을 스스로 받는 개인용 안드로이드 앱만 묻는다. */
-const supported = () =>
-  Platform.OS === "android" && process.env.EXPO_PUBLIC_MOA === "1" && Updates.isEnabled;
+/** 새 화면을 스스로 받는 개인용 안드로이드 앱이, 자기 집 서버에만 묻는다. */
+const supported = () => Platform.OS === "android" && personalServer() && Updates.isEnabled;
 
 function installRead() {
   const generation = currentSessionGeneration();
+  const server = currentApiBase();
   return {
-    queryKey: ["phone-install", currentApiBase(), generation],
-    queryFn: () => requestPersonal<Install>(generation, "installer"),
+    queryKey: ["phone-install", server, generation],
+    queryFn: async () => {
+      const latest = await requestPersonal<Install>(generation, "installer");
+      // 답에 다른 곳의 주소가 있으면 열지 않는다.
+      if (!latest.url.startsWith(`${new URL(server).origin}/install/`)) throw Error("installer");
+      return latest;
+    },
     staleTime: CHECK_MS,
   };
 }
@@ -41,11 +47,10 @@ export function openPhoneInstall({ url }: Install) {
 
 /** 앱을 볼 때 새로 깔 앱이 있으면 한 번만 알린다. 그 뒤에는 설정의 단추로 깐다. */
 export function watchPhoneInstall(busy: () => boolean): () => void {
-  if (!supported()) return () => undefined;
   let stopped = false;
   let checking = false;
   async function check() {
-    if (checking || !isAppVisible() || busy()) return;
+    if (checking || !supported() || !isAppVisible() || busy()) return;
     checking = true;
     try {
       const latest = needed(await queryClient.fetchQuery(installRead()));
@@ -68,8 +73,9 @@ export function watchPhoneInstall(busy: () => boolean): () => void {
     }
   }
   void check();
-  const unsubscribe = subscribeAppState((state) => {
-    if (state === "active") void check();
+  // 앱 잠금을 쓰면 돌아온 때가 아니라 잠금을 푼 때 보이기 시작한다.
+  const unsubscribe = subscribeAppVisible((visible) => {
+    if (visible) void check();
   });
   return () => {
     stopped = true;

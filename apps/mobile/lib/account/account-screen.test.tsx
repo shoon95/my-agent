@@ -378,9 +378,13 @@ vi.mock("../platform/store-review", () => ({
   writeReviewUrl: () => storeReview.url,
 }));
 const storeUpdate = vi.hoisted(() => ({ available: false, open: vi.fn() }));
+const phoneInstall = vi.hoisted(() => ({
+  latest: null as { url: string; runtime: string } | null,
+  open: vi.fn(),
+}));
 vi.mock("../platform/phone-install", () => ({
-  openPhoneInstall: vi.fn(),
-  usePhoneInstall: () => null,
+  openPhoneInstall: phoneInstall.open,
+  usePhoneInstall: () => phoneInstall.latest,
 }));
 vi.mock("../platform/store-update", () => ({
   openStoreListing: storeUpdate.open,
@@ -511,6 +515,7 @@ beforeEach(() => {
   account.usage = {};
   haptics.enabled = true;
   storeUpdate.available = false;
+  phoneInstall.latest = null;
   storeReview.url = null;
   haptics.listeners.clear();
   haptics.save.mockReset().mockResolvedValue(undefined);
@@ -1112,6 +1117,17 @@ it("offers a store update beside the version only when one is available", async 
   const updatable = await renderAccount();
   await updatable.press("Update");
   expect(storeUpdate.open).toHaveBeenCalled();
+});
+
+it("새로 깔아야 할 앱이 있을 때만 설치 단추를 보인다", async () => {
+  const view = await renderAccount();
+  expect(view.button("새 앱 깔기")).toBeUndefined();
+  act(() => root?.unmount());
+
+  phoneInstall.latest = { url: "https://agent.example.org/install/1/Agent.apk", runtime: "new" };
+  const installable = await renderAccount();
+  await installable.press("새 앱 깔기");
+  expect(phoneInstall.open).toHaveBeenCalledWith(phoneInstall.latest);
 });
 
 it("offers rating the app only on store builds", async () => {

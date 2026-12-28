@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   closeSync,
   createReadStream,
+  fstatSync,
   openSync,
   readFileSync,
   readSync,
@@ -22,13 +23,14 @@ export function apkFingerprint(apk: string): string | null {
   let file: number | undefined;
   try {
     const fd = (file = openSync(apk, "r"));
+    const { size } = fstatSync(fd);
     const read = (at: number, length: number) => {
+      if (at + length > size) throw Error("Short");
       const data = Buffer.alloc(length);
       if (readSync(fd, data, 0, length, at) !== length) throw Error("Short");
       return data;
     };
     // APK는 zip이다. 끝에 있는 목차에서 assets/fingerprint가 놓인 자리를 찾는다.
-    const { size } = statSync(apk);
     const tail = read(Math.max(0, size - 65_557), Math.min(size, 65_557));
     const end = tail.lastIndexOf("PK\x05\x06", undefined, "latin1");
     if (end < 0) return null;
