@@ -1561,6 +1561,15 @@ describe("sending and submitting", () => {
       );
     expect(room("2027-01-05 101호")?.fields).toEqual(["예약: 2027-01-05 101호"]);
     expect(room("본인", "신청인 900101-1234567")?.fields).toEqual(["신청인 …: 본인"]);
+    for (const number of [
+      "4242 4242 4242 4242",
+      "3782 822463 10005",
+      "900101 - 1234567",
+      "010 0000 1234",
+    ]) {
+      expect(room(`카드 ${number}`)?.fields).toEqual(["예약: 카드 …"]);
+      expect(room("본인", `카드 ${number}`)?.fields).toEqual(["카드 …: 본인"]);
+    }
     expect(room("900101-1234567")?.fields).toEqual(room("900101-1234568")?.fields);
     expect(room("900101-1234567")?.whole).not.toEqual(room("900101-1234568")?.whole);
     const branch = (value: string) =>
