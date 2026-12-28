@@ -9832,6 +9832,10 @@ msgstr "키 숨기기"
 msgid "Hide keyboard"
 msgstr "키보드 숨기기"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "붙여넣기"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"

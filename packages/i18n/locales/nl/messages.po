@@ -9819,6 +9819,10 @@ msgstr "Sleutel verbergen"
 msgid "Hide keyboard"
 msgstr "Toetsenbord verbergen"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "Plakken"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"

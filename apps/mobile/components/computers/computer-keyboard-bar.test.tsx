@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
-import { act, createElement, forwardRef, useImperativeHandle } from "react";
+import { act, createElement, createRef, forwardRef, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NativeActionButtonProps } from "../../lib/native/native-controls";
+import type { ComputerKeyboardBarHandle } from "./computer-keyboard-bar";
 import { ComputerKeyboardBar } from "./computer-keyboard-bar";
 
 type InputProps = {
@@ -27,6 +28,7 @@ const input = vi.hoisted(() => ({
   blur: (() => {}) as () => void,
   setNativeProps: (() => {}) as () => void,
   setSelection: (() => {}) as (start: number, end: number) => void,
+  keyboardVisible: false,
   appState: undefined as ((state: string) => void) | undefined,
 }));
 vi.mock("react-native", () => ({
@@ -49,7 +51,16 @@ vi.mock("react-native", () => ({
     return null;
   }),
 }));
-vi.mock("react-native-keyboard-controller", () => ({ useKeyboardState: () => false }));
+vi.mock("react-native-keyboard-controller", () => ({
+  useKeyboardState: () => input.keyboardVisible,
+}));
+const clipboard = vi.hoisted(() => ({ text: "", wait: undefined as Promise<void> | undefined }));
+vi.mock("expo-clipboard", () => ({
+  getStringAsync: async () => {
+    await clipboard.wait;
+    return clipboard.text;
+  },
+}));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({}),
@@ -74,6 +85,8 @@ async function renderBar() {
   const view = document.createElement("div");
   const root = createRoot(view);
   const onCommand = vi.fn();
+  const ref = createRef<ComputerKeyboardBarHandle>();
+  input.keyboardVisible = false;
   // A focused field: focus() and blur() report back the way the native input does.
   input.focus = vi.fn(() => input.props.onFocus());
   input.blur = vi.fn(() => input.props.onBlur());
@@ -82,8 +95,10 @@ async function renderBar() {
   let now = 1_000;
   vi.spyOn(Date, "now").mockImplementation(() => now);
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-  const render = (active: boolean) =>
-    act(async () => root.render(createElement(ComputerKeyboardBar, { active, onCommand })));
+  const render = (active: boolean, screen = "1") =>
+    act(async () =>
+      root.render(createElement(ComputerKeyboardBar, { active, screen, onCommand, ref })),
+    );
   await render(true);
   const button = (name: string) => view.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
   // Whatever the field starts with; typed values below are what it holds after each keystroke.
@@ -91,6 +106,7 @@ async function renderBar() {
   return {
     view,
     onCommand,
+    tapped: async (isTextField: boolean) => act(async () => ref.current!.tapped(isTextField)),
     button,
     click: async (name: string) => act(async () => button(name)!.click()),
     type: async (...values: string[]) => {
@@ -125,7 +141,7 @@ describe("computer keyboard accessory", () => {
   it("toggles focus and consumes Ctrl once for keys, typing and Return", async () => {
     const bar = await renderBar();
     try {
-      expect(bar.view.querySelectorAll('[data-size="compact"]')).toHaveLength(8);
+      expect(bar.view.querySelectorAll('[data-size="compact"]')).toHaveLength(9);
       expect(bar.button("Show keyboard")!.dataset.icon).toBe("keyboard");
       await bar.click("Show keyboard");
       expect(bar.button("Hide keyboard")!.getAttribute("aria-pressed")).toBe("true");
@@ -154,6 +170,51 @@ describe("computer keyboard accessory", () => {
         control: true,
       });
       expect(bar.button("Control")!.getAttribute("aria-pressed")).toBe("false");
+    } finally {
+      await bar.unmount();
+    }
+  });
+
+  it("opens for a tapped text field and closes after a tap elsewhere", async () => {
+    const bar = await renderBar();
+    try {
+      await bar.tapped(false);
+      expect(input.blur).not.toHaveBeenCalled();
+      await bar.tapped(true);
+      expect(input.focus).toHaveBeenCalledTimes(1);
+      expect(bar.button("Hide keyboard")).not.toBeNull();
+      // The keyboard is up now, so the next field needs nothing.
+      input.keyboardVisible = true;
+      await bar.setActive(true);
+      await bar.tapped(true);
+      expect(input.focus).toHaveBeenCalledTimes(1);
+      await bar.tapped(false);
+      expect(bar.button("Show keyboard")).not.toBeNull();
+    } finally {
+      await bar.unmount();
+    }
+  });
+
+  it("keeps a keyboard opened by its button through taps elsewhere", async () => {
+    const bar = await renderBar();
+    try {
+      await bar.click("Show keyboard");
+      await bar.tapped(false);
+      expect(input.blur).not.toHaveBeenCalled();
+      expect(bar.button("Hide keyboard")).not.toBeNull();
+    } finally {
+      await bar.unmount();
+    }
+  });
+
+  it("brings back a keyboard that Android's Back hid from the focused field", async () => {
+    const bar = await renderBar();
+    try {
+      await bar.tapped(true);
+      await bar.tapped(true);
+      expect(input.blur).toHaveBeenCalledTimes(1);
+      expect(input.focus).toHaveBeenCalledTimes(2);
+      expect(bar.button("Hide keyboard")).not.toBeNull();
     } finally {
       await bar.unmount();
     }
@@ -409,6 +470,59 @@ describe("computer keyboard accessory", () => {
       expect(bar.onCommand).toHaveBeenLastCalledWith({ type: "text", text: "b" });
     } finally {
       await bar.unmount();
+    }
+  });
+
+  it("pastes the phone's clipboard as text and nothing when it is empty", async () => {
+    const bar = await renderBar();
+    try {
+      clipboard.text = "";
+      await bar.click("Paste");
+      expect(bar.onCommand).not.toHaveBeenCalled();
+      // Both lines go as one paste; a typed line break would press Enter between them.
+      clipboard.text = "안녕\nhi";
+      await bar.click("Paste");
+      expect(bar.onCommand.mock.calls).toEqual([[{ type: "paste", text: "안녕\nhi" }]]);
+    } finally {
+      await bar.unmount();
+    }
+  });
+
+  it.each([
+    ["the screen connected anew", true, "2"],
+    ["control ended", false, "1"],
+  ])("drops a paste when %s while the clipboard was read", async (_what, active, screen) => {
+    const bar = await renderBar();
+    let read = () => {};
+    clipboard.text = "secret";
+    clipboard.wait = new Promise((resolve) => {
+      read = resolve;
+    });
+    try {
+      await bar.click("Paste");
+      await bar.setActive(active, screen);
+      await act(async () => read());
+      expect(bar.onCommand).not.toHaveBeenCalled();
+    } finally {
+      clipboard.wait = undefined;
+      await bar.unmount();
+    }
+  });
+
+  it("drops a paste when the bar is gone before the clipboard was read", async () => {
+    const bar = await renderBar();
+    let read = () => {};
+    clipboard.text = "secret";
+    clipboard.wait = new Promise((resolve) => {
+      read = resolve;
+    });
+    try {
+      await bar.click("Paste");
+      await bar.unmount();
+      await act(async () => read());
+      expect(bar.onCommand).not.toHaveBeenCalled();
+    } finally {
+      clipboard.wait = undefined;
     }
   });
 

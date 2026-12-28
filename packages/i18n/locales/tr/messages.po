@@ -9819,6 +9819,10 @@ msgstr "Anahtarı gizle"
 msgid "Hide keyboard"
 msgstr "Klavyeyi gizle"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "Yapıştır"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"

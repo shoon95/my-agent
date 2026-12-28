@@ -9820,6 +9820,10 @@ msgstr "隱藏金鑰"
 msgid "Hide keyboard"
 msgstr "隱藏鍵盤"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "貼上"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"

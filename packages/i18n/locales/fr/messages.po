@@ -9819,6 +9819,10 @@ msgstr "Masquer la clé"
 msgid "Hide keyboard"
 msgstr "Masquer le clavier"
 
+#: apps/mobile/components/computers/computer-keyboard-bar.tsx
+msgid "Paste"
+msgstr "Coller"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 msgid "Hide password"
