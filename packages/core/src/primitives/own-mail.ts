@@ -7,6 +7,18 @@ const MAILBOX_HOSTS = new Set([
 ]);
 /** An address that fills in a new mail, or leads on to another site, is more than a look inside. */
 const MORE_THAN_LOOKING = /compose|write|\/new\b|view=cm|mailto:|\/\/|continue=|redirect/i;
+/**
+ * The only settings an address may carry and still be a look inside. Mail services take others
+ * that start a new mail (Gmail's `tf=cm`, `to`, `body`) or act on one, so an unknown one is checked.
+ */
+const LOOKING_SETTINGS = new Set(["authuser", "hl", "ogbl", "pli", "tab", "q", "query", "keyword"]);
+
+function onlyLooks(url: URL): boolean {
+  const inHash = url.hash.includes("?") ? url.hash.slice(url.hash.indexOf("?")) : "";
+  return [url.search, inHash].every((part) =>
+    [...new URLSearchParams(part).keys()].every((name) => LOOKING_SETTINGS.has(name)),
+  );
+}
 
 /** Whether the URL only shows or searches a web mailbox, which hands nothing to anyone else. */
 export function looksInMailbox(input: string): boolean {
@@ -15,6 +27,7 @@ export function looksInMailbox(input: string): boolean {
   const url = new URL(href);
   if (url.protocol !== "https:" || !MAILBOX_HOSTS.has(url.host) || url.username || url.password)
     return false;
+  if (!onlyLooks(url)) return false;
   let rest = url.href.slice(url.origin.length);
   try {
     // Twice, for what stands encoded within an encoded value.

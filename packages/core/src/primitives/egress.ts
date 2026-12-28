@@ -69,10 +69,26 @@ const DOMAIN_IN_TEXT =
  * public suffix. Neither part of an email address names a site to fetch.
  */
 export function sitesInText(text: string): Set<string> {
-  const sites = new Set<string>();
+  return new Set([...hostsInText(text)].flatMap((host) => hostSite(host) ?? []));
+}
+
+/**
+ * Whether the person's own words name the very host a URL goes to, with or without `www.`.
+ * Narrower than `sitesInText`: naming one host says nothing about its site's other hosts.
+ */
+export function namesHostOf(text: string, input: string): boolean {
+  const bare = (host: string) => host.replace(/^www\./, "").replace(/\.$/, "");
+  const url = httpUrl(input);
+  return (
+    url !== undefined && [...hostsInText(text)].some((host) => bare(host) === bare(url.hostname))
+  );
+}
+
+function hostsInText(text: string): Set<string> {
+  const hosts = new Set<string>();
   for (const [match] of text.matchAll(URL_IN_TEXT)) {
-    const site = urlSite(trimEndChars(match, ".,;:!?)]}*~"));
-    if (site) sites.add(site);
+    const host = httpUrl(trimEndChars(match, ".,;:!?)]}*~"))?.hostname;
+    if (host) hosts.add(host);
   }
   // A link grants only its own host: a domain in its path or query is not one the person named.
   // A domain-shaped email local part does not name a site either.
@@ -82,9 +98,9 @@ export function sitesInText(text: string): Set<string> {
     const hostname = httpUrl(`http://${match}`)?.hostname;
     if (!hostname) continue;
     const parsed = parse(hostname, { allowPrivateDomains: true });
-    if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) sites.add(parsed.domain);
+    if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) hosts.add(hostname);
   }
-  return sites;
+  return hosts;
 }
 
 function httpUrl(input: string): URL | undefined {

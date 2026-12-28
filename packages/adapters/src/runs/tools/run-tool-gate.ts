@@ -22,7 +22,7 @@ import {
   toolRequiresExplicitApproval,
   writesRoutinePrompt,
 } from "@rakazo/core";
-import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
+import { namesHostOf, normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
 import { approvalEffectKey, toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
 import { looksInMailbox } from "@rakazo/core/own-mail";
 import type { Prisma } from "@rakazo/db";
@@ -290,11 +290,11 @@ export async function gateToolCall(
         .then((trusted) => readTrusts.every((trust) => trusted.has(trust))),
     });
   // Unattended shell execution or repeated HTTP requests need a person's approval once;
-  // neither an allow rule nor an automatic reviewer may create them. Asking again about a site
-  // the owner's own words name for this run would protect nothing: the watch only reads it.
+  // neither an allow rule nor an automatic reviewer may create them. Asking again about the
+  // host the owner's own words name for this run would protect nothing: the watch only reads it.
   const unattendedWatch =
     watch?.kind === "command" ||
-    (urlWatch && !(fetchSite && (await ctx.trust.loadTrustedSites()).has(fetchSite)));
+    (urlWatch && !namesHostOf(await ctx.trust.loadOwnerWords(), fetchUrl ?? ""));
   // A routine's prompt counts as the owner's words when it runs, so the sites it names are
   // ones its runs may fetch. Once outside content entered this run, a routine naming a site this
   // run was not given trusts the site for every later run, so its card offers no Always allow.

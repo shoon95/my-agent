@@ -80,7 +80,8 @@ To stop one bot from ever using a tool, open the bot's settings, expand **Advanc
 In **Auto** and **Ask**, these always show a card, and **Always allow** doesn't skip it:
 
 - Changing a bot's instructions, and accepting another owner's bot connection.
-- A routine that watches a command, or a site your own message didn't name.
+- A routine that watches a command, or a site address your own message didn't name. Allowing one
+  visit to a site doesn't cover watching it.
 - A payment, and a saved login or card the bot fills in.
 - The first use of your own computer in a space, and of each app on it.
 - Sending a text as you from Messages on your Mac.

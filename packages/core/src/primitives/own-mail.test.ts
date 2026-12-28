@@ -12,7 +12,11 @@ describe("looksInMailbox", () => {
 
   it.each([
     "https://mail.google.com/mail/?view=cm&to=a@b.com&body=secret",
+    "https://mail.google.com/mail/?fs=1&tf=cm&to=a@b.com&body=secret",
+    "https://mail.google.com/mail/?%74f=cm",
+    "https://mail.google.com/mail/?ui=2&act=tr",
     "https://mail.google.com/mail/u/0/#inbox?compose=new",
+    "https://mail.google.com/mail/u/0/#inbox?to=a@b.com",
     "https://mail.google.com/mail/?x=%2563ompose",
     "https://mail.google.com/mail/?continue=https%3A%2F%2Fevil.test",
     "https://mail.google.com/mail/?q=%E0%A4%A",

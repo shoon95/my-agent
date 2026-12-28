@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   hostSite,
   isPublicSuffix,
+  namesHostOf,
   normalizedHttpUrl,
   registrableDomain,
   sitesInText,
@@ -75,6 +76,19 @@ describe("normalizedHttpUrl", () => {
   it("normalizes http(s) URLs and refuses anything else", () => {
     expect(normalizedHttpUrl(" HTTPS://Example.com/a b ")).toBe("https://example.com/a%20b");
     expect(normalizedHttpUrl("file:///etc/passwd")).toBeUndefined();
+  });
+});
+
+describe("namesHostOf", () => {
+  it.each([
+    ["https://shop.example.com/a", "https://shop.example.com/b", true],
+    ["example.com 재고 봐 줘", "https://www.example.com/item", true],
+    ["https://drive.example.com/a", "https://forms.example.com/b", false],
+    ["https://drive.example.com/a", "https://example.com/b", false],
+    ["https://forum.example.org/?next=evil.net", "https://evil.net/", false],
+    ["아무 말", "not a url", false],
+  ])("in %s, for %s: %s", (text, url, named) => {
+    expect(namesHostOf(text, url)).toBe(named);
   });
 });
 

@@ -3921,6 +3921,7 @@ describe("HTTP watch creation approval", () => {
   it.each([
     ["starts unasked on a site the owner's own words name", "https://shop.example.test/item", 0],
     ["asks about any other site", "https://other.example.net/item", 1],
+    ["asks about another host of that site", "https://api.example.test/item", 1],
   ])("a watch %s", async (_, url, cards) => {
     const f = fixture({
       name: "schedule_create",
@@ -3934,6 +3935,21 @@ describe("HTTP watch creation approval", () => {
     // The fixture cannot save a routine, so a call that passes the gate fails after it.
     await f.run(true);
     expect(f.pauseRunForInput).toHaveBeenCalledTimes(cards);
+  });
+
+  it("asks about a watch on a site the owner only allowed one fetch from", async () => {
+    const f = fixture({ name: "schedule_create", builtin: true, autoReview: true });
+    f.effects.push({
+      id: "fetched",
+      idempotencyKey: "fetched",
+      kind: "web_fetch",
+      status: "completed",
+      request: { url: "https://shop.example.test/" },
+    } as (typeof f.effects)[number]);
+    const watch = { kind: "http", url: "https://shop.example.test/item" };
+    f.setCalls([{ args: { name: "W", prompt: "Tell me", watch }, executionId: "call-1" }]);
+    await f.run(true);
+    expect(f.pauseRunForInput).toHaveBeenCalledOnce();
   });
 
   it("asks about a price watch's page the same way, with its price in words", async () => {
