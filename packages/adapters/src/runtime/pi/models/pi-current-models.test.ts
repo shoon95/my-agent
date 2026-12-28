@@ -80,29 +80,51 @@ describe("current model compatibility", () => {
   });
 
   it.each([
-    ["anthropic", "claude-opus-5-6", "claude-opus-5-5"],
-    ["openrouter", "anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5"],
-    ["vercel-ai-gateway", "anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5"],
-    ["cloudflare-ai-gateway", "claude-opus-5-6", "claude-opus-5-5"],
-    ["github-copilot", "claude-opus-5.6", "claude-opus-5.5"],
-    ["opencode", "claude-opus-5-6", "claude-opus-5-5"],
-  ])("%s 연결에서 %s를 고르고 실행할 수 있다", (provider, id, baseId) => {
+    ["anthropic", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
+    ["openrouter", "anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5", "Claude Opus 5.6"],
+    [
+      "vercel-ai-gateway",
+      "anthropic/claude-opus-5.6",
+      "anthropic/claude-opus-5.5",
+      "Claude Opus 5.6",
+    ],
+    ["cloudflare-ai-gateway", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
+    ["github-copilot", "claude-opus-5.6", "claude-opus-5.5", "Claude Opus 5.6"],
+    ["opencode", "claude-opus-5-6", "claude-opus-5-5", "Claude Opus 5.6"],
+    ["anthropic", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
+    [
+      "openrouter",
+      "anthropic/claude-sonnet-5.6",
+      "anthropic/claude-sonnet-5.5",
+      "Claude Sonnet 5.6",
+    ],
+    [
+      "vercel-ai-gateway",
+      "anthropic/claude-sonnet-5.6",
+      "anthropic/claude-sonnet-5.5",
+      "Claude Sonnet 5.6",
+    ],
+    ["cloudflare-ai-gateway", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
+    ["github-copilot", "claude-sonnet-5.6", "claude-sonnet-5.5", "Claude Sonnet 5.6"],
+    ["opencode", "claude-sonnet-5-6", "claude-sonnet-5-5", "Claude Sonnet 5.6"],
+    ["azure", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["openrouter", "openai/gpt-6.3-astra", "openai/gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["vercel-ai-gateway", "openai/gpt-6.3-astra", "openai/gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["cloudflare-ai-gateway", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["github-copilot", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
+    ["opencode", "gpt-6.3-astra", "gpt-6.2-astra", "GPT-6.3 Astra"],
+  ])("%s 연결에서 %s를 고르고 실행할 수 있다", (provider, id, baseId, label) => {
     const catalog = listPiCatalog().filter((entry) => entry.provider === provider);
     const entries = catalog.filter((entry) => entry.id === id);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({
-      label: expect.stringContaining("Claude Opus 5.6"),
-      images: true,
-      thinkingLevels: catalog.find((entry) => entry.id === baseId)?.thinkingLevels,
-      contextWindow: 1_000_000,
-      maxTokens: 128_000,
-    });
+    const baseEntry = catalog.find((entry) => entry.id === baseId)!;
+    expect(entries).toEqual([
+      { ...baseEntry, id, label: expect.stringContaining(label), recommended: false },
+    ]);
     const models = modelsForRequest({ model: { provider, id } }, provider);
-    const base = models.getModel(provider, baseId)!;
     expect(models.getModel(provider, id)).toEqual({
-      ...base,
+      ...models.getModel(provider, baseId)!,
       id,
-      name: base.name.replace("5.5", "5.6"),
+      name: expect.stringContaining(label),
     });
   });
 

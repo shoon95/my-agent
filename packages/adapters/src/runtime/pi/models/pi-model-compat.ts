@@ -34,20 +34,19 @@ export function applyPiModelCompatibility(models: MutableModels): MutableModels 
       getAllModels: () => [...(endpoint.getAllModels?.() ?? current), astra],
     });
   }
-  // 지금 쓰는 Pi 목록에는 Claude Opus 5.6이 없다. 가격, 한도, 요청 형식이 Opus 5.5와 같아서 같은
-  // 연결의 5.5를 그대로 옮긴다. Bedrock은 지역마다 제공 여부가 달라 뺀다.
-  // https://platform.claude.com/docs/en/models/opus-5-6/migration-guide.md
   for (const endpoint of models.getProviders?.() ?? []) {
     const current = endpoint.getModels();
-    const base = current.find((model) => /^(?:anthropic\/)?claude-opus-5[-.]5$/.test(model.id));
-    if (!base) continue;
-    const id = base.id.replace(/5$/, "6");
-    if (current.some((model) => model.id === id)) continue;
-    const opus: Model<Api> = { ...base, id, name: base.name.replace("5.5", "5.6") };
+    const added = NEXT_RELEASES.flatMap(({ version, next, from, to }): Model<Api>[] => {
+      const base = current.find((model) => version.test(model.id));
+      const id = base?.id.replace(version, next);
+      if (!base || !id || current.some((model) => model.id === id)) return [];
+      return [{ ...base, id, name: base.name.replace(from, to) }];
+    });
+    if (added.length === 0) continue;
     models.setProvider({
       ...endpoint,
-      getModels: () => [...current, opus],
-      getAllModels: () => [...(endpoint.getAllModels?.() ?? current), opus],
+      getModels: () => [...current, ...added],
+      getAllModels: () => [...(endpoint.getAllModels?.() ?? current), ...added],
     });
   }
   // Pi's catalog predates Mistral 5 Nano and Flash; prefer its native entries once it ships them.
@@ -153,6 +152,18 @@ export function applyPiModelCompatibility(models: MutableModels): MutableModels 
   if (getProvider) models.getProvider = (provider) => getProvider(canonicalPiProviderId(provider));
   return models;
 }
+
+/**
+ * 지금 쓰는 Pi 목록에 없는 새 모델. 가격과 요청 형식이 바로 앞 버전과 같아서, 같은 연결의 앞 버전을
+ * 옮겨 온다. Pi가 직접 넣은 항목이 있으면 그것을 쓴다. Bedrock은 지역마다 제공 여부가 달라 뺀다.
+ * https://platform.claude.com/docs/en/models/opus-5-6/migration-guide.md
+ * https://developers.openai.com/api/docs/models/gpt-6.3-astra
+ */
+const NEXT_RELEASES = [
+  { version: /(?<=^(?:anthropic\/)?claude-opus-5[-.])5$/, next: "6", from: "5.5", to: "5.6" },
+  { version: /(?<=^(?:anthropic\/)?claude-sonnet-5[-.])5$/, next: "6", from: "5.5", to: "5.6" },
+  { version: /(?<=^(?:openai\/)?gpt-6\.)2(?=-astra$)/, next: "3", from: "6.2", to: "6.3" },
+] as const;
 
 const DEVELOPER_ROLE_PROVIDERS = new Set(["openai", "azure", "openrouter"]);
 
