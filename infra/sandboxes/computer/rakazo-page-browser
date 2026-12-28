@@ -1952,8 +1952,9 @@ PURCHASE_HELPERS = r"""
   const inKorean = (text) => /[가-힣ᄀ-ᇿ]/.test(text || "") ? text : "";
   const namingOf = (el) => [el.name, el.id, el.placeholder, el.getAttribute("aria-label"), inKorean(el.getAttribute("title")),
     ...Array.from(el.labels || [], (label) => label.textContent)].join(" ").normalize("NFKC");
-  function cardLike(el) {
-    if (!(el instanceof HTMLInputElement) || !["text", "tel", "number", "password"].includes(el.type) || !visible(el)) return false;
+  // `shown`: 화면에 보이는 칸만. 카드 정보를 가릴 때는 접혀 있어 나중에 드러날 칸도 본다.
+  function cardLike(el, shown = true) {
+    if (!(el instanceof HTMLInputElement) || !["text", "tel", "number", "password"].includes(el.type) || (shown && !visible(el))) return false;
     const tokens = (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/);
     if (CARD_TOKENS.some((token) => tokens.includes(token))) return true;
     const naming = namingOf(el);
@@ -1966,7 +1967,7 @@ PURCHASE_HELPERS = r"""
     const around = el.form ? [...el.form.elements] : [...el.getRootNode().querySelectorAll("input, select")];
     return around.some((other) => {
       const name = namingOf(other);
-      if (other === el || !visible(other)
+      if (other === el || (shown && !visible(other))
           || !(other instanceof HTMLInputElement || (other instanceof HTMLSelectElement && inKorean(name)))) return false;
       return hasCardCode(name) || CARD_COMPANION.test(name);
     });
@@ -1979,7 +1980,7 @@ PURCHASE_HELPERS = r"""
     }
     return found;
   }
-  const pageCards = () => deepInputs().filter(cardLike);
+  const pageCards = () => deepInputs().filter((el) => cardLike(el));
   // What the control says, in each way it can say it: its own text or value, its aria label, its title.
   // Direction marks and no-break spaces read as spaces; zero-width characters, which split a word without
   // showing, are dropped.
@@ -2089,7 +2090,7 @@ PURCHASE_HELPERS = r"""
   const selectsMethod = (el) => el && !submittedForm(el) && ["tab", "radio"].includes(el.getAttribute("role"));
   const inPaymentForm = (el) => {
     const form = el.form || el.closest("form");
-    return Boolean(form) && (submittedForm(el) !== null || [...form.elements].some(cardLike));
+    return Boolean(form) && (submittedForm(el) !== null || [...form.elements].some((field) => cardLike(field)));
   };
   // What a Korean label says, part by part and then whole, since a note beside "결제" does not unsay it. In each
   // part spaced-out letters are joined ("결 제"), the price is a bare "₩", and notes in brackets after a word are
@@ -2444,7 +2445,7 @@ PURCHASE_HELPERS = r"""
     const words = wordsOf(el);
     const form = submittedForm(el);
     let reason = null;
-    if (form && ([...form.elements].some(cardLike) || (frame && form.querySelector("iframe,frame")))) reason = "card_form";
+    if (form && ([...form.elements].some((field) => cardLike(field)) || (frame && form.querySelector("iframe,frame")))) reason = "card_form";
     else if ((el instanceof HTMLButtonElement || el instanceof HTMLInputElement || el instanceof HTMLAnchorElement
         || el.getAttribute("role") === "button" || pressable(el)) && isFinalStep(words, el)) reason = "final_step";
     else if (!selectsMethod(el) && (frame || pageCards().length) && pressable(el) && !inSurroundings(el)
@@ -2475,16 +2476,16 @@ PURCHASE_HELPERS = r"""
     // 이 문서의 카드 칸에 들어 있는 값을 가리고, 스냅샷에서 뺄 수 있게 그 값을 답한다. 값은 이 컴퓨터 밖으로 나가지 않는다.
     hideCards() {
       const { nextBoxes, hideCard } = window.__rakazoPageBrowser;
-      const cards = pageCards();
+      const cards = deepInputs().filter((el) => cardLike(el, false));
       // "보안 코드"나 "유효기간"은 카드 칸이 있는 문서나, 칸마다 나뉜 결제 프레임에서만 카드 정보로 본다.
-      // 그런 프레임에는 카드 번호 칸만 홀로 있기도 하다.
+      // 그런 화면에는 카드 번호 칸만 홀로 있기도 하다.
       const framed = window.top !== window;
-      const beside = cards.length || framed ? deepInputs().filter((el) => {
+      const beside = cards.length || framed || hasFrames() ? deepInputs().filter((el) => {
         const naming = namingOf(el);
         return ["text", "tel", "number", "password"].includes(el.type)
-          && (CARD_COMPANION.test(naming) || (framed && CARD_NUMBER.test(naming) && !NON_PAYMENT_CARD.test(naming)));
+          && (((cards.length || framed) && CARD_COMPANION.test(naming)) || ((framed || hasFrames()) && CARD_NUMBER.test(naming) && !NON_PAYMENT_CARD.test(naming)));
       }) : [];
-      const filled = [...new Set([...cards, ...beside].flatMap(nextBoxes))].filter((el) => el.value);
+      const filled = [...new Set([...cards, ...beside].flatMap((el) => nextBoxes(el, false)))].filter((el) => el.value);
       filled.forEach(hideCard);
       return filled.map((el) => el.value);
     },
@@ -2532,7 +2533,7 @@ PURCHASE_HELPERS = r"""
     paymentPage(frame = false, enter = false) {
       read = {};
       const active = enter ? document.activeElement : null;
-      const typingIn = active?.form && [...active.form.elements].some(cardLike) ? active.form : null;
+      const typingIn = active?.form && [...active.form.elements].some((field) => cardLike(field)) ? active.form : null;
       const submit = typingIn && [...typingIn.elements].find((el) => submittedForm(el) === typingIn);
       const focused = typingIn ? shownPurchase("card_form", submit ? wordsOf(submit)[0] || "" : "")
         : active && active !== document.body ? purchaseOf(pressedControl(active) || active, frame) : null;
@@ -2862,7 +2863,7 @@ def purchase_refusal(step: dict[str, Any], site: str, buying: dict[str, Any] | N
     if not buying:
         # 승인한 결제 단추가 더는 결제로 보이지 않으면, 금액도 받는 곳도 견줄 수 없으므로 누르지 않는다.
         return {"ok": False, "completed": completed, "uncertain": False, "error": PURCHASE_CHANGED} \
-            if step.get("approved") is True and step.get("deliverTo") else None
+            if step.get("approved") is True else None
     if buying.get("amount") == "?" or buying.get("total") == "?":
         return {"ok": False, "completed": completed, "uncertain": False,
                 "error": "The checkout total is ambiguous. Ask the user to verify the price and complete the payment manually."}

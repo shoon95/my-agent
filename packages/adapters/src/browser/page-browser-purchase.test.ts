@@ -333,6 +333,13 @@ describe("purchase detection in the page helper", () => {
       "12/30",
     ]);
     expect(hide(beside)).toEqual([]);
+    // 접혀 있는 칸도, 보안 코드만 안쪽 프레임에 있는 화면의 번호 칸도 가린다.
+    const folded = `<div style="display:none"><label>Card number<input value="4242"></label>
+      <label>CVC<input value="321"></label></div>`;
+    expect(hide(folded).sort()).toEqual(["321", "4242"]);
+    const number = `<label>Card number<input value="4242"></label>`;
+    expect(hide(`${number}<iframe></iframe>`)).toEqual(["4242"]);
+    expect(hide(number)).toEqual([]);
   });
 
   it("still finds a card form by its security code, or by the words credit card", () => {

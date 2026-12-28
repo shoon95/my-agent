@@ -384,16 +384,17 @@ EVAL_HELPERS = r"""
     return rect.width > 0 && rect.height > 0;
   }
   // el부터 이어지는 네 자리 칸 넷. 카드 번호를 네 칸에 나눠 받는 화면일 수 있다. 아니면 el만 답한다.
-  function nextBoxes(el) {
+  function nextBoxes(el, shown = true) {
     if (el.maxLength !== 4) return [el];
     const inputs = [...(el.form || el.getRootNode()).querySelectorAll("input")]
-      .filter((box) => ["text", "tel", "number", "password"].includes(box.type) && visible(box));
+      .filter((box) => ["text", "tel", "number", "password"].includes(box.type) && (!shown || visible(box)));
     const at = inputs.indexOf(el);
     const boxes = at < 0 ? [] : inputs.slice(at, at + 4);
     return boxes.length === 4 && boxes.every((box) => box.maxLength === 4) ? boxes : [el];
   }
   const CARD_WORDS = /^(?:cc|card|number|num|no|input|box|신용|카드|번호|자리|숫자|입력|첫|두|세|네|번째|off|on)*$/i;
-  // 카드 번호를 나눠 넣을 칸. 뒤쪽 칸의 이름이 첫 칸과 같거나 카드 번호를 뜻하는 말뿐이고, 넷이 한 묶음일 때만 나눈다.
+  // 카드 번호를 나눠 넣을 칸. 뒤쪽 칸의 이름이 첫 칸과 같거나 카드 번호를 뜻하는 말뿐이고, 칸 사이에 다른 글이 없고,
+  // 넷이 한 묶음일 때만 나눈다.
   function cardBoxes(el) {
     const boxes = nextBoxes(el);
     if (boxes.length === 1) return boxes;
@@ -402,6 +403,10 @@ EVAL_HELPERS = r"""
       box.getAttribute("autocomplete"), ...[...(box.labels || [])].map((label) => label.textContent)].map(words);
     const first = names(el).filter(Boolean);
     if (boxes.slice(1).some((box) => names(box).some((name) => !first.includes(name) && !CARD_WORDS.test(name)))) return [el];
+    const between = document.createRange();
+    between.setStartAfter(boxes[0]);
+    between.setEndBefore(boxes[3]);
+    if (!CARD_WORDS.test(words(between.toString()))) return [el];
     const stem = (box) => words(box.name || box.id || box.className);
     if (stem(el) && boxes.every((box) => stem(box) === stem(el))) return boxes;
     let group = el.parentElement;

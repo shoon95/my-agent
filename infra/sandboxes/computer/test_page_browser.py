@@ -260,6 +260,10 @@ class SnapshotTest(unittest.TestCase):
         self.assertIsNone(helper.purchase_refusal(step, "shop", {"label": "Pay", "deliverTo": "Home"}, 0))
         for now in ({"label": "Pay", "deliverTo": "Office"}, {"label": "Pay"}, None):
             self.assertEqual(helper.purchase_refusal(step, "shop", now, 0)["error"], helper.PURCHASE_CHANGED)
+        # 받는 곳이 없는 결제도, 단추가 더는 결제로 읽히지 않으면 누르지 않는다.
+        del step["deliverTo"]
+        self.assertEqual(helper.purchase_refusal(step, "shop", None, 0)["error"], helper.PURCHASE_CHANGED)
+        self.assertIsNone(helper.purchase_refusal({"kind": "click", "ref": "e8"}, "shop", None, 0))
 
     def test_a_native_dropdown_lists_its_options_on_its_own_line(self):
         result, _ = self.snapshot()

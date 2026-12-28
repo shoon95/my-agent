@@ -110,6 +110,16 @@ describe("live page helper card number over four boxes", () => {
     expect(values(domWindow)).toEqual(["", "", "", ""]);
   });
 
+  it("does not spread the number when other words stand before an unnamed box", () => {
+    const { domWindow, browser } = installPageHelper(
+      `${origin}/pay`,
+      `<form><input aria-label="${names[0]}" maxlength="4" />-<input maxlength="4" />-<input maxlength="4" />
+        <span>포인트</span><input maxlength="4" /></form>`,
+    );
+    expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/told apart/);
+    expect(fieldValue(domWindow, names[0]!)).toBe("");
+  });
+
   it("types nothing when one of the boxes takes only a keypad", () => {
     const { domWindow, browser } = installPageHelper(`${origin}/pay`, boxes("readonly"));
     expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/read-only/);
