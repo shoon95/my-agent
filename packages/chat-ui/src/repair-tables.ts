@@ -111,7 +111,9 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
   };
   const keep = (line: Line, original: string) => {
     const cut = Math.min(lift, line.indent);
-    if (cut > 0) put(line, outdent(line, cut));
+    // 앞으로 당기면 남은 탭의 너비가 달라져서, 원문을 지킬 코드 칸 안이 아니면 빈칸으로 쓴다.
+    if (cut > 0 && fence) put(line, outdent(line, cut));
+    else if (cut > 0) put(line, " ".repeat(line.indent - cut) + line.rest.trimStart());
     else repaired.push(original);
   };
 

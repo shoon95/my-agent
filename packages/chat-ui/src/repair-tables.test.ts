@@ -113,3 +113,10 @@ it("인용 안에서 꺼낸 표 뒤의 코드도 탭의 너비를 인용 표시�
     repairTables(`> - 가\n>\n${indent(TABLE, ">   ")}\n>\n${code}`, { liftFromLists: true }),
   ).toBe(`> - 가\n>\n${indent(TABLE, "> ")}\n>\n> \`\`\`\n> \tb\n> \`\`\``);
 });
+
+it("꺼낸 표 뒤의 들여 쓴 코드는 탭으로 써도 네 칸을 지킨다", () => {
+  const source = `> - 가\n>\n${indent(TABLE, ">   ")}\n>\n> \t\t코드`;
+  expect(repairTables(source, { liftFromLists: true })).toBe(
+    `> - 가\n>\n${indent(TABLE, "> ")}\n>\n>     코드`,
+  );
+});
