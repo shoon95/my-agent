@@ -617,6 +617,11 @@ msgstr "{from} ส่งข้อความถึง {to}"
 msgid "{from} to {to}"
 msgstr "{from} ถึง {to}"
 
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{groups, plural, one {# group was archived too} other {# groups were archived too}}"
+msgstr "{groups, plural, other {เก็บกลุ่มอีก # กลุ่มด้วย}}"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "{header}, column {index}"
 msgstr "{header}, คอลัมน์ {index}"
@@ -736,6 +741,11 @@ msgstr "{name} (ประเภทที่ไม่รองรับ)"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "{name} {part}"
 msgstr "{name} {part}"
+
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{name} archived"
+msgstr "เก็บ {name} แล้ว"
 
 #: packages/i18n/src/activity-preview.ts
 msgid "{name} asked"

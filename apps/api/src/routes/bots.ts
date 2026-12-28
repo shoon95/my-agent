@@ -819,7 +819,8 @@ export function botsRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       restore: authed.groups.restore.handler(async ({ context, input }) => {
-        await groupRepos.restoreGroup(context.actor, input.groupId);
+        await groupRepos.restoreGroup(context.actor, input.groupId, { groupOnly: input.groupOnly });
+        if (input.groupOnly) return { ok: true as const };
         // Its archived bots came back with it, and so do the routines archiving them turned off.
         const members = await deps.prisma.chatGroupMember.findMany({
           where: { groupId: input.groupId, group: { spaceId: context.actor.spaceId } },

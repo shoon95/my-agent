@@ -658,18 +658,21 @@ export function createGroupRepos(prisma: PrismaClient) {
     /**
      * A group needs its bots to open, so its archived bots come back with it, each within its
      * computer's quota and all in one transaction: one that doesn't fit leaves everything archived.
+     * `groupOnly` undoes just the group's own archive and leaves those bots archived.
      */
-    async restoreGroup(actor: Actor, groupId: string) {
+    async restoreGroup(actor: Actor, groupId: string, { groupOnly = false } = {}) {
       await withTransactionRetry(() =>
         prisma.$transaction(async (tx) => {
           await lockSpaceGroup(tx, actor, groupId);
-          const archived = await tx.chatGroupMember.findMany({
-            where: { groupId, bot: { archivedAt: { not: null } } },
-            select: {
-              bot: { select: { id: true, computer: { select: { id: true, userId: true } } } },
-            },
-            orderBy: groupMemberOrder,
-          });
+          const archived = groupOnly
+            ? []
+            : await tx.chatGroupMember.findMany({
+                where: { groupId, bot: { archivedAt: { not: null } } },
+                select: {
+                  bot: { select: { id: true, computer: { select: { id: true, userId: true } } } },
+                },
+                orderBy: groupMemberOrder,
+              });
           for (const { bot } of archived) {
             // The limit is the computer's owner's: a shared Team Computer is the space owner's.
             if (bot.computer) {

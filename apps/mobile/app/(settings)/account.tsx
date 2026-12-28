@@ -383,11 +383,16 @@ export default function Account() {
     icon: { ios: "square.grid.2x2", android: "grid-outline" },
   };
   const shortcuts: SettingsLink[] = [
-    {
-      title: t`Integrations`,
-      href: "/integrations",
-      icon: { ios: "puzzlepiece.extension", android: "extension-puzzle-outline" },
-    },
+    // 모아에서는 위의 '연결' 안에 있다.
+    ...(personal
+      ? []
+      : [
+          {
+            title: t`Integrations`,
+            href: "/integrations",
+            icon: { ios: "puzzlepiece.extension", android: "extension-puzzle-outline" },
+          } satisfies SettingsLink,
+        ]),
     {
       title: t`Skills`,
       href: "/skills",

@@ -164,7 +164,7 @@ export function planAction(
         const text = clean(b.text, 500);
         if (findSensitiveText(text).some(({ kind }) => NEVER_KEPT.has(kind)))
           throw new Problem(
-            "비밀번호, API 키, 주민번호는 기억에 저장하지 않아요. 앱의 보관함에 넣어 주세요.",
+            "비밀번호, API 키, 주민번호는 기억에 저장하지 않아요. 앱의 금고에 넣어 주세요.",
           );
         remember(
           db,

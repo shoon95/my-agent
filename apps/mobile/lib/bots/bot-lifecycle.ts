@@ -3,9 +3,14 @@ import { isServerUnreachable } from "@rakazo/core/user-error";
 import { botRemovalWarning } from "@rakazo/i18n/bot-removal";
 import { Alert } from "react-native";
 import type { ApiRequestContext } from "../api/api";
-import { captureApiRequestContext, rpc } from "../api/api";
+import { captureApiRequestContext, rpc, selectedSpaceId } from "../api/api";
 import { currentSessionAccountGeneration, currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
+import {
+  announceArchived,
+  dropArchiveNoticeOf,
+  holdArchiveNotice,
+} from "../inbox/archived/archive-notice";
 import { notifyArchivedChatsChanged } from "../inbox/archived/archived-chats";
 import type { SaveSend } from "../query/query";
 import { removeFromSearchInbox } from "../search/search-inbox";
@@ -59,8 +64,13 @@ export async function confirmDeleteBot(
   // False once the screen that asked has gone, so a late failure doesn't alert elsewhere.
   current: () => boolean = () => true,
   requestContext?: ApiRequestContext,
-  onConfirmationClosed: () => void = () => {},
+  onClosed: () => void = () => {},
 ) {
+  const releaseNotice = holdArchiveNotice();
+  const onConfirmationClosed = () => {
+    releaseNotice();
+    onClosed();
+  };
   try {
     requestContext ??= await captureApiRequestContext();
   } catch (error) {
@@ -141,8 +151,8 @@ export async function confirmDeleteBot(
     history.latest += 1;
     history.startedBySpace.set(spaceId, history.latest);
     // The dialog has closed. The request is now guarded by the bot ID.
-    onConfirmationClosed();
     for (const listener of deletionListeners) listener();
+    onConfirmationClosed();
     try {
       const result = await rpc(
         "bots/remove",
@@ -153,6 +163,7 @@ export async function confirmDeleteBot(
       history.uncertainByBot.delete(bot.id);
       removeFromSearchInbox(bot.id);
       const removedGroupIds = result.removedGroupIds ?? [];
+      dropArchiveNoticeOf([bot.id, ...removedGroupIds]);
       for (const [active, listener] of observers) {
         // Keep the initiating caller's refresh even if its screen lost focus.
         if (listener.session !== currentSessionGeneration() || (listener !== observer && !active()))
@@ -226,6 +237,7 @@ export function confirmDeleteGroup(group: { name: string }, onConfirm: () => voi
 export async function deleteGroup(groupId: string, send: SaveSend): Promise<void> {
   await send("groups/remove", { groupId });
   removeFromSearchInbox(groupId);
+  dropArchiveNoticeOf([groupId]);
 }
 
 /** Says a group could not be deleted. */
@@ -237,10 +249,15 @@ export async function restoreArchivedBot(botId: string): Promise<void> {
   await rpc("bots/restore", { botId });
 }
 
-export async function archiveBot(botId: string): Promise<void> {
+export async function archiveBot(botId: string, name: string): Promise<void> {
+  const archivedIn = {
+    session: currentSessionGeneration(),
+    spaceId: selectedSpaceId() ?? undefined,
+  };
   await rpc("bots/archive", { botId });
   removeFromSearchInbox(botId);
   notifyArchivedChatsChanged();
+  void announceArchived("bot", { id: botId, name }, archivedIn);
 }
 
 export function confirmClearConversation(botId: string) {

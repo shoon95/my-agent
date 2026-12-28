@@ -617,6 +617,11 @@ msgstr "{from} mengirim pesan ke {to}"
 msgid "{from} to {to}"
 msgstr "{from} ke {to}"
 
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{groups, plural, one {# group was archived too} other {# groups were archived too}}"
+msgstr "{groups, plural, other {# grup juga diarsipkan}}"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "{header}, column {index}"
 msgstr "{header}, kolom {index}"
@@ -736,6 +741,11 @@ msgstr "{name} (jenis tidak didukung)"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "{name} {part}"
 msgstr "{name} {part}"
+
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{name} archived"
+msgstr "{name} diarsipkan"
 
 #: packages/i18n/src/activity-preview.ts
 msgid "{name} asked"

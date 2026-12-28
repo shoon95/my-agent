@@ -7,7 +7,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } fro
 import { SafeAreaView } from "react-native-safe-area-context";
 import { HeaderRowsEditor } from "../components/integrations/header-rows-editor";
 import { NativeActionButton } from "../components/native/native-action-button";
-import { cancelHeaderOptions, trailingHeaderOptions } from "../components/native/sheet-header";
+import { cancelHeaderOptions } from "../components/native/sheet-header";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
 import { LongPressMenu } from "../components/ui/long-press-menu";
 import { currentApiBase } from "../lib/api/api";
@@ -28,6 +28,7 @@ import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { announceToScreenReader } from "../lib/native/announce";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
+import { useScreenHeader } from "../lib/navigation/screen-header";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 export default function ServerScreen() {
@@ -151,13 +152,20 @@ export default function ServerScreen() {
     }
   }
 
+  useScreenHeader({
+    action: {
+      label: pending ? t`Checking…` : t`Save`,
+      busy: pending,
+      onPress: () => void save(),
+    },
+  });
+
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: tokens.background }}>
       <Stack.Screen
         options={{
           title: t`Server`,
           ...cancelHeaderOptions(t`Cancel`, close),
-          ...trailingHeaderOptions(pending ? t`Checking…` : t`Save`, () => void save(), pending),
         }}
       />
       <KeyboardAvoidingView

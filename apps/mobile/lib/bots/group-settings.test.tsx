@@ -64,6 +64,7 @@ vi.mock("react-native", () => {
   return {
     Alert: { alert },
     Platform: { OS: "android" },
+    View,
     ScrollView: View,
     Text: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
     TextInput: ({
@@ -304,4 +305,10 @@ it("announces a failed load once, when it appears", async () => {
   await act(async () => root.render(<GroupSettingsScreen />));
   expect(container.textContent).toContain("Groups are unavailable");
   expect(announce).toHaveBeenCalledExactlyOnceWith("Groups are unavailable");
+  rpc.mockImplementation(async (procedure: string) =>
+    procedure === "groups/list" ? [group] : bots,
+  );
+  const retry = [...container.querySelectorAll("button")].find((b) => b.textContent === "Retry");
+  await act(async () => retry?.click());
+  expect(container.textContent).not.toContain("Groups are unavailable");
 });

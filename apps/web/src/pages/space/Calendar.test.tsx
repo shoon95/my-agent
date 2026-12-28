@@ -285,3 +285,47 @@ it("saves an event's place, links it to a map, and asks before opening a meeting
     open.mockRestore();
   }
 });
+
+it("hides repeating routines until asked, so they do not cover the events", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 1, 12) });
+  const entry = (id: string, title: string, day: number, routineId: string | null) => ({
+    id,
+    source: routineId ? "routine" : "collection",
+    title,
+    startsAt: new Date(2026, 5, day, 9).toISOString(),
+    endsAt: null,
+    allDay: false,
+    status: null,
+    notes: null,
+    location: null,
+    editable: false,
+    collectionId: null,
+    recordId: null,
+    routineId,
+    repeats: Boolean(routineId),
+    botId: null,
+    meetingSessionId: null,
+  });
+  api.calendar.range.mockResolvedValue([
+    entry("b1", "Brief", 1, "brief"),
+    entry("b2", "Brief", 2, "brief"),
+    entry("m", "Rent", 1, "monthly"),
+    entry("d", "Dentist", 2, null),
+  ]);
+  const shown = (title: string) =>
+    [...document.querySelectorAll("button")].filter((button) =>
+      button.textContent?.includes(title),
+    );
+  const unmount = await mount();
+  try {
+    await vi.waitFor(() => expect(shown("Dentist")).toHaveLength(1));
+    expect(shown("Brief")).toHaveLength(0);
+    expect(shown("Rent")).toHaveLength(0);
+    await click("Routines");
+    expect(shown("Brief")).toHaveLength(2);
+    expect(shown("Rent")).toHaveLength(1);
+    expect(shown("Dentist")).toHaveLength(1);
+  } finally {
+    unmount();
+  }
+});

@@ -14,6 +14,7 @@ import {
   dismissThreadNotifications,
 } from "../notifications/live-notifications";
 import { removeFromSearchInbox } from "../search/search-inbox";
+import { announceArchived } from "./archived/archive-notice";
 import { notifyArchivedChatsChanged } from "./archived/archived-chats";
 import { useInboxReads, writeInboxRead } from "./inbox-reads";
 import type { InboxRowAction } from "./inbox-swipe";
@@ -49,6 +50,7 @@ vi.mock("../api/api", () => ({
   rpc: vi.fn(),
   selectedSpaceId: () => session.space,
 }));
+vi.mock("./archived/archive-notice", () => ({ announceArchived: vi.fn() }));
 vi.mock("./archived/archived-chats", () => ({ notifyArchivedChatsChanged: vi.fn() }));
 vi.mock("../bots/bot-lifecycle", () => ({
   confirmDeleteBot: vi.fn(),
@@ -524,6 +526,7 @@ it("hides an archived chat at the tap and keeps it hidden from a reload until it
   expect(h.state.spaces[0]!.bots).toEqual([]);
   expect(h.loadBots).toHaveBeenCalledTimes(1);
   expect(notifyArchivedChatsChanged).toHaveBeenCalledTimes(1);
+  expect(announceArchived).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(h.state.archiving.size).toBe(0));
   expect(session.alert).not.toHaveBeenCalled();
 });
@@ -554,6 +557,7 @@ it("puts a chat back in its place when the archive fails", async () => {
     "b2",
   ]);
   expect(notifyArchivedChatsChanged).not.toHaveBeenCalled();
+  expect(announceArchived).not.toHaveBeenCalled();
   expect(session.alert).toHaveBeenCalledWith("Could not archive bot", "Try again.");
   expect(h.loadBots).toHaveBeenCalledTimes(1);
 });

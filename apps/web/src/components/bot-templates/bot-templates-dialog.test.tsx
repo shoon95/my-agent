@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { i18n } from "@lingui/core";
 import type { Bot, BotTemplateListing } from "@rakazo/contracts";
 import { BOT_TEMPLATE_CHANGED } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
@@ -50,7 +51,7 @@ vi.mock("@rakazo/ui-web", () => {
 vi.mock("../integrations/plugin-marketplace", () => ({ PluginLogo: () => null, ROW_HOVER: "" }));
 
 import { useSpaceQueries } from "../../lib/query/query";
-import { BotTemplatesDialog } from "./bot-templates-dialog";
+import { BotTemplatesDialog, TemplateContents } from "./bot-templates-dialog";
 
 const template: BotTemplateListing = {
   id: "weekly-digest",
@@ -194,4 +195,36 @@ it("shows the bot's description and each skill's description among what a templa
   await act(async () => rows[1]!.click());
   expect(container.textContent).toContain("Writes the digest.");
   expect(container.textContent).toContain("Skill steps.");
+});
+
+it("기본 템플릿만 이름을 번역하고, 공유받은 것과 관리자 검토는 설치되는 이름을 보여 준다", async () => {
+  const before = i18n.locale;
+  i18n.loadAndActivate({ locale: "ko", messages: {} });
+  try {
+    const review = {
+      ...template,
+      skills: [{ name: "PR review", description: "", body: "" }],
+    } as BotTemplateListing;
+    await render(review);
+    expect(container.textContent).toContain("PR 리뷰");
+    expect(container.textContent).not.toContain("PR review");
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render({ ...review, community: true });
+    expect(container.textContent).toContain("PR review");
+    expect(container.textContent).not.toContain("PR 리뷰");
+
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <TemplateContents name="Shared" template={review} plainText />
+        </QueryClientProvider>,
+      ),
+    );
+    expect(container.textContent).toContain("PR review");
+    expect(container.textContent).not.toContain("PR 리뷰");
+  } finally {
+    i18n.loadAndActivate({ locale: before || "en", messages: {} });
+  }
 });

@@ -624,6 +624,11 @@ msgstr "{from} 已向 {to} 發訊息"
 msgid "{from} to {to}"
 msgstr "{from}至{to}"
 
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{groups, plural, one {# group was archived too} other {# groups were archived too}}"
+msgstr "{groups, plural, other {# 個群組也已封存}}"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "{header}, column {index}"
 msgstr "{header}，第 {index} 欄"
@@ -743,6 +748,11 @@ msgstr "{name}（不支援的類型）"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "{name} {part}"
 msgstr "{name} {part}"
+
+#: apps/mobile/components/inbox/archive-notice.tsx
+#: apps/web/src/pages/shell/chat/archive-chat.ts
+msgid "{name} archived"
+msgstr "已封存「{name}」"
 
 #: packages/i18n/src/activity-preview.ts
 msgid "{name} asked"

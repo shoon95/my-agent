@@ -128,6 +128,26 @@ it("says when nothing is remembered, and retries a failed load", async () => {
   expect(container.textContent).not.toContain("offline");
 });
 
+it("keeps shown notes and offers a retry when reading them again fails", async () => {
+  const notes = [{ id: "a", path: "team.md" }];
+  mocks.rpc
+    .mockResolvedValueOnce(notes)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(notes);
+  await render();
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[aria-label="Refresh"]')?.click(),
+  );
+  await settle();
+  expect(container.textContent).toContain("team.md");
+  expect(container.textContent).toContain("offline");
+  const retry = [...container.querySelectorAll("button")].find((b) => b.textContent === "Retry");
+  await act(async () => retry?.click());
+  await settle();
+  expect(container.textContent).toContain("team.md");
+  expect(container.textContent).not.toContain("offline");
+});
+
 it("keeps the newest list when an earlier load finishes last", async () => {
   const finishFirst = deferred<unknown[]>();
   mocks.rpc

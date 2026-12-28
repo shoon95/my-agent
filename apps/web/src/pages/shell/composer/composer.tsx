@@ -14,6 +14,7 @@ import {
   serializeComposerPrompt,
   updateComposerMentionBindings,
 } from "@rakazo/core";
+import { skillDisplay } from "@rakazo/i18n/korean-catalog";
 import { Button } from "@rakazo/ui-web";
 import { Box } from "lucide-react";
 import type { ClipboardEvent, ComponentProps, ReactNode, RefObject } from "react";
@@ -826,8 +827,8 @@ const ComposerBody = memo(function Composer({
               icon={
                 <Box size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground/70" />
               }
-              label={selectedSkill.name}
-              removeLabel={t`Remove skill ${selectedSkill.name}`}
+              label={skillDisplay(selectedSkill).name}
+              removeLabel={t`Remove skill ${skillDisplay(selectedSkill).name}`}
               onRemove={() => removeSkill(selectedSkill)}
             />
           ))}

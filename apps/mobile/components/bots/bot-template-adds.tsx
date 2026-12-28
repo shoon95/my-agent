@@ -9,6 +9,7 @@ import {
   formatCron,
 } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
+import { templatePartName } from "@rakazo/i18n/korean-catalog";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -27,8 +28,11 @@ type AddedRow = { key: string; title: string; detail: string; body: string; icon
 export function BotTemplateAdds({
   name,
   template,
+  builtIn,
 }: {
   name: string;
+  /** 기본 템플릿만 이름을 번역한다. 공유받은 템플릿은 실제로 설치되는 이름을 보여 준다. */
+  builtIn: boolean;
   template: Pick<BotTemplate, "description" | "instructions" | "skills" | "routines" | "apps">;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -43,6 +47,7 @@ export function BotTemplateAdds({
   );
   const apps = botTemplateApps(template, catalog.data ?? []);
   const labels = cronLabels(locale);
+  const partName = (part: string) => (builtIn ? templatePartName(part) : part);
   const rows: AddedRow[] = [
     {
       key: "bot",
@@ -53,14 +58,14 @@ export function BotTemplateAdds({
     },
     ...template.skills.map((skill) => ({
       key: `skill:${skill.name}`,
-      title: skill.name,
+      title: partName(skill.name),
       detail: t`Skill`,
       body: botTemplateSkillText(skill),
       icon: <SkillSymbol size={16} />,
     })),
     ...template.routines.map((routine, index) => ({
       key: `routine:${index}`,
-      title: routine.name,
+      title: partName(routine.name),
       detail: t`${ph({ schedule: routine.crons.map((cron) => formatCron(cron, labels)).join(", ") })}, paused until you turn it on`,
       body: routine.prompt,
       icon: <NativeSymbol ios="clock" android="time-outline" size={16} />,

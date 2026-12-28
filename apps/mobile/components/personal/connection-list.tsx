@@ -127,8 +127,8 @@ export function ServiceList() {
         ) : null}
         <SettingsRow
           key="more"
-          title="모든 앱 보기"
-          detail="다른 앱과 계정 관리"
+          title="더 많은 앱"
+          detail="Notion, Slack 같은 앱과 플러그인"
           leading={<ServiceIcon id="more" />}
           chevron="right"
           onPress={() => router.push("/integrations")}

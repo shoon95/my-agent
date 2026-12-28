@@ -57,6 +57,7 @@ import { openExternalUrl } from "../../lib/platform/open-url";
 import type { SaveSend } from "../../lib/query/query";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { personalServer } from "../../lib/settings/personal-server";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
 
 const SKILLS_SHOWN = 5;
@@ -373,7 +374,7 @@ function PluginScreen() {
         </View>
 
         {description ? <Text style={styles.description}>{description}</Text> : null}
-        {!managed && canShare && !params.installId ? (
+        {!managed && canShare && !params.installId && !personalServer() ? (
           <SettingsGroup>
             <SettingsSwitch
               label={t`Install for organization`}
