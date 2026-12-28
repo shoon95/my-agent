@@ -120,13 +120,11 @@ export class McpOAuthBroker {
     return this.defaultClients.secrets();
   }
 
-  /**
-   * Inspects a remote MCP server's RFC 9728 / RFC 8414 OAuth metadata to learn whether signing in
-   * needs a pre-registered OAuth client. Degrades safely on any network, timeout or parse failure.
-   */
+  /** Whether signing in needs a pre-registered client; see the function in mcp-oauth-network.ts. */
   async inspectOAuthRequirements(
     endpoint: string,
     signal?: AbortSignal,
+    mayContact?: (authorizationServer: URL) => boolean,
   ): Promise<{ oauthClientRequired: boolean; authorizationServer: string | null }> {
     return inspectOAuthRequirements(
       this.defaultClients,
@@ -134,6 +132,7 @@ export class McpOAuthBroker {
       this.allowPrivateEndpoint,
       endpoint,
       signal,
+      mayContact,
     );
   }
 

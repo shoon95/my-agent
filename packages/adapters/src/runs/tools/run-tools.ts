@@ -215,8 +215,10 @@ export async function applyTool(
       return { error: "Remote app connections are unavailable." };
     const endpoint = args.app.trim();
     // 서버를 더하기 전에, 로그인하려면 봇이 앱부터 등록해야 하는지 본다. 처음 보는 사이트면 승인받은 뒤에 본다.
+    // 더하기를 승인받고 다시 부른 것이면, 승인을 먼저 쓰고 add_mcp_server 안에서 본다.
     if (
       botRegistersApps(ctx) &&
+      ctx.tools.approvedReplays.nextToolName() !== "add_mcp_server" &&
       !locationInputRefusal(ctx, args) &&
       (await mayAskServer(ctx, endpoint))
     ) {

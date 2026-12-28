@@ -509,7 +509,10 @@ describe("save_app_registration", () => {
       // 돌아올 주소를 적은 화면이면 앱을 만드는 화면이다.
       const on = other([page(secret)], "Save");
       on.page.tree = "New";
-      on.elements.push({ ref: "e4", role: "textbox", name: "Redirect URL", value: redirectUri });
+      const field = { ref: "e4", role: "textbox", name: "Homepage", value: redirectUri };
+      on.elements.push(field);
+      expect(await on.approve(there)).toHaveProperty("error");
+      field.name = "Redirect URL";
       expect(await on.approve(there)).toHaveProperty("summary");
     });
 

@@ -5691,6 +5691,18 @@ describe("McpOAuthBroker.inspectOAuthRequirements", () => {
     });
   });
 
+  it("sends nothing to an authorization server the caller does not allow", async () => {
+    stubDiscovery({ issuer: ISSUER });
+    const mayContact = vi.fn(() => false);
+    expect(await makeBroker().inspectOAuthRequirements(ENDPOINT, undefined, mayContact)).toEqual({
+      oauthClientRequired: false,
+      authorizationServer: null,
+    });
+    expect(mayContact).toHaveBeenCalledWith(new URL(ISSUER));
+    const asked = vi.mocked(fetch).mock.calls.map(([input, init]) => logicalHref(input, init));
+    expect(asked.some((url) => url.startsWith(ISSUER))).toBe(false);
+  });
+
   it("reports oauthClientRequired when registration auth methods are all unsupported", async () => {
     stubDiscovery({
       issuer: ISSUER,

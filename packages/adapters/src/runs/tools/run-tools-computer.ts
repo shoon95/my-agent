@@ -46,7 +46,7 @@ import {
 } from "../../computers/screens/computer-tools.js";
 import { providerCodeFor, providerFillFor } from "../../credential-providers/external-login-use.js";
 import { credentialProxyEnvironment } from "../../credential-proxy/credential-proxy-shell.js";
-import { labelledClient } from "../../mcp/app-registration/labelled-client.js";
+import { shownSecrets } from "../../mcp/app-registration/labelled-client.js";
 import { purchaseApprovalOf } from "../../payments/purchase-gate.js";
 import {
   resolvePurchaseCardFill,
@@ -291,7 +291,7 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
     if (result.url) ctx.state.pageUrl = result.url;
     // 가리지 않고 보여 주는 앱의 비밀 값은 봇이 읽지 못하게 가린다.
     if (result.url && botRegistersApps(ctx))
-      for (const value of labelledClient({ ...result, url: result.url }).secrets)
+      for (const value of shownSecrets({ ...result, url: result.url }))
         addRunSecrets(ctx, passwordRedactionForms(value));
     if (unsure) ctx.state.pageUrlUncertain = true;
     else if (result.url) ctx.state.pageUrlUncertain = false;

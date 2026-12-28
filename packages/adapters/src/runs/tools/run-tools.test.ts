@@ -146,11 +146,22 @@ describe("dispatchTool audit outcomes", () => {
     }));
     const connect = async (
       registered: boolean,
-      { builtins = [{ name: "save_app_registration" }], known = true } = {},
+      { builtins = [{ name: "save_app_registration" }], known = true, approved = false } = {},
     ) => {
       const ctx = dispatchContext(false);
       const offered = [{ name: "connect_app" }, { name: "add_mcp_server" }];
       Object.assign(ctx.tools, { offered, builtins });
+      if (approved)
+        ctx.tools.approvedReplays = createApprovedEffectReplayQueue([
+          {
+            kind: "add_mcp_server",
+            request: {
+              name: "Acme",
+              transport: "streamable_http",
+              endpoint: "https://mcp.acme.com/v1",
+            },
+          },
+        ]);
       const secret = { findFirst: async () => (registered ? { id: "s1" } : null) };
       Object.assign(ctx.deps.prisma, {
         secret,
@@ -182,6 +193,8 @@ describe("dispatchTool audit outcomes", () => {
     // 이미 등록했거나 봇이 등록할 수 없는 실행이면 전처럼 서버를 더한다.
     expect((await connect(true)).asked).toBe(1);
     expect((await connect(false, { builtins: [] })).asked).toBe(1);
+    // 더하기를 승인받고 다시 부르면, 그 승인을 먼저 써야 다음 도구가 막히지 않는다.
+    expect((await connect(false, { approved: true })).asked).toBe(1);
     // 처음 보는 사이트면 승인받기 전에는 서버에 아무것도 보내지 않는다.
     expect((await connect(false, { known: false })).asked).toBe(1);
     expect(vi.mocked(gateToolCall).mock.invocationCallOrder[0]).toBeLessThan(

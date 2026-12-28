@@ -16,8 +16,12 @@ const SECRET_LABELS = [
 // 가리거나 줄여 보여 준 값("••••", "ab12…")은 맞지 않는다.
 const ID = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~:]{6,200}$/;
 const SECRET = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
+/** 숫자가 없는 비밀 값도 있다. */
+const MAYBE_SECRET = /^[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
 /** 값의 모양이지만 값이 아닌 것: 주소, 경로, 날짜, 시각, 규격 이름. */
-const NOT_VALUE = /^(?:https?:|\/|\d{4}-\d\d-\d\d|\d{1,2}:\d\d|oauth)/i;
+const NOT_VALUE = /^(?:https?:|\d{4}-\d\d-\d\d|\d{1,2}:\d\d|oauth)/i;
+/** 소문자로만 된 경로. base64로 적은 비밀 값도 /로 시작할 수 있다. */
+const PATH = /^(?:\/[a-z0-9_.-]+)+\/?$/;
 /** 이름표와 값 사이에 설명이나 단추가 낄 수 있는 줄의 수. */
 const LINES_TO_VALUE = 3;
 
@@ -35,34 +39,49 @@ export function showsClient(page: KeyPage): boolean {
   );
 }
 
-function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
+const isNote = (word: string) => NOT_VALUE.test(word) || PATH.test(word);
+const wordsOf = (text: string) =>
+  text.split(/[\s"'`<>()[\]{},;]+/).map((word) => word.replace(/^:+/, ""));
+
+/** 이름표마다, 같은 줄의 나머지와 다음 이름표 전까지의 몇 줄. 칸의 값은 한 줄로 친다. */
+function besideLabel(page: KeyPage, label: RegExp): string[][] {
   const every = [...ID_LABELS, ...SECRET_LABELS];
   const lines = linesOf(page);
-  const isValue = (word: string) => shape.test(word) && !NOT_VALUE.test(word);
-  const valueIn = (text: string) =>
-    text
-      .split(/[\s"'`<>()[\]{},;]+/)
-      .map((word) => word.replace(/^:+/, ""))
-      .find(isValue);
+  const texts = lines.flatMap((line, at) => {
+    if (!label.test(line)) return [];
+    const after = lines.slice(at + 1, at + 1 + LINES_TO_VALUE);
+    const next = after.findIndex((item) => every.some((other) => other.test(item)));
+    return [[line.replace(label, ""), ...(next < 0 ? after : after.slice(0, next))]];
+  });
+  const fields = (page.elements ?? []).flatMap(({ name, value }) =>
+    value && label.test(name.trim()) ? [[value.trim()]] : [],
+  );
+  return [...texts, ...fields];
+}
+
+function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
+  const isValue = (word: string) => shape.test(word) && !isNote(word);
+  const valueIn = (text: string) => wordsOf(text).find(isValue);
   for (const label of labels) {
     const found = new Set<string>();
-    for (const [at, line] of lines.entries()) {
-      if (!label.test(line)) continue;
-      const after = lines.slice(at + 1, at + 1 + LINES_TO_VALUE);
-      const next = after.findIndex((item) => every.some((other) => other.test(item)));
-      const near = next < 0 ? after : after.slice(0, next);
+    for (const [first = "", ...near] of besideLabel(page, label)) {
       // 설명 속의 낱말보다 한 줄을 다 차지한 값이 먼저다.
       const value =
-        valueIn(line.replace(label, "")) ??
+        valueIn(first) ??
         near.find(isValue) ??
         near.map(valueIn).find((word) => word !== undefined);
       if (value) found.add(value);
     }
-    for (const { name, value } of page.elements ?? [])
-      if (value && label.test(name.trim()) && isValue(value.trim())) found.add(value.trim());
     if (found.size) return found;
   }
   return new Set();
+}
+
+/** 봇에게 가릴, 비밀 값일 수 있는 말 모두. 저장할 값을 고를 때와 달리 확실하지 않아도 가린다. */
+export function shownSecrets(page: KeyPage): string[] {
+  return SECRET_LABELS.flatMap((label) => besideLabel(page, label).flat())
+    .flatMap(wordsOf)
+    .filter((word) => MAYBE_SECRET.test(word) && !isNote(word));
 }
 
 /** 값의 모양을 모르는 서비스의 화면에서, 이름표 옆의 앱 번호와 비밀 값을 읽는다. */

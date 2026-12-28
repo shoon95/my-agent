@@ -260,6 +260,8 @@ export async function inspectOAuthRequirements(
   allowPrivateEndpoint: boolean,
   endpoint: string,
   signal?: AbortSignal,
+  /** Whether the authorization server the MCP server names may be asked; without it, any may. */
+  mayContact: (authorizationServer: URL) => boolean = () => true,
 ): Promise<{ oauthClientRequired: boolean; authorizationServer: string | null }> {
   const none = { oauthClientRequired: false, authorizationServer: null };
   if (!URL.canParse(endpoint)) return none;
@@ -287,7 +289,7 @@ export async function inspectOAuthRequirements(
       fetchFn,
     );
     const advertised = resourceMetadata.authorization_servers?.[0];
-    if (!advertised || !URL.canParse(advertised)) return none;
+    if (!advertised || !URL.canParse(advertised) || !mayContact(new URL(advertised))) return none;
     const metadata = await discoverAuthorizationServerMetadata(advertised, { fetchFn });
     if (!metadata) return { oauthClientRequired: false, authorizationServer: advertised };
     if (

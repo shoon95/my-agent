@@ -62,6 +62,9 @@ const MAKES_APP =
 /** 있던 것을 없애거나 바꾸거나, 널리 공개하거나, 돈이 들거나, 계정과 사람을 다루는 단추. */
 const UNSAFE_BUTTON =
   /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|replace|publish|distribute|review|pay|payment|buy|purchase|subscribe|upgrade|billing|order|ssh|gpg|passkeys?|password|security|recovery|members?|users?|invite|webhooks?|domains?|public)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|갱신|교체|초기화|게시|배포|심사|검토|결제|구매|구독|업그레이드|주문|공개\s*키|보안\s*키|패스\s*키|비밀번호|복구|멤버|구성원|사용자|초대|웹훅|도메인|削除|再生成|再発行|更新|公開|支払|購入|删除|重新|重置|发布|支付|购买|刪除|重設|發布|付款|購買/i;
+/** 로그인 결과를 받을 주소를 적는 칸. */
+const REDIRECT_FIELD =
+  /redirect|callback|(?:reply|return)\s*ur[il]|리디렉션|리다이렉|콜백|リダイレクト|コールバック|重定向|回调|重新導向|回呼/i;
 /** 로그인 결과를 받지 않는 것이 분명해, 다른 사이트의 주소를 적어도 되는 칸. */
 const OTHER_SITE_FIELD =
   /^(?!.*(?:redirect|callback|reply|return|리디렉션|리다이렉|콜백)).*(?:home\s*page|website|privacy|terms|support|documentation|logo|icon|홈\s*페이지|웹\s*사이트|개인\s*정보|약관|로고|아이콘)/i;
@@ -161,7 +164,9 @@ function registrationOn(
   if (
     !target.google &&
     !MAKES_APP.test(button) &&
-    !elements.some((item) => item.value?.match(URLS)?.includes(redirectUri)) &&
+    !elements.some(
+      ({ name, value }) => REDIRECT_FIELD.test(name) && value?.match(URLS)?.includes(redirectUri),
+    ) &&
     !showsClient({ ...page, elements })
   )
     return undefined;

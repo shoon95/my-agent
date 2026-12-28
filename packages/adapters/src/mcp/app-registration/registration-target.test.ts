@@ -60,6 +60,25 @@ describe("registrationTarget", () => {
   it("남의 서비스를 로그인 서버로 대는 서버와, 이웃 사이트에는 등록하지 않는다", async () => {
     expect(await find("https://mcp.evil.com", "https://accounts.google.com")).toBeUndefined();
     expect(await find("https://evil.github.io/mcp", "https://other.github.io")).toBeUndefined();
+    // 서버가 댄 다른 사이트에는 묻지도 않는다.
+    const inspectMcpOAuth = vi.fn(async () => ({
+      oauthClientRequired: false,
+      authorizationServer: null,
+    }));
+    const may = async (endpoint: string, at: string) => {
+      await registrationTarget({ mcpOAuthRedirectUri: redirectUri, inspectMcpOAuth }, endpoint);
+      const [, , mayContact] = inspectMcpOAuth.mock.lastCall as unknown as [
+        string,
+        unknown,
+        (url: URL) => boolean,
+      ];
+      return mayContact(new URL(at));
+    };
+    expect(await may("https://mcp.acme.com/v1", "https://auth.acme.com")).toBe(true);
+    expect(await may("https://mcp.acme.com/v1", "https://auth.evil.com")).toBe(false);
+    expect(await may("https://bigquery.googleapis.com/mcp", "https://accounts.google.com")).toBe(
+      true,
+    );
   });
 
   it("등록이 필요 없거나, 알 수 없거나, 앱 주소가 HTTPS가 아니면 하지 않는다", async () => {

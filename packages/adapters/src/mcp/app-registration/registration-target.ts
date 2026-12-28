@@ -67,14 +67,15 @@ export async function registrationTarget(
   if (server.username || server.password || server.hash || sensitiveQueryParameter(server))
     return undefined;
   if (endpoint === GOOGLE_REGISTRATION_URL || botCanRegister(endpoint)) return GOOGLE;
-  const found = await deps.inspectMcpOAuth?.(endpoint, signal);
+  // 기본 목록의 서버는 운영하는 곳을 이미 안다. 다른 서버가 대는 남의 사이트에는 묻지도 않는다.
+  const preset = mcpEndpointRequiresOAuthClient(endpoint);
+  const ownSite = hostSite(server.hostname);
+  const trusted = (url: URL) => preset || hostSite(url.hostname) === ownSite;
+  const found = await deps.inspectMcpOAuth?.(endpoint, signal, trusted);
   const issuer = URL.parse(found?.authorizationServer ?? "");
   if (!found?.oauthClientRequired || issuer?.protocol !== "https:") return undefined;
   const site = hostSite(issuer.hostname);
-  if (!site) return undefined;
-  // 기본 목록의 서버는 운영하는 곳을 이미 안다.
-  if (hostSite(server.hostname) !== site && !mcpEndpointRequiresOAuthClient(endpoint))
-    return undefined;
+  if (!site || !trusted(issuer)) return undefined;
   return {
     kind: registrationKind(endpoint),
     issuer: issuer.href,

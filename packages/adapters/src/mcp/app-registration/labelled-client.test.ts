@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelledClient } from "./labelled-client.js";
+import { labelledClient, shownSecrets } from "./labelled-client.js";
 
 const secret = "f3a9c1d27b8e4f60a1b2c3d4e5f60718";
 const read = (tree: string, elements: Array<{ name: string; value?: string }> = []) => {
@@ -32,11 +32,32 @@ describe("labelledClient", () => {
     expect(read(page)).toEqual({ ids: ["1234567890.1234567890123"], secrets: [secret] });
   });
 
+  it("/로 시작하는 base64 비밀 값도 읽는다", () => {
+    const base64 = "/Qx3k9Zb+7aLmN0pRsTuVwXyZ1234567890abcdEFGH=";
+    expect(read(`Client secret\n${base64}`).secrets).toEqual([base64]);
+  });
+
+  it("숫자가 없어 저장하지 않는 값도, 비밀 값의 이름표 옆이면 가린다", () => {
+    const letters = "aBcDeFgH".repeat(4);
+    const shown = (tree: string, elements: Array<{ name: string; value: string }> = []) =>
+      shownSecrets({
+        url: "https://acme.example/apps/1",
+        tree,
+        elements: elements.map((item, i) => ({ ref: `e${i}`, role: "textbox", ...item })),
+      });
+    expect(shown(`Client ID\n1203456789012345\nClient secret\nCopy\n${letters}`)).toEqual([
+      letters,
+    ]);
+    expect(shown("App", [{ name: "Client secret", value: letters }])).toEqual([letters]);
+    expect(shown("Client secret\nSee https://docs.acme.example/v2/auth")).toEqual([]);
+  });
+
   it("이름표와 값 사이의 안내 주소, 시각, 규격 이름은 값으로 읽지 않는다", () => {
     for (const note of [
       "Created 2026-12-28T15:09:02Z",
       "See https://docs.acme.example/v2/auth",
       "Used by OAuth2 at 15:09:02",
+      "/docs/api/v2/client-secrets",
       "Rotated by build-2026-release-0042",
     ])
       expect(
