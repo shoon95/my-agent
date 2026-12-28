@@ -119,4 +119,6 @@ it("꺼낸 표 뒤의 들여 쓴 코드는 탭으로 써도 네 칸을 지킨다
   expect(repairTables(source, { liftFromLists: true })).toBe(
     `> - 가\n>\n${indent(TABLE, "> ")}\n>\n>     코드`,
   );
+  const make = `- 가\n\n${indent(TABLE, "  ")}\n\n      a:\n      \tb`;
+  expect(repairTables(make, { liftFromLists: true })).toBe(`- 가\n\n${TABLE}\n\n    a:\n    \tb`);
 });
