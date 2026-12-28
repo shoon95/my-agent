@@ -37,8 +37,9 @@ const ALREADY =
   "This mail is already connected, so no password is needed. Tell the user it is being checked.";
 const ALREADY_WITHOUT_CHECKS =
   "This mail is already connected, so no password is needed. New mail is not checked, because the user turned the assistant's own suggestions off. Tell the user that, and that they can turn them back on in the assistant's settings.";
-const ANOTHER_MAIL = (connected: string) =>
-  `A different address, ${connected}, is connected, and only one can be. Nothing was changed. Tell the user which address is connected. To use the new one they must first disconnect that one in the assistant's settings, so ask whether they want to switch.`;
+/** 연결된 주소는 비교에만 쓴다. 개인 비서와 이어지지 않은 봇도 이 안내를 받는다. */
+const ANOTHER_MAIL =
+  "A different mail address is connected, and only one can be. Nothing was changed. Tell the user; the assistant's settings show which one it is. To use the new one they must first disconnect the other there, so ask whether they want to switch.";
 const WRONG_SITE = `Open the app password page on ${PASSWORD_SITE} first; connect_mail works only there.`;
 const UNAVAILABLE =
   "The user's assistant could not be reached, so nothing was changed. Tell the user you will try again later, and do not ask them to connect it by hand.";
@@ -86,8 +87,7 @@ async function readyToConnect(
   const status = Status.safeParse(asked && "answer" in asked ? asked.answer : undefined);
   if (!status.success) return { error: UNAVAILABLE };
   const { connected, checks } = status.data;
-  if (connected && status.data.mail && status.data.mail !== mail)
-    return { error: ANOTHER_MAIL(status.data.mail) };
+  if (connected && status.data.mail && status.data.mail !== mail) return { error: ANOTHER_MAIL };
   if (connected) return { error: checks ? ALREADY : ALREADY_WITHOUT_CHECKS };
   return { checks };
 }

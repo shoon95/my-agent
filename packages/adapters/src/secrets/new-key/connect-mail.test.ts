@@ -218,8 +218,9 @@ describe("connect_mail", () => {
     afterConnect = link("other@naver.com");
     expect(await run(args)).toEqual(unsure);
     // 안내대로 다시 불러도 요청한 메일이 연결됐다고 하지 않는다.
-    const another = { error: expect.stringContaining("other@naver.com, is connected") };
+    const another = { error: expect.stringContaining("A different mail address is connected") };
     expect(await prepare()).toEqual(another);
+    expect(JSON.stringify(await prepare())).not.toContain("other@");
     expect(await run(args)).toEqual(another);
     // 저장한 뒤에 응답만 끊겼다.
     answers.status!.body = { connected: false, checks: true };
