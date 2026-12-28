@@ -509,6 +509,23 @@ describe("computer keyboard accessory", () => {
     }
   });
 
+  it("drops a paste when the bar is gone before the clipboard was read", async () => {
+    const bar = await renderBar();
+    let read = () => {};
+    clipboard.text = "secret";
+    clipboard.wait = new Promise((resolve) => {
+      read = resolve;
+    });
+    try {
+      await bar.click("Paste");
+      await bar.unmount();
+      await act(async () => read());
+      expect(bar.onCommand).not.toHaveBeenCalled();
+    } finally {
+      clipboard.wait = undefined;
+    }
+  });
+
   it("takes focus back while the keyboard is on", async () => {
     const bar = await renderBar();
     try {

@@ -70,6 +70,10 @@ export function ComputerKeyboardBar({
 
   useLayoutEffect(() => {
     live.current = { active, screen };
+    // Losing control takes the bar away; a paste it still waits for goes with it.
+    return () => {
+      live.current = { active: false, screen };
+    };
   }, [active, screen]);
 
   useLayoutEffect(() => {
