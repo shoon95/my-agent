@@ -18,6 +18,7 @@ it("takes a login in chat first and names only the tools a run has", () => {
   expect(all).toContain("When a site asks for the password again");
   // 휴대폰 승인을 로그인할 때마다 되풀이하지 않게, 승인받기 전에 이 브라우저를 기억하게 한다.
   expect(all).toContain("lets it skip 2-step verification next time");
+  expect(all).toContain("Leave those off on a bank or payment site");
   expect(without("request_takeover")).not.toContain("request_takeover");
   expect(without("request_secret")).toContain("hand over that step alone with request_takeover");
   expect(without("request_takeover", "request_secret", "ask_user")).not.toMatch(

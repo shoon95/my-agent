@@ -407,7 +407,7 @@ export const computerTools: ConnectorTool[] = [
   {
     name: "request_takeover",
     description:
-      "Show the user your screen for a step no chat card can do: CAPTCHA, passkeys, QR codes, a payment password, ID checks, phone approvals, or a site that refuses typed logins; never a login password. Open that page, ask for only that step, then do the rest yourself. Never ask the user to paste protected values in chat.",
+      "Show the user your screen for a step no chat card can do: CAPTCHA, passkeys, QR codes, a payment password, ID checks, phone approvals, or a site that refuses typed logins. Open that page, ask for only that step, then do the rest yourself. Never ask the user to paste protected values in chat.",
     inputSchema: {
       type: "object",
       properties: { reason: { type: "string" } },
