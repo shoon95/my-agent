@@ -258,8 +258,6 @@ export interface BrowserPurchaseCheckResult {
   dialog?: string;
   /** `hideCards`의 답: 지금 보이는 탭을 모두 가렸는지. 이 기능이 없는 컴퓨터는 답하지 않는다. */
   cardsHidden?: boolean;
-  /** 뒤에 있는 탭 가운데 가리지 못한 것이 있어 다음 사진 전에 다시 가려야 한다. */
-  cardsLeft?: boolean;
 }
 
 /** A sandbox must route these commands through its owned screen, never generic host execution. */
@@ -286,5 +284,4 @@ export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult
   site?: string;
   purchase?: unknown;
   cardsHidden?: boolean;
-  cardsLeft?: boolean;
 };

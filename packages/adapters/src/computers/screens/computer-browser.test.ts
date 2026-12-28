@@ -624,12 +624,10 @@ describe("page browser safety", () => {
       site: "",
       purchase: null,
       cardsHidden: true,
-      cardsLeft: false,
     };
     expect(await provider.purchaseCheck(computer, { hideCards: true }, baseContext)).toEqual({
       purchase: null,
       cardsHidden: true,
-      cardsLeft: false,
     });
     expect(commands.at(-1)).toEqual({ command: "purchase_check", hideCards: true });
     // An older image: the helper does not know the command.

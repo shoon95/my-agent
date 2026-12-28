@@ -2473,19 +2473,26 @@ PURCHASE_HELPERS = r"""
   // panel or docked tools: anything else moves the page, so a spot cannot be placed.
   const TOOLBAR_HEIGHT = 87;
   window.__rakazoPurchase = {
+    // 이 문서에 카드 번호 칸이 있는지. 결제 프레임에는 그 칸만 홀로 있기도 하다.
+    holdsCard() {
+      return deepInputs().some((el) => cardLike(el, false) || (window.top !== window
+        && CARD_NUMBER.test(namingOf(el)) && !NON_PAYMENT_CARD.test(namingOf(el))));
+    },
     // 이 문서의 카드 칸에 들어 있는 값을 가리고, 스냅샷에서 뺄 수 있게 그 값을 답한다. 값은 이 컴퓨터 밖으로 나가지 않는다.
-    hideCards() {
+    // `paying`: 같은 탭의 다른 문서에 카드 번호 칸이 있다.
+    hideCards(paying) {
       const { nextBoxes, hideCard } = window.__rakazoPageBrowser;
       const cards = deepInputs().filter((el) => cardLike(el, false));
       // "보안 코드"나 "유효기간"은 카드 칸이 있는 문서나, 칸마다 나뉜 결제 프레임에서만 카드 정보로 본다.
       // 그런 화면에는 카드 번호 칸만 홀로 있기도 하다.
-      const framed = window.top !== window;
+      const framed = window.top !== window || paying === true;
       const beside = cards.length || framed || hasFrames() ? deepInputs().filter((el) => {
         const naming = namingOf(el);
         return ["text", "tel", "number", "password"].includes(el.type)
           && (((cards.length || framed) && CARD_COMPANION.test(naming)) || ((framed || hasFrames()) && CARD_NUMBER.test(naming) && !NON_PAYMENT_CARD.test(naming)));
       }) : [];
-      const filled = [...new Set([...cards, ...beside].flatMap((el) => nextBoxes(el, false)))].filter((el) => el.value);
+      // 네 칸 사이에 숨은 칸이 끼어 있을 수 있어, 보이는 칸끼리 이은 것과 모두 이은 것을 다 가린다.
+      const filled = [...new Set([...cards, ...beside].flatMap((el) => [...nextBoxes(el), ...nextBoxes(el, false)]))].filter((el) => el.value);
       filled.forEach(hideCard);
       return filled.map((el) => el.value);
     },
@@ -2590,8 +2597,7 @@ HIDE_CARD_FRAMES = 200
 
 
 def hide_typed_cards(port: int) -> dict[str, Any]:
-    """화면 사진을 찍기 전에 모든 탭의 카드 칸을 가린다. `cardsHidden`: 지금 보이는 탭을 빠짐없이 가렸다.
-    `cardsLeft`: 뒤에 있는 탭 가운데 읽지 못한 것이 있어, 다음 사진 전에 다시 가려야 한다."""
+    """화면 사진을 찍기 전에 모든 탭의 카드 칸을 가린다. `cardsHidden`: 지금 보이는 탭을 빠짐없이 가렸다."""
     done: list[bool] = []
     for tab in [] if browser_closed(port) else page_tabs(port):
         complete = internal(str(tab.get("url") or ""))
@@ -2607,7 +2613,7 @@ def hide_typed_cards(port: int) -> dict[str, Any]:
         done.append(complete)
         if not done[0]:
             break
-    return {"ok": True, "url": "", "title": "", "site": "", "purchase": None, "cardsHidden": all(done[:1]), "cardsLeft": not all(done)}
+    return {"ok": True, "url": "", "title": "", "site": "", "purchase": None, "cardsHidden": all(done[:1])}
 
 
 class Purchases:
@@ -2704,10 +2710,17 @@ class Purchases:
             except Exception:  # noqa: BLE001
                 complete = False
                 frames = page_secrets.all_frames(self.client, self.session, limit=HIDE_CARD_FRAMES)
+            worlds, paying = [], False
             for session, frame, _parent in frames:
                 try:
-                    world = page_secrets.world_in(self.client, session, frame)
-                    hidden.update(str(value) for value in self.ask(session, world, "hideCards()") or [])
+                    worlds.append((session, page_secrets.world_in(self.client, session, frame)))
+                    # 카드 번호와 보안 코드가 서로 다른 문서에 있을 수 있어, 탭 전체에서 카드 번호 칸을 먼저 찾는다.
+                    paying = self.ask(*worlds[-1], "holdsCard()") is True or paying
+                except Exception:  # noqa: BLE001
+                    complete = False
+            for session, world in worlds:
+                try:
+                    hidden.update(str(value) for value in self.ask(session, world, f"hideCards({json.dumps(paying)})") or [])
                 except Exception:  # noqa: BLE001
                     complete = False
             if complete:

@@ -407,12 +407,20 @@ EVAL_HELPERS = r"""
     between.setStartAfter(boxes[0]);
     between.setEndBefore(boxes[3]);
     if (!CARD_WORDS.test(words(between.toString()))) return [el];
-    const stem = (box) => words(box.name || box.id || box.className);
-    if (stem(el) && boxes.every((box) => stem(box) === stem(el))) return boxes;
+    const same = (naming) => Boolean(naming(el)) && boxes.every((box) => naming(box) === naming(el));
+    if (same((box) => words(box.name || box.id))) return boxes;
     let group = el.parentElement;
     while (group && !boxes.every((box) => group.contains(box))) group = group.parentElement;
-    const inside = [...(group?.querySelectorAll("input") || [])].filter((box) => box.type !== "hidden" && visible(box));
-    return inside.length === 4 ? boxes : [el];
+    if (!group) return [el];
+    // 이름으로 알 수 없으면 마지막 칸 뒤, 다음 입력칸이나 이름표 전까지의 글도 카드 번호와 관계없는 것이 아니어야 한다.
+    const next = [...group.querySelectorAll("input,select,textarea,button,label")]
+      .find((field) => boxes[3].compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const after = document.createRange();
+    after.setStartAfter(boxes[3]);
+    if (next) after.setEndBefore(next); else after.setEndAfter(group.lastChild);
+    if (!CARD_WORDS.test(words(after.toString()))) return [el];
+    const inside = [...group.querySelectorAll("input")].filter((box) => box.type !== "hidden" && visible(box));
+    return inside.length === 4 || same((box) => words(box.className)) ? boxes : [el];
   }
   let cardTarget = null;
   function cardFields(token) {

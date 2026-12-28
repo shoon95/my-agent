@@ -233,27 +233,32 @@ class SnapshotTest(unittest.TestCase):
             self.assertIn('- textbox "수량" [ref=e3]: 2', result["tree"])
 
     def test_one_unreadable_frame_does_not_keep_the_others_from_being_hidden(self):
-        def ask(_self, session, _world, _call):
+        asked = []
+
+        def ask(_self, session, _world, call):
+            asked.append(call)
             if session == "ad":
                 raise RuntimeError("gone")
-            return ["4242"]
+            return True if call == "holdsCard()" else ["4242"]
         purchases = RealPurchases.__new__(RealPurchases)
         purchases.client, purchases.session = Mock(), "top"
         with patch.object(RealPurchases, "site"), patch.object(RealPurchases, "ask", ask), \
                 patch.object(secrets, "world_in", return_value=1), \
                 patch.object(secrets, "all_frames", return_value=[("ad", "F1", None), ("top", "F2", None)]):
             self.assertEqual(purchases.hide_cards(), ({"4242"}, False))
+        # 한 문서에 카드 번호 칸이 있으면 다른 문서의 보안 코드도 가리게 알린다.
+        self.assertIn("hideCards(true)", asked)
 
     def test_every_tab_is_hidden_and_the_one_in_front_decides(self):
         tabs = [{"id": tab, "url": "https://shop.example.test/"} for tab in ("front", "back")]
-        for unread, answer in ((None, (True, False)), ("back", (True, True)), ("front", (False, True))):
+        for unread, answer in ((None, True), ("back", True), ("front", False)):
             def purchases(_port, tab, unread=unread):
                 return Mock(hide_cards=Mock(return_value=(set(), tab != unread)))
             with self.subTest(unread=unread), patch.object(helper, "browser_closed", return_value=False), \
                     patch.object(helper, "page_tabs", return_value=tabs), patch.object(helper, "Purchases", purchases):
                 result = helper.hide_typed_cards(1)
             self.assertEqual((result["url"], result["title"]), ("", ""))
-            self.assertEqual((result["cardsHidden"], result["cardsLeft"]), answer)
+            self.assertIs(result["cardsHidden"], answer)
 
     def test_a_purchase_is_refused_once_its_destination_changed(self):
         step = {"kind": "click", "ref": "e8", "approved": True, "site": "shop", "label": "Pay", "deliverTo": "Home"}

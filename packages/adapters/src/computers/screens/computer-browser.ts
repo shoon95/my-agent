@@ -276,11 +276,7 @@ export class ComputerBrowserProvider implements BrowserProvider {
       return { purchase: null };
     }
     if (typeof live.cardsHidden === "boolean")
-      return {
-        purchase: null,
-        cardsHidden: live.cardsHidden,
-        cardsLeft: live.cardsLeft === true,
-      };
+      return { purchase: null, cardsHidden: live.cardsHidden };
     // A JavaScript dialog open on the page: the page takes no input until it closes, so a press reaches
     // only the dialog. Whether it may answer it is decided with the rest of the call (detectPurchase).
     if (typeof live.dialog === "string" && live.dialog)

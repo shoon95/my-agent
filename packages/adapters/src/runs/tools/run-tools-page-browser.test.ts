@@ -301,7 +301,7 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
     screen = freshScreen(),
     controlFence = 0,
     observeFails = false,
-    hidden: { cardsHidden: boolean; cardsLeft?: boolean } | null = { cardsHidden: true },
+    hidden: { cardsHidden: boolean } | null = { cardsHidden: true },
   ) {
     const steps: string[] = [];
     const purchaseCheck = vi.fn(async () => {
@@ -404,24 +404,22 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
     expect(screen.turn.mustLook).toBe(false);
   });
 
-  it("hides card details a person typed before the first screenshot and after they hand the screen back", async () => {
-    const screen = freshScreen();
-    const look = async (fence: number) =>
-      (await runScreenTool("computer_observe", false, false, screen, fence)).steps;
-    expect(await look(1)).toEqual(["hide cards", "observe"]);
-    expect(await look(1)).toEqual(["observe"]);
-    expect(await look(2)).toEqual(["hide cards", "observe"]);
+  it("hides card details right before every screenshot, after the action it shows", async () => {
+    const look = async (name: string) => (await runScreenTool(name, false, false)).steps;
+    expect(await look("computer_observe")).toEqual(["hide cards", "observe"]);
+    expect(await look("launch_app")).toEqual(["act", "hide cards", "observe"]);
+    expect(await look("open_path")).toEqual(["act", "hide cards", "observe"]);
   });
 
-  it("takes no screenshot while card details cannot be hidden, and tries again", async () => {
-    const screen = freshScreen();
-    const look = (hidden: { cardsHidden: boolean; cardsLeft?: boolean } | null, name: string) =>
-      runScreenTool(name, false, false, screen, 1, false, hidden);
+  it("takes no screenshot while card details cannot be hidden", async () => {
     for (const hidden of [null, { cardsHidden: false }]) {
-      const seen = await look(hidden, "computer_observe");
+      const look = (name: string) =>
+        runScreenTool(name, false, false, freshScreen(), 1, false, hidden);
+      const seen = await look("computer_observe");
       expect(seen.steps).toEqual(["hide cards"]);
       expect(seen.result).toEqual({ error: expect.stringContaining("No screenshot was taken") });
-      const opened = await look(hidden, "launch_app");
+      const opened = await look("launch_app");
+      expect(opened.steps).toEqual(["act", "hide cards"]);
       expect(opened.act).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ observe: false }),
@@ -429,17 +427,12 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
       );
       expect(opened.result).toMatchObject({ ok: true, notice: expect.any(String) });
     }
-    // 뒤에 있는 탭을 못 가렸으면 지금 화면은 찍되, 그 탭이 나올 수 있는 조작 뒤에는 찍지 않고 다음에 다시 가린다.
-    const left = { cardsHidden: true, cardsLeft: true };
-    expect((await look(left, "computer_observe")).steps).toEqual(["hide cards", "observe"]);
-    expect((await look(left, "launch_app")).act).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ observe: false }),
-      expect.anything(),
-    );
-    expect((await look(left, "computer_observe")).steps).toEqual(["hide cards", "observe"]);
-    expect((await look({ cardsHidden: true }, "computer_observe")).steps[0]).toBe("hide cards");
-    expect((await look({ cardsHidden: true }, "computer_observe")).steps).toEqual(["observe"]);
+  });
+
+  it("reports a finished action as done when only its screenshot fails", async () => {
+    const run = await runScreenTool("launch_app", false, false, freshScreen(), 0, true);
+    expect(run.steps).toEqual(["act", "hide cards", "observe"]);
+    expect(run.result).toMatchObject({ ok: true, notice: expect.stringContaining("was done") });
   });
 
   it("looks again before acting once a person has used the screen in between", async () => {

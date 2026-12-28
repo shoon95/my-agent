@@ -120,6 +120,16 @@ describe("live page helper card number over four boxes", () => {
     expect(fieldValue(domWindow, names[0]!)).toBe("");
   });
 
+  it("does not spread the number when other words follow the last unnamed box", () => {
+    const box = `<input maxlength="4" />`;
+    const { domWindow, browser } = installPageHelper(
+      `${origin}/pay`,
+      `<form><input aria-label="${names[0]}" maxlength="4" />${box}${box}${box}<span>포인트</span></form>`,
+    );
+    expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/told apart/);
+    expect(fieldValue(domWindow, names[0]!)).toBe("");
+  });
+
   it("types nothing when one of the boxes takes only a keypad", () => {
     const { domWindow, browser } = installPageHelper(`${origin}/pay`, boxes("readonly"));
     expect(() => browser.fill(names[0]!, "4111222233334444", origin, "card")).toThrow(/read-only/);

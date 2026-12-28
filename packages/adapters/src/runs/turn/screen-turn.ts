@@ -13,8 +13,6 @@ export interface ScreenTurn {
   controlFence: number | undefined;
   /** A person used the screen since this attempt last saw it. */
   mustLook: boolean;
-  /** 사람이 마지막으로 화면을 쓴 뒤, 직접 넣은 카드 정보를 가렸다. */
-  cardsHidden?: boolean;
 }
 
 export interface ScreenControl {
@@ -44,7 +42,6 @@ export async function awaitScreenTurn(input: {
   let control = await input.readControl();
   while (control?.held) {
     turn.mustLook = true;
-    turn.cardsHidden = false;
     const left = deadline - now();
     if (left <= 0) return PERSON_HAS_CONTROL;
     await input.sleep(Math.min(SCREEN_POLL_MS, left));
@@ -54,7 +51,6 @@ export async function awaitScreenTurn(input: {
   // costs this bot one extra look, never a wait.
   if (control && turn.controlFence !== undefined && control.fence !== turn.controlFence) {
     turn.mustLook = true;
-    turn.cardsHidden = false;
   }
   if (control) turn.controlFence = control.fence;
   // A look runs, and clears mustLook only once it returns the screen.

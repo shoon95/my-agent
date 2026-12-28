@@ -318,12 +318,12 @@ describe("purchase detection in the page helper", () => {
   });
 
   it("hides a security code and expiry beside a card, and leaves them alone without one", () => {
-    const hide = (html: string) => {
+    const hide = (html: string, paying?: boolean) => {
       const { win, helper } = page(html);
       Object.assign(win, {
         __rakazoPageBrowser: { nextBoxes: (el: unknown) => [el], hideCard: () => {} },
       });
-      return (helper as unknown as { hideCards(): string[] }).hideCards();
+      return (helper as unknown as { hideCards(paying?: boolean): string[] }).hideCards(paying);
     };
     const beside = `<label>보안 코드<input value="321"></label><input placeholder="MM / YY" value="12/30">
       <label>수량<input value="2"></label>`;
@@ -333,6 +333,8 @@ describe("purchase detection in the page helper", () => {
       "12/30",
     ]);
     expect(hide(beside)).toEqual([]);
+    // 카드 번호가 같은 탭의 다른 문서에 있을 때.
+    expect(hide(beside, true)).toEqual(["321", "12/30"]);
     // 접혀 있는 칸도, 보안 코드만 안쪽 프레임에 있는 화면의 번호 칸도 가린다.
     const folded = `<div style="display:none"><label>Card number<input value="4242"></label>
       <label>CVC<input value="321"></label></div>`;
