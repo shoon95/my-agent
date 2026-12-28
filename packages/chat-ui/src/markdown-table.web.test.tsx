@@ -55,3 +55,11 @@ it.each([false, true])("어긋나게 쓴 표도 표로 그리고 뒤에 붙은 �
   expect(view.querySelectorAll("table.rk-table tbody tr")).toHaveLength(1);
   expect(view.querySelector("table")?.textContent).not.toContain("더 볼까요?");
 });
+
+it("한 칸짜리 표 뒤에 붙은 글도 표 밖에 둔다", () => {
+  const view = document.createElement("div");
+  view.innerHTML = renderToStaticMarkup(
+    <ChatMarkdown>{"| 할 일 |\n|---|\n| 전화하기 |\n더 볼까요?"}</ChatMarkdown>,
+  );
+  expect(view.querySelector("table")?.textContent).not.toContain("더 볼까요?");
+});

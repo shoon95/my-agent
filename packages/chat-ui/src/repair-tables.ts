@@ -19,7 +19,8 @@ type Line = {
 
 function readLine(source: string): Line {
   const quote = QUOTE.exec(source)?.[0] ?? "";
-  const rest = quote ? source.slice(quote.length).replace(/^ /, "") : source;
+  const written = quote ? source.slice(quote.length).replace(/^ /, "") : source;
+  const rest = written.replace(/^[ \t]+/, (blank) => blank.replaceAll("\t", "    "));
   const marker = LIST_MARKERS.exec(rest)?.[0] ?? "";
   const text = rest.slice(marker.length).trimStart();
   return {
@@ -31,6 +32,8 @@ function readLine(source: string): Line {
     text: text.trimEnd(),
   };
 }
+
+const quoteDepth = (line: Line) => line.quote.split(">").length - 1;
 
 /** 표 한 줄의 칸. `\|`는 칸을 나누지 않는다. */
 function rowCells(text: string): string[] {
@@ -53,7 +56,8 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
   const lines = source.map(readLine);
   const repaired: string[] = [];
   let changed = false;
-  let fence: { run: string; quote: boolean } | undefined;
+  // 열린 코드 칸. `base`는 그 칸이 든 목록 항목의 글이 시작하는 칸이다.
+  let fence: { run: string; depth: number; base: number } | undefined;
   let tableColumns = 0;
   // 지금 줄을 감싼 목록 항목마다 글이 시작하는 칸.
   let items: number[] = [];
@@ -77,18 +81,34 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
 
   for (const [index, line] of lines.entries()) {
     const original = source[index] ?? "";
-    if (fence?.quote && !line.quote) fence = undefined;
+    // 인용이나 목록 항목이 끝나면 그 안의 코드 칸도 끝난다.
+    if (
+      fence &&
+      (quoteDepth(line) < fence.depth || (line.text !== "" && line.indent < fence.base))
+    ) {
+      fence = undefined;
+    }
     const run = FENCE.exec(line.text);
     if (fence) {
-      if (run?.[1]?.startsWith(fence.run) && !run[2]?.trim()) fence = undefined;
+      if (
+        run?.[1]?.startsWith(fence.run) &&
+        !run[2]?.trim() &&
+        !line.listItem &&
+        quoteDepth(line) === fence.depth &&
+        line.indent - fence.base < 4
+      ) {
+        fence = undefined;
+      }
       keep(line, original);
       continue;
     }
-    const opensFence = run?.[1] && !(run[1].startsWith("`") && run[2]?.includes("`"));
+    const outer = items.filter((column) => column <= line.indent).at(-1) ?? 0;
+    // 네 칸 넘게 들여 쓴 줄은 코드이거나 앞 글에 이어진 줄이다.
+    const indented = line.indent - outer >= 4;
+    const opensFence = !indented && run?.[1] && !(run[1].startsWith("`") && run[2]?.includes("`"));
 
     if (tableColumns > 0) {
-      const row = line.text.includes("|") || (tableColumns === 1 && line.text !== "");
-      if (row && !line.listItem && !opensFence) {
+      if (line.text.includes("|") && !line.listItem && !opensFence) {
         keep(line, original);
         continue;
       }
@@ -103,11 +123,16 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
       if (line.listItem || !lines[index - 1]?.text) {
         items = items.filter((column) => column <= line.indent);
       }
-      if (line.listItem) items.push(line.column);
+      if (line.listItem && !indented) items.push(line.column);
     }
 
+    if (indented) {
+      keep(line, original);
+      continue;
+    }
     if (opensFence && run?.[1]) {
-      fence = { run: run[1], quote: line.quote !== "" };
+      const base = line.listItem ? line.column : outer;
+      fence = { run: run[1], depth: quoteDepth(line), base };
       keep(line, original);
       continue;
     }
@@ -137,15 +162,14 @@ export function repairTables(markdown: string, { liftFromLists = false } = {}): 
     }
 
     const item = items.filter((column) => column <= line.column).at(-1);
-    if (liftFromLists && item !== undefined && line.column - item < 4) {
+    if (liftFromLists && item !== undefined) {
       separate(line);
       lift = line.column;
       put(line, line.text);
       continue;
     }
     const above = lines[index - 1];
-    // 네 칸 넘게 들여 쓴 줄은 앞에 빈 줄이 생기면 코드가 된다.
-    if (above?.text && !line.listItem && line.column - above.column < 4) separate(line);
+    if (above?.text && !line.listItem) separate(line);
     keep(line, original);
   }
   return changed ? repaired.join("\n") : markdown;

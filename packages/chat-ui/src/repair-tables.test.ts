@@ -23,6 +23,15 @@ it("표 바로 다음 줄에 이어 쓴 글을 표에서 떼어 낸다", () => {
   expect(repairTables(`${TABLE}\n다음 주도 볼까요?`)).toBe(`${TABLE}\n\n다음 주도 볼까요?`);
 });
 
+it("한 칸짜리 표 바로 다음 줄의 글도 떼어 낸다", () => {
+  const table = "| 할 일 |\n|---|\n| 전화하기 |";
+  expect(repairTables(`${table}\n더 볼까요?`)).toBe(`${table}\n\n더 볼까요?`);
+});
+
+it("윈도우 줄바꿈으로 쓴 표도 고친다", () => {
+  expect(repairTables(`제목\n${TABLE}`.replaceAll("\n", "\r\n"))).toBe(`제목\n\n${TABLE}`);
+});
+
 it("구분 줄의 칸 수를 제목 줄에 맞춘다", () => {
   expect(repairTables("| a | b |\n|:-:|---|---|\n| 1 | 2 |")).toBe(
     "| a | b |\n|:-:|---|\n| 1 | 2 |",
@@ -37,6 +46,11 @@ it.each([
   ["코드 칸", `\`\`\`md\n제목\n${TABLE}\n끝\n\`\`\``],
   ["닫히지 않은 코드 칸", `~~~\n제목\n${TABLE}`],
   ["목록 안의 코드 칸", `- 예시\n  \`\`\`\n  제목\n${indent(TABLE, "  ")}\n  \`\`\``],
+  ["들여 쓴 코드", "예시\n\n    제목\n    | A | B |\n    |---|\n    | 1 | 2 |\n    끝"],
+  ["탭으로 들여 쓴 코드", "예시\n\n\t| A | B |\n\t|---|"],
+  ["목록 안의 들여 쓴 코드", "- 예시\n\n      | A | B |\n      |---|"],
+  ["인용 표시가 든 코드 칸", "```\n> ```\n제목\n| A | B |\n|---|\n```"],
+  ["목록 표시가 든 코드 칸", "```\n- ```\n제목\n| A | B |\n|---|\n```"],
   ["밑줄 제목", "가 | 나\n---\n다"],
   ["구분 줄이 없는 글", "가 | 나\n다 | 라"],
   ["표 안의 구분 줄", `${TABLE}\n|---|---|\n| 1 | 2 |`],
@@ -68,4 +82,10 @@ it.each([
   ["목록 안의 코드 칸", `- 예시\n\n  \`\`\`\n${indent(TABLE, "  ")}\n  \`\`\``],
 ])("폰에서도 %s은 그대로 둔다", (_, source) => {
   expect(repairTables(source, { liftFromLists: true })).toBe(source);
+});
+
+it("목록이나 인용이 끝나며 닫힌 코드 칸 뒤의 표는 고친다", () => {
+  for (const opened of ["- ```\n  코드", "> ```\n> 코드"]) {
+    expect(repairTables(`${opened}\n제목\n${TABLE}`)).toBe(`${opened}\n제목\n\n${TABLE}`);
+  }
 });
