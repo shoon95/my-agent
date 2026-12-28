@@ -23,7 +23,7 @@ export function scheduleDay(preset: EditedPreset): ScheduleDay | null {
   if (preset.freq === "Every week") return { freq: preset.freq, days: [1], time: preset.time };
   if (preset.freq === "Every month") return { freq: preset.freq, day: 1, time: preset.time };
   if (preset.freq !== "Advanced" || preset.written) return null;
-  const parts = /^(\d+) (\d+) (\*|\d+) \* (\S+)$/.exec(preset.cron.trim());
+  const parts = /^(\d+)\s+(\d+)\s+(\*|\d+)\s+\*\s+(\S+)$/.exec(preset.cron.trim());
   if (!parts) return null;
   const [, minute, hour, monthDay = "", weekday = ""] = parts;
   if ((monthDay === "*") === (weekday === "*")) return null;

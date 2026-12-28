@@ -36,6 +36,13 @@ it("주중을 하나씩 다 골라도 요일을 고른 일정으로 남는다", 
   expect(scheduleDay(presetFromCron(cronFromPreset(all)))?.freq).toBe("Every week");
 });
 
+it("칸 사이 공백이 여러 개여도 고른 요일을 읽는다", () =>
+  expect(scheduleDay(presetFromCron("0  9 *\t* 1,3"))).toEqual({
+    freq: "Every week",
+    days: [1, 3],
+    time: "9:00 AM",
+  }));
+
 it("요일을 켜고 끄되 마지막 하나는 남긴다", () => {
   expect(toggledDays([1], 3)).toEqual([1, 3]);
   expect(toggledDays([1, 3], 1)).toEqual([3]);
