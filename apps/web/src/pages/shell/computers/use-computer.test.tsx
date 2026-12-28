@@ -1681,3 +1681,33 @@ it("starts only one fresh screen read when a settings preview force-restarts", a
   const after = liveFrame();
   expect(after).not.toBe(before);
 });
+
+it("gives a page that arrived on a slow link more time, and says so instead of staying black", async () => {
+  screenAnswer = () => ({
+    url: `${window.location.origin}/novnc/session/control/9999999999999.token/embed.html`,
+  });
+  await read();
+  expect(state.screenPending).toBe("loading");
+  await report("loading");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(30_000);
+  });
+  expect(state.screenLoadError).toBeNull();
+  expect(state.screenPending).toBe("slow");
+  await report("connecting");
+  expect(state.screenPending).toBe("slow");
+  await report("connected");
+  expect(state.screenPending).toBeNull();
+});
+
+it("shows the error when a page that arrived never starts", async () => {
+  screenAnswer = () => ({
+    url: `${window.location.origin}/novnc/session/control/9999999999999.token/embed.html`,
+  });
+  await read();
+  await report("loading");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(45_000);
+  });
+  expect(state.screenLoadError).toBe("Screen not connected");
+});

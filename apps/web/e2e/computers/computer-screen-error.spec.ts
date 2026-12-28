@@ -67,7 +67,7 @@ test(
     await captureScreenshot(page, testInfo, "computer-screen-recover-confirm");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     failScreen = false;
-    await preview.getByRole("button", { name: "Reconnect" }).click();
+    await preview.getByRole("button", { name: "Open again" }).click();
     await expect(preview.locator("iframe")).toHaveAttribute("src", screenUrl);
     await expect(preview.getByRole("alert")).toHaveCount(0);
 
@@ -85,7 +85,7 @@ test(
     await captureScreenshot(page, testInfo, "computer-full-screen-recover-confirm");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     failScreen = false;
-    await page.getByRole("button", { name: "Reconnect" }).click();
+    await page.getByRole("button", { name: "Open again" }).click();
     await expect(page.locator('iframe[title="Bot screen"]')).toHaveAttribute("src", screenUrl);
     await expect(page.getByRole("alert")).toHaveCount(0);
   },
@@ -110,7 +110,7 @@ test(
     await openBotPanel(page);
     const preview = page.getByTestId("computer-preview");
     await expect(preview.getByRole("alert")).toContainText("Screen not connected");
-    await expect(preview.getByRole("button", { name: "Reconnect" })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Open again" })).toBeVisible();
 
     await captureScreenshot(page, testInfo, "computer-screen-url-missing");
 
@@ -295,7 +295,7 @@ test("a framed screen that drops after connecting loads again by itself through 
   await postState("disconnected");
   await expect.poll(() => loads, { timeout: 15_000 }).toBe(4);
   await expect(preview.getByRole("alert")).toContainText("Screen not connected");
-  await expect(preview.getByRole("button", { name: "Reconnect" })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Open again" })).toBeVisible();
   await page.waitForTimeout(1_500);
   expect(loads).toBe(4);
 });

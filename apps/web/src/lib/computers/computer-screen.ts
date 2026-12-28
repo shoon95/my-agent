@@ -130,6 +130,10 @@ export function isProxiedScreenUrl(url: string | null): url is string {
 
 /** How long a framed screen may stay silent before the app treats it as not loaded. */
 export const SCREEN_FRAME_LOAD_TIMEOUT_MS = 15_000;
+/** How long a page that said it is loading may take: on a slow link its scripts arrive late. */
+export const SCREEN_PAGE_LOAD_TIMEOUT_MS = 45_000;
+/** How long a screen may stay unconnected before the app says the connection is slow. */
+export const SCREEN_SLOW_NOTICE_MS = 6_000;
 
 export type ScreenFrameState = "loading" | "connecting" | "connected" | "failed" | "disconnected";
 

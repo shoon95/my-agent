@@ -19,6 +19,8 @@ import {
   probeScreenStatus,
   proxiedScreenCapability,
   SCREEN_FRAME_LOAD_TIMEOUT_MS,
+  SCREEN_PAGE_LOAD_TIMEOUT_MS,
+  SCREEN_SLOW_NOTICE_MS,
   screenFrameError,
   screenFrameMessage,
   screenFrameStarted,
@@ -116,6 +118,11 @@ export function useComputerState({
   // and the page reports its own state; nothing past "loading" by the timeout means it stalled.
   const [screenFrame, setScreenFrame] = useState<HTMLIFrameElement | null>(null);
   const [screenLoadError, setScreenLoadError] = useState<string | null>(null);
+  // The load whose page said it is loading, and the load whose screen is drawn (or as far as its
+  // page can be followed). Until then the frame is only black, so the app says it is on its way.
+  const [arrivedLoad, setArrivedLoad] = useState<object | null>(null);
+  const [drawnLoad, setDrawnLoad] = useState<object | null>(null);
+  const [slowLoad, setSlowLoad] = useState<object | null>(null);
   // An error that replaced the screen waits for Retry rather than spending another sign-in.
   const screenErrorShown = useRef(false);
   // Synced before the frame's unmount cleanup runs, from committed renders only.
@@ -201,13 +208,28 @@ export function useComputerState({
   }, [screenFrame, screenUrl]);
   // A new frame or screen URL starts the wait again.
   const screenLoad = useMemo(() => ({}), [screenFrame, screenUrl]);
+  const proxiedFrame = Boolean(screenFrame) && isProxiedScreenUrl(embeddableScreenUrl(screenUrl));
   useTimeout(
     () => {
       if (!screenFrameReported.current) setScreenLoadError(t`Screen not connected`);
     },
-    screenFrame && isProxiedScreenUrl(embeddableScreenUrl(screenUrl))
-      ? SCREEN_FRAME_LOAD_TIMEOUT_MS
-      : null,
+    !proxiedFrame
+      ? null
+      : arrivedLoad === screenLoad
+        ? SCREEN_PAGE_LOAD_TIMEOUT_MS
+        : SCREEN_FRAME_LOAD_TIMEOUT_MS,
+    screenLoad,
+  );
+  const screenPending = proxiedFrame && drawnLoad !== screenLoad && !heldScreen;
+  useTimeout(
+    () => setSlowLoad(screenLoad),
+    screenPending ? SCREEN_SLOW_NOTICE_MS : null,
+    screenLoad,
+  );
+  // A page that never reports "connected" is not covered for longer than a silent one.
+  useTimeout(
+    () => setDrawnLoad(screenLoad),
+    screenPending ? SCREEN_PAGE_LOAD_TIMEOUT_MS : null,
     screenLoad,
   );
   useEffect(() => {
@@ -242,6 +264,8 @@ export function useComputerState({
         setHeldScreen(null);
       }
       if (screenFrameStarted(message)) screenFrameReported.current = true;
+      else setArrivedLoad(screenLoad);
+      if (message.rakazoScreen === "connected") setDrawnLoad(screenLoad);
       if (message.rakazoScreen === "connected") screenConnected = true;
       else if (message.rakazoScreen === "failed" || message.rakazoScreen === "disconnected")
         screenConnected = false;
@@ -630,6 +654,12 @@ export function useComputerState({
       ? `${screenFrameKey}:${screenUrl}`
       : `${screenFrameKey}:${screenGeneration}`,
     heldScreen,
+    /** The visible frame is still black: null once its screen is drawn. */
+    screenPending: (!screenPending
+      ? null
+      : slowLoad === screenLoad
+        ? "slow"
+        : "loading") as ScreenPending | null,
     screenLoadError,
     setScreenLoadError,
     screenAwaitsRetry,
@@ -646,6 +676,8 @@ export function useComputerState({
     isOwnControlEvent,
   };
 }
+
+export type ScreenPending = "loading" | "slow";
 
 export type ComputerState = ReturnType<typeof useComputerState>;
 

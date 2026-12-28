@@ -23,6 +23,10 @@ msgstr "请先征得录音许可。此空间中的所有人都可以查看转写
 msgid "Auto-join calendar meetings"
 msgstr "自动加入日历会议"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Open again"
+msgstr "重新打开"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "Set up calendar access so your bot can join upcoming meetings automatically."
@@ -62,6 +66,14 @@ msgstr "请先征得录音、转写并发送到你与 {name} 的私有聊天的�
 #: packages/i18n/src/meeting.ts
 msgid "Get permission to record, transcribe and send to the shared chat with {name}. A copy of the audio is saved on this device."
 msgstr "请先征得录音、转写并发送到与 {name} 的共享聊天的许可。音频副本会保存在此设备上。"
+
+#: apps/web/src/pages/shell/computers/computer-view.tsx
+msgid "The connection is slow. The screen will open in a moment."
+msgstr "连接较慢，屏幕马上就会打开。"
+
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "The connection may be slow or briefly down. Open it again in a moment."
+msgstr "连接可能较慢或暂时中断。请稍后重新打开。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts

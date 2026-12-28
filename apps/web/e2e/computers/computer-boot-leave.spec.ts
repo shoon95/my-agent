@@ -133,7 +133,7 @@ test("the preview shows progress while a running computer's screen connects", as
   await expect(page.getByRole("menuitem", { name: "Restore last save" })).toBeVisible();
   await captureScreenshot(page, testInfo, "computer-recovery-menu");
   await page.keyboard.press("Escape");
-  await preview.getByRole("button", { name: "Reconnect" }).click();
+  await preview.getByRole("button", { name: "Open again" }).click();
   await expect(preview.locator("iframe")).toHaveAttribute("src", screenUrl);
 
   await preview.hover();
@@ -252,7 +252,7 @@ test("Reconnect clears a failed takeover on a running computer", async ({ page }
   await expect(alert).toContainText("Takeover failed");
   await expect(screen).toHaveCount(0);
 
-  await alert.getByRole("button", { name: "Reconnect" }).click();
+  await alert.getByRole("button", { name: "Open again" }).click();
   await expect(screen).toHaveAttribute("src", screenUrl);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
