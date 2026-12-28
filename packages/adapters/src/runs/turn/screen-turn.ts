@@ -13,6 +13,8 @@ export interface ScreenTurn {
   controlFence: number | undefined;
   /** A person used the screen since this attempt last saw it. */
   mustLook: boolean;
+  /** 사람이 마지막으로 화면을 쓴 뒤, 직접 넣은 카드 정보를 가렸다. */
+  cardsHidden?: boolean;
 }
 
 export interface ScreenControl {

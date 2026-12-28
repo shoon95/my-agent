@@ -78,8 +78,8 @@ function ReceiptRow({
 
 /** A payment's order as the page shows it: its lines, then what is paid, then where it came from. */
 function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
-  const { button, more, amount, total } = receipt;
-  const items = receiptItems(receipt.items, [t`Total`, t`On the button`]);
+  const { button, more, amount, total, deliverTo } = receipt;
+  const items = receiptItems(receipt.items, [t`Total`, t`On the button`, t`Deliver to`]);
   const count = more ? `${more.count}${more.atLeast ? "+" : ""}` : "";
   const lines = items.length > 0 || more || total;
   return (
@@ -102,6 +102,11 @@ function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
             amount={amount}
           />
         </ul>
+      ) : null}
+      {deliverTo ? (
+        <p className="mt-2.5 break-words">
+          <span className="text-muted-foreground">{t`Deliver to`}</span> {deliverTo}
+        </p>
       ) : null}
       <p className="mt-2.5 text-body-sm leading-[1.45] text-muted-foreground">
         {button

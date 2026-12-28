@@ -110,6 +110,7 @@ function redactReceipt(receipt: AskReceipt, secrets: string[]): AskReceipt {
     items: receipt.items.map((item) => ({ name: clean(item.name), amount: clean(item.amount) })),
     ...(receipt.amount ? { amount: clean(receipt.amount) } : {}),
     ...(receipt.total ? { total: clean(receipt.total) } : {}),
+    ...(receipt.deliverTo ? { deliverTo: clean(receipt.deliverTo) } : {}),
   };
 }
 

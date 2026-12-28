@@ -207,6 +207,28 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(result["title"], "Portal")
         self.assertNotIn("loading", result)
 
+    CARD_PAGE = """- textbox "카드번호" [ref=e2]: 5555666677778888
+- textbox "수량" [ref=e3]: 2
+- Iframe [ref=e9]
+  - StaticText "CVC"
+  - textbox "CVC" [ref=e10]: 321
+    - StaticText "321"
+"""
+
+    def test_card_details_a_person_typed_never_reach_the_snapshot(self):
+        cards = Mock(hide_cards=Mock(return_value={"5555666677778888", "321"}))
+        with patch.object(helper, "Purchases", return_value=cards):
+            result, _ = self.snapshot(FakeAgentBrowser(self.CARD_PAGE))
+        self.assertNotIn("5555", json.dumps(result))
+        self.assertNotIn("321", json.dumps(result))
+        self.assertIn('- textbox "수량" [ref=e3]: 2', result["tree"])
+
+    def test_a_long_number_is_left_out_when_the_card_fields_cannot_be_read(self):
+        with patch.object(helper, "Purchases", side_effect=RuntimeError("gone")):
+            result, _ = self.snapshot(FakeAgentBrowser(self.CARD_PAGE))
+        self.assertNotIn("5555", json.dumps(result))
+        self.assertIn('- textbox "수량" [ref=e3]: 2', result["tree"])
+
     def test_a_native_dropdown_lists_its_options_on_its_own_line(self):
         result, _ = self.snapshot()
         self.assertIn('- combobox "Country" [expanded=false, ref=e4]: France options: "Choose", "France" (selected)',

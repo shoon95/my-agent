@@ -287,6 +287,7 @@ export class ComputerBrowserProvider implements BrowserProvider {
           reason?: unknown;
           total?: unknown;
           items?: unknown;
+          deliverTo?: unknown;
         }
       | null
       | undefined;
@@ -305,6 +306,9 @@ export class ComputerBrowserProvider implements BrowserProvider {
         amountSource: found.amountFrom === "button" ? "button" : "page",
         ...(typeof found.total === "string" && found.total ? { total: found.total } : {}),
         ...(Array.isArray(found.items) ? { items: found.items.filter(isPurchaseItem) } : {}),
+        ...(typeof found.deliverTo === "string" && found.deliverTo
+          ? { deliverTo: found.deliverTo }
+          : {}),
       },
     };
   }

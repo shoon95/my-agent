@@ -12955,6 +12955,11 @@ msgstr "매월 1일 {time}"
 
 #: apps/mobile/components/cards/ask-receipt.tsx
 #: apps/web/src/components/messages/AskCard.tsx
+msgid "Deliver to"
+msgstr "받는 곳"
+
+#: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "버튼 금액"
 

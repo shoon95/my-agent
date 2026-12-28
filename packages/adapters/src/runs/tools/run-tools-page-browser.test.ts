@@ -303,11 +303,16 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
     observeFails = false,
   ) {
     const steps: string[] = [];
+    const purchaseCheck = vi.fn(async () => {
+      steps.push("hide cards");
+      return { purchase: null };
+    });
     const act = vi.fn(async () => {
       steps.push("act");
       return {};
     });
     const observe = vi.fn(async () => {
+      steps.push("observe");
       if (observeFails) throw new Error("screen unavailable");
       return {};
     });
@@ -339,8 +344,10 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
         stored: { id: "c1" },
         mode: "private",
         checkpoint: { markDirty: () => {} },
+        pageBrowserAllowed: true,
         get,
       },
+      providers: { browser: { purchaseCheck } },
       state: { screen },
       secrets: new Set<string>(),
     };
@@ -393,6 +400,15 @@ describe("screen tools keep off the screen while a takeover holds it or teaching
     expect(refused.act).not.toHaveBeenCalled();
     await runScreenTool("computer_observe", false, false, screen, 1);
     expect(screen.turn.mustLook).toBe(false);
+  });
+
+  it("hides card details a person typed before the first screenshot and after they hand the screen back", async () => {
+    const screen = freshScreen();
+    const look = async (fence: number) =>
+      (await runScreenTool("computer_observe", false, false, screen, fence)).steps;
+    expect(await look(1)).toEqual(["hide cards", "observe"]);
+    expect(await look(1)).toEqual(["observe"]);
+    expect(await look(2)).toEqual(["hide cards", "observe"]);
   });
 
   it("looks again before acting once a person has used the screen in between", async () => {

@@ -219,6 +219,8 @@ export interface BrowserPurchase {
   total?: string;
   /** The order lines the page lists above its total, as page text; none when it lists none or is older. */
   items?: BrowserPurchaseItem[];
+  /** 화면에 적힌 받는 사람과 주소. 화면이 보여 주지 않으면 없다. */
+  deliverTo?: string;
 }
 
 /** An order line as the checkout page shows it, such as an item with its quantity, or delivery. */

@@ -9,6 +9,7 @@ type Purchase = {
   amount: string;
   amountFrom: "button" | "page";
   items?: Array<{ name: string; amount: string }>;
+  deliverTo?: string;
 } | null;
 type Helper = {
   paymentPage: (frame?: boolean, enter?: boolean) => { purchase: Purchase };
@@ -653,6 +654,23 @@ describe("a key on the screen", () => {
       amountFrom: "button",
       total: "$250",
     });
+  });
+
+  it.each([
+    [
+      "<p>배송지 홍길동, 서울시 중구 세종대로 110 <a>변경</a></p>",
+      "홍길동, 서울시 중구 세종대로 110",
+    ],
+    [
+      "<h3>배송지 정보</h3><div>홍길동 010-0000-0000<br>서울시 중구</div>",
+      "홍길동 010-0000-0000 서울시 중구",
+    ],
+    ["<p>Ship to: Ada Lovelace, 12 Main St</p>", "Ada Lovelace, 12 Main St"],
+    ["<h3>배송지</h3><button>배송지 입력</button>", undefined],
+    ["<p>배송지는 주문한 뒤에도 바꿀 수 있습니다</p>", undefined],
+  ])("reads where the order goes only when the page says so: %s", (html, to) => {
+    const shop = page(`${html}<p>총 결제금액 12,000원</p><button>결제하기</button>`);
+    expect(shop.intent("결제하기")?.deliverTo).toBe(to);
   });
 
   it("does not let a gift card or voucher field make a form a card form", () => {

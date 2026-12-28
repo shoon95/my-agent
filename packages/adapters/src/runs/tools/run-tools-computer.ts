@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { BrowserProvider, ComputerObservation, SandboxProvider } from "@rakazo/adapter-kit";
+import type {
+  BrowserProvider,
+  ComputerObservation,
+  ComputerRef,
+  SandboxProvider,
+} from "@rakazo/adapter-kit";
 import { SandboxCwdMissingError } from "@rakazo/adapter-kit";
 import type { ComputerCommand } from "@rakazo/contracts";
 import { COMPUTER_COMMAND_OUTPUT_MAX_CHARS } from "@rakazo/contracts";
@@ -561,6 +566,29 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   }, call.finish);
 }
 
+/**
+ * 화면 사진을 찍는 도구가 쓸 컴퓨터. 사람이 화면에 직접 넣은 카드 정보를 사진 찍기 전에 가린다. 이 실행의 첫 사진과, 사람이 화면을 쓰고 돌려준
+ * 뒤에만 한다. 브라우저가 없거나 읽히지 않으면 사진은 그대로 찍는다.
+ */
+async function screenComputer(ctx: RunContext, toolName: string): Promise<ComputerRef> {
+  const computer = await ctx.computer.get("tool", toolName);
+  const { turn } = ctx.state.screen;
+  if (turn.cardsHidden && !turn.mustLook) return computer;
+  const { browser } = ctx.providers;
+  if (browser.purchaseCheck && ctx.computer.pageBrowserAllowed)
+    await bestEffort(
+      "hide card details typed by the user",
+      browser.purchaseCheck(
+        computer,
+        { desktop: true, points: [], signal: ctx.context.signal },
+        ctx.context,
+      ),
+    );
+  ctx.context.signal.throwIfAborted();
+  turn.cardsHidden = true;
+  return computer;
+}
+
 /** Capture only the screen assigned to this run, subject to its screen turn. */
 export async function captureBotScreen(
   ctx: RunContext,
@@ -569,7 +597,7 @@ export async function captureBotScreen(
   const blocked = await screenBlocked(ctx, true);
   if (blocked) return { error: blocked };
   return withComputerScreenAvailability(async () => {
-    const computer = await ctx.computer.get("tool", toolName);
+    const computer = await screenComputer(ctx, toolName);
     ctx.context.signal.throwIfAborted();
     return ctx.deps.sandbox.observe(computer, ctx.context);
   });
@@ -593,7 +621,7 @@ export const computerTools: ToolHandlers = {
     }
     ctx.computer.checkpoint.markDirty();
     return computerScreenToolResult(async () => {
-      const computer = await ctx.computer.get("tool", name);
+      const computer = await screenComputer(ctx, name);
       // Counted just before the press; a desktop press is never known not to have happened.
       const refused = await countPayment(ctx, call);
       if (refused) return { error: refused };
@@ -821,7 +849,7 @@ export const computerTools: ToolHandlers = {
     return computerScreenToolResult(async () => {
       try {
         const result = await deps.sandbox.act(
-          await ctx.computer.get("tool", name),
+          await screenComputer(ctx, name),
           {
             actions: [
               {
@@ -858,7 +886,7 @@ export const computerTools: ToolHandlers = {
     return computerScreenToolResult(async () => {
       try {
         const result = await deps.sandbox.act(
-          await ctx.computer.get("tool", name),
+          await screenComputer(ctx, name),
           {
             actions: [
               {

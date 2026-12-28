@@ -78,6 +78,29 @@ function filled(window: JSDOM["window"], label: string) {
     .hasAttribute("data-rakazo-filled");
 }
 
+describe("live page helper card number over four boxes", () => {
+  const origin = "https://shop.example.test";
+  const boxes = (extra = "") =>
+    ["A", "B", "C", "D"]
+      .map((name) => `<input aria-label="${name}" maxlength="4" ${name === "C" ? extra : ""} />`)
+      .join("");
+  const values = (window: JSDOM["window"]) =>
+    ["A", "B", "C", "D"].map((name) => fieldValue(window, name));
+
+  it("types four digits into each box and hides them all", () => {
+    const { domWindow, browser } = installPageHelper(`${origin}/pay`, `<form>${boxes()}</form>`);
+    browser.fill("A", "4111222233334444", origin, "card");
+    expect(values(domWindow)).toEqual(["4111", "2222", "3333", "4444"]);
+    for (const name of ["A", "B", "C", "D"]) expect(filled(domWindow, name)).toBe(true);
+  });
+
+  it("types nothing when one of the boxes takes only a keypad", () => {
+    const { domWindow, browser } = installPageHelper(`${origin}/pay`, boxes("readonly"));
+    expect(() => browser.fill("A", "4111222233334444", origin, "card")).toThrow(/read-only/);
+    expect(values(domWindow)).toEqual(["", "", "", ""]);
+  });
+});
+
 describe("live page helper saved-login fill", () => {
   const html = `
     <input aria-label="Email" />

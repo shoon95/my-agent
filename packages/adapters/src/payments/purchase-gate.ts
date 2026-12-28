@@ -24,6 +24,8 @@ export type PurchaseApproval = {
   total?: string;
   /** The order lines the page lists above its total, as page text; none when it lists none. */
   items?: Array<{ name: string; amount: string }>;
+  /** 화면에 적힌 받는 사람과 주소. 화면이 보여 주지 않으면 없다. */
+  deliverTo?: string;
 };
 
 // Empty for a page without a host (about:blank, data:, file:).
@@ -34,7 +36,7 @@ const pageText = (text: string, max: number) =>
   Array.from(text.replace(INVISIBLE, "").replace(/\s+/g, " ").trim()).slice(0, max).join("");
 
 // The card's own row labels, in its text and its receipt; the apps also drop their translations.
-const CARD_LABEL = /^(?:button|(?:amount )?on the button|total)\b/i;
+const CARD_LABEL = /^(?:button|(?:amount )?on the button|total|deliver to)\b/i;
 // The page reads at most this many order lines; a longer order may have more.
 const MAX_ITEMS = 30;
 // The card lists this many order lines; a longer order shows one fewer and how many more there are.
@@ -65,7 +67,7 @@ function withItems(
 /** A purchase approval as the persisted request holds it, or nothing when it is not one. */
 export function purchaseApprovalOf(value: unknown): PurchaseApproval | undefined {
   if (!value || typeof value !== "object") return undefined;
-  const { steps, site, label, amount, amountSource, total, items } = value as Record<
+  const { steps, site, label, amount, amountSource, total, items, deliverTo } = value as Record<
     string,
     unknown
   >;
@@ -86,6 +88,7 @@ export function purchaseApprovalOf(value: unknown): PurchaseApproval | undefined
     amountSource: amountSource === "button" ? "button" : "page",
     ...(typeof total === "string" && total ? { total } : {}),
     ...withItems(items),
+    ...(typeof deliverTo === "string" && deliverTo ? { deliverTo } : {}),
   };
 }
 
@@ -105,6 +108,7 @@ export function purchaseCardSummary(purchase: PurchaseApproval): FleetCardSummar
       ...(purchase.amount ? { amount: purchase.amount } : {}),
       amountSource: purchase.amountSource,
       ...(purchase.total && purchase.total !== purchase.amount ? { total: purchase.total } : {}),
+      ...(purchase.deliverTo ? { deliverTo: purchase.deliverTo } : {}),
     },
     // The same order as text, for anywhere that cannot draw the receipt.
     lines: [
@@ -121,6 +125,7 @@ export function purchaseCardSummary(purchase: PurchaseApproval): FleetCardSummar
       ...(purchase.total && purchase.total !== purchase.amount
         ? [`Total on the page: ${purchase.total}`]
         : []),
+      ...(purchase.deliverTo ? [`Deliver to: ${purchase.deliverTo}`] : []),
       items.length
         ? "The button label, items and total are read from the page. The bot has not checked them."
         : "The button label and total are read from the page. The bot has not checked them.",
@@ -285,5 +290,6 @@ export async function detectPurchase(
     amountSource: found.amountSource === "button" ? "button" : "page",
     ...(found.total ? { total: shown(found.total, 40) } : {}),
     ...withItems(found.items, shown),
+    ...(found.deliverTo ? { deliverTo: shown(found.deliverTo, 160) } : {}),
   };
 }

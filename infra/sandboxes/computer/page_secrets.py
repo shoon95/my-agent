@@ -383,6 +383,15 @@ EVAL_HELPERS = r"""
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
   }
+  // 카드 번호를 네 자리씩 네 칸에 나눠 받는 화면이면 el부터 네 칸을, 아니면 el만 답한다.
+  function cardBoxes(el) {
+    if (el.maxLength !== 4) return [el];
+    const inputs = [...(el.form || el.getRootNode()).querySelectorAll("input")]
+      .filter((box) => ["text", "tel", "number", "password"].includes(box.type) && visible(box));
+    const at = inputs.indexOf(el);
+    const boxes = at < 0 ? [] : inputs.slice(at, at + 4);
+    return boxes.length === 4 && boxes.every((box) => box.maxLength === 4) ? boxes : [el];
+  }
   let cardTarget = null;
   function cardFields(token) {
     return [...document.querySelectorAll("input")].filter((el) => ["text", "tel", "password"].includes(el.type)
@@ -430,6 +439,12 @@ EVAL_HELPERS = r"""
     return el && el !== document.body && el !== document.documentElement ? el : null;
   }
   window.__rakazoPageBrowser = {
+    cardBoxes,
+    // 사람이 직접 넣은 카드 정보도 화면 사진과 스냅샷에 나오지 않게 가린다.
+    hideCard(el) {
+      el.setAttribute(FILLED, "");
+      maskCard(el);
+    },
     // The frame element holding focus in this document, when focus is inside one of its frames.
     focusedFrame() {
       const el = focused();
@@ -482,21 +497,28 @@ EVAL_HELPERS = r"""
       // A numeric box takes the digits of a code written with dashes.
       if (code && numericBox(input)) value = String(value).replaceAll("-", "");
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-      setter.call(input, String(value));
-      if (input.value !== String(value)) {
+      const boxes = card && /^\d{13,16}$/.test(value) ? cardBoxes(input) : [input];
+      if (boxes.some((box) => box.readOnly || box.disabled)) throw refused("Element is read-only");
+      const parts = boxes.map((_, index) => (boxes.length === 1 ? String(value) : value.slice(index * 4, index * 4 + 4)));
+      boxes.forEach((box, index) => setter.call(box, parts[index]));
+      if (boxes.some((box, index) => box.value !== parts[index])) {
         // A partly accepted login (an email field trimming a username) is not left on the page.
-        setter.call(input, "");
+        for (const box of boxes) setter.call(box, "");
         throw refused(card ? "This field didn't accept the card, so it was cleared."
           : code ? "This field didn't accept the code, so it was cleared."
           : "This field didn't accept the saved login, so it was cleared.");
       }
       // Snapshots never show the value again, whatever the page later does with the field.
-      input.setAttribute(FILLED, "");
       // Screenshots reach the model too, so a card or a code is drawn as dots, like a password.
-      if (card || code) maskCard(input);
-      else unmaskCard(input);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      for (const box of boxes) {
+        box.setAttribute(FILLED, "");
+        if (card || code) maskCard(box);
+        else unmaskCard(box);
+      }
+      for (const box of boxes) {
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        box.dispatchEvent(new Event("change", { bubbles: true }));
+      }
       if (code) {
         // The widget may draw its slots right away or a moment later.
         maskCodeSlots(input, value);

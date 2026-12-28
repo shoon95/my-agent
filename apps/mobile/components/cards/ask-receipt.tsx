@@ -25,8 +25,8 @@ function ReceiptRow({ name, amount, strong }: { name: string; amount: string; st
 export function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
-  const { button, more, amount, total } = receipt;
-  const items = receiptItems(receipt.items, [t`Total`, t`On the button`]);
+  const { button, more, amount, total, deliverTo } = receipt;
+  const items = receiptItems(receipt.items, [t`Total`, t`On the button`, t`Deliver to`]);
   const lines = items.length > 0 || Boolean(more) || Boolean(total);
   return (
     <View style={{ marginTop: 10, gap: 10 }}>
@@ -57,6 +57,11 @@ export function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
           name={receipt.amountSource === "button" ? t`On the button` : t`Total`}
           amount={amount}
         />
+      ) : null}
+      {deliverTo ? (
+        <Text style={{ color: tokens.foreground, ...typeScale.secondary }}>
+          <Text style={{ color: tokens.mutedForeground }}>{t`Deliver to`}</Text> {deliverTo}
+        </Text>
       ) : null}
       <Text style={{ color: tokens.mutedForeground, ...typeScale.caption }}>
         {button
