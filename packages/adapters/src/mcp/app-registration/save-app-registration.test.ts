@@ -436,6 +436,16 @@ describe("save_app_registration", () => {
       expect(await load("https://gmailmcp.googleapis.com/mcp/v1")).toBeUndefined();
     });
 
+    it("있던 앱에서 새 비밀 값을 발급하면, 이미 보이던 앱 번호와 함께 저장한다", async () => {
+      for (const button of ["Generate", "Issue", "발급"]) {
+        const { approve, run, rows } = other([page(secret)], button);
+        const prepared = await approve(there);
+        if ("error" in prepared) throw new Error(prepared.error);
+        expect(await run(prepared.args)).toMatchObject({ saved: true });
+        expect(rows()).toHaveLength(1);
+      }
+    });
+
     it("앱을 만들었는데 새 번호를 못 읽으면, 전에 보이던 번호와 짝짓지 않는다", async () => {
       const { approve, run, rows } = other([`Client secret\n${secret}`], "Create app");
       const prepared = await approve(there);
@@ -519,6 +529,8 @@ describe("save_app_registration", () => {
       expect(await on.approve(there)).toHaveProperty("error");
       // 다른 서비스의 앱 번호와 비밀 값을 적는 외부 로그인 설정의 저장도 누르지 않는다.
       on.page.tree = "Single sign-on\nClient ID\nClient secret";
+      expect(await on.approve(there)).toHaveProperty("error");
+      on.elements[0]!.name = "Save client secret";
       expect(await on.approve(there)).toHaveProperty("error");
     });
 

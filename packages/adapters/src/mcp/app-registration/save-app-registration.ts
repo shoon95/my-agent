@@ -62,8 +62,14 @@ const MAKES_APP =
 /** 앱을 만드는 화면의 제목 한 줄 전체. */
 const NEW_APP_TITLE =
   /^(?:create|register|add|new)\s+(?:(?:an?|new|your|oauth(?:\s*2(?:\.0)?)?|developer|web|connected|client)\s+)*(?:app|application|client)$|^(?:새\s*)?(?:oauth\s*)?(?:앱|애플리케이션|클라이언트)\s*(?:만들기|생성|등록|추가)$/i;
-/** 이미 있는 앱의 화면에서 비밀 값을 만드는 단추. 저장이나 계속은 다른 설정을 바꿀 수 있어 맞지 않는다. */
+/** 이미 있는 앱의 화면에서 비밀 값을 만드는 단추. */
 const MAKES_SECRET = /^(?:generate|issue|생성|발급)(?:하기)?$/i;
+/** 이미 적힌 값을 보내는 단추. 외부 로그인 같은 다른 설정을 바꿀 수 있다. */
+const SENDS_FORM =
+  /\b(?:save|submit|continue|next|done|update|apply)\b|저장|제출|계속|다음|완료|적용|保存|送信|続行|次へ|完了|提交|继续|下一步|儲存|繼續/i;
+/** 있던 앱의 비밀 값을 보여 주거나 더하는 단추인지. 앱 번호는 누르기 전에 보이던 것을 쓴다. */
+const givesSecret = (button: string) =>
+  (ADDS_SECRET.test(button) || MAKES_SECRET.test(button)) && !SENDS_FORM.test(button);
 /** 있던 것을 없애거나 바꾸거나, 널리 공개하거나, 돈이 들거나, 계정과 사람을 다루는 단추. */
 const UNSAFE_BUTTON =
   /\b(?:delete|remove|revoke|disable|deactivate|destroy|cancel|rotate|regenerate|refresh|renew|reset|replace|publish|distribute|review|pay|payment|buy|purchase|subscribe|upgrade|billing|order|ssh|gpg|passkeys?|password|security|recovery|members?|users?|invite|webhooks?|domains?|public)\b|삭제|제거|폐기|해지|취소|비활성|재생성|재발급|갱신|교체|초기화|게시|배포|심사|검토|결제|구매|구독|업그레이드|주문|공개\s*키|보안\s*키|패스\s*키|비밀번호|복구|멤버|구성원|사용자|초대|웹훅|도메인|削除|再生成|再発行|更新|公開|支払|購入|删除|重新|重置|发布|支付|购买|刪除|重設|發布|付款|購買/i;
@@ -138,7 +144,7 @@ async function readControls(
  */
 function isAppButton(page: BrowserSnapshotResult, button: string, redirectUri: string): boolean {
   if (MAKES_APP.test(button)) return true;
-  if (ADDS_SECRET.test(button) || MAKES_SECRET.test(button)) return showsClient(page);
+  if (givesSecret(button)) return showsClient(page);
   const elements = page.elements ?? [];
   const controls = new Set(
     elements.flatMap(({ name, value = "" }) => [oneLine(name), oneLine(value)]),
@@ -311,7 +317,7 @@ export const appRegistrationTools: ToolHandlers = {
     );
     const made = new Set<string>();
     // 있던 앱에 비밀 값만 더했으면 앱 번호는 누르기 전부터 보였다.
-    const ids = () => (made.size || !ADDS_SECRET.test(now.button) ? made : known.ids);
+    const ids = () => (made.size || !givesSecret(now.button) ? made : known.ids);
     const { pressed, found: secrets } = await pressAndRead(
       ctx,
       computer,

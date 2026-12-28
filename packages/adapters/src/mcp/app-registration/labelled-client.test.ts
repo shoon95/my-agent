@@ -52,7 +52,11 @@ describe("labelledClient", () => {
     for (const value of ["abcdef123,456xyz789", "Ab!defghijklmnopqrstuvwxyz$12345", "s3cr3t!"])
       expect(shown("App", [{ name: "Client secret", value }])).toEqual([value]);
     expect(shown("Client secret: s3cr3t!")).toEqual(["s3cr3t!"]);
-    for (const tree of ["Client secret: aBcDeFgHiJkL", "Client secret\naBcDeFgHiJkL"])
+    for (const tree of [
+      "Client secret: aBcDeFgHiJkL",
+      "Client secret\naBcDeFgHiJkL",
+      "Client secret\nCopy\naBcDeFgHiJkL",
+    ])
       expect(shown(tree)).toEqual(["aBcDeFgHiJkL"]);
     // 바로 뒤의 단추 이름은 가리면 봇이 단추를 찾지 못한다.
     expect(shown("Client secret\nGenerate", [{ name: "Generate", value: "" }])).toEqual([]);
