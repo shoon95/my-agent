@@ -159,8 +159,8 @@ describe("앱의 비밀 값 이름표 옆의 말", () => {
         reply: { pendingProgress: "", redactor: createStreamingRedactor([]) },
       },
     };
-    const look = async (tree: string) => {
-      page.tree = tree;
+    const look = async (tree: string, more = {}) => {
+      Object.assign(page, { tree }, more);
       const call = { name: "browser_snapshot", args: {}, finish: async (r: unknown) => r };
       return JSON.stringify(await pageBrowserTool(ctx as never, call as never));
     };
@@ -176,6 +176,12 @@ describe("앱의 비밀 값 이름표 옆의 말", () => {
     expect(await look("Abcdefghijkl")).not.toContain("Abcdefghijkl");
     page.url = "https://news.example/";
     expect(await look("security")).toContain("security");
+    // 돌아오면 다시 가린다.
+    page.url = "https://acme.example/apps";
+    expect(await look("Abcdefghijkl")).not.toContain("Abcdefghijkl");
+    // 이동에 실패하면 가려고 한 주소를 알려 주지만, 화면은 그대로일 수 있다.
+    page.url = "https://news.example/";
+    expect(await look("Copy Abcdefghijkl", { uncertain: true })).toContain("Copy [redacted]");
   });
 });
 

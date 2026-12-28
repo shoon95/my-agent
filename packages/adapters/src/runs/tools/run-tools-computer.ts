@@ -262,7 +262,13 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
   if (blocked) return call.finish({ error: blocked });
   if (name !== "browser_snapshot") ctx.computer.checkpoint.markDirty();
   // Pages can echo a filled login (e.g. a username field), so scrub every page result.
-  const redactions = () => [...ctx.secrets, ...(ctx.state.secretLikeWords?.words ?? [])];
+  const redactions = () => {
+    const words = ctx.state.secretLikeWords ?? new Map<string, Set<string>>();
+    const origin = URL.parse(ctx.state.pageUrl ?? "")?.origin ?? "";
+    // 이동에 실패하면 전 화면이 그대로 있을 수 있으므로, 어느 사이트인지 확실하지 않으면 모두 가린다.
+    const shown = ctx.state.pageUrlUncertain ? [...words.values()] : [words.get(origin) ?? []];
+    return [...ctx.secrets, ...shown.flatMap((item) => [...item])];
+  };
   const desktopTools =
     ctx.computer.graphicalToolsAllowed && builtinOffered(ctx.tools.disabled, "computer_act");
   // A file the page downloads goes to the bot's own Downloads folder. Its name is redacted like any
@@ -294,9 +300,9 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
       const { secrets, words } = shownSecrets({ ...result, url: result.url });
       for (const value of secrets) addRunSecrets(ctx, passwordRedactionForms(value));
       const origin = URL.parse(result.url)?.origin ?? "";
-      if (ctx.state.secretLikeWords?.origin !== origin)
-        ctx.state.secretLikeWords = { origin, words: new Set() };
-      for (const word of words) ctx.state.secretLikeWords.words.add(word);
+      ctx.state.secretLikeWords ??= new Map();
+      const known = ctx.state.secretLikeWords.get(origin) ?? [];
+      ctx.state.secretLikeWords.set(origin, new Set([...known, ...words]));
     }
     if (unsure) ctx.state.pageUrlUncertain = true;
     else if (result.url) ctx.state.pageUrlUncertain = false;
