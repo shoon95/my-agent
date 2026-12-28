@@ -92,6 +92,8 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
 const settingsRouter = { push, back, replace };
 
 vi.mock("../../components/models/model-mark", () => ({ ModelMarkIcon: () => null }));
+const personal = vi.hoisted(() => ({ on: false }));
+vi.mock("../settings/personal-server", () => ({ personalServer: () => personal.on }));
 vi.mock("../platform/app-version", () => ({ analyticsAppVersion: () => undefined }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
@@ -344,7 +346,8 @@ vi.mock("../../components/native/native-action-button", () => ({
     ),
 }));
 vi.mock("react-native", () => {
-  const view = ({ children }: { children?: ReactNode }) => createElement("div", {}, children);
+  const view = ({ children, style }: { children?: ReactNode; style?: { display?: string } }) =>
+    createElement("div", { hidden: style?.display === "none" }, children);
   return {
     AccessibilityInfo: { announceForAccessibility: vi.fn() },
     ActivityIndicator: () => createElement("span", {}, "Loading"),
@@ -358,8 +361,15 @@ vi.mock("react-native", () => {
     ScrollView: view,
     View: view,
     Text: view,
-    Pressable: ({ children, onPress }: { children?: ReactNode; onPress: () => void }) =>
-      createElement("button", { type: "button", onClick: onPress }, children),
+    Pressable: ({
+      children,
+      onPress,
+      disabled,
+    }: {
+      children?: ReactNode;
+      onPress: () => void;
+      disabled?: boolean;
+    }) => createElement("button", { type: "button", onClick: onPress, disabled }, children),
     TextInput: ({
       accessibilityLabel,
       placeholder,
@@ -431,6 +441,7 @@ beforeEach(async () => {
   saved.overrides = [];
   saved.media = { image: { options: [], selected: null }, video: { options: [], selected: null } };
   delete params.spaceId;
+  personal.on = false;
   back.mockClear();
   delete headerOptions.headerRight;
   header = document.createElement("div");
@@ -1213,6 +1224,122 @@ it("promotes the computer-use model when the main model cannot see images", asyn
   const text = container.textContent ?? "";
   expect(text.indexOf("Computer-use model")).toBeLessThan(text.indexOf("Providers"));
   expect(text).not.toContain("More models");
+});
+
+/** 접어서 가린 칸을 뺀, 눈에 보이는 글. */
+function shownText() {
+  const copy = container.cloneNode(true) as HTMLElement;
+  for (const hidden of copy.querySelectorAll("[hidden]")) hidden.remove();
+  return copy.textContent ?? "";
+}
+const rowStarting = (label: string) =>
+  [...container.querySelectorAll("button")].find((button) =>
+    button.textContent?.startsWith(label),
+  )!;
+
+it("개인용은 쓸 AI 하나만 보이고, 나머지는 고급 설정을 펼쳐야 보인다", async () => {
+  personal.on = true;
+  saved.roleSettings = {
+    primary: { provider: "openai-compatible", modelId: "model-fixture", credentialId: "key" },
+    backups: [{ provider: "openai-compatible", modelId: "spare-fixture", credentialId: "key" }],
+    seesImages: false,
+  };
+  await remount(async () => {
+    await act(async () => root.render(createElement(Models)));
+  });
+  const more = [
+    "spare-fixture",
+    "Add fallback",
+    "Approval model",
+    "Computer-use model",
+    "Providers",
+  ];
+  await vi.waitFor(() => expect(shownText()).toContain("model-fixture"));
+  for (const label of more) expect(shownText()).not.toContain(label);
+  await act(async () => rowStarting("Advanced").click());
+  await vi.waitFor(() => {
+    for (const label of more) expect(shownText()).toContain(label);
+  });
+  await act(async () => rowStarting("Advanced").click());
+  for (const label of more) expect(shownText()).not.toContain(label);
+});
+
+it("저장하는 중에 고급 설정을 접었다 펼쳐도 같은 칸을 또 저장하지 않는다", async () => {
+  personal.on = true;
+  const option = (modelId: string, label: string) => ({
+    credentialId: "key",
+    modelId,
+    label,
+    provider: "lab",
+    connectionLabel: "Work",
+  });
+  saved.media = {
+    image: {
+      options: [option("draw-2", "Draw 2"), option("draw-mini", "Draw Mini")],
+      selected: { credentialId: "key", modelId: "draw-2" },
+    },
+    video: { options: [], selected: null },
+  };
+  await remount(async () => {
+    await act(async () => root.render(createElement(Models)));
+  });
+  await vi.waitFor(() => expect(rowStarting("Advanced")).toBeDefined());
+  await act(async () => rowStarting("Advanced").click());
+  await act(async () => rowStarting("More models").click());
+  await act(async () => rowStarting("Draw 2").click());
+  const request = modelPickerRequest(
+    (push.mock.calls.at(-1)![0] as { params: { requestId: string } }).params.requestId,
+  )!;
+  let release = () => {};
+  saved.held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await act(async () => request.onSelect(request.choices[1]!));
+  await act(async () => rowStarting("Advanced").click());
+  expect(shownText()).not.toContain("Image model");
+  await act(async () => rowStarting("Advanced").click());
+  // 고른 모델이 저장 중인 채로 남아 있고, 끝날 때까지 다시 고를 수 없다.
+  expect((rowStarting("Draw Mini") as HTMLButtonElement).disabled).toBe(true);
+  saved.held = null;
+  await act(async () => release());
+  expect(rpcCalls.filter(([procedure]) => procedure === "models/setMedia")).toHaveLength(1);
+});
+
+it("고급 설정을 접은 사이에 저장이 실패하면 다시 펼쳤을 때 알려 준다", async () => {
+  personal.on = true;
+  saved.roleSettings = {
+    primary: { provider: "openai-compatible", modelId: "model-fixture", credentialId: "key" },
+    backups: [{ provider: "openai-compatible", modelId: "spare-fixture", credentialId: "key" }],
+  };
+  await remount(async () => {
+    await act(async () => root.render(createElement(Models)));
+  });
+  await vi.waitFor(() => expect(rowStarting("Advanced")).toBeDefined());
+  await act(async () => rowStarting("Advanced").click());
+  await vi.waitFor(() => expect(shownText()).toContain("Approval model"));
+  const before = shownText();
+  let release = () => {};
+  saved.held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  saved.failing = ["models/setRole:approval"];
+  const removals = [...container.querySelectorAll("button")].filter(
+    (button) => button.textContent === "Remove",
+  );
+  // 기본 모델의 두 줄 다음이 승인용 모델의 두 줄이다.
+  await act(async () => removals[3]!.click());
+  await act(async () => rowStarting("Advanced").click());
+  saved.held = null;
+  await act(async () => release());
+  expect(
+    rpcCalls.some(
+      ([procedure, input]) =>
+        procedure === "models/setRole" && (input as { role: string }).role === "approval",
+    ),
+  ).toBe(true);
+  await act(async () => rowStarting("Advanced").click());
+  await vi.waitFor(() => expect(shownText()).toContain("Retry"));
+  expect(before).not.toContain("Retry");
 });
 
 it("offers a retry when the first load fails, then shows the model lists", async () => {

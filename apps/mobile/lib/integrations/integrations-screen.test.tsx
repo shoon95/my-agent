@@ -261,6 +261,7 @@ beforeEach(() => {
   i18n.load("en", {});
   i18n.activate("en");
   state.space = "space-a";
+  personal.server.mockReturnValue(false);
   state.focused = true;
   state.lastBot.mockReset().mockResolvedValue("");
   state.authSession.mockReset().mockResolvedValue({ type: "cancel" });
@@ -361,6 +362,34 @@ it("keeps Search visible and shows rows on a cold load until the first success",
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
   expect(container.textContent).toContain("Example appConnected");
 });
+it("개인용은 주소를 알아야 하는 추가 방법을 고급 설정에 둔다", async () => {
+  personal.server.mockReturnValue(true);
+  await render();
+  catalog.resolve([item]);
+  await settle();
+  expect(container.textContent).not.toContain("OpenAPI");
+  expect(container.textContent).not.toContain("Submit a plugin");
+  const advanced = [...container.querySelectorAll("button")].find((entry) =>
+    entry.textContent?.startsWith("Advanced"),
+  );
+  await act(async () => advanced!.click());
+  expect(container.textContent).toContain("Submit a plugin");
+  await act(async () => button("OpenAPI")!.click());
+  expect(container.textContent).toContain("OpenAPI JSON");
+});
+it("개인용은 앱 목록을 못 읽어도 주소로 직접 추가할 수 있다", async () => {
+  personal.server.mockReturnValue(true);
+  await render();
+  await act(async () => catalog.reject(new Error("Unavailable")));
+  await settle();
+  const advanced = [...container.querySelectorAll("button")].find((entry) =>
+    entry.textContent?.startsWith("Advanced"),
+  );
+  await act(async () => advanced!.click());
+  await act(async () => button("OpenAPI")!.click());
+  expect(container.textContent).toContain("OpenAPI JSON");
+});
+
 it("leads from an app that is also a chat app here to messaging", async () => {
   state.rpc.mockImplementation((proc: string) =>
     proc === "connections/catalog" ? catalog.promise : Promise.resolve([]),

@@ -50,6 +50,8 @@ import { useCustomSourceForm } from "../../components/integrations/use-custom-so
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeMenuPicker } from "../../components/native/native-menu-picker";
 import { connectionService } from "../../components/personal/connection-services";
+import { AdvancedRow } from "../../components/settings/advanced-row";
+import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { SpaceAvailabilityPicker } from "../../components/settings/space-availability";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { selectedSpaceId } from "../../lib/api/api";
@@ -95,6 +97,8 @@ export default function Integrations() {
     slug: string;
     spaceId: string | null;
   } | null>(null);
+  // 개인용에서는 주소나 규격을 알아야 하는 추가 방법을 맨 아래 고급 설정에 둔다.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const spaceId = selectedSpaceId();
   // An app opened in one Space closes on switching to another, with its unsaved label edits.
   if (openApp && openApp.spaceId !== spaceId) {
@@ -458,14 +462,16 @@ export default function Integrations() {
 
   useScreenHeader({
     title: personal ? "더 많은 앱" : undefined,
-    action: {
-      kind: "menu",
-      label: t`Add custom`,
-      symbol: "plus",
-      items: addOptions.map(({ id, label }) => ({ id, label })),
-      onSelect: (id) => startAdding(addOptions.find((option) => option.id === id)),
-      Fallback: AddCustomMenu,
-    },
+    action: personal
+      ? null
+      : {
+          kind: "menu",
+          label: t`Add custom`,
+          symbol: "plus",
+          items: addOptions.map(({ id, label }) => ({ id, label })),
+          onSelect: (id) => startAdding(addOptions.find((option) => option.id === id)),
+          Fallback: AddCustomMenu,
+        },
   });
 
   return (
@@ -731,7 +737,29 @@ export default function Integrations() {
                   onOpenPlugin={openPlugin}
                   renderAppTile={(item) => renderCatalogTile(item, item.name)}
                 />
-                {pluginsState !== "loading" ? (
+                {personal ? (
+                  <>
+                    <AdvancedRow
+                      detail={t`앱 주소나 연결 규격을 아는 경우에만 써요`}
+                      open={advancedOpen}
+                      onToggle={() => setAdvancedOpen((open) => !open)}
+                    />
+                    {advancedOpen ? (
+                      <SettingsGroup label={t`Add custom`}>
+                        {addOptions.map((option) => (
+                          <SettingsRow
+                            key={option.id}
+                            accessibilityRole="button"
+                            title={option.label}
+                            chevron="right"
+                            onPress={() => startAdding(option)}
+                          />
+                        ))}
+                      </SettingsGroup>
+                    ) : null}
+                  </>
+                ) : null}
+                {pluginsState !== "loading" && (!personal || advancedOpen) ? (
                   <NativeActionButton
                     fill={false}
                     label={t`Submit a plugin`}
