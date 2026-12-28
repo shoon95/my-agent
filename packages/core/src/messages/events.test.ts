@@ -87,15 +87,15 @@ describe("isRunTerminalEvent", () => {
 });
 
 describe("response streaming preference", () => {
-  it("enables streaming only for an explicit on value", () => {
+  it("streams unless the person turned it off", () => {
     expect(normalizeResponseStreamingPreference("on")).toBe("on");
     expect(normalizeResponseStreamingPreference(" ON ")).toBe("on");
     expect(normalizeResponseStreamingPreference("off")).toBe("off");
     expect(normalizeResponseStreamingPreference(" OFF ")).toBe("off");
-    expect(normalizeResponseStreamingPreference("")).toBe("off");
-    expect(normalizeResponseStreamingPreference(null)).toBe("off");
-    expect(normalizeResponseStreamingPreference("maybe")).toBe("off");
-    expect(responseStreamingEnabled()).toBe(false);
+    expect(normalizeResponseStreamingPreference("")).toBe("on");
+    expect(normalizeResponseStreamingPreference(null)).toBe("on");
+    expect(normalizeResponseStreamingPreference("maybe")).toBe("on");
+    expect(responseStreamingEnabled()).toBe(true);
     expect(responseStreamingEnabled("off")).toBe(false);
     expect(responseStreamingEnabled("on")).toBe(true);
   });
@@ -1370,14 +1370,22 @@ describe("createStreamingRedactor", () => {
     expect(redactor.finish()).toBe("");
   });
 
-  it("does not emit a high surrogate when the secret hold window would split an emoji pair", () => {
+  it("shows ordinary text at once, however long a known secret is", () => {
+    const secret = `eyJ${"k9".repeat(1_000)}`;
+    const redactor = createStreamingRedactor([secret]);
+    expect(redactor.push("내일 일정은 세 개예요. ")).toBe("내일 일정은 세 개예요. ");
+    expect(redactor.push(`열쇠는 ${secret.slice(0, 900)}`)).toBe("열쇠는 ");
+    expect(redactor.push(`${secret.slice(900)} 끝`)).toBe("[redacted] 끝");
+  });
+
+  it("keeps an emoji whole beside a secret's first characters", () => {
     const redactor = createStreamingRedactor(["abcdefghij"]); // length 10
     const high = "\uD83D";
     const low = "\uDE00";
-    // The hold-window cut lands between high and low; the pair must stay buffered together.
-    expect(redactor.push(`x${high}${low}abcdefgh`)).toBe("x");
-    expect(redactor.push("ij done")).toBe("😀[redacted]");
-    expect(redactor.finish()).toBe(" done");
+    expect(redactor.push(`x${high}`)).toBe("x");
+    expect(redactor.push(`${low}abcdefgh`)).toBe("😀");
+    expect(redactor.push("ij done")).toBe("[redacted] done");
+    expect(redactor.finish()).toBe("");
   });
 
   it("replaces an orphaned high surrogate at end of stream", () => {
