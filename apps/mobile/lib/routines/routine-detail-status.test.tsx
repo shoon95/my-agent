@@ -132,7 +132,20 @@ vi.mock("../../components/ui/name-dialog", () => ({
 vi.mock("../../components/thread/routine-event-row", () => ({
   WebhookKeyButton: () => createElement("span", null, "Show webhook key"),
 }));
-vi.mock("../../components/ui/growing-text-input", () => ({ GrowingTextInput: () => null }));
+vi.mock("../../components/ui/growing-text-input", () => ({
+  GrowingTextInput: (props: {
+    label: string;
+    value: string;
+    onChangeText: (text: string) => void;
+  }) =>
+    createElement("textarea", {
+      "aria-label": props.label,
+      value: props.value,
+      onInput: (event: { currentTarget: HTMLTextAreaElement }) =>
+        props.onChangeText(event.currentTarget.value),
+      onChange: () => {},
+    }),
+}));
 vi.mock("../../components/routines/routine-end-date", () => ({ RoutineEndDate: () => null }));
 vi.mock("../../components/routines/routines-pause", () => ({
   useRoutinePause: () => state.pause,
@@ -537,5 +550,20 @@ describe("suggestions for a new routine", () => {
     await press("Save");
     // 무엇을 할지는 아직 비어 있어, 시각이 아니라 할 일을 써 달라고 한다.
     expect(container.textContent).toContain("Write what this routine should do.");
+
+    const instruction = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Instruction"]',
+    )!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => {
+      setValue.call(instruction, "Tell me the weather");
+      instruction.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Save");
+    expect(state.saveBotRoutine).toHaveBeenCalledWith(
+      "bot-1",
+      { create: expect.objectContaining({ name: "Mine", crons: ["0 9 * * *"] }) },
+      { addsWebhook: false },
+    );
   });
 });

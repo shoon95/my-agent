@@ -149,7 +149,8 @@ export function RoutineScheduleEditor({
           autoCorrect={false}
           placeholder="*/3 * * * *"
           value={value.cron}
-          onChangeText={(cron) => patch({ cron })}
+          // 고치는 도중에 하루짜리 규칙이 되어도 입력칸이 사라지지 않게 한다.
+          onChangeText={(cron) => patch({ cron, written: true })}
         />
       ) : null}
     </SettingsGroup>

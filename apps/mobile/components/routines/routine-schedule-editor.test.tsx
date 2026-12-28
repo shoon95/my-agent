@@ -64,6 +64,15 @@ it("반복 규칙은 고급에서만 고르고, 이미 규칙으로 된 일정�
   const keys = (picker: Picker) => picker.props.choices.map(({ key }) => key);
   expect(keys(edit("0 9 * * *").freq)).not.toContain("Advanced");
   expect(edit("0 9 * * 1,3").rule).not.toBeNull();
+  // 고치다가 잠깐 하루짜리 규칙이 되어도 입력칸이 남아 있다.
+  const both = edit("0 9 * * 1,3");
+  (both.rule as unknown as { props: { onChangeText: (cron: string) => void } }).props.onChangeText(
+    "0 9 * * 1",
+  );
+  const typing = RoutineScheduleEditor({
+    ...{ value: both.last(), advanced: false, onChange: vi.fn(), onRemove: vi.fn() },
+  }).props.children as (Picker | null)[];
+  expect([typing[3], typing[5]?.props.value]).toEqual([null, "0 9 * * 1"]);
   const weekly = edit("0 9 * * 2", true);
   weekly.freq.props.onChange("Advanced");
   const written = weekly.last();
