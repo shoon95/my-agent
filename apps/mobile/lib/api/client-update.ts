@@ -11,15 +11,24 @@ import {
 } from "@rakazo/contracts";
 import { requestDeadline, withAbort } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
+import * as Notifications from "expo-notifications";
 import * as Updates from "expo-updates";
 import type { AppStateStatus } from "react-native";
 import { Alert, AppState, Linking, Platform } from "react-native";
+import { callBackgroundActive } from "../calls/call-background";
 import { phoneName } from "../devices/phone-name";
 import { androidInstallSource } from "../platform/install-source";
+import { reloadHeld } from "../platform/reload-hold";
 import { configureClientBuild } from "./api";
 
 /** Foreground returns closer together than this reuse the last update check. */
 export const FOREGROUND_UPDATE_CHECK_MS = 15 * 60_000;
+
+/** 이만큼 앱을 떠나 있었으면 보던 자리를 잃어도 괜찮다고 보고, 받아 둔 새 버전으로 바꾼다. */
+export const AWAY_RELOAD_MS = 30 * 60_000;
+
+/** 알림이나 링크로 돌아왔는지는 앱이 앞에 나온 직후에 전해질 수 있어 잠깐 기다린다. */
+export const RETURN_SETTLE_MS = 500;
 
 /** Maximum time an update check/fetch may block error recovery or a required store fallback. */
 const UPDATE_CHECK_TIMEOUT_MS = 5_000;
@@ -28,6 +37,8 @@ type DownloadOutcome = "update" | "rollback" | "none";
 
 let downloading: Promise<DownloadOutcome> | null = null;
 let reloading: Promise<boolean> | null = null;
+/** 받아 두었지만 아직 돌리지 않는 새 버전이 있다. */
+let downloaded = false;
 
 /**
  * The running JavaScript bundle's build: when its update (embedded or downloaded) was created.
@@ -64,6 +75,7 @@ function downloadUpdate(): Promise<DownloadOutcome> {
     const check = await Updates.checkForUpdateAsync();
     if (!check.isAvailable && !check.isRollBackToEmbedded) return "none";
     const fetched = await Updates.fetchUpdateAsync();
+    downloaded ||= fetched.isNew || fetched.isRollBackToEmbedded;
     if (fetched.isNew) return "update";
     if (fetched.isRollBackToEmbedded) return "rollback";
     return "none";
@@ -193,18 +205,50 @@ export function installClientUpdates(appVersion: string | undefined): void {
 /**
  * expo-updates checks only at launch. Check again when the app returns to the foreground, and
  * download what it finds so the next launch runs it; nothing reloads under the user.
+ *
+ * 안드로이드에서는 연결을 지키는 서비스 때문에 앱이 며칠씩 꺼지지 않는다. 그래서 오래 떠났다가
+ * 돌아왔을 때도 받아 둔 새 버전으로 바꾼다. 통화·녹음 중이거나, 알림이나 링크를 눌러 돌아왔으면
+ * 누른 화면을 잃지 않게 다음으로 미룬다.
  */
 export function watchForegroundUpdates(now: () => number = Date.now): () => void {
   if (!Updates.isEnabled) return () => {};
   let lastCheck = now();
-  let wasBackground = false;
-  const subscription = AppState.addEventListener("change", (state: AppStateStatus) => {
-    if (state === "background") wasBackground = true;
-    if (state !== "active" || !wasBackground) return;
-    wasBackground = false;
+  let leftAt: number | null = null;
+  let opened = false;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const noteOpened = () => {
+    opened = true;
+  };
+  const check = () => {
     if (now() - lastCheck < FOREGROUND_UPDATE_CHECK_MS) return;
     lastCheck = now();
     void downloadUpdate().catch(() => undefined);
+  };
+  const subscription = AppState.addEventListener("change", (state: AppStateStatus) => {
+    if (state === "background") {
+      clearTimeout(settling);
+      leftAt ??= now();
+      opened = false;
+    }
+    if (state !== "active" || leftAt === null) return;
+    const away = now() - leftAt;
+    leftAt = null;
+    if (Platform.OS !== "android" || !downloaded || away < AWAY_RELOAD_MS) return check();
+    settling = setTimeout(() => {
+      if (opened || callBackgroundActive() || reloadHeld()) return check();
+      void reloadBundle();
+    }, RETURN_SETTLE_MS);
   });
-  return () => subscription.remove();
+  const opens =
+    Platform.OS === "android"
+      ? [
+          Linking.addEventListener("url", noteOpened),
+          Notifications.addNotificationResponseReceivedListener(noteOpened),
+        ]
+      : [];
+  return () => {
+    clearTimeout(settling);
+    subscription.remove();
+    for (const open of opens) open.remove();
+  };
 }

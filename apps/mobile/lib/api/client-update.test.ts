@@ -1,5 +1,5 @@
 import { deferred, flush } from "@rakazo/core/test-async";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const updates = vi.hoisted(() => ({
   isEnabled: true,
@@ -16,6 +16,13 @@ const getInstallSource = vi.hoisted(() => vi.fn<() => Promise<string | null>>())
 const requireOptionalNativeModule = vi.hoisted(() =>
   vi.fn<() => { getInstallSource: typeof getInstallSource } | null>(),
 );
+/** 알림이나 링크를 눌렀을 때 불리는 것들. */
+const opens = vi.hoisted(() => new Map<string, () => void>());
+const onOpen = vi.hoisted(() => (how: string, listener: () => void) => {
+  opens.set(how, listener);
+  return { remove: () => opens.delete(how) };
+});
+const microphone = vi.hoisted(() => ({ inUse: false }));
 const rn = vi.hoisted(() => {
   const listeners: Array<(state: string) => void> = [];
   return {
@@ -28,18 +35,27 @@ const rn = vi.hoisted(() => {
         return { remove: () => listeners.splice(listeners.indexOf(listener), 1) };
       }),
     },
-    Linking: { openURL: vi.fn(async () => true) },
+    Linking: {
+      openURL: vi.fn(async () => true),
+      addEventListener: onOpen,
+    },
     Platform: { OS: "ios", constants: { Model: "Test Phone 1" } },
   };
 });
 
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule }));
+vi.mock("expo-notifications", () => ({
+  addNotificationResponseReceivedListener: (listener: () => void) => onOpen("tap", listener),
+}));
 vi.mock("expo-updates", () => updates);
 vi.mock("react-native", () => rn);
+vi.mock("../calls/call-background", () => ({ callBackgroundActive: () => microphone.inUse }));
 vi.mock("./api", () => ({ configureClientBuild: vi.fn() }));
 
 import { ANDROID_APK_URL, ANDROID_APP_STORE_URL, IOS_APP_STORE_URL } from "@rakazo/contracts";
+import { holdReload } from "../platform/reload-hold";
 import {
+  AWAY_RELOAD_MS,
   applyAvailableUpdate,
   applyRequiredUpdate,
   canReloadForRecovery,
@@ -47,6 +63,7 @@ import {
   FOREGROUND_UPDATE_CHECK_MS,
   mobileClientBuild,
   noteClientUpdateRequired,
+  RETURN_SETTLE_MS,
   reloadAppForRecovery,
   watchForegroundUpdates,
 } from "./client-update";
@@ -252,6 +269,73 @@ describe("foreground update checks", () => {
     expect(updates.checkForUpdateAsync).toHaveBeenCalledOnce();
     stop();
     expect(rn.listeners).toHaveLength(0);
+  });
+});
+
+describe("오래 떠났다가 돌아온 안드로이드 앱", () => {
+  let now = 0;
+  let stop = () => {};
+  const emit = (state: string) => {
+    for (const listener of [...rn.listeners]) listener(state);
+  };
+  const comeBack = async (away: number, during = () => {}) => {
+    emit("background");
+    now += away;
+    during();
+    emit("active");
+    await vi.advanceTimersByTimeAsync(RETURN_SETTLE_MS);
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    rn.Platform.OS = "android";
+    now = 0;
+    stop = watchForegroundUpdates(() => now);
+    updates.checkForUpdateAsync.mockResolvedValueOnce({ isAvailable: true });
+    await comeBack(FOREGROUND_UPDATE_CHECK_MS);
+    expect(updates.fetchUpdateAsync).toHaveBeenCalledOnce();
+  });
+  afterEach(() => {
+    stop();
+    microphone.inUse = false;
+    vi.useRealTimers();
+    expect(opens.size).toBe(0);
+  });
+
+  it("받아 둔 새 버전으로 바꾸고, 잠깐 다녀온 때는 그대로 둔다", async () => {
+    await comeBack(AWAY_RELOAD_MS - 1);
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+    await comeBack(AWAY_RELOAD_MS);
+    expect(updates.reloadAsync).toHaveBeenCalledOnce();
+  });
+
+  it("돌아오자마자 다시 나가면 바꾸지 않는다", async () => {
+    emit("background");
+    now += AWAY_RELOAD_MS;
+    emit("active");
+    emit("background");
+    await vi.advanceTimersByTimeAsync(RETURN_SETTLE_MS);
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it("알림이나 링크로 돌아왔으면 누른 화면을 두고 다음에 바꾼다", async () => {
+    await comeBack(AWAY_RELOAD_MS, () => opens.get("url")?.());
+    await comeBack(AWAY_RELOAD_MS, () => opens.get("tap")?.());
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+    await comeBack(AWAY_RELOAD_MS);
+    expect(updates.reloadAsync).toHaveBeenCalledOnce();
+  });
+
+  it("통화·녹음 중이거나 저장하지 않은 대화가 있으면 바꾸지 않는다", async () => {
+    microphone.inUse = true;
+    await comeBack(AWAY_RELOAD_MS);
+    microphone.inUse = false;
+    const release = holdReload();
+    await comeBack(AWAY_RELOAD_MS);
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+    release();
+    await comeBack(AWAY_RELOAD_MS);
+    expect(updates.reloadAsync).toHaveBeenCalledOnce();
   });
 });
 

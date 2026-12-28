@@ -1,4 +1,7 @@
 // My Agent v19에서 수정한 Rakazo 파일입니다. 변경 내역은 저장소의 MIGRATION.md에 있습니다.
+
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { isLoopbackAddress, isLoopbackHost, normalizeHost } from "@rakazo/contracts/network-host";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
@@ -6,6 +9,8 @@ const RELEASE_PROFILES = new Set(["production", "preview", "android-apk", "diagn
 const BUNDLE_ID = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 const APPLE_TEAM_ID = /^[A-Z0-9]{10}$/;
 const EXPO_PROJECT_ID = /^[A-Za-z0-9-]+$/;
+/** 집 서버가 보낸 새 화면에 우리 서명이 있는지 앱이 확인하는 공개 인증서. */
+const PERSONAL_UPDATE_CERT = "personal-update-cert.pem";
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const releaseContext = releaseApiUrlContext();
@@ -162,11 +167,33 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
         ],
       },
-      updates: { enabled: false },
     });
+    result = { ...result, ...personalUpdates(ownBundleId) };
   }
   return result;
 };
+
+/**
+ * 개인용 앱은 새 화면을 집 서버에서 받는다. 인증서가 없으면 서명을 확인할 수 없으므로 끈다.
+ * 네이티브 코드나 설정이 달라지면 지문이 바뀌어, 맞지 않는 화면은 받지 않는다.
+ */
+function personalUpdates(bundleId: string | undefined): Partial<ExpoConfig> {
+  const apiUrl = env("EXPO_PUBLIC_API_URL");
+  if (!bundleId || !apiUrl || !existsSync(path.join(__dirname, PERSONAL_UPDATE_CERT))) {
+    return { updates: { enabled: false } };
+  }
+  assertDeviceApiUrl(apiUrl, "personal build");
+  return {
+    runtimeVersion: { policy: "fingerprint" },
+    updates: {
+      enabled: true,
+      url: new URL("/app-update", apiUrl).href,
+      fallbackToCacheTimeout: 0,
+      codeSigningCertificate: `./${PERSONAL_UPDATE_CERT}`,
+      codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },
+    },
+  };
+}
 
 /** Identifies EAS device profiles and Xcode iOS device Release builds that need a live API URL. */
 function releaseApiUrlContext(): string | null {

@@ -6,15 +6,21 @@ import {
   writeFileSync,
 } from "node:fs";
 import type { ServerResponse } from "node:http";
+import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { PhoneUpdate } from "./phone-update";
 
 // This link grants only the signed installer. Account pairing has its own short-lived code.
 export class PhoneDownload {
+  /** 새로 깔지 않고 받는 새 화면. 설치 파일 옆에 둔다. */
+  readonly updates: PhoneUpdate;
   constructor(
     readonly host: string,
     private readonly apk: string,
     private readonly linkFile: string,
-  ) {}
+  ) {
+    this.updates = new PhoneUpdate(join(dirname(apk), "updates"));
+  }
 
   private path(create: boolean): string | null {
     try {
