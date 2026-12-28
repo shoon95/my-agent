@@ -18864,6 +18864,10 @@ msgstr "讓你只需登入即可連接：{0}"
 msgid "You agree to: {0}"
 msgstr "你同意：{0}"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "這會取代先前儲存的註冊資料。已連接的應用程式仍可繼續使用。"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"

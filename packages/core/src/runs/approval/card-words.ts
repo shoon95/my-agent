@@ -48,6 +48,8 @@ export const CARD_PHRASES = {
   registerApp: "Register this app with {0} for you?",
   registeredFor: "Lets you connect by signing in: {0}",
   agreeTo: "You agree to: {0}",
+  replacesRegistration:
+    "This replaces the registration saved before. Apps already connected keep working.",
   keyPermissions: "Permissions: {0}",
   keySelected: "Selected on the page: {0}",
   keyButton: "Button to press: {0}",

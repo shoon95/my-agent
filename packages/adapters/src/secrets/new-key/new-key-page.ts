@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { BrowserSnapshotNode } from "@rakazo/adapter-kit";
 
 /** 키를 읽는 데 쓰는 화면의 일부. 이 글자는 서버 안에서만 쓰고 모델에 넘기지 않는다. */
-type Page = { url: string; tree?: string; elements?: BrowserSnapshotNode[] };
+export type KeyPage = { url: string; tree?: string; elements?: BrowserSnapshotNode[] };
 
 /** 승인 카드가 보여 주고, 누르기 직전에 다시 견줄 화면의 상태. */
 export type NewKeyPage = {
@@ -44,8 +44,8 @@ const KEY = /^(?:\d+:)?(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z])(?!.*\.\.)[A-Za-z0-9_\-
 const CONTROL_LINE = /^\s*- \S.*\[([^\]]*)\bref=(e\d+)/;
 const TEXT_CUT = /^\[page text: showing first (\d+) of \d+ characters\]$/;
 
-/** 화면에 보이는 키 모양의 값들. */
-export function keysOn(page: Page): Set<string> {
+/** 화면에 보이는 키 모양의 값들. 모양을 아는 키는 `shape`로 찾는다. */
+export function keysOn(page: KeyPage, shape = KEY): Set<string> {
   const lines = (page.tree ?? "").split("\n");
   let head = 0;
   let cut: number | undefined;
@@ -61,21 +61,21 @@ export function keysOn(page: Page): Set<string> {
   // 잘린 본문의 마지막 단어는 키의 앞부분일 수 있어 버린다.
   const words = (cut === undefined ? text : text.replace(/\S*$/, "")).split(/[\s"'`<>()[\]{},;]+/);
   for (const { value } of page.elements ?? []) if (value) words.push(value.trim());
-  return new Set(words.filter((word) => KEY.test(word) && !/^[/.]/.test(word)));
+  return new Set(words.filter((word) => shape.test(word) && !/^[/.]/.test(word)));
 }
 
 /** `before`에 없던 키. `startsWith`가 있으면 그렇게 시작하는 값만 본다. */
-export function newKeys(before: Set<string>, page: Page, startsWith = ""): string[] {
+export function newKeys(before: Set<string>, page: KeyPage, startsWith = ""): string[] {
   return [...keysOn(page)].filter((key) => !before.has(key) && key.startsWith(startsWith));
 }
 
 /** 누를 단추. */
-export function keyButton(page: Page, ref: string): BrowserSnapshotNode | undefined {
+export function keyButton(page: KeyPage, ref: string): BrowserSnapshotNode | undefined {
   return (page.elements ?? []).find((item) => item.ref === ref && PRESSABLE.has(item.role));
 }
 
 /** 화면을 승인 카드에 쓸 모양으로 줄인다. HTTPS가 아니거나 카드에 다 못 담는 화면이면 없다. */
-export function newKeyPage(page: Page, button: BrowserSnapshotNode): NewKeyPage | undefined {
+export function newKeyPage(page: KeyPage, button: BrowserSnapshotNode): NewKeyPage | undefined {
   const url = URL.parse(page.url);
   const name = button.name.replace(/\s+/g, " ").trim();
   if (url?.protocol !== "https:" || !name) return undefined;

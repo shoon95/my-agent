@@ -160,6 +160,31 @@ describe("save_app_registration", () => {
     expect(await hasAppRegistration(done.prisma as never, "user-2")).toBe(false);
   });
 
+  it("숫자가 없는 비밀 값도 저장한다", async () => {
+    const { both } = setup([`${clientId} GOCSPX-${"aBcD".repeat(7)}`]);
+    expect(await both()).toMatchObject({ saved: true });
+  });
+
+  it("동의 칸만 눌리고 단추는 안 눌렸으면 기다리지 않고 알린다", async () => {
+    const { both, browser, page, rows } = setup();
+    browser.act.mockResolvedValue({ ok: false, completed: 1, uncertain: false, ...page } as never);
+    expect((await both()).error).toContain("untick the agreement");
+    expect(browser.navigate).not.toHaveBeenCalled();
+    expect(rows()).toEqual([]);
+  });
+
+  it("전에 저장한 등록을 바꾸면 카드에 알린다", async () => {
+    const again = setup();
+    const card = await again.approve();
+    if ("error" in card) throw new Error(card.error);
+    // 카드를 낼 때 없던 등록이 그사이 생겼으면 바꾸지 않는다.
+    again.rows().push({ id: "s1", userId: "user-1", kind: "k", ciphertext: "c" });
+    expect((await again.run(card.args)).error).toContain("was not pressed");
+    const replacing = await again.approve();
+    if ("error" in replacing) throw new Error(replacing.error);
+    expect(JSON.stringify(replacing.summary)).toContain("replaces the registration");
+  });
+
   it("비밀 값을 끝내 못 읽으면 저장하지 않는다", async () => {
     const { both, rows, browser } = setup([clientId]);
     expect((await both()).error).toContain("nothing was saved");
@@ -191,9 +216,17 @@ describe("save_app_registration", () => {
     const { page, elements, approve, run } = setup([`${clientId} ${clientSecret}`]);
     page.tree = `Client ID ${clientId}`;
     elements[2]!.name = "Add secret";
+    elements.splice(1, 1);
     const prepared = await approve({ ref: "e3" });
     if ("error" in prepared) throw new Error(prepared.error);
     expect(await run(prepared.args)).toMatchObject({ saved: true });
+  });
+
+  it("앱을 새로 만들었는데 새 앱 번호를 못 읽으면 전에 보이던 번호로 저장하지 않는다", async () => {
+    const { page, both, rows } = setup([`${clientId} ${clientSecret}`]);
+    page.tree = `Client ID ${clientId}`;
+    expect((await both()).error).toContain("nothing was saved");
+    expect(rows()).toEqual([]);
   });
 
   it("구글의 등록 화면이 아니거나, 돌아올 주소가 다르거나, 다른 단추면 거절한다", async () => {
@@ -213,6 +246,9 @@ describe("save_app_registration", () => {
       ({ elements }) => {
         elements[1]!.value = "checked";
       },
+      ({ elements }) => {
+        elements.push({ ref: "e4", role: "textbox", name: "URIs 2", value: "https://x.example/" });
+      },
     ];
     for (const change of wrong) {
       const on = setup();
@@ -221,20 +257,46 @@ describe("save_app_registration", () => {
     }
   });
 
-  it("승인 뒤 동의 내용이 바뀌었으면 누르지 않는다", async () => {
-    const { approve, run, elements, browser } = setup();
-    const prepared = await approve();
-    if ("error" in prepared) throw new Error(prepared.error);
-    elements[1]!.name = "I agree to something else";
-    expect((await run(prepared.args)).error).toContain("nothing was pressed");
-    expect(browser.act).not.toHaveBeenCalled();
+  it("동의 칸을 알리지 않으면 이미 켜 두었어도 거절한다", async () => {
+    for (const value of ["checked", "unchecked"]) {
+      const { approve, elements } = setup();
+      elements[1]!.value = value;
+      expect(await approve({ ref: "e3" })).toHaveProperty("error");
+    }
+  });
+
+  it("승인 뒤 동의 내용, 프로젝트, 돌아올 주소가 바뀌었으면 누르지 않는다", async () => {
+    const changes: Array<(on: ReturnType<typeof setup>) => void> = [
+      ({ elements }) => {
+        elements[1]!.name = "I agree to something else";
+      },
+      ({ page }) => {
+        page.url += "&project=other";
+      },
+      ({ elements }) => {
+        elements.push({ ref: "e4", role: "textbox", name: "URIs 2", value: `${redirectUri}/2` });
+      },
+    ];
+    for (const change of changes) {
+      const on = setup();
+      const prepared = await on.approve();
+      if ("error" in prepared) throw new Error(prepared.error);
+      change(on);
+      expect((await on.run(prepared.args)).error).toContain("was not pressed");
+      expect(on.browser.act).not.toHaveBeenCalled();
+    }
   });
 
   it("칸이 많아 잘린 화면에서도 필요한 칸을 찾아 읽는다", async () => {
     const { page, elements, browser, approve } = setup();
+    // 도우미처럼, 물은 말이 이름이나 값에 있는 칸만 준다.
+    const asked = (query: string) =>
+      elements.filter((item) =>
+        `${item.name} ${item.value ?? ""}`.toLowerCase().includes(query.toLowerCase()),
+      );
     browser.snapshot.mockImplementation((async (_computer: unknown, request: { query?: string }) =>
       request.query
-        ? { ...page, elements }
+        ? { ...page, elements: asked(request.query) }
         : { ...page, tree: "[controls: showing 80 of 140. ]\nSet up", elements: [] }) as never);
     expect(await approve()).toHaveProperty("summary");
   });

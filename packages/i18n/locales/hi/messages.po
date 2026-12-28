@@ -18863,6 +18863,10 @@ msgstr "साइन इन करके जोड़ने देता है:
 msgid "You agree to: {0}"
 msgstr "आप इससे सहमत हैं: {0}"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "यह पहले सहेजे गए पंजीकरण को बदल देगा। पहले से कनेक्ट किए गए ऐप काम करते रहेंगे।"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"

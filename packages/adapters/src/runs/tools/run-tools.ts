@@ -418,6 +418,13 @@ async function dispatchTool(
   if (name === REQUEST_SHARED_TIME && !ctx.tools.offered.some((tool) => tool.name === name)) {
     return refuse(refusal("shared_time_unavailable", SHARED_TIME_UNAVAILABLE));
   }
+  // 키 만들기와 앱 등록도 주인이 직접 쓴 대화에서만 준다. 주지 않았으면 이름으로 불러도 막는다.
+  if (
+    (Object.hasOwn(newKeyTools, name) || Object.hasOwn(appRegistrationTools, name)) &&
+    !ctx.tools.offered.some((tool) => tool.name === name)
+  ) {
+    return refuse(refusal("tool_not_offered", `${name} is not available in this run.`));
+  }
   if (COMPUTER_TOOL_NAMES.has(name) && ctx.computer?.available === false) {
     return refuse(refusal("computer_unavailable", computerUnavailableToolReason(name)));
   }

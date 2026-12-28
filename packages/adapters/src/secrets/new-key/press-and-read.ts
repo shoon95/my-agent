@@ -10,7 +10,7 @@ import type { RunContext } from "../../runs/assembly/run-context.js";
 import { addRunSecrets } from "../../runs/assembly/run-context.js";
 import { passwordRedactionForms } from "../vault/vault-redaction.js";
 import { pageKey, setKeyPage } from "./new-key-lock.js";
-import { keysOn } from "./new-key-page.js";
+import type { KeyPage } from "./new-key-page.js";
 
 const READ_EVERY_MS = 700;
 /** 도우미는 10초 넘게 답이 없는 요청을 기다리지 않고 다 불러왔다고 한다. 다 읽은 화면 사이가 이만큼 벌어지면 믿지 않는다. */
@@ -26,6 +26,7 @@ async function leaveKeyPage(
   computer: ComputerRef,
   origin: string,
   shown: ReadonlySet<string>,
+  find: (page: KeyPage) => string[],
 ) {
   const leave = async () => {
     const signal = AbortSignal.timeout(LEAVE_MS);
@@ -35,7 +36,7 @@ async function leaveKeyPage(
       { ...ctx.context, signal },
     );
     if (page.error || page.fallback) throw new Error("The page did not open");
-    if ([...keysOn(page)].some((key) => shown.has(key))) throw new Error("The key is still shown");
+    if (find(page).some((key) => shown.has(key))) throw new Error("The key is still shown");
     return page;
   };
   try {
@@ -60,7 +61,7 @@ export async function pressAndRead(
   page: { url: string; origin: string },
   options: {
     actions: BrowserActStep[];
-    find: (page: BrowserActResult | BrowserSnapshotResult) => string[];
+    find: (page: KeyPage) => string[];
     /** 이만큼 읽었으면 그만 봐도 되는지. 적어도 `atLeastMs`는 본다. */
     enough?: (found: ReadonlySet<string>) => boolean;
     atLeastMs: number;
@@ -79,7 +80,8 @@ export async function pressAndRead(
   let stalled = false;
   try {
     const result = await browser.act(computer, { actions, signal }, ctx.context);
-    pressed = result.ok || result.uncertain !== false || result.completed > 0;
+    // 앞의 동의 칸만 눌리고 마지막 단추는 안 눌렸을 수 있다.
+    pressed = result.ok || result.uncertain !== false || result.completed >= actions.length;
     let now: BrowserActResult | BrowserSnapshotResult = result;
     const started = Date.now();
     let fresh = true;
@@ -109,7 +111,7 @@ export async function pressAndRead(
     // 오류에는 화면 글자가 담길 수 있어 기록하지도 넘기지도 않는다.
   } finally {
     for (const key of found) addRunSecrets(ctx, passwordRedactionForms(key));
-    if (pressed) await leaveKeyPage(ctx, computer, page.origin, found);
+    if (pressed) await leaveKeyPage(ctx, computer, page.origin, found, find);
     else await setKeyPage(ctx, null);
   }
   return { pressed, complete, found };

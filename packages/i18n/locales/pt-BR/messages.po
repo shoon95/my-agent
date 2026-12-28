@@ -18863,6 +18863,10 @@ msgstr "Permite conectar fazendo login: {0}"
 msgid "You agree to: {0}"
 msgstr "Você concorda com: {0}"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "Isso substitui o registro salvo anteriormente. Os aplicativos já conectados continuam funcionando."
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"

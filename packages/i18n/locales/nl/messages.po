@@ -18863,6 +18863,10 @@ msgstr "Hiermee koppel je door in te loggen: {0}"
 msgid "You agree to: {0}"
 msgstr "Je gaat akkoord met: {0}"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This replaces the registration saved before. Apps already connected keep working."
+msgstr "Dit vervangt de eerder opgeslagen registratie. Apps die al verbonden zijn, blijven werken."
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Permissions: {0}"

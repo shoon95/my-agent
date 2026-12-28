@@ -202,6 +202,8 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   registerApp: (v) => t`Register this app with ${v[0]} for you?`,
   registeredFor: (v) => t`Lets you connect by signing in: ${v[0]}`,
   agreeTo: (v) => t`You agree to: ${v[0]}`,
+  replacesRegistration: () =>
+    t`This replaces the registration saved before. Apps already connected keep working.`,
   keyPermissions: (v) => t`Permissions: ${v[0]}`,
   keySelected: (v) => t`Selected on the page: ${v[0]}`,
   keyButton: (v) => t`Button to press: ${v[0]}`,

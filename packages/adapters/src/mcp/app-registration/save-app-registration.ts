@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   BrowserActStep,
   BrowserSnapshotNode,
@@ -14,21 +15,43 @@ import { screenBlocked } from "../../runs/tools/run-tools-computer.js";
 import { keyButton, keysOn } from "../../secrets/new-key/new-key-page.js";
 import { pressAndRead } from "../../secrets/new-key/press-and-read.js";
 import { SAVE_APP_REGISTRATION } from "./app-registration.tool-definition.js";
-import { GOOGLE_CONSOLE, GOOGLE_SERVICES, saveAppRegistration } from "./app-registrations.js";
+import {
+  GOOGLE_CONSOLE,
+  GOOGLE_SERVICES,
+  hasAppRegistration,
+  saveAppRegistration,
+} from "./app-registrations.js";
 
 const Input = z.object({
   ref: z.string().trim().min(1).max(200),
   agreement_ref: z.string().trim().min(1).max(200).optional(),
 });
 /** 승인 카드가 보여 주고, 누르기 직전에 다시 견줄 화면. */
-const Shown = z.object({ button: z.string(), agreement: z.string().optional() });
+const Shown = z.object({
+  button: z.string(),
+  agreement: z.string().optional(),
+  /** 주소와 화면의 모든 칸을 견줄 값. 프로젝트나 돌아올 주소가 바뀌면 달라진다. */
+  mark: z.string(),
+  /** 전에 저장한 등록을 바꾸는지. */
+  replaces: z.boolean(),
+});
 type Shown = z.infer<typeof Shown>;
 
 /** 앱을 만들거나 비밀 값을 더하는 단추의 이름 전체. 지우거나 바꾸는 단추는 맞지 않는다. */
 const BUTTON =
   /^(?:create|continue|add secret|create client|만들기|계속|계속하기|보안 비밀 추가|비밀번호 추가|클라이언트 만들기)$/i;
+/** 있던 앱에 비밀 값만 더하는 단추. */
+const ADDS_SECRET = /^(?:add secret|보안 비밀 추가|비밀번호 추가)$/i;
+/** 약관에 동의하는 칸. */
+const AGREEMENT = /agree|accept|policy|terms|동의|정책|약관/i;
 const CLIENT_ID = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
 const CLIENT_SECRET = /^GOCSPX-[A-Za-z0-9_-]{20,}$/;
+const GOOGLE_VALUE = new RegExp(`${CLIENT_ID.source}|${CLIENT_SECRET.source}`);
+/** 도우미는 물은 말이 가장 많이 맞는 칸만 주므로 하나씩 묻는다. */
+const QUERIES = [
+  ..."add secret,create,continue,만들기,계속,추가".split(","),
+  ..."agree,accept,policy,terms,동의,정책,약관".split(","),
+];
 /** 구글은 기능을 켜고 앱을 만드는 데 오래 걸린다. 두 값이 다 나오면 그 전에 멈춘다. */
 const LATE_READS = { atLeastMs: 3_500, timeoutMs: 90_000 };
 const TRUNCATED = /^\[controls: showing /m;
@@ -36,7 +59,7 @@ const TRUNCATED = /^\[controls: showing /m;
 const NOT_READY =
   "This page can't be used: open the Google Cloud page connect_app gives, enter the name and the redirect URI, take a browser_snapshot, then pass the ref of the button that creates the client and of the unticked agreement checkbox.";
 const NOT_PRESSED =
-  "The page changed since it was read, so nothing was pressed. Take a browser_snapshot and call save_app_registration again.";
+  "The page changed since it was read, so the button was not pressed. Take a browser_snapshot, untick the agreement if it is ticked, and call save_app_registration again.";
 const NOT_FOUND =
   "The button was pressed, but the client's ID and secret could not both be read, so nothing was saved, and the page was closed. The client may exist: open https://console.cloud.google.com/auth/clients, open the client that has the redirect URI, and call save_app_registration with its add-secret button. If that fails too, call connect_app with setup_form true.";
 const NOT_SAVED =
@@ -53,17 +76,14 @@ async function readControls(
   const { browser } = ctx.providers;
   const { signal } = ctx.context;
   const page = await browser.snapshot(computer, { signal }, ctx.context);
-  const elements = [...(page.elements ?? [])];
+  const elements = new Map((page.elements ?? []).map((item) => [item.ref, item]));
   if (TRUNCATED.test(page.tree ?? ""))
-    for (const query of [
-      redirectUri,
-      "create continue 만들기 계속 추가",
-      "policy agree 정책 동의",
-    ]) {
+    for (const query of [redirectUri, ...QUERIES]) {
       const more = await browser.snapshot(computer, { query, signal }, ctx.context);
-      if (more.url === page.url) elements.push(...(more.elements ?? []));
+      if (more.url === page.url)
+        for (const item of more.elements ?? []) elements.set(item.ref, item);
     }
-  return { page, elements };
+  return { page, elements: [...elements.values()] };
 }
 
 /** 누를 단추와 동의 칸. 구글의 앱 등록 화면이 아니거나 돌아올 주소가 다르면 없다. */
@@ -71,27 +91,53 @@ function registrationOn(
   { page, elements }: { page: BrowserSnapshotResult; elements: BrowserSnapshotNode[] },
   input: z.infer<typeof Input>,
   redirectUri: string,
-): Shown | undefined {
+): Omit<Shown, "replaces"> | undefined {
   const url = URL.parse(page.url);
   if (url?.origin !== GOOGLE_CONSOLE || !url.pathname.startsWith("/auth/")) return undefined;
   if (!elements.some((item) => item.value?.trim() === redirectUri)) return undefined;
+  // 다른 사이트로도 로그인 결과를 보내는 등록은 하지 않는다.
+  const home = new URL(redirectUri).origin;
+  if (
+    elements.some((item) => {
+      const typed = item.role === "textbox" ? URL.parse(item.value?.trim() ?? "") : null;
+      return /^https?:$/.test(typed?.protocol ?? "") && typed?.origin !== home;
+    })
+  )
+    return undefined;
   const button = oneLine(keyButton({ url: page.url, elements }, input.ref)?.name ?? "");
   if (!BUTTON.test(button)) return undefined;
-  if (!input.agreement_ref) return { button };
+  const mark = createHash("sha256")
+    .update(
+      JSON.stringify([
+        url.href,
+        elements.map(({ role, name, value, options }) => [
+          role,
+          name,
+          value,
+          options?.filter((option) => option.selected).map((option) => option.label),
+        ]),
+      ]),
+    )
+    .digest("hex");
+  // 카드에 보이지 않는 동의 칸이 있으면 누르지 않는다.
+  const others = elements.filter((item) => item.role === "checkbox" && AGREEMENT.test(item.name));
+  if (others.some((item) => item.ref !== input.agreement_ref)) return undefined;
+  if (!input.agreement_ref) return { button, mark };
   const box = elements.find(
     (item) => item.ref === input.agreement_ref && item.role === "checkbox" && item.name.trim(),
   );
   // 이미 켜져 있으면 다시 눌러 끄게 된다.
   if (!box || box.value === "checked") return undefined;
-  return { button, agreement: oneLine(box.name) };
+  return { button, agreement: oneLine(box.name), mark };
 }
 
-function summaryOf({ button, agreement }: Shown): FleetCardSummary {
+function summaryOf({ button, agreement, replaces }: Shown): FleetCardSummary {
   return {
     onceOnly: true,
     title: say("registerApp", "Google"),
     lines: [
       say("registeredFor", GOOGLE_SERVICES),
+      ...(replaces ? [say("replacesRegistration")] : []),
       ...(agreement ? [say("agreeTo", agreement)] : []),
       say("keyButton", button),
     ],
@@ -111,7 +157,10 @@ export async function prepareAppRegistration(
   let page: Shown | undefined;
   try {
     const computer = await ctx.computer.get("tool", SAVE_APP_REGISTRATION);
-    page = registrationOn(await readControls(ctx, computer, redirectUri), input.data, redirectUri);
+    const seen = await readControls(ctx, computer, redirectUri);
+    const read = registrationOn(seen, input.data, redirectUri);
+    if (read)
+      page = { ...read, replaces: await hasAppRegistration(ctx.deps.prisma, ctx.run.userId) };
   } catch {
     ctx.context.signal.throwIfAborted();
   }
@@ -142,12 +191,14 @@ export const appRegistrationTools: ToolHandlers = {
     const now = before && registrationOn(before, input.data, redirectUri);
     if (
       !before ||
-      now?.button !== approved.data.button ||
-      now.agreement !== approved.data.agreement
+      now?.mark !== approved.data.mark ||
+      now.button !== approved.data.button ||
+      now.agreement !== approved.data.agreement ||
+      (!approved.data.replaces && (await hasAppRegistration(deps.prisma, run.userId)))
     )
       return call.finish({ error: NOT_PRESSED });
 
-    const known = keysOn({ ...before.page, elements: before.elements });
+    const known = keysOn({ ...before.page, elements: before.elements }, GOOGLE_VALUE);
     const knownIds = [...known].filter((value) => CLIENT_ID.test(value));
     const { ref, agreement_ref } = input.data;
     const actions: BrowserActStep[] = [agreement_ref, ref].flatMap((item) =>
@@ -157,7 +208,7 @@ export const appRegistrationTools: ToolHandlers = {
       const secrets = [...found].filter((value) => CLIENT_SECRET.test(value));
       const made = [...found].filter((value) => CLIENT_ID.test(value));
       // 있던 앱에 비밀 값만 더했으면 앱 번호는 누르기 전부터 보였다.
-      const ids = made.length ? made : knownIds;
+      const ids = !made.length && ADDS_SECRET.test(now.button) ? knownIds : made;
       return { secrets, ids };
     };
     const { pressed, found } = await pressAndRead(
@@ -166,10 +217,7 @@ export const appRegistrationTools: ToolHandlers = {
       { url: before.page.url, origin: GOOGLE_CONSOLE },
       {
         actions,
-        find: (page) =>
-          [...keysOn(page)].filter(
-            (value) => !known.has(value) && (CLIENT_ID.test(value) || CLIENT_SECRET.test(value)),
-          ),
+        find: (page) => [...keysOn(page, GOOGLE_VALUE)].filter((value) => !known.has(value)),
         enough: (values) => {
           const { secrets, ids } = pick(values);
           return secrets.length > 0 && ids.length > 0;
