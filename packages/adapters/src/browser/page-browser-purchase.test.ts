@@ -12,6 +12,7 @@ type Purchase = {
   deliverTo?: string;
   purpose?: "send";
   fields?: string[];
+  whole?: unknown;
 } | null;
 type Helper = {
   paymentPage: (
@@ -1523,13 +1524,31 @@ describe("sending and submitting", () => {
     // 받는 사람과 제목이 있어도 보낼 금액이 있으면 송금이다.
     const transfer = `<label>받는 사람<input value="김하나"></label><label>제목<input value="회비"></label>
       <p>이체금액 50,000원</p><button>보내기</button>`;
-    expect(send(transfer, "보내기")).toMatchObject({ reason: "final_step", amount: "50,000원" });
+    for (const text of [transfer, transfer.replace("금액", "금액 (수수료 포함)")])
+      expect(send(text, "보내기")).toMatchObject({ reason: "final_step", amount: "50,000원" });
     // 받는 사람 칸이 접혀 주소만 글자로 남은 화면.
     const folded = gmail.replace(
       /<div aria-label="받는사람">[\s\S]*?<input role="combobox"[^>]*><\/div>/,
       `<div><span email="kim@example.test">김하나</span></div>`,
     );
     expect(send(folded, "보내기 (Ctrl-Enter)")?.fields?.[0]).toBe("받는사람: kim@example.test");
+  });
+
+  it("reads choices the page draws itself, and tells options with one name apart", () => {
+    const drawn = `<div role="radiogroup" aria-label="강좌"><button role="radio" aria-checked="false">요가</button>
+      <button role="radio" aria-checked="true">수영</button></div><div role="checkbox" aria-checked="true">동의</div>`;
+    for (const html of [
+      `<form>${drawn}<button>신청하기</button></form>`,
+      `${drawn}<button>신청하기</button>`,
+    ])
+      expect(send(html, "신청하기")?.fields).toEqual(["강좌: 수영", "동의: ✓"]);
+    const branch = (value: string) =>
+      send(
+        form(`<select><option value="${value}">오전반</option></select>`, "신청하기"),
+        "신청하기",
+      );
+    expect(branch("seoul")?.fields).toEqual(branch("busan")?.fields);
+    expect(branch("seoul")?.whole).not.toEqual(branch("busan")?.whole);
   });
 
   it.each([
@@ -1645,6 +1664,8 @@ describe("sending and submitting", () => {
       enters: { purpose: "send" },
     });
     expect(two.helper.paymentPage().purchase).toMatchObject({ fields: [], whole: null });
+    const both = page(form("<button>보내기</button>", "게시하기"));
+    expect(both.helper.paymentPage().purchase).toMatchObject({ fields: [], whole: null });
     expect(two.helper.paymentPage(false, false, "신청하기").purchase?.fields).toHaveLength(2);
   });
 });

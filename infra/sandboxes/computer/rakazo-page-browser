@@ -2460,7 +2460,10 @@ PURCHASE_HELPERS = r"""
   const LOGIN_FIELD = /(?<![a-z])(?:id|user|login|account|e-?mail|phone)|아이디|이메일|계정|휴대|전화/i;
   const RECIPIENT = /받는\s*(?:사람|분|이)|받을\s*사람|수신(?:자|인|$)|참조|^(?:to|cc|bcc)(?![a-z])|recipient/i;
   const SUBJECT = /제목|subject|^title$/i;
-  const isBox = (el) => ["checkbox", "radio"].includes(el.type);
+  // input이 아니라 화면이 직접 그린 체크 칸과 고르기 단추.
+  const DRAWN = "[role=checkbox]:not(input), [role=radio]:not(input), [role=switch]:not(input)";
+  const isBox = (el) => ["checkbox", "radio"].includes(el.type) || el.matches(DRAWN);
+  const isOn = (el) => el.matches(DRAWN) ? el.getAttribute("aria-checked") === "true" : el.checked;
   const isEditor = (el) => el.matches("[contenteditable]");
   // 칸의 이름이 될 수 있는 모든 글: 화면이 붙인 이름, 표나 목록의 머리글, 코드의 이름 순서.
   function namesOf(el) {
@@ -2472,7 +2475,7 @@ PURCHASE_HELPERS = r"""
     let head = cell;
     while (head && !head.matches("th, dt")) head = head.previousElementSibling;
     return [el.getAttribute("aria-label"), Array.from(el.labels || [], own).join(" "), by, el.getAttribute("placeholder"),
-      el.getAttribute("title"), cell?.matches("th, td, dt") ? cell.textContent : "", head?.textContent, el.getAttribute("name")]
+      el.getAttribute("title"), el.matches(DRAWN) ? el.textContent : "", cell?.matches("th, td, dt") ? cell.textContent : "", head?.textContent, el.getAttribute("name")]
       .map(tidy).filter((name) => /[\p{L}\p{N}]/u.test(name));
   }
   const fieldName = (el) => cut((namesOf(el)[0] || "").replace(/[\s:：*]+$|\s*\(?필수\)?$/g, ""), 24);
@@ -2486,7 +2489,7 @@ PURCHASE_HELPERS = r"""
       && !(el.closest(SURROUNDINGS) && !el.closest("main, [role=main], form"));
   }
   function fieldValue(el) {
-    if (isBox(el)) return el.checked ? "✓" : "";
+    if (isBox(el)) return isOn(el) ? "✓" : "";
     if (el instanceof HTMLSelectElement) return el.value ? Array.from(el.selectedOptions, (option) => option.text).join(", ") : "";
     if (el.type === "file") return Array.from(el.files || [], (file) => file.name).join(", ");
     return isEditor(el) ? el.innerText || "" : el.value || "";
@@ -2540,20 +2543,23 @@ PURCHASE_HELPERS = r"""
     let root = document;
     for (const place of places.filter(Boolean)) {
       root = place;
-      all = [...new Set([...(place.elements || []), ...place.querySelectorAll(FIELD)])].filter((el) => el.matches(FIELD) && visible(el));
+      all = [...new Set([...(place.elements || []), ...place.querySelectorAll(`${FIELD}, ${DRAWN}`)])].filter((el) => el.matches(`${FIELD}, ${DRAWN}`) && visible(el));
       if (all.length || framedEditors(place).length) break;
     }
     const entries = all.filter(showable).map((el) => {
       const name = fieldName(el);
       const to = !isBox(el) && !(el instanceof HTMLSelectElement) && (RECIPIENT.test(name) || /^(?:to|cc|bcc)$/i.test(el.name || ""));
       const text = [to ? chipsBeside(el, button) : "", clean(fieldValue(el))].filter(Boolean).join(", ");
-      const group = el.type === "radio" ? tidy(el.closest("fieldset")?.querySelector("legend")?.textContent || el.name) : "";
+      const radios = el.type === "radio" || el.matches("[role=radio]") ? el.closest("fieldset, [role=radiogroup]") : null;
+      const group = tidy(radios?.querySelector("legend")?.textContent || radios?.getAttribute("aria-label") || (el.type === "radio" ? el.name : ""));
       return { el, to, text: group && text ? name : text, name: group || name,
         rank: to ? 0 : SUBJECT.test(name) ? 1 : isBox(el) || el instanceof HTMLSelectElement ? 3 : 2,
         // 고르는 칸은 처음부터 값이 있기 쉬워, 쓴 칸과 나누고 처음과 달라졌는지를 함께 본다.
-        changed: isBox(el) ? el.checked !== el.defaultChecked : el instanceof HTMLSelectElement
+        changed: isBox(el) ? isOn(el) !== Boolean(el.defaultChecked) : el instanceof HTMLSelectElement
           ? el.selectedIndex !== Math.max(0, [...el.options].findIndex((option) => option.defaultSelected)) : el.value !== el.defaultValue,
-        writes: !(el instanceof HTMLSelectElement) && !["checkbox", "number"].includes(el.type) };
+        writes: !(el instanceof HTMLSelectElement) && !isBox(el) && el.type !== "number",
+        // 이름이 같은 다른 항목도 가려내도록, 실제로 나가는 선택값.
+        value: el instanceof HTMLSelectElement ? Array.from(el.selectedOptions, (option) => option.value) : "" };
     });
     entries.push(...framedEditors(root).map(({ name, text }) => ({ name, text: clean(text), rank: 2, writes: true })));
     if (!entries.some((entry) => entry.rank === 0 && entry.text)) {
@@ -2567,8 +2573,7 @@ PURCHASE_HELPERS = r"""
     const texts = entries.filter((entry) => entry.writes);
     const asksCode = all.some((el) => /인증\s*(?:번호|코드)|otp|one.?time|verification/i.test([el.id, ...namesOf(el), el.getAttribute("autocomplete")].join(" ")));
     // 신청서의 고르는 칸은 처음 값 그대로도 나간다. form 밖에서는 목록을 거르는 칸일 수 있다.
-    const chosen = entries.some((entry) => !entry.writes && entry.text && (entry.changed || root !== document))
-      || (root !== document && Boolean(root.querySelector("[role=checkbox][aria-checked=true], [role=radio][aria-checked=true]")));
+    const chosen = entries.some((entry) => !entry.writes && entry.text && (entry.changed || root !== document));
     return { entries, texts, filled: chosen || texts.some((entry) => entry.text), codeOnly: asksCode && texts.length <= 2,
       login: all.some((el) => el.type === "password") && texts.every(({ el, name }) => el && LOGIN_FIELD.test(`${namingOf(el)} ${name}`)) };
   }
@@ -2631,9 +2636,9 @@ PURCHASE_HELPERS = r"""
         || APPLICANT.test(`${namingOf(entry.el)} ${entry.name}`)))) return null;
     }
     return { reason: "send_step", purpose: "send", label: cut(words[0] || "", 80), amount: "", amountFrom: "page",
-      fields: outgoingLines(out.entries), whole: out.entries.map((entry) => [entry.name, entry.text]) };
+      fields: outgoingLines(out.entries), whole: out.entries.map((entry) => [entry.name, entry.text, entry.value]) };
   }
-  const MONEY_OUT = new RegExp(`(?:${WON_TOTAL.source})[^\\p{L}\\d]{0,10}(?:${PRICE})`, "iu");
+  const MONEY_OUT = new RegExp(`(?:${ANY_TOTAL.source})[^\\d]{0,40}(?:${PRICE})`, "i");
   // 받는 사람과 제목이 있는 메일 화면의 "보내기". 본문에 적힌 금액을 이 단추가 쓰는 돈으로 읽지 않는다.
   function sendsMail(el) {
     if (!koreanTexts(wordsOf(el), el).some((text) => /^(?:보내기|전송)$/.test(phrase(text)))) return false;
@@ -2684,7 +2689,7 @@ PURCHASE_HELPERS = r"""
     for (const el of document.querySelectorAll("button, input, a, [role=button], [onclick]")) {
       if (!visible(el) || (typeof named === "string" && !wordsOf(el).includes(tidy(named)))) continue;
       const found = sendOf(el, true);
-      if (only && found && JSON.stringify(only.whole) !== JSON.stringify(found.whole)) return { ...only, fields: [], whole: null };
+      if (only && found && JSON.stringify([only.label, only.whole]) !== JSON.stringify([found.label, found.whole])) return { ...only, fields: [], whole: null };
       only = only || found;
     }
     return only;
@@ -2997,7 +3002,7 @@ class Purchases:
             if isinstance(inside, dict) and isinstance(inside.get("purchase"), dict):
                 if not sends(inside["purchase"]):
                     return inside["purchase"]
-                if sent and sent.get("contents") != inside["purchase"].get("contents"):
+                if sent and any(sent.get(key) != inside["purchase"].get(key) for key in ("label", "contents")):
                     sent = {**sent, "fields": [], "contents": ""}
                 sent = sent or inside["purchase"]
         return sent
