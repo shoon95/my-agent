@@ -256,17 +256,15 @@ export default function NewBot() {
               paddingHorizontal: 14,
             }}
           />
-          <View style={{ marginTop: 16 }}>
-            <NewBotModel
-              spaceId={spaceId}
-              modelKey={modelKey}
-              onChange={(key) => setModel({ spaceId, key })}
-              onOpenList={(value) =>
-                router.push({ pathname: "/bot-model", params: { spaceId, value } })
-              }
-              disabled={pending}
-            />
-          </View>
+          <NewBotModel
+            spaceId={spaceId}
+            modelKey={modelKey}
+            onChange={(key) => setModel({ spaceId, key })}
+            onOpenList={(value) =>
+              router.push({ pathname: "/bot-model", params: { spaceId, value } })
+            }
+            disabled={pending}
+          />
           <View style={{ marginTop: 24 }}>
             <BotLookPicker
               value={appearance.color}

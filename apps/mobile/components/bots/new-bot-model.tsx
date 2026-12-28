@@ -3,6 +3,7 @@ import { memberLimits } from "@rakazo/contracts";
 import { botModelState, MODEL_SEARCH_THRESHOLD } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { useEffect } from "react";
+import { View } from "react-native";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { SettingsGroup } from "../settings/settings-group";
@@ -54,19 +55,21 @@ export function NewBotModel({
   }, [pickLost, onChange]);
   if (!state || locked || state.nothingConnected) return null;
   return (
-    <SettingsGroup>
-      <MenuPicker
-        choices={state.choices}
-        label={t`Model`}
-        onChange={(key) => onChange(state.savedModelKey(key))}
-        onPress={
-          state.choices.length > MODEL_SEARCH_THRESHOLD
-            ? () => onOpenList(state.shownKey)
-            : undefined
-        }
-        value={state.shownKey}
-        disabled={disabled}
-      />
-    </SettingsGroup>
+    <View style={{ marginTop: 16 }}>
+      <SettingsGroup>
+        <MenuPicker
+          choices={state.choices}
+          label={t`Model`}
+          onChange={(key) => onChange(state.savedModelKey(key))}
+          onPress={
+            state.choices.length > MODEL_SEARCH_THRESHOLD
+              ? () => onOpenList(state.shownKey)
+              : undefined
+          }
+          value={state.shownKey}
+          disabled={disabled}
+        />
+      </SettingsGroup>
+    </View>
   );
 }

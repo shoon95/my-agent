@@ -799,7 +799,16 @@ function LayoutContent() {
                         name="bot-settings"
                         options={glassHeaderOptions(t`Chat settings`)}
                       />
-                      <Stack.Screen name="bot-model" options={glassHeaderOptions(t`Model`)} />
+                      <Stack.Screen
+                        name="bot-model"
+                        options={({ route }) => ({
+                          ...glassHeaderOptions(t`Model`),
+                          // Without a bot it opens over New bot, a modal that would cover a card.
+                          ...(route.params && "botId" in route.params
+                            ? {}
+                            : { presentation: "modal" as const }),
+                        })}
+                      />
                       <Stack.Screen
                         name="chat-model"
                         options={{
