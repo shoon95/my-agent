@@ -17,7 +17,8 @@ MONEY_SITES = {
     "kfcc.co.kr", "cu.co.kr", "toss.im", "kiwoom.com", "miraeasset.com", "samsungpop.com", "nhqv.com",
     "upbit.com", "bithumb.com", "korbit.co.kr", "binance.com", "kraken.com", "stripe.com", "wise.com",
     "revolut.com", "venmo.com", "chase.com", "wellsfargo.com", "citi.com", "hsbc.com", "visa.com",
-    "americanexpress.com", "schwab.com", "fidelity.com", "robinhood.com",
+    "truefriend.com", "daishin.com", "hanaw.com", "myasset.com", "imeritz.com", "sks.co.kr", "gopax.co.kr",
+    "standardchartered.co.kr", "hometax.go.kr", "americanexpress.com", "schwab.com", "fidelity.com", "robinhood.com",
 }
 
 
@@ -53,8 +54,10 @@ def merge(state, profile, instance, cookies, now, private=()):
         del jar[key]
     own = state.setdefault("profiles", {}).setdefault(profile, {})
     held = {site_of(cookie["domain"]) for cookie in cookies}
-    # A login its owner kept to one bot stays there until that browser is signed out of the site.
-    own["private"] = sorted(set(private) | {site for site in own.get("private", []) if site in held})
+    # A login its owner kept to one bot stays there until that browser is signed out of the site: had
+    # cookies of it and lost them. A site typed into but without cookies yet is still being signed in to.
+    had = {**own.get("private", {}), **{site: False for site in private}}
+    own["private"] = {site: site in held for site, before in had.items() if site in held or not before}
     here = {key_of(c): c for c in cookies
             if alive(c, now) and not c.get("partitionKeyOpaque") and not about_money(c["domain"])}
     seen = own.get("seen", {})
@@ -207,21 +210,47 @@ def running_browser(profile):
     return None
 
 
+def load(file):
+    try:
+        with open(file, "rb") as saved:
+            return json.loads(zlib.decompress(saved.read()))
+    except (FileNotFoundError, ValueError, zlib.error):
+        return {}
+
+
+def save(file, state):
+    # Compressed, so a text search or file read by a bot does not spill cookies into its chat.
+    with open(file + ".next", "wb") as saved:
+        saved.write(zlib.compress(json.dumps(state).encode()))
+    os.replace(file + ".next", file)
+
+
+def forget(folder):
+    """Drops every shared cookie, keeping only which sites a bot must not share."""
+    for file in glob.glob(os.path.join(folder, "shared-sign-ins-*")):
+        if not re.search(r"-[0-9a-f]{32}$", file):
+            continue
+        with open(file + ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            state = load(file)
+            if state.get("cookies"):
+                save(file, {"profiles": {name: {"private": own.get("private", {})}
+                                         for name, own in state.get("profiles", {}).items()}})
+
+
 def main():
     config = json.loads(sys.argv[1])
+    os.umask(0o077)
+    if config.get("forget"):
+        return forget(".browser-profiles")
     found = running_browser(config["profile"])
     if not found:
         raise SystemExit(NO_BROWSER)
     folder, port = found
     file = os.path.join(folder, config["file"])
-    os.umask(0o077)
     with open(file + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            with open(file, "rb") as saved:
-                state = json.loads(zlib.decompress(saved.read()))
-        except (FileNotFoundError, ValueError, zlib.error):
-            state = {}
+        state = load(file)
         profiles = state.get("profiles", {})
         for name in [name for name in profiles if not os.path.isdir(os.path.join(folder, name))]:
             del profiles[name]
@@ -239,10 +268,7 @@ def main():
             for key in map(key_of, incoming):
                 if after.get(key) == before.get(key):
                     seen[key] = after.get(key)
-        # Compressed, so a text search or file read by a bot does not spill cookies into its chat.
-        with open(file + ".next", "wb") as saved:
-            saved.write(zlib.compress(json.dumps(state).encode()))
-        os.replace(file + ".next", file)
+        save(file, state)
     print(json.dumps({"received": len(incoming), "removed": len(gone), "shared": len(state["cookies"])}))
 
 

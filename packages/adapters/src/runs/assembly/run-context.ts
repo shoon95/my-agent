@@ -108,6 +108,8 @@ export interface RunComputerUseState {
   screenRelease: ScreenRelease | undefined;
   /** Set once this attempt used the bot's browser: its owner's shared website sign-ins came in. */
   signInsReady?: Promise<boolean>;
+  /** Set once this attempt used a Team Computer: shared sign-ins are gone if others joined. */
+  signInsForgotten?: Promise<void>;
   /** Where this attempt put opened mail attachments, removed when it ends. */
   mailAttachments?: string;
 }

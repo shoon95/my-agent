@@ -1,8 +1,16 @@
 import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AdapterContext, CommandRequest, SandboxProvider } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
-import { loginStaysWithBot, syncSharedSignIns } from "./shared-sign-ins.js";
+import {
+  forgetSignInsOnceShared,
+  keepLoginWithBot,
+  loginStaysWithBot,
+  syncSharedSignIns,
+} from "./shared-sign-ins.js";
 import { SHARED_SIGN_INS_SCRIPT } from "./shared-sign-ins.script.js";
 
 type Cookie = {
@@ -131,6 +139,8 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
       ".samsungcard.com",
       ".paypal.com",
       ".ibk.co.kr",
+      ".truefriend.com",
+      "www.hometax.go.kr",
     ].map((domain) => cookie("AUT", "m", { domain }));
     expect(
       merge([
@@ -152,12 +162,47 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
       ]).map(({ set }) => set),
     ).toEqual([[], [], [], [], [], ["AUT=a1", "SES=s1"]]);
   });
+
+  it("keeps a private login whose code is still being asked for", () => {
+    expect(
+      merge([
+        { bot: "a", cookies: [], private: ["naver.com"] },
+        { bot: "a", cookies: [] },
+        { bot: "a", cookies: signedIn },
+        { bot: "b", cookies: [] },
+      ])[3]?.set,
+    ).toEqual([]);
+  });
+
+  it("forgets every shared cookie but not which sites stay private", () => {
+    const home = mkdtempSync(join(tmpdir(), "sign-ins-"));
+    try {
+      mkdirSync(join(home, ".browser-profiles"));
+      const driver = `
+import json, sys
+script = {"__name__": "test"}
+exec(sys.argv[1], script)
+file = ".browser-profiles/shared-sign-ins-" + "a" * 32
+script["save"](file, {"cookies": {"k": {"value": "v"}},
+                      "profiles": {"p": {"seen": {"k": "d"}, "private": {"x.com": True}}}})
+sys.argv = ["", json.dumps({"forget": True})]
+script["main"]()
+print(json.dumps(script["load"](file)))`;
+      const left = execFileSync("python3", ["-I", "-c", driver, SHARED_SIGN_INS_SCRIPT], {
+        cwd: home,
+        encoding: "utf8",
+      });
+      expect(JSON.parse(left)).toEqual({ profiles: { p: { private: { "x.com": true } } } });
+    } finally {
+      rmSync(home, { recursive: true });
+    }
+  });
 });
 
 describe("syncSharedSignIns", () => {
   const context = { operationId: "o", traceId: "t", signal: AbortSignal.abort() } as AdapterContext;
 
-  function setup({ bot = true, others = 0, codes = [0] } = {}) {
+  function setup({ bot = true, others = 0, codes = [0], open = 0 } = {}) {
     const findFirst = vi.fn(async () => (bot ? { userId: "u", spaceId: "s" } : null));
     const requests: CommandRequest[] = [];
     const observe = vi.fn(async () => undefined);
@@ -172,6 +217,7 @@ describe("syncSharedSignIns", () => {
     } as unknown as SandboxProvider;
     const prisma = {
       bot: { findFirst },
+      vaultCredential: { count: async () => open },
       spaceMember: { count: async () => others },
     } as unknown as PrismaClient;
     const run = (extra: object = {}, kind = "docker") =>
@@ -185,7 +231,18 @@ describe("syncSharedSignIns", () => {
         },
         context,
       );
-    return { run, requests, observe, findFirst };
+    const computer = { id: "c", botId: "b", kind: "docker", providerRef: "r" } as never;
+    const live = { ...context, signal: new AbortController().signal };
+    const forget = () =>
+      forgetSignInsOnceShared({ prisma, sandbox }, computer, { spaceId: "s", userId: "u" }, live);
+    const keep = () =>
+      keepLoginWithBot(
+        { prisma, sandbox },
+        { spaceId: "s", used: { id: "v" }, sites: ["https://nid.naver.com"] },
+        async () => ({ computer, computerId: "computer", botId: "b" }),
+        context,
+      );
+    return { run, forget, keep, requests, observe, findFirst };
   }
 
   it("shares even as a run ends with its signal aborted", async () => {
@@ -221,6 +278,27 @@ describe("syncSharedSignIns", () => {
     await expect(run({ startBrowser: true })).resolves.toBe(true);
     expect(observe).toHaveBeenCalledOnce();
     expect(requests).toHaveLength(2);
+  });
+
+  it("forgets the shared sign-ins once someone else is in the Space", async () => {
+    const alone = setup();
+    await alone.forget();
+    expect(alone.requests).toEqual([]);
+    const joined = setup({ others: 1 });
+    await joined.forget();
+    expect(JSON.parse(joined.requests[0]!.argv.at(-1)!)).toEqual({ forget: true });
+  });
+
+  it("types a private login only once it is recorded, and an open one without a record", async () => {
+    const recorded = setup();
+    await expect(recorded.keep()).resolves.toBeUndefined();
+    expect(recorded.requests).toHaveLength(1);
+    await expect(setup({ codes: [1] }).keep()).resolves.toEqual({
+      error: expect.stringContaining("nothing was typed"),
+    });
+    const open = setup({ open: 1, codes: [1] });
+    await expect(open.keep()).resolves.toBeUndefined();
+    expect(open.requests).toEqual([]);
   });
 
   it("reports a failure without throwing", async () => {

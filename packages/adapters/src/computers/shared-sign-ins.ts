@@ -99,6 +99,30 @@ export async function syncSharedSignIns(
   return done ?? false;
 }
 
+/**
+ * Empty the shared sign-ins on a Team Computer once someone else is in the Space: their bots can
+ * read its files. Run before a run's first use of the computer.
+ */
+export async function forgetSignInsOnceShared(
+  deps: { prisma: PrismaClient; sandbox: SandboxProvider },
+  computer: ComputerRef,
+  owner: { spaceId: string; userId: string },
+  context: AdapterContext,
+): Promise<void> {
+  const { runsOnUserMachine, unavailable } = sandboxKindCapabilities(computer.kind);
+  if (computer.kind === "fake" || runsOnUserMachine || unavailable) return;
+  await bestEffort(
+    "forget shared website sign-ins",
+    (async () => {
+      if (await isAloneInSpace(deps.prisma, owner)) return;
+      const config = JSON.stringify({ forget: true });
+      const result = await runScript(deps.sandbox, computer, config, context);
+      if (result.code !== 0)
+        throw new Error(result.stderr.trim().split("\n").at(-1) || "forgetting sign-ins failed");
+    })(),
+  );
+}
+
 async function runScript(
   sandbox: SandboxProvider,
   computer: ComputerRef,
@@ -119,6 +143,21 @@ async function runScript(
     else result[event.type] += event.data;
   }
   return result;
+}
+
+/**
+ * Before a login is typed: record a login that is for this bot alone, so its sign-in never reaches
+ * the other bots. Returns why nothing may be typed when that failed.
+ */
+export async function keepLoginWithBot(
+  deps: { prisma: PrismaClient; sandbox: SandboxProvider },
+  login: { spaceId: string; used: Pick<VaultItemUse, "id"> | undefined; sites: readonly string[] },
+  sync: () => Promise<Omit<SignInSync, "keepHere" | "startBrowser">>,
+  context: AdapterContext,
+): Promise<{ error: string } | undefined> {
+  if (!(await loginStaysWithBot(deps.prisma, login.spaceId, login.used))) return;
+  if (await syncSharedSignIns(deps, { ...(await sync()), keepHere: login.sites }, context)) return;
+  return { error: "This login could not be kept to this bot, so nothing was typed. Try again." };
 }
 
 /**

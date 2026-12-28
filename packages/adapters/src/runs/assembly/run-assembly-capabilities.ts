@@ -40,7 +40,11 @@ import {
 import { resolveComputerRunModel } from "../../computers/computer-model-settings.js";
 import { checkpointRunComputerWorkspace } from "../../computers/computer-workspace.js";
 import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
-import { SIGNED_IN_BROWSER_TOOLS, syncSharedSignIns } from "../../computers/shared-sign-ins.js";
+import {
+  forgetSignInsOnceShared,
+  SIGNED_IN_BROWSER_TOOLS,
+  syncSharedSignIns,
+} from "../../computers/shared-sign-ins.js";
 import { grantedPhones } from "../../devices/registry/paired-phones.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
@@ -381,6 +385,10 @@ export async function prepareRunComputer(
       },
       async () => {
         const computer = await runComputer.get();
+        if (computerMode === "team") {
+          computerUse.signInsForgotten ??= forgetSignInsOnceShared(deps, computer, run, context);
+          await computerUse.signInsForgotten;
+        }
         copyingTurnFiles = copyingTurnFiles
           .catch(() => undefined)
           .then(async () => {

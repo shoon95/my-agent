@@ -49,7 +49,7 @@ import {
   unchangedVisualLoopToolResult,
   unchangedVisualStreakAfterPageBrowser,
 } from "../../computers/screens/computer-tools.js";
-import { loginStaysWithBot, syncSharedSignIns } from "../../computers/shared-sign-ins.js";
+import { keepLoginWithBot } from "../../computers/shared-sign-ins.js";
 import { providerCodeFor, providerFillFor } from "../../credential-providers/external-login-use.js";
 import { credentialProxyEnvironment } from "../../credential-proxy/credential-proxy-shell.js";
 import { shownSecrets } from "../../mcp/app-registration/labelled-client.js";
@@ -335,6 +335,17 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
     const paying = purchaseApprovalOf(args.purchaseApproval);
     // The sites of the saved logins this call fills, and the one each was sent for.
     const loginFills: { origin: string; sites: string[]; index: number }[] = [];
+    const keepLogin = (login: { used?: { id: string }; sites: string[] }) =>
+      keepLoginWithBot(
+        deps,
+        { spaceId: run.spaceId, used: login.used, sites: login.sites },
+        async () => ({
+          computer: await ctx.computer.get("tool", name),
+          computerId: ctx.computer.stored.id,
+          botId: bot.id,
+        }),
+        context,
+      );
     const result = tool
       ? redactBrowserResult(
           await tool(pageUrlTrackingBrowser, await ctx.computer.get("tool", name), context, args, {
@@ -381,24 +392,8 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
               addRunSecrets(ctx, resolved.redactions);
               loginFills.push({ ...resolved, index });
               const { used } = resolved;
-              // Recorded before anything is typed, so the sign-in never reaches the other bots.
-              const kept =
-                !(await loginStaysWithBot(deps.prisma, run.spaceId, used)) ||
-                (await syncSharedSignIns(
-                  deps,
-                  {
-                    computer: await ctx.computer.get("tool", name),
-                    computerId: ctx.computer.stored.id,
-                    botId: bot.id,
-                    keepHere: resolved.sites,
-                  },
-                  context,
-                ));
-              if (!kept)
-                return {
-                  error:
-                    "This login could not be kept to this bot, so nothing was typed. Try again.",
-                };
+              const kept = await keepLogin(resolved);
+              if (kept) return kept;
               return {
                 text: resolved.text,
                 origin: resolved.origin,
@@ -471,6 +466,8 @@ export async function pageBrowserTool(ctx: RunContext, call: ToolCall) {
                   };
                 addRunSecrets(ctx, resolved.redactions);
                 loginFills.push({ ...resolved, index });
+                const kept = await keepLogin(resolved);
+                if (kept) return kept;
                 const { used, codeEnds } = resolved;
                 // Counted and taken just before the page is asked, as one step.
                 const code = loginCodeClaim({
