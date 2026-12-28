@@ -16,8 +16,9 @@ const SECRET_LABELS = [
 // 가리거나 줄여 보여 준 값("••••", "ab12…")은 맞지 않는다.
 const ID = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~:]{6,200}$/;
 const SECRET = /^(?=.*\d)(?!.*\.\.)[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
-/** 숫자가 없는 비밀 값도 있다. */
-const MAYBE_SECRET = /^[A-Za-z0-9_\-.~+/=:|]{16,512}$/;
+/** 이보다 짧은 말은 비밀 값으로 보고 가리지 않는다. 숫자나 기호가 없거나 있어도 가린다. */
+const MIN_SECRET = 16;
+const MIN_FIELD_SECRET = 6;
 /** 값의 모양이지만 값이 아닌 것: 주소, 경로, 날짜, 시각, 규격 이름. */
 const NOT_VALUE = /^(?:https?:|\d{4}-\d\d-\d\d|\d{1,2}:\d\d|oauth)/i;
 /** 소문자로만 된 경로. base64로 적은 비밀 값도 /로 시작할 수 있다. */
@@ -81,14 +82,18 @@ function valuesAt(page: KeyPage, labels: RegExp[], shape: RegExp): Set<string> {
 
 /** 봇에게 가릴, 비밀 값일 수 있는 말 모두. 저장할 값을 고를 때와 달리 확실하지 않아도 가린다. */
 export function shownSecrets(page: KeyPage): string[] {
-  return SECRET_LABELS.flatMap((label) => {
+  const shown = SECRET_LABELS.flatMap((label) => {
     const { texts, fields } = besideLabel(page, label);
-    const words = [...texts.flat(), ...fields].flatMap(wordsOf);
+    const lines = texts.flat();
+    // 구분 문자로 나눈 말과 나누지 않은 말을 모두 본다. 어떤 글자가 들어 있는지는 따지지 않는다.
+    const words = [...lines.flatMap(wordsOf), ...lines.flatMap((line) => line.split(/\s+/))];
     return [
-      ...fields.filter((value) => value.length >= 16 && !/\s/.test(value) && !isNote(value)),
-      ...words.filter((word) => MAYBE_SECRET.test(word) && !isNote(word)),
+      // 비밀 값의 입력칸이면 모양과 상관없이 가린다. 너무 짧으면 다른 글까지 가려진다.
+      ...fields.filter((value) => value.length >= MIN_FIELD_SECRET),
+      ...words.filter((word) => word.length >= MIN_SECRET && !isNote(word)),
     ];
   });
+  return [...new Set(shown)];
 }
 
 /** 값의 모양을 모르는 서비스의 화면에서, 이름표 옆의 앱 번호와 비밀 값을 읽는다. */

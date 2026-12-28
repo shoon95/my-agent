@@ -49,9 +49,11 @@ describe("labelledClient", () => {
       letters,
     ]);
     expect(shown("App", [{ name: "Client secret", value: letters }])).toContain(letters);
-    expect(shown("App", [{ name: "Client secret", value: "abcdef123,456xyz789" }])).toEqual([
-      "abcdef123,456xyz789",
-    ]);
+    for (const value of ["abcdef123,456xyz789", "Ab!defghijklmnopqrstuvwxyz$12345", "s3cr3t!"])
+      expect(shown("App", [{ name: "Client secret", value }])).toEqual([value]);
+    expect(shown("Client secret: Ab!defghijklmnopqrs$12345")).toContain(
+      "Ab!defghijklmnopqrs$12345",
+    );
     expect(shown("Client secret\nSee https://docs.acme.example/v2/auth")).toEqual([]);
   });
 

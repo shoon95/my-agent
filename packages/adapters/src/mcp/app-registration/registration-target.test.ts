@@ -1,8 +1,10 @@
+import { MCP_SOURCE_PRESETS } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import { registrationKind } from "./app-registrations.js";
 import { registrationSteps, registrationTarget } from "./registration-target.js";
 
 const redirectUri = "https://moa.example.test/mcp/oauth/callback";
+const mcpSourcePresets = async () => MCP_SOURCE_PRESETS;
 const find = (
   endpoint: string,
   authorizationServer: string | null,
@@ -10,6 +12,7 @@ const find = (
 ) =>
   registrationTarget(
     {
+      mcpSourcePresets,
       mcpOAuthRedirectUri: options.redirect ?? redirectUri,
       inspectMcpOAuth: async () => ({
         oauthClientRequired: options.required ?? true,
@@ -66,7 +69,10 @@ describe("registrationTarget", () => {
       authorizationServer: null,
     }));
     const may = async (endpoint: string, at: string) => {
-      await registrationTarget({ mcpOAuthRedirectUri: redirectUri, inspectMcpOAuth }, endpoint);
+      await registrationTarget(
+        { mcpSourcePresets, mcpOAuthRedirectUri: redirectUri, inspectMcpOAuth },
+        endpoint,
+      );
       const [, , mayContact] = inspectMcpOAuth.mock.lastCall as unknown as [
         string,
         unknown,
@@ -79,6 +85,9 @@ describe("registrationTarget", () => {
     expect(await may("https://bigquery.googleapis.com/mcp", "https://accounts.google.com")).toBe(
       true,
     );
+    // 기본 목록과 호스트만 같은 주소는 목록의 서버가 아니다.
+    expect(await may("https://mcp.slack.com/other", "https://auth.evil.com")).toBe(false);
+    expect(await may("https://mcp.slack.com:8443/mcp", "https://auth.evil.com")).toBe(false);
   });
 
   it("등록이 필요 없거나, 알 수 없거나, 앱 주소가 HTTPS가 아니면 하지 않는다", async () => {

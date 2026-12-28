@@ -55,7 +55,7 @@ const GOOGLE: RegistrationTarget = {
  * 그 서비스의 로그인이나 비밀 값을 받아 갈 수 있다.
  */
 export async function registrationTarget(
-  deps: Pick<ExecutorDeps, "inspectMcpOAuth" | "mcpOAuthRedirectUri">,
+  deps: Pick<ExecutorDeps, "inspectMcpOAuth" | "mcpOAuthRedirectUri" | "mcpSourcePresets">,
   endpoint: string | null | undefined,
   signal?: AbortSignal,
 ): Promise<RegistrationTarget | undefined> {
@@ -67,8 +67,11 @@ export async function registrationTarget(
   if (server.username || server.password || server.hash || sensitiveQueryParameter(server))
     return undefined;
   if (endpoint === GOOGLE_REGISTRATION_URL || botCanRegister(endpoint)) return GOOGLE;
-  // 기본 목록의 서버는 운영하는 곳을 이미 안다. 다른 서버가 대는 남의 사이트에는 묻지도 않는다.
-  const preset = mcpEndpointRequiresOAuthClient(endpoint);
+  // 기본 목록에 있는 바로 그 주소는 운영하는 곳을 이미 안다. 다른 서버가 대는 남의 사이트에는 묻지도 않는다.
+  const presets = (await deps.mcpSourcePresets?.()) ?? [];
+  const preset =
+    mcpEndpointRequiresOAuthClient(endpoint) &&
+    presets.some(({ url }) => normalizeMcpEndpoint(url) === normalizeMcpEndpoint(endpoint));
   const ownSite = hostSite(server.hostname);
   const trusted = (url: URL) => preset || hostSite(url.hostname) === ownSite;
   const found = await deps.inspectMcpOAuth?.(endpoint, signal, trusted);
