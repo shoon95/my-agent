@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -160,10 +161,18 @@ class RakazoNotificationService : Service() {
         if (generation != sessionGeneration.get()) return
         val page = runs(endpoint, token, spaceId, headers, "recent")
         val recent = page.runs
-        // 알림은 잠금 안에서 띄우므로 얼굴은 그 전에 받아 둔다. 실패한 작업은 최근 목록에만 있다.
-        for (run in (active + recent.filter { it.status == "failed" }).distinctBy { it.botId }) {
-          if (generation != sessionGeneration.get()) return
-          loadPortrait(run, endpoint, token, headers)
+        val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
+        // 알림은 잠금 안에서 띄우므로 얼굴은 그 전에 받아 둔다. 곧 알릴 것만 한꺼번에 받아 다른 소식을 오래 붙들지 않는다.
+        var upcoming = emptyList<RunRecord>()
+        if (!runIfCurrent(generation) {
+            upcoming = questions.upcoming(waiting, settings) +
+              completions.upcomingFailures(recent, seeded, settings, ::isOpenThread)
+          }
+        ) {
+          return
+        }
+        coroutineScope {
+          upcoming.distinctBy { it.botId }.forEach { launch { loadPortrait(it, endpoint, token, headers) } }
         }
         var replyLookups = emptyList<RunRecord>()
         val immediate = mutableListOf<Pair<RunRecord, NotificationCopy>>()
@@ -178,7 +187,6 @@ class RakazoNotificationService : Service() {
               immediate += run to attentionCopy(copyContext, run)
             }
             persistCompleted(seeded && !metSideChats)
-            val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
             HomeWidget.addWaiting(this, spaceId, waiting.associate { it.runId to if (it.groupId == null) listOfNotNull("bot", it.botId, it.sideThreadId).joinToString(":") else "group:${it.groupId}" })
             questions.fresh(waiting, settings).forEach { immediate += it to attentionCopy(copyContext, it) }
             quietNews.follow(page.quietHours)
@@ -301,9 +309,6 @@ class RakazoNotificationService : Service() {
     val notification = builder(shown.channel)
       .withoutSound()
       .setSmallIcon(R.drawable.ic_rakazo_notification)
-      .setContentTitle(shown.title)
-      .setContentText(shown.body)
-      .setStyle(Notification.BigTextStyle().bigText(shown.body))
       .setContentIntent(openApp(run))
       .addExtras(Bundle().apply {
         if (run.status == "completed") putString(EXTRA_RUN_ID, run.runId)
@@ -313,8 +318,7 @@ class RakazoNotificationService : Service() {
         putString("rakazo.threadId", run.threadId)
       })
       .setAutoCancel(true)
-      .setCategory(Notification.CATEGORY_MESSAGE)
-    ChatNotice.draw(this, notification, shown, run.threadId, chatIntent(run).takeIf { run.groupId == null && run.sideThreadId == null }, run.at ?: System.currentTimeMillis())
+    ChatNotice.draw(notification, shown)
     manager.notify(run.threadId.hashCode(), notification.build())
   }
 
@@ -438,16 +442,15 @@ class RakazoNotificationService : Service() {
   private fun builder(channel: String): Notification.Builder =
     if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel) else Notification.Builder(this)
 
-  private fun chatIntent(run: RunRecord): Intent =
-    Intent(Intent.ACTION_VIEW, Uri.parse(chatLink(run) { Uri.encode(it) }))
-      .setPackage(packageName)
-      .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-
   private fun openApp(run: RunRecord? = null): PendingIntent {
-    val intent = if (run != null) chatIntent(run) else {
-      (packageManager.getLaunchIntentForPackage(packageName) ?: Intent(Intent.ACTION_VIEW, Uri.parse("rakazo://")))
-        .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-    }
+    val intent = if (run == null) {
+      packageManager.getLaunchIntentForPackage(packageName) ?: Intent(Intent.ACTION_VIEW, Uri.parse("rakazo://"))
+    } else {
+      Intent(
+        Intent.ACTION_VIEW,
+        Uri.parse(chatLink(run) { Uri.encode(it) }),
+      ).setPackage(packageName)
+    }.apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP }
     return PendingIntent.getActivity(
       this,
       run?.threadId?.hashCode() ?: 0,
@@ -528,7 +531,6 @@ class RakazoNotificationService : Service() {
         stop(context)
         context.getSharedPreferences(STATE_PREFERENCES, MODE_PRIVATE).edit().clear().apply()
         context.getSystemService(NotificationManager::class.java).cancelAll()
-        ChatNotice.forget(context)
       }
     }
   }

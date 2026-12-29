@@ -445,6 +445,26 @@ class NotificationPollingTest {
     )
   }
 
+  @Test
+  fun `얼굴은 곧 알릴 실패와 질문의 것만 받는다`() {
+    val settings = NotificationSettings()
+    val failed = run("new").copy(status = "failed")
+    val told = run("told").copy(status = "failed")
+    val muted = run("muted").copy(status = "failed", notificationsEnabled = false)
+    val completions = PollCompletions(mutableSetOf("told"))
+    fun failures(seeded: Boolean, open: String? = null) =
+      completions.upcomingFailures(listOf(failed, told, muted, run("done")), seeded, settings) { it.threadId == open }
+    assertEquals(listOf(failed), failures(seeded = true))
+    assertTrue(failures(seeded = false).isEmpty())
+    assertTrue(failures(seeded = true, open = failed.threadId).isEmpty())
+
+    val question = run("ask").copy(status = "waiting_input")
+    val questions = PollQuestions()
+    assertEquals(listOf(question), questions.upcoming(listOf(question), settings))
+    questions.fresh(listOf(question), settings)
+    assertTrue(questions.upcoming(listOf(question), settings).isEmpty())
+  }
+
   private fun link(run: RunRecord) = chatLink(run) { URLEncoder.encode(it, "UTF-8") }
 
   /** 서버의 작업 목록 한 줄을 읽은 것. */

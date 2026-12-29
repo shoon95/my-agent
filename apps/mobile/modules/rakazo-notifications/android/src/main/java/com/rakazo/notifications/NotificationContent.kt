@@ -60,7 +60,6 @@ internal object NotificationContent {
       if (shown && storage.showsContent) return // 잠금이 꺼진 앱은 켤 때마다 부른다.
       storage.showsContent = shown
       if (!shown) {
-        ChatNotice.forget(context)
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.activeNotifications
           .filter { mayCarryContent(it.tag, it.notification.category) }

@@ -89,7 +89,6 @@ internal class AndroidQuietPhone(private val context: Context) : QuietPhone {
       )
       .addExtras(Bundle().apply { putBoolean(SUMMARY, true) })
       .setAutoCancel(true)
-      .setCategory(Notification.CATEGORY_MESSAGE)
       .build()
     manager.notify(id, notification)
   }

@@ -7,15 +7,15 @@ import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
 class ChatNoticeTest {
-  private val bot = NotificationSender("bot", "축구")
-
-  private fun heading(title: String) = ChatNotice.heading(NotificationCopy(title, "글", Channels.MESSAGES, bot))
+  private fun line(title: String, sender: NotificationSender? = NotificationSender("bot", "축구")) =
+    ChatNotice.line(NotificationCopy(title, "글", Channels.MESSAGES, sender))
 
   @Test
-  fun `답장에는 봇 이름만 보이고, 그룹 이름과 도움이 필요한 까닭은 따로 보인다`() {
-    assertEquals(null, heading("축구"))
-    assertEquals("주말 모임", heading("주말 모임"))
-    assertEquals("축구에 문제가 생겼어요", heading("축구에 문제가 생겼어요"))
+  fun `제목에 봇 이름이 없는 그룹에서만 글 앞에 이름을 둔다`() {
+    assertEquals("글", line("축구"))
+    assertEquals("축구: 글", line("주말 모임"))
+    assertEquals("글", line("축구에 문제가 생겼어요"))
+    assertEquals("글", line("새 메시지", sender = null))
   }
 
   @Test
