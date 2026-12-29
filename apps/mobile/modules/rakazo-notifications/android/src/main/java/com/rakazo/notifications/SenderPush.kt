@@ -47,6 +47,7 @@ internal object SenderPush {
 
   fun present(context: Context, data: JSONObject): Boolean {
     val foreground by lazy { inForeground() }
+    val session = RakazoNotificationService.sessionEpoch
     return when (
       disposition(
         data,
@@ -61,7 +62,8 @@ internal object SenderPush {
         runCatching {
             if (data.optBoolean("afterQuietHours")) QuietNews(AndroidQuietPhone(context)).pushed()
             synchronized(sessionLock) {
-              post(context, data, data.optString("botId"), data.optString("threadId"), foreground)
+              // 로그인을 확인한 뒤 로그아웃했으면 거둔 이름과 얼굴을 다시 띄우지 않는다.
+              if (session == RakazoNotificationService.sessionEpoch) post(context, data, data.optString("botId"), data.optString("threadId"), foreground)
             }
           }
           .onFailure { Log.w("RakazoSenderPush", "Could not post push", it) }
@@ -110,8 +112,8 @@ internal object SenderPush {
         data.optString("runId").takeIf(String::isNotBlank)?.let { putString(RakazoNotificationService.EXTRA_RUN_ID, it) }
         data.optString("groupId").takeIf(String::isNotBlank)?.let { putString("rakazo.groupId", it) }
       })
-    // 바로가기는 오래 남으므로 이번 답이 아니라 대화를 연다.
-    val chat = if (data.optString("groupId").isBlank()) openThread(context, data, botId, threadId, messageId = "") else null
+    // 바로가기는 오래 남으므로 이번 답이 아니라 봇의 본 대화를 연다. 곁가지는 끝나면 없어져 만들지 않는다.
+    val chat = if (data.optString("groupId").isBlank() && data.optString("sideThreadId").isBlank()) openThread(context, data, botId, threadId, messageId = "") else null
     ChatNotice.draw(context, builder, shown, threadId, chat, System.currentTimeMillis())
     context.getSystemService(NotificationManager::class.java).notify(notificationId(threadId), builder.build())
   }

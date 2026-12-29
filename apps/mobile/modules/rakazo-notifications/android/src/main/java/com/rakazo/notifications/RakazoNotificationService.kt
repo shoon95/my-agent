@@ -122,13 +122,17 @@ class RakazoNotificationService : Service() {
     var selectedAvatarStyle: String? = null
     val startedAt = SystemClock.elapsedRealtime()
     val cadence = PollCadence()
+    val storage = NotificationStorage(this)
+    // 서버나 공간이 바뀌면 폴링을 새로 시작한다. 앞 폴링이 앞 계정의 토큰을 새 서버에 보내지 않게 처음 값만 쓴다.
+    val endpoint = storage.endpoint
+    val spaceId = storage.spaceId
+    val headers = storage.headers
     while (scope.isActive) {
-      val storage = NotificationStorage(this)
       val settings = storage.settings
       if (
         !settings.liveConnection ||
-        storage.endpoint.isBlank() ||
-        !isAllowedNotificationEndpoint(storage.endpoint)
+        endpoint.isBlank() ||
+        !isAllowedNotificationEndpoint(endpoint)
       ) {
         stopIfCurrent(generation)
         return
@@ -140,26 +144,26 @@ class RakazoNotificationService : Service() {
         stopIfCurrent(generation)
         return
       }
-      if (storage.spaceId.isBlank()) return waitForIdleMail(generation)
-      val seeded = prepareHistorySpace(generation, storage.endpoint, storage.spaceId, token) ?: return
+      if (spaceId.isBlank()) return waitForIdleMail(generation)
+      val seeded = prepareHistorySpace(generation, endpoint, spaceId, token) ?: return
       val copyContext = localizedContext(this, storage.locale)
       var recentPageBusy = true
       try {
         if (generation != sessionGeneration.get()) return
         val avatarStyle = selectedAvatarStyle
-          ?: avatarStyle(storage.endpoint, token, storage.spaceId, storage.headers)
+          ?: avatarStyle(endpoint, token, spaceId, headers)
             .also { selectedAvatarStyle = it }
         if (generation != sessionGeneration.get()) return
         mail.runNews.checking()
-        val active = runs(storage.endpoint, token, storage.spaceId, storage.headers, "active").runs
+        val active = runs(endpoint, token, spaceId, headers, "active").runs
         val working = active.filter(::isWorking).filter { it.notificationsEnabled }
         if (generation != sessionGeneration.get()) return
-        val page = runs(storage.endpoint, token, storage.spaceId, storage.headers, "recent")
+        val page = runs(endpoint, token, spaceId, headers, "recent")
         val recent = page.runs
         // 알림은 잠금 안에서 띄우므로 얼굴은 그 전에 받아 둔다. 실패한 작업은 최근 목록에만 있다.
         for (run in (active + recent.filter { it.status == "failed" }).distinctBy { it.botId }) {
           if (generation != sessionGeneration.get()) return
-          loadPortrait(run, storage, token)
+          loadPortrait(run, endpoint, token, headers)
         }
         var replyLookups = emptyList<RunRecord>()
         val immediate = mutableListOf<Pair<RunRecord, NotificationCopy>>()
@@ -175,7 +179,7 @@ class RakazoNotificationService : Service() {
             }
             persistCompleted(seeded && !metSideChats)
             val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
-            HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) listOfNotNull("bot", it.botId, it.sideThreadId).joinToString(":") else "group:${it.groupId}" })
+            HomeWidget.addWaiting(this, spaceId, waiting.associate { it.runId to if (it.groupId == null) listOfNotNull("bot", it.botId, it.sideThreadId).joinToString(":") else "group:${it.groupId}" })
             questions.fresh(waiting, settings).forEach { immediate += it to attentionCopy(copyContext, it) }
             quietNews.follow(page.quietHours)
             immediate.forEach { (run, copy) -> post(run, copy, page.quietHours) }
@@ -185,9 +189,10 @@ class RakazoNotificationService : Service() {
         }
         for (run in replyLookups) {
           if (generation != sessionGeneration.get()) return
-          loadPortrait(run, storage, token)
+          loadPortrait(run, endpoint, token, headers)
+          if (generation != sessionGeneration.get()) return
           val reply = runCatching {
-            latestReply(storage.endpoint, token, storage.spaceId, storage.headers, run)
+            latestReply(endpoint, token, spaceId, headers, run)
           }.getOrElse { if (it is ApiException && it.status == 401) throw it else "" }
           if (!runIfCurrent(generation) {
               completions.complete(run, alreadyPosted = {
@@ -241,8 +246,8 @@ class RakazoNotificationService : Service() {
     }
   }
 
-  private fun loadPortrait(run: RunRecord, storage: NotificationStorage, token: String) =
-    portraits.load(run.botId) { fetchPortrait(storage.endpoint, token, run.spaceId, storage.headers, run.botId) }
+  private fun loadPortrait(run: RunRecord, endpoint: String, token: String, headers: String) =
+    portraits.load(run.botId) { fetchPortrait(endpoint, token, run.spaceId, headers, run.botId) }
 
   private fun runIfCurrent(generation: Long, action: () -> Unit): Boolean {
     synchronized(sessionLock) {
@@ -309,7 +314,7 @@ class RakazoNotificationService : Service() {
       })
       .setAutoCancel(true)
       .setCategory(Notification.CATEGORY_MESSAGE)
-    ChatNotice.draw(this, notification, shown, run.threadId, chatIntent(run).takeIf { run.groupId == null }, run.at ?: System.currentTimeMillis())
+    ChatNotice.draw(this, notification, shown, run.threadId, chatIntent(run).takeIf { run.groupId == null && run.sideThreadId == null }, run.at ?: System.currentTimeMillis())
     manager.notify(run.threadId.hashCode(), notification.build())
   }
 

@@ -30,21 +30,27 @@ internal object ChatNotice {
 
   /**
    * 가린 알림은 보낸 이가 없어 정해진 말만 남는다. 그리지 못하면 제목과 글만 있는 알림이 뜬다.
-   * [open]은 봇과 둘이 하는 대화를 여는 것이고, 그룹이면 없다. 바로가기에는 한 봇의 이름과 얼굴만 들어간다.
+   * [open]은 봇의 본 대화를 여는 것이고, 그룹과 곁가지면 없다. 바로가기에는 한 봇의 이름과 얼굴만 들어간다.
    */
   fun draw(context: Context, builder: Notification.Builder, shown: NotificationCopy, threadId: String, open: Intent?, at: Long) {
     val sender = shown.sender ?: return
     runCatching {
       val portrait = portrait(sender.avatar)
       portrait?.let(builder::setLargeIcon)
-      if (Build.VERSION.SDK_INT < 28) return
+      val heading = heading(shown)
+      if (Build.VERSION.SDK_INT < 28) {
+        // 보낸 이를 따로 그리지 못하는 폰에서는 글 앞에 이름을 둔다.
+        if (heading != null) "${sender.name}: ${shown.body}".let {
+          builder.setContentText(it).setStyle(Notification.BigTextStyle().bigText(it))
+        }
+        return
+      }
       val person = Person.Builder()
         .setName(sender.name)
         .setKey(sender.id)
         .apply { portrait?.let { setIcon(Icon.createWithBitmap(it)) } }
         .build()
       val user = Person.Builder().setName(context.applicationInfo.loadLabel(context.packageManager)).build()
-      val heading = heading(shown)
       builder.setStyle(
         Notification.MessagingStyle(user).addMessage(shown.body, at, person)
           .setConversationTitle(heading).setGroupConversation(heading != null),
@@ -75,6 +81,19 @@ internal object ChatNotice {
       val ids = shortcuts.getShortcuts(ShortcutManager.FLAG_MATCH_DYNAMIC or ShortcutManager.FLAG_MATCH_CACHED)
         .map { it.id }.filter { it.startsWith(SHORTCUT) }
       if (ids.isNotEmpty()) shortcuts.removeLongLivedShortcuts(ids)
+      // 홈 화면에 고정한 것은 앱이 떼지 못한다. 이름과 얼굴을 앱의 것으로 바꾸고 눌리지 않게 한다.
+      val pinned = shortcuts.getShortcuts(ShortcutManager.FLAG_MATCH_PINNED).map { it.id }.filter { it.startsWith(SHORTCUT) }
+      if (pinned.isEmpty()) return
+      val app = context.applicationInfo
+      shortcuts.updateShortcuts(
+        pinned.map {
+          ShortcutInfo.Builder(context, it)
+            .setShortLabel(app.loadLabel(context.packageManager))
+            .setIcon(Icon.createWithResource(context, app.icon))
+            .build()
+        },
+      )
+      shortcuts.disableShortcuts(pinned)
     }.onFailure { Log.w(TAG, "Could not remove chat shortcuts", it) }
   }
 

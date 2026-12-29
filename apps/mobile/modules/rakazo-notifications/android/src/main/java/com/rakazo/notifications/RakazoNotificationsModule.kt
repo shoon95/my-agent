@@ -139,11 +139,12 @@ class RakazoNotificationsModule : Module() {
       if (clearSession) {
         AlertScope.clear(context)
         PersonalMail.clear(context)
-        RakazoNotificationService.clearSession(context)
+        // 토큰을 먼저 지운다. 그 뒤에 온 푸시는 로그인이 없어 버려지고, 앞서 온 푸시는 아래에서 거둔다.
         val storage = NotificationStorage(context)
         storage.token = ""
         storage.headers = ""
         storage.spaceId = ""
+        RakazoNotificationService.clearSession(context)
       } else {
         RakazoNotificationService.stop(context)
       }
