@@ -40,6 +40,11 @@ import {
 import { resolveComputerRunModel } from "../../computers/computer-model-settings.js";
 import { checkpointRunComputerWorkspace } from "../../computers/computer-workspace.js";
 import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
+import {
+  forgetSignInsOnceShared,
+  SIGNED_IN_BROWSER_TOOLS,
+  syncSharedSignIns,
+} from "../../computers/shared-sign-ins.js";
 import { grantedPhones } from "../../devices/registry/paired-phones.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
@@ -355,6 +360,14 @@ export async function prepareRunComputer(
           computer = toComputerRef(current);
       }
       if (!computer) return;
+      // Saving a remote computer closes its browsers, so what was signed in to is shared first,
+      // also by a person who took over before a turn that uses no tools.
+      if (computerUse.signInsReady || hold.takeover.resumeCheckpoint)
+        await syncSharedSignIns(
+          deps,
+          { computer, computerId: storedComputer.id, botId: bot.id },
+          context,
+        );
       await checkpointRunComputerWorkspace(deps, storedComputer, computer, context, {
         requireNoUserControl: Boolean(hold.takeover.resumeCheckpoint),
       });
@@ -380,6 +393,18 @@ export async function prepareRunComputer(
       },
       async () => {
         const computer = await runComputer.get();
+        if (computerMode === "team") {
+          computerUse.signInsForgotten ??= forgetSignInsOnceShared(
+            deps,
+            computer,
+            run,
+            context,
+          ).catch((error) => {
+            computerUse.signInsForgotten = undefined;
+            throw error;
+          });
+          await computerUse.signInsForgotten;
+        }
         copyingTurnFiles = copyingTurnFiles
           .catch(() => undefined)
           .then(async () => {
@@ -412,6 +437,15 @@ export async function prepareRunComputer(
             }
           });
         await copyingTurnFiles;
+        // The person who takes over may find the site already signed in, as the bot's tools do.
+        if (reason === "takeover" || (tool && SIGNED_IN_BROWSER_TOOLS.has(tool))) {
+          computerUse.signInsReady ??= syncSharedSignIns(
+            deps,
+            { computer, computerId: storedComputer.id, botId: bot.id, startBrowser: true },
+            context,
+          );
+          await computerUse.signInsReady;
+        }
         return computer;
       },
     );

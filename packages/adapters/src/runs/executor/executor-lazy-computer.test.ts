@@ -10,6 +10,7 @@ import { COMPUTER_DAMAGED_ERROR, COMPUTER_START_FAILED_ERROR } from "@rakazo/con
 import { deferred, flush } from "@rakazo/core/test-async";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as signIns from "../../computers/shared-sign-ins.js";
 import { NoneSandboxProvider } from "../../providers/computer/none/none-sandbox.js";
 import { VaultKeyUnavailableError } from "../../secrets/bot-secrets.js";
 import * as runMessages from "../assembly/run-messages.js";
@@ -728,8 +729,16 @@ describe("run computer provisioning", () => {
         provisionComputer.mockClear();
         prisma.computer.findUnique.mockResolvedValue({ ...COMPUTER_ROW, state, providerRef });
 
+        // Saving closes a remote computer's browsers, so sign-ins are shared to the end before it.
+        const savesOnceShared: number[] = [];
+        const share = vi.spyOn(signIns, "syncSharedSignIns").mockImplementation(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          savesOnceShared.push(sandbox.exportWorkspace.mock.calls.length);
+          return true;
+        });
         Object.assign(run, { status: "queued", checkpoint });
-        const resumed = await resumeOnNextWorker();
+        const resumed = await resumeOnNextWorker().finally(() => share.mockRestore());
+        expect(savesOnceShared).toEqual(saves ? [0] : []);
 
         expect(resumed.finalizeRun).toHaveBeenCalledWith(
           expect.objectContaining({ outcome: "completed" }),
