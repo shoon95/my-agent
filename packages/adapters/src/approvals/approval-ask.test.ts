@@ -1103,7 +1103,7 @@ describe("approval card words", () => {
       tool: "shell",
       args: { command: "ls", title: "Trip" },
       english: ["Allow Shell → Trip?", "Command: ls\nTitle: Trip"],
-      worded: ["<allow|Shell → Trip>", "<command>: ls\n<title>: Trip"],
+      worded: ["<allowTool|Shell → Trip>", "<command>: ls\n<title>: Trip"],
     },
     {
       tool: "user_computer_shell",
@@ -1186,7 +1186,7 @@ describe("approval card words", () => {
       tool: "send_email",
       args: { to: "", subject: "a@example.test", text: "Hi" },
       english: ["Allow Send email?", "Subject: a@example.test\nText: Hi"],
-      worded: ["<allow|Send email>", "<subject>: a@example.test\n<text>: Hi"],
+      worded: ["<allowTool|Send email>", "<subject>: a@example.test\n<text>: Hi"],
     },
     {
       // Another server's tool of the same name: its `to` may mean something else.

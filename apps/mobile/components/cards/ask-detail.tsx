@@ -1,6 +1,7 @@
+import { t } from "@lingui/core/macro";
 import type { CardRow } from "@rakazo/core";
 import type { AskRow as Row } from "@rakazo/i18n/approval-card";
-import { showAllLabel } from "@rakazo/i18n/approval-card";
+import { detailLayout, showAllLabel } from "@rakazo/i18n/approval-card";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import type { TextStyle, ViewProps } from "react-native";
@@ -43,18 +44,32 @@ export function AskRow({
  * opens on a sheet: a chat grows upward, so a longer card would take its first rows off the screen.
  * A notice is never cut, however long it is.
  */
-export function AskDetail({ rows, style }: { rows: Row[]; style: TextStyle }) {
+export function AskDetail({
+  rows: all,
+  folded,
+  style,
+}: {
+  rows: Row[];
+  folded?: boolean;
+  style: TextStyle;
+}) {
   const tokens = useMobileTokens();
   const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [ends, setEnds] = useState<number[]>([]);
+  const { explains, rows, inCard, hiddenAfter } = detailLayout(all, folded);
   const maxHeight = Math.max(height * 0.3, ends[rows.findIndex(({ notice }) => notice)] ?? 0);
   const from = ends.findIndex((end) => end > maxHeight);
-  const hidden = from < 0 ? [] : rows.slice(from);
+  const hidden = hiddenAfter(from < 0 ? rows.length : from);
   return (
     <View style={styles.detail}>
-      <View style={hidden.length ? { maxHeight, overflow: "hidden" } : undefined}>
-        {rows.map((row, index) => (
+      {explains.map(({ text }, index) => (
+        <Text key={index} style={[styles.explains, { color: tokens.foreground }]}>
+          {text}
+        </Text>
+      ))}
+      <View style={hidden.length && !folded ? { maxHeight, overflow: "hidden" } : undefined}>
+        {inCard.map((row, index) => (
           <AskRow
             key={index}
             row={row}
@@ -75,7 +90,7 @@ export function AskDetail({ rows, style }: { rows: Row[]; style: TextStyle }) {
               fontWeight: fontWeight.medium,
             }}
           >
-            {showAllLabel(hidden)}
+            {folded ? t`Details` : showAllLabel(hidden)}
           </Text>
         </Pressable>
       ) : null}
@@ -92,6 +107,7 @@ export function AskDetail({ rows, style }: { rows: Row[]; style: TextStyle }) {
 
 const styles = StyleSheet.create({
   detail: { marginTop: 8 },
+  explains: { ...typeScale.secondary, marginBottom: 6 },
   row: { flexDirection: "row", flexWrap: "wrap" },
   name: { fontWeight: fontWeight.medium },
   text: { flexShrink: 1 },

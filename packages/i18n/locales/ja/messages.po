@@ -2148,6 +2148,47 @@ msgstr "許可"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "「{0}」のページを開きますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "ボットがこのウェブページで操作や入力をしてもよいですか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "ボットが自分のコンピュータで操作や入力をしてもよいですか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "ボットが自分のコンピュータでアプリを開いてもよいですか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "この操作の前に確認するよう設定されています。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "ボットはこの操作の前に必ず確認します。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "安全チェックで判断できなかったため、先に確認しています。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "安全チェックが完了しなかったため、先に確認しています。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "長すぎて安全チェックができないため、先に確認しています。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "安全チェックを実行できなかったため、先に確認しています。承認モデルは「設定 → モデル」で選べます。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "「{0}」を許可しますか？"
 

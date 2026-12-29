@@ -2148,6 +2148,47 @@ msgstr "Autoriser"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "Ouvrir la page « {0} » ?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "Autoriser le bot à cliquer et à écrire sur cette page web ?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "Autoriser le bot à cliquer et à écrire sur son propre ordinateur ?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "Autoriser le bot à ouvrir une application sur son propre ordinateur ?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "Selon vos réglages, le bot demande avant de faire cela."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "Le bot demande toujours avant de faire cela."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "Le contrôle de sécurité n’était pas sûr, le bot vous demande donc d’abord."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "Le contrôle de sécurité n’a pas pu se terminer, le bot vous demande donc d’abord."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "C’est trop long pour le contrôle de sécurité, le bot vous demande donc d’abord."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "Le contrôle de sécurité n’a pas pu s’exécuter, le bot vous demande donc d’abord. Vous pouvez choisir le modèle d’approbation dans Réglages → Modèles."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "Autoriser « {0} » ?"
 

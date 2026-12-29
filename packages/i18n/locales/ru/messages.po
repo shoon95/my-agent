@@ -2148,6 +2148,47 @@ msgstr "Разрешить"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "Открыть страницу «{0}»?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "Разрешить боту нажимать и вводить текст на этой странице?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "Разрешить боту нажимать и вводить текст на его компьютере?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "Разрешить боту открыть приложение на его компьютере?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "По вашим настройкам бот сначала спрашивает об этом."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "Бот всегда сначала спрашивает об этом."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "Проверка безопасности не дала уверенного ответа, поэтому бот сначала спрашивает вас."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "Проверка безопасности не завершилась, поэтому бот сначала спрашивает вас."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "Это слишком длинно для проверки безопасности, поэтому бот сначала спрашивает вас."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "Проверку безопасности не удалось запустить, поэтому бот сначала спрашивает вас. Модель проверки можно выбрать в разделе «Настройки → Модели»."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "Разрешить «{0}»?"
 

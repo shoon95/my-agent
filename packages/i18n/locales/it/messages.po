@@ -2142,6 +2142,47 @@ msgstr "Consenti"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "Aprire la pagina “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "Consentire al bot di premere e scrivere in questa pagina web?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "Consentire al bot di premere e scrivere sul proprio computer?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "Consentire al bot di aprire un’app sul proprio computer?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "In base alle tue impostazioni, il bot chiede prima di farlo."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "Il bot chiede sempre prima di farlo."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "Il controllo di sicurezza non era sicuro, quindi il bot chiede prima a te."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "Il controllo di sicurezza non è terminato, quindi il bot chiede prima a te."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "È troppo lungo per il controllo di sicurezza, quindi il bot chiede prima a te."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "Il controllo di sicurezza non è stato eseguito, quindi il bot chiede prima a te. Puoi scegliere il modello di approvazione in Impostazioni → Modelli."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "Consentire “{0}”?"
 

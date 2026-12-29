@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   hostSite,
   isPublicSuffix,
+  namesHostOf,
   normalizedHttpUrl,
   registrableDomain,
   sitesInText,
@@ -75,6 +76,63 @@ describe("normalizedHttpUrl", () => {
   it("normalizes http(s) URLs and refuses anything else", () => {
     expect(normalizedHttpUrl(" HTTPS://Example.com/a b ")).toBe("https://example.com/a%20b");
     expect(normalizedHttpUrl("file:///etc/passwd")).toBeUndefined();
+  });
+});
+
+describe("namesHostOf", () => {
+  const shop = "https://shop.example.com/item";
+  it.each([
+    "https://shop.example.com/a 봐 줘",
+    "SHOP.example.com 재고 봐 줘",
+    "shop.example.com을 지켜봐 줘",
+    "shop.example.com에서요. 알려 줘",
+    "www.shop.example.com:8443/item?x=1",
+    "shop.example.com./item, 부탁해",
+    "Watch (https://shop.example.com).",
+    "**https://shop.example.com**",
+    "<https://shop.example.com/a>",
+    "a@b.com 말고 shop.example.com",
+  ])("finds the host in %s", (text) => {
+    expect(namesHostOf(text, shop)).toBe(true);
+  });
+
+  it.each([
+    ["another host of the site", "https://drive.example.com/a", "https://forms.example.com/"],
+    ["the site's own host", "https://drive.example.com/a", "https://example.com/"],
+    ["a link's query", "https://a.example/?next=evil.net", "https://evil.net/"],
+    ["a bare link's query", "a.example/item?next=https://evil.net/", "https://evil.net/"],
+    ["a bare link's path", "a.example:8443/evil.net", "https://evil.net/"],
+    ["a Markdown-like query", "a.example/s?q=](https://evil.net/)", "https://evil.net/"],
+    [
+      "a full link's Markdown-like query",
+      "https://a.example/s?q=](https://evil.net/)",
+      "https://evil.net/",
+    ],
+    ["a link after dots", "이거..a.example/r?u=https://evil.net", "https://evil.net/"],
+    [
+      "a link whose host ends in a dot",
+      "a.example./item?next=https://evil.net/",
+      "https://evil.net/",
+    ],
+    ["an address at home", "192.168.0.10:8080/login?next=evil.net", "https://evil.net/"],
+    ["an email address", "me@evil.net", "https://evil.net/"],
+    ["an email's local part", "evil.net+news.com/weekly@example.org", "https://evil.net/"],
+    ["a slash in an email's local part", "evil.net/part@example.org", "https://evil.net/"],
+    ["a quoted email's local part", '"x evil.net y"@example.org', "https://evil.net/"],
+    ["a link's user name", "https://evil.net:80@a.example/", "https://evil.net/"],
+    ["the start of a longer host", "evil.net.a.example", "https://evil.net/"],
+    ["the start of a longer host in Korean", "evil.net가.kr", "https://evil.net/"],
+    ["the start of a host on a Korean domain", "https://evil.net.한국", "https://evil.net/"],
+    ["the same with more after it", "evil.net.한국, 봐 줘", "https://evil.net/"],
+    ["no link at all", "아무 말", "https://evil.net/"],
+    ["something that is no URL", "evil.net", "not a url"],
+  ])("does not take %s for the host", (_, text, url) => {
+    expect(namesHostOf(text, url)).toBe(false);
+  });
+
+  it("stays fast on long text", () => {
+    for (const part of ["a.", "a-", "a.com/", "a.com/ ", "[", "@a.", "https://"])
+      expectLinearTime(() => namesHostOf(part.repeat(50_000), shop));
   });
 });
 

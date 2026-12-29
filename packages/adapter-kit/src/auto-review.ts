@@ -55,6 +55,8 @@ export interface AutoReviewRequest {
    * redacted.
    */
   outsideOnlyTargets?: string[];
+  /** The owner's app language, such as `ko`, for the reason their card shows. */
+  language?: string;
 }
 
 export interface AutoReviewResult {

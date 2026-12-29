@@ -2148,6 +2148,47 @@ msgstr "İzin ver"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Open {0}?"
+msgstr "“{0}” sayfası açılsın mı?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on this web page?"
+msgstr "Bot bu web sayfasında tıklayıp yazabilsin mi?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot press and type on its own computer?"
+msgstr "Bot kendi bilgisayarında tıklayıp yazabilsin mi?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Let the bot open an app on its own computer?"
+msgstr "Bot kendi bilgisayarında bir uygulama açabilsin mi?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Your settings have the bot ask before it does this."
+msgstr "Ayarlarına göre bot bunu yapmadan önce sorar."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot always asks before it does this."
+msgstr "Bot bunu yapmadan önce her zaman sorar."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check wasn't sure about this, so the bot asks you first."
+msgstr "Güvenlik denetimi emin olamadığı için bot önce sana soruyor."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't finish, so the bot asks you first."
+msgstr "Güvenlik denetimi tamamlanamadığı için bot önce sana soruyor."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This is too long for the safety check, so the bot asks you first."
+msgstr "Bu, güvenlik denetimi için çok uzun olduğundan bot önce sana soruyor."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The safety check couldn't run, so the bot asks you first. You can choose its approval model in Settings → Models."
+msgstr "Güvenlik denetimi çalışmadığı için bot önce sana soruyor. Onay modelini Ayarlar → Modeller bölümünden seçebilirsin."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Allow {0}?"
 msgstr "“{0}” işlemine izin verilsin mi?"
 

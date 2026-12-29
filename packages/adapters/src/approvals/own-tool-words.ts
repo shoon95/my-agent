@@ -1,8 +1,15 @@
 import type { BuiltinToolName } from "@rakazo/contracts";
 import { isBuiltinToolName, TimeZoneSchema } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import { CARD_PHRASES, joinWords, say, zonedDateTime } from "@rakazo/core";
-import { urlSite } from "@rakazo/core/egress";
+import {
+  CARD_PHRASES,
+  joinWords,
+  protectedValues,
+  redactSecrets,
+  say,
+  zonedDateTime,
+} from "@rakazo/core";
+import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
 import { hostScreenAction } from "../computers/screens/host-screen-action.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
@@ -48,6 +55,9 @@ const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase | Wor
 /** What built-in tools ask. A call that names where it goes asks about that. */
 const OWN_QUESTIONS: Partial<Record<BuiltinToolName, CardPhrase>> = {
   shell: "runShell",
+  browser_act: "usePage",
+  computer_act: "useBotComputer",
+  launch_app: "openBotApp",
   generate_image: "generateImage",
   generate_video: "generateVideo",
   send_mac_message: "sendMacMessage",
@@ -135,9 +145,30 @@ export function usingQuestion(
   return say("secretRequest", named(site), named(String(args.name)));
 }
 
+/** Built-in tools whose values are commands, addresses and page parts, which few people can read. */
+export const TECHNICAL_TOOLS: ReadonlySet<string> = new Set<BuiltinToolName>([
+  ...(["browser_navigate", "browser_act", "computer_act", "open_path", "launch_app"] as const),
+  ...(["web_fetch", "shell", "sandbox"] as const),
+]);
+
+/** The whole host of a page the bot opens, since a part of it can pass for another site. */
+export function pageHost(
+  toolName: string,
+  args: Record<string, unknown>,
+  secrets: string[],
+): string | undefined {
+  const target =
+    toolName === "browser_navigate" ? args.url : toolName === "open_path" ? args.path : undefined;
+  const url = typeof target === "string" ? normalizedHttpUrl(target) : undefined;
+  if (!url) return undefined;
+  // A host is in small letters, where a search for a secret as written would miss it.
+  const small = protectedValues(secrets).map((secret) => secret.toLowerCase());
+  return redactSecrets(new URL(url).hostname, small);
+}
+
 /** The frame around the name of a tool. Apps word the name too where they know it. */
 export const toolFrame = (toolName: string): CardPhrase =>
-  NAMED_TOOLS.has(toolName) ? "allowOwn" : "allow";
+  NAMED_TOOLS.has(toolName) ? "allowOwn" : isBuiltinToolName(toolName) ? "allowTool" : "allow";
 
 /** When a new routine runs, where words fit it. `keys` are the arguments that say it. */
 function runTime(

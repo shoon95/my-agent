@@ -8,6 +8,7 @@ import {
   lastingWriteKind,
   redactSecrets,
 } from "@rakazo/core";
+import { withoutOwnAccount } from "@rakazo/core/own-mail";
 import { isTemporaryChat } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { limitsTrigger } from "../../approvals/approval-redo.js";
@@ -93,10 +94,24 @@ export async function reviewToolCall(
         Boolean(
           lastingWriteKind({ toolName: name, args, savedContextWrite: review.savedContextWrite }),
         ));
-    const redacted = redactToolArgsForReview(args, ctx.secrets);
+    const owner = await bestEffort(
+      "auto_review.owner",
+      deps.prisma.user.findUnique({
+        where: { id: run.userId },
+        select: { email: true, locale: true },
+      }),
+    );
+    // The service knows its own account, so an address that only picks it does not give it away.
+    const maskAccount = (url: string) => withoutOwnAccount(url, owner?.email ?? "");
+    const opened = name === "browser_navigate" ? "url" : name === "open_path" ? "path" : undefined;
+    const address = opened && args[opened];
+    const redacted = redactToolArgsForReview(
+      opened && typeof address === "string" ? { ...args, [opened]: maskAccount(address) } : args,
+      ctx.secrets,
+    );
     // Targets come from the whole call: an edit's changes list addresses it removes or keeps too.
     const targetArgs = newSiteUrl
-      ? { url: redactSecrets(newSiteUrl, ctx.secrets) }
+      ? { url: redactSecrets(maskAccount(newSiteUrl), ctx.secrets) }
       : review.ownComputerAction
         ? ownComputerReviewArgs(
             name,
@@ -122,6 +137,7 @@ export async function reviewToolCall(
       ),
       botDescription,
       matchingRules: review.matchingRules,
+      ...(owner?.locale ? { language: owner.locale } : {}),
       ...(newSiteUrl ? { newSite: true } : {}),
       ...(review.savedContextWrite ? { savedContextWrite: true } : {}),
       ...(review.ownComputerAction ? { ownComputerAction: true } : {}),

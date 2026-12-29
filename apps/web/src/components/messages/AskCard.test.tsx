@@ -8,7 +8,7 @@ import {
   BLOCKED_ITEM_ANSWER,
   UNCHOSEN_ITEM_ANSWER,
 } from "@rakazo/contracts";
-import { joinWords, row, say } from "@rakazo/core";
+import { explanation, joinWords, row, say } from "@rakazo/core";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -629,6 +629,32 @@ it("keeps code previews LTR before and after approval even when Arabic letters d
   );
   await act(async () => trigger!.click());
   expect([pending, direction()]).toEqual(["ltr", "ltr"]);
+});
+
+it("explains a technical call in plain text and folds its address until asked", async () => {
+  const detail = joinWords(
+    [explanation("지메일에서 메일을 찾으려고 해요."), row("URL", "https://mail.google.com/")],
+    "\n",
+  );
+  await render({
+    kind: "ask",
+    approvalEffectId: "effect-1",
+    text: "Open mail.google.com?",
+    detail: detail.text,
+    words: { detail: detail.marks },
+    detailFolded: true,
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Deny" },
+    ],
+  });
+  const address = () => container.querySelector<HTMLElement>('[data-testid="ask-detail"]')!;
+  expect(container.textContent).toContain("지메일에서 메일을 찾으려고 해요.");
+  expect(address().hidden).toBe(true);
+  await act(async () => button("Details")!.click());
+  expect(address().hidden).toBe(false);
+  expect(address().textContent).toBe("URL: https://mail.google.com/");
 });
 
 it("shows a question's detail as plain text above its options", async () => {

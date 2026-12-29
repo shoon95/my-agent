@@ -1,5 +1,10 @@
 import type { ConnectorTool, ToolBatch } from "@rakazo/adapter-kit";
-import type { AskReceipt, MessageBlock, RoutineUpdateApproval } from "@rakazo/contracts";
+import type {
+  AskReceipt,
+  BuiltinToolName,
+  MessageBlock,
+  RoutineUpdateApproval,
+} from "@rakazo/contracts";
 import {
   ALWAYS_ALLOW_BATCH_LABEL,
   BOT_INSTRUCTIONS_MAX_LENGTH,
@@ -15,6 +20,7 @@ import {
   cardTitleText,
   cleanWords,
   connectionToolActionLabel,
+  explanation,
   findSensitiveArgs,
   hideInText,
   hideSensitive,
@@ -52,11 +58,15 @@ import {
   hiddenArgs,
   joinedArgs,
   ownQuestion,
+  pageHost,
   screenStep,
+  TECHNICAL_TOOLS,
   toolFrame,
   usingQuestion,
   valuePhrase,
 } from "./own-tool-words.js";
+import type { WhyAsked } from "./why-asked.js";
+import { serverReason } from "./why-asked.js";
 
 export const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 export const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
@@ -116,6 +126,8 @@ function redactReceipt(receipt: AskReceipt, secrets: string[]): AskReceipt {
 
 export type ApprovalCardOptions = {
   reviewReason?: string;
+  /** Why the call asks, for a card without a `reviewReason`. */
+  why?: WhyAsked;
   summary?: FleetCardSummary;
   batch?: ToolBatch;
   /** The approval asks every time, so the card never offers Always allow. */
@@ -365,7 +377,9 @@ function approvalAskBlock(
     scopeLines,
     inWords,
     options?.timeZone,
+    options?.why,
   );
+  const reviewed = options?.reviewReason?.trim();
   const fullScopeShown = detail.text.startsWith(scopeLines.join("\n"));
   return {
     kind: "ask",
@@ -373,6 +387,10 @@ function approvalAskBlock(
     text: title.text,
     detail: detail.text || undefined,
     words: { text: title.marks, detail: detail.marks },
+    // Only what the approval model wrote says enough to stand for a command or an address.
+    ...(TECHNICAL_TOOLS.has(toolName) && reviewed && !serverReason(reviewed)
+      ? { detailFolded: true as const }
+      : {}),
     ...(fetchSite ? { site: fetchSite } : {}),
     // Fetches can ask about many sites, so the owner can stop being asked about any of them. A
     // flag rather than an action, so apps that predate it keep showing the usual card.
@@ -504,6 +522,8 @@ function approvalQuestion(
   if (toolName === CONNECT_CREDENTIAL_PROXY) return say("connectKeys");
   const site = siteOnCard(toolName, args, secrets);
   if (site) return ask(toolName === "web_fetch" ? "fetch" : "paidRequest", site.name);
+  const host = pageHost(toolName, args, secrets);
+  if (host) return ask("openPage", host);
   const named = (name: string) => cardTitleText(nameInTitle(name, secrets));
   const deleted = deletion(toolName, args)?.name;
   if (deleted) return say("delete", named(deleted));
@@ -550,6 +570,7 @@ function approvalDetail(
   scopeLines: string[],
   inWords?: ReturnType<typeof calendarCard>,
   timeZone?: string,
+  why?: WhyAsked,
 ): WordedText {
   // The question can cut its actions short, so each is whole or counted here.
   const scope = fittingLines(scopeLines, MAX_APPROVAL_DETAIL_LENGTH);
@@ -557,7 +578,9 @@ function approvalDetail(
   if (reviewReason?.trim()) {
     // Each part is redacted before the card cuts it. A long reason leaves room for the rest.
     const reason = redactSecrets(reviewReason.trim(), secrets).replace(/\u2014|\u2013/g, "-");
-    top.push(cutText(reason, 1_000));
+    top.push(explanation(serverReason(reviewReason) ?? cutText(reason, 1_000)));
+  } else if (why) {
+    top.push(explanation(say(why)));
   }
   if (toolName === "create_space") {
     top.push(say("spaceApart"));
