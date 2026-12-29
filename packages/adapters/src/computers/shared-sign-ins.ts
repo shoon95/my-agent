@@ -11,6 +11,7 @@ import { SHARED_SIGN_INS_SCRIPT } from "./shared-sign-ins.script.js";
 const SYNC_TIMEOUT_MS = 20_000;
 /** The script's exit code when this bot's browser is not running. */
 const NO_BROWSER = 3;
+const NO_PYTHON = 127;
 
 /** Tools that open or read the bot's own browser, so its sign-ins must be in place first. */
 export const SIGNED_IN_BROWSER_TOOLS: ReadonlySet<string> = new Set([
@@ -50,11 +51,20 @@ async function sharedSignInsScope(prisma: PrismaClient, computerId: string, botI
       auth: { path: ["type"], equals: "login" },
       OR: [{ policy: { not: "allow" } }, { limits: { some: { spaceId: bot.spaceId } } }],
     },
-    select: { origin: true, alsoOn: true },
+    select: {
+      origin: true,
+      alsoOn: true,
+      limits: { where: { spaceId: bot.spaceId }, select: { spaceId: true } },
+      bots: { where: { botId }, select: { botId: true } },
+    },
   });
+  const hosts = (logins: typeof limited) =>
+    hostsOf(logins.flatMap(({ origin, alsoOn }) => [origin, ...alsoOn]));
   return {
     file: `shared-sign-ins-${owner}`,
-    restricted: hostsOf(limited.flatMap(({ origin, alsoOn }) => [origin, ...alsoOn])),
+    restricted: hosts(limited),
+    // Kept for other bots only: what this one was given before is taken back.
+    barred: hosts(limited.filter(({ limits, bots }) => limits.length && !bots.length)),
   };
 }
 
@@ -116,7 +126,7 @@ export async function syncSharedSignIns(
 
 /**
  * Empty the shared sign-ins on a Team Computer once someone else is in the Space: their bots can
- * read its files. Run before a run's first use of the computer.
+ * read its files. Run before a run's first use of the computer, which waits until it is done.
  */
 export async function forgetSignInsOnceShared(
   deps: { prisma: PrismaClient; sandbox: SandboxProvider },
@@ -126,16 +136,12 @@ export async function forgetSignInsOnceShared(
 ): Promise<void> {
   const { runsOnUserMachine, unavailable } = sandboxKindCapabilities(computer.kind);
   if (computer.kind === "fake" || runsOnUserMachine || unavailable) return;
-  await bestEffort(
-    "forget shared website sign-ins",
-    (async () => {
-      if (await isAloneInSpace(deps.prisma, owner)) return;
-      const config = JSON.stringify({ forget: true });
-      const result = await runScript(deps.sandbox, computer, config, context);
-      if (result.code !== 0)
-        throw new Error(result.stderr.trim().split("\n").at(-1) || "forgetting sign-ins failed");
-    })(),
-  );
+  if (await isAloneInSpace(deps.prisma, owner)) return;
+  const config = JSON.stringify({ forget: true });
+  const result = await runScript(deps.sandbox, computer, config, context);
+  // Without Python nothing was ever shared here.
+  if (result.code !== 0 && result.code !== NO_PYTHON)
+    throw new Error("The computer could not be made ready for a shared space. Try again.");
 }
 
 async function runScript(

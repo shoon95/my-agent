@@ -360,8 +360,9 @@ export async function prepareRunComputer(
           computer = toComputerRef(current);
       }
       if (!computer) return;
-      // Saving a remote computer closes its browsers, so what was signed in to is shared first.
-      if (computerUse.signInsReady)
+      // Saving a remote computer closes its browsers, so what was signed in to is shared first,
+      // also by a person who took over before a turn that uses no tools.
+      if (computerUse.signInsReady || hold.takeover.resumeCheckpoint)
         await syncSharedSignIns(
           deps,
           { computer, computerId: storedComputer.id, botId: bot.id },
@@ -393,7 +394,15 @@ export async function prepareRunComputer(
       async () => {
         const computer = await runComputer.get();
         if (computerMode === "team") {
-          computerUse.signInsForgotten ??= forgetSignInsOnceShared(deps, computer, run, context);
+          computerUse.signInsForgotten ??= forgetSignInsOnceShared(
+            deps,
+            computer,
+            run,
+            context,
+          ).catch((error) => {
+            computerUse.signInsForgotten = undefined;
+            throw error;
+          });
           await computerUse.signInsForgotten;
         }
         copyingTurnFiles = copyingTurnFiles

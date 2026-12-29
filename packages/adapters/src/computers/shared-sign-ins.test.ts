@@ -27,6 +27,7 @@ type Step = {
   instance?: string;
   private?: string[];
   restricted?: string[];
+  barred?: string[];
   now?: number;
 };
 
@@ -50,7 +51,7 @@ exec(sys.argv[1], script)
 state, out = {}, []
 for step in json.loads(sys.argv[2]):
     here, gone = script["merge"](state, step["bot"], step.get("instance", "i1"), step["cookies"],
-                                 step.get("now", 1000), step.get("private", []), step.get("restricted", []))
+                                 step.get("now", 1000), step.get("private", []), step.get("restricted", []), step.get("barred", []))
     out.append({"set": [c["name"] + "=" + c["value"] for c in here], "removed": [c["name"] for c in gone]})
 print(json.dumps(out))`;
   return JSON.parse(
@@ -101,6 +102,42 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
     expect(steps[3]).toEqual({ set: [], removed: ["AUT", "SES"] });
     expect(steps[4]?.set).toEqual([]);
     expect(steps[6]?.set).toEqual(["AUT=a9", "SES=s9"]);
+  });
+
+  it("signs out everywhere even when another bot shared a renewal first", () => {
+    const renewed = [cookie("AUT", "a1"), cookie("SES", "s2", { expires: -1 })];
+    const steps = merge([
+      { bot: "a", cookies: signedIn },
+      { bot: "b", cookies: [] },
+      { bot: "b", cookies: renewed },
+      { bot: "a", cookies: [] },
+      { bot: "b", cookies: renewed },
+    ]);
+    expect(steps[3]?.set).toEqual([]);
+    expect(steps[4]?.removed).toEqual(["AUT", "SES"]);
+  });
+
+  it("takes a renewed login when this browser's copy only expired", () => {
+    expect(
+      merge([
+        { bot: "a", cookies: [cookie("AUT", "a1", { expires: 2000 })] },
+        { bot: "b", cookies: [] },
+        { bot: "b", cookies: [cookie("AUT", "a1", { expires: 9000 })] },
+        { bot: "a", cookies: [], now: 3000 },
+      ])[3]?.set,
+    ).toEqual(["AUT=a1"]);
+  });
+
+  it("takes a login back from a bot its owner no longer allows it", () => {
+    const limit = { restricted: ["naver.com"] };
+    expect(
+      merge([
+        { bot: "a", cookies: signedIn },
+        { bot: "b", cookies: [] },
+        { bot: "b", cookies: signedIn, ...limit, barred: ["naver.com"] },
+        { bot: "a", cookies: signedIn, ...limit },
+      ]).map(({ removed }) => removed),
+    ).toEqual([[], [], ["AUT", "SES"], []]);
   });
 
   it("leaves out a login its owner limits, even one signed in to before", () => {
@@ -243,7 +280,15 @@ describe("syncSharedSignIns", () => {
 
   function setup({ bot = true, others = 0, codes = [0], open = 0 } = {}) {
     const findFirst = vi.fn(async () => (bot ? { userId: "u", spaceId: "s" } : null));
-    const limited = [{ origin: "https://only.example.com", alsoOn: ["https://other.example"] }];
+    const limited = [
+      {
+        origin: "https://only.example.com",
+        alsoOn: ["https://other.example"],
+        limits: [{}],
+        bots: [],
+      },
+      { origin: "https://asks.example.org", alsoOn: [], limits: [], bots: [] },
+    ];
     const requests: CommandRequest[] = [];
     const observe = vi.fn(async () => undefined);
     const sandbox = {
@@ -292,7 +337,8 @@ describe("syncSharedSignIns", () => {
       profile: expect.stringMatching(/^chromium-bot-[0-9a-f]{32}$/),
       file: expect.stringMatching(/^shared-sign-ins-[0-9a-f]{32}$/),
       private: ["nid.naver.com"],
-      restricted: ["only.example.com", "other.example"],
+      restricted: ["only.example.com", "other.example", "asks.example.org"],
+      barred: ["only.example.com", "other.example"],
     });
   });
 
@@ -328,6 +374,7 @@ describe("syncSharedSignIns", () => {
     const joined = setup({ others: 1 });
     await joined.forget();
     expect(JSON.parse(joined.requests[0]!.argv.at(-1)!)).toEqual({ forget: true });
+    await expect(setup({ others: 1, codes: [1] }).forget()).rejects.toThrow("Try again");
   });
 
   it("types a private login only once it is recorded, and an open one without a record", async () => {
