@@ -130,6 +130,7 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
 
   it("takes a login back from a bot its owner no longer allows it", () => {
     const limit = { restricted: ["naver.com"] };
+    const own = [cookie("AUT", "a1"), cookie("SES", "own")];
     expect(
       merge([
         { bot: "a", cookies: signedIn },
@@ -137,9 +138,11 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
         { bot: "b", cookies: signedIn, ...limit },
         { bot: "b", cookies: signedIn, ...limit, barred: ["naver.com"] },
         { bot: "b", cookies: signedIn, ...limit, barred: ["naver.com"] },
-        { bot: "b", cookies: signedIn, ...limit, barred: ["naver.com"], private: ["naver.com"] },
+        // Signed in again by itself: only what it was given goes.
+        { bot: "b", cookies: own, ...limit, private: ["naver.com"] },
+        { bot: "b", cookies: own, ...limit, barred: ["naver.com"] },
       ]).map(({ removed }) => removed),
-    ).toEqual([[], [], [], ["AUT", "SES"], ["AUT", "SES"], []]);
+    ).toEqual([[], [], [], ["AUT", "SES"], ["AUT", "SES"], [], ["AUT"]]);
   });
 
   it("leaves out a login its owner limits, even one signed in to before", () => {
@@ -147,14 +150,12 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
     expect(
       merge([
         { bot: "a", cookies: signedIn },
+        { bot: "b", cookies: [], restricted },
+        { bot: "a", cookies: signedIn },
         { bot: "a", cookies: signedIn, restricted },
         { bot: "b", cookies: [], restricted },
-      ]).map(({ set, removed }) => [set, removed]),
-    ).toEqual([
-      [[], []],
-      [[], []],
-      [[], []],
-    ]);
+      ]).flatMap(({ set, removed }) => [...set, ...removed]),
+    ).toEqual([]);
   });
 
   it("restores a session cookie a restarted browser lost", () => {

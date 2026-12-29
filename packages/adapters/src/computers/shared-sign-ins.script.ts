@@ -11,7 +11,7 @@ export const SHARED_SIGN_INS_SCRIPT = String.raw`
 import base64, fcntl, glob, hashlib, json, os, re, socket, struct, sys, time, urllib.request, zlib
 
 NO_BROWSER = 3
-GONE_KEPT_S = 30 * 86400
+GONE_KEPT_S = 400 * 86400  # Chrome keeps no cookie longer.
 SECOND_LEVEL = {"co", "com", "net", "org", "or", "go", "ac", "ne", "re", "pe", "gov", "edu"}
 MONEY_WORDS = re.compile(r"bank|pay|card|securities|invest|insur|capital|coin|wallet")
 MONEY_SITES = {
@@ -77,10 +77,11 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
                 site = site_of(cookie["domain"])
                 strength[side, site] = strength.get((side, site), 0) + 1
     set_here, delete_here, agreed = [], [], {}
-    # What this bot shared of a login its owner has since kept from it, however many limits ago.
-    shared_sites = {site for site in own.get("shared", []) if site in held}
-    recalled = (shared_sites & set(barred)) - set(own["private"])
-    delete_here += [cookie for cookie in here.values() if site_of(cookie["domain"]) in recalled]
+    # What this bot shared of a login since kept from it; beside a login of its own, only those very cookies.
+    passed = {key: value for key, value in own.get("shared", {}).items() if site_of(json.loads(key)[1]) in held}
+    recalled = {site_of(json.loads(key)[1]) for key in passed} & set(barred)
+    delete_here += [cookie for key, cookie in here.items() if site_of(cookie["domain"]) in recalled
+                    and (site_of(cookie["domain"]) not in own["private"] or passed.get(key) == digest(cookie))]
     for key in sorted(set(here) | set(jar) | set(seen)):
         mine, shared, base = here.get(key), jar.get(key), seen.get(key)
         base, lasts = base or (None, -1)
@@ -97,8 +98,8 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
             jar_changed = True
         elif base and mine is None and alive({"expires": lasts}, now):
             jar_changed = False
-        if base and shared is None and key in gone:
-            keep_mine = False
+        if base and shared is None:
+            keep_mine = key not in gone  # Else a limit since lifted dropped it, not a sign-out.
         elif i_changed and jar_changed:
             keep_mine = strength.get(("here", site), 0) > strength.get(("jar", site), 0)
         else:
@@ -115,8 +116,7 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
         agreed[key] = [digest(value), value.get("expires", -1)]
         if digest(mine) != digest(value):
             set_here.append(value)
-    shared_sites |= {site_of(json.loads(key)[1]) for key in agreed}
-    own.update(seen=agreed, instance=instance, shared=sorted(shared_sites))
+    own.update(seen=agreed, instance=instance, shared={**passed, **{key: kept[0] for key, kept in agreed.items()}})
     return set_here, delete_here
 
 
@@ -243,7 +243,7 @@ def save(file, state):
 
 
 def forget(folder):
-    """Drops every shared cookie, keeping only which sites a bot must not share."""
+    """Drops every shared cookie, keeping only what a bot must not share or give back."""
     for file in glob.glob(os.path.join(folder, "shared-sign-ins-*")):
         if not re.search(r"-[0-9a-f]{32}$", file):
             continue
@@ -284,11 +284,13 @@ def main():
             # What was taken back is done with only once the browser really dropped it.
             left = {site_of(cookie["domain"]) for cookie in after.values()}
             own = state["profiles"][config["profile"]]
-            own["shared"] = [site for site in own["shared"] if site in left]
+            own["shared"] = {key: value for key, value in own["shared"].items() if site_of(json.loads(key)[1]) in left}
             for key in map(key_of, incoming):
                 held = after.get(key)
                 if digest(held) == before.get(key):
                     own["seen"][key] = held and [digest(held), held.get("expires", -1)]
+                elif key in own["shared"]:
+                    own["shared"][key] = digest(held)
         save(file, state)
     print(json.dumps({"received": len(incoming), "removed": len(gone), "shared": len(state["cookies"])}))
 
