@@ -67,10 +67,7 @@ class RakazoNotificationService : Service() {
   private var historySpaceId: String? = null
   private val tokenCache = PollTokenCache()
   private val historyWrites = PollHistoryWrites()
-  private val portraits = Portraits { botId ->
-    val storage = NotificationStorage(this)
-    fetchPortrait(storage.endpoint, storage.token, storage.spaceId, storage.headers, botId)
-  }
+  private val portraits = Portraits()
 
   override fun onCreate() {
     super.onCreate()
@@ -157,10 +154,13 @@ class RakazoNotificationService : Service() {
         val active = runs(storage.endpoint, token, storage.spaceId, storage.headers, "active").runs
         val working = active.filter(::isWorking).filter { it.notificationsEnabled }
         if (generation != sessionGeneration.get()) return
-        // 알림은 잠금 안에서 띄우므로 얼굴은 그 전에 받아 둔다.
-        active.map { it.botId }.distinct().forEach(portraits::load)
         val page = runs(storage.endpoint, token, storage.spaceId, storage.headers, "recent")
         val recent = page.runs
+        // 알림은 잠금 안에서 띄우므로 얼굴은 그 전에 받아 둔다. 실패한 작업은 최근 목록에만 있다.
+        for (run in (active + recent.filter { it.status == "failed" }).distinctBy { it.botId }) {
+          if (generation != sessionGeneration.get()) return
+          loadPortrait(run, storage, token)
+        }
         var replyLookups = emptyList<RunRecord>()
         val immediate = mutableListOf<Pair<RunRecord, NotificationCopy>>()
         if (!runIfCurrent(generation) {
@@ -185,7 +185,7 @@ class RakazoNotificationService : Service() {
         }
         for (run in replyLookups) {
           if (generation != sessionGeneration.get()) return
-          portraits.load(run.botId)
+          loadPortrait(run, storage, token)
           val reply = runCatching {
             latestReply(storage.endpoint, token, storage.spaceId, storage.headers, run)
           }.getOrElse { if (it is ApiException && it.status == 401) throw it else "" }
@@ -240,6 +240,9 @@ class RakazoNotificationService : Service() {
       delay(delayMs)
     }
   }
+
+  private fun loadPortrait(run: RunRecord, storage: NotificationStorage, token: String) =
+    portraits.load(run.botId) { fetchPortrait(storage.endpoint, token, run.spaceId, storage.headers, run.botId) }
 
   private fun runIfCurrent(generation: Long, action: () -> Unit): Boolean {
     synchronized(sessionLock) {

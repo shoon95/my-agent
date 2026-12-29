@@ -3,6 +3,8 @@ package com.rakazo.notifications
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 class ChatNoticeTest {
   private val bot = NotificationSender("bot", "축구")
@@ -31,14 +33,28 @@ class ChatNoticeTest {
     var now = 0L
     var asked = 0
     var face: String? = null
-    val portraits = Portraits({ now }) { asked++; face ?: error("연결 끊김") }
-    portraits.load("bot")
+    val portraits = Portraits { now }
+    fun load() = portraits.load("bot") { asked++; face ?: error("연결 끊김") }
+    load()
     face = "AAAA"
-    portraits.load("bot")
+    load()
     assertEquals("" to 1, portraits.known("bot") to asked)
     now = 10 * 60_000L
-    portraits.load("bot")
+    load()
     assertEquals("AAAA" to 2, portraits.known("bot") to asked)
     assertEquals("", portraits.known("모르는 봇"))
+  }
+
+  @Test(timeout = 5_000)
+  fun `얼굴을 받는 동안에도 알림은 기다리지 않는다`() {
+    val portraits = Portraits()
+    val fetching = CountDownLatch(1)
+    val answer = CountDownLatch(1)
+    val loader = thread { portraits.load("bot") { fetching.countDown(); answer.await(); "AAAA" } }
+    fetching.await()
+    assertEquals("", portraits.known("bot"))
+    answer.countDown()
+    loader.join()
+    assertEquals("AAAA", portraits.known("bot"))
   }
 }

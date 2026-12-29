@@ -16,6 +16,7 @@ import android.util.Log
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 
 /** 메신저처럼 봇 얼굴과 이름, 메시지로 그린다. 서버의 푸시와 폰이 직접 확인한 소식이 함께 쓴다. */
 internal object ChatNotice {
@@ -88,20 +89,16 @@ internal object ChatNotice {
 }
 
 /** 폰이 직접 확인한 소식에 넣을 봇 얼굴. 받지 못해도 한동안 다시 묻지 않고 얼굴 없이 알린다. */
-internal class Portraits(
-  private val now: () -> Long = System::currentTimeMillis,
-  private val fetch: (botId: String) -> String?,
-) {
+internal class Portraits(private val now: () -> Long = System::currentTimeMillis) {
   private class Kept(val avatar: String, val at: Long)
-  private val kept = mutableMapOf<String, Kept>()
+  private val kept = ConcurrentHashMap<String, Kept>()
 
-  @Synchronized
-  fun load(botId: String) {
+  /** 네트워크를 기다리는 동안에도 [known]은 막히지 않는다. 알림은 [sessionLock] 안에서 그것을 부른다. */
+  fun load(botId: String, fetch: () -> String?) {
     if (kept[botId]?.let { now() - it.at in 0 until KEEP_MS } == true) return
-    kept[botId] = Kept(runCatching { fetch(botId) }.getOrNull().orEmpty(), now())
+    kept[botId] = Kept(runCatching(fetch).getOrNull().orEmpty(), now())
   }
 
-  @Synchronized
   fun known(botId: String): String = kept[botId]?.avatar.orEmpty()
 
   private companion object {
