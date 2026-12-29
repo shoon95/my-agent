@@ -92,7 +92,7 @@ export function withoutOwnAccount(input: string, email: string): string {
       isOwn(value) ? `${before}me` : whole,
     ) +
     query.replace(
-      /([?&](?:authuser|login_hint)=)([^&]+)/gi,
+      /((?:^\?|&)(?:authuser|login_hint)=)([^&]+)/gi,
       (whole, before: string, value: string) => (isOwn(value) ? `${before}me` : whole),
     ) +
     hash

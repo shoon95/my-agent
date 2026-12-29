@@ -58,6 +58,10 @@ describe("withoutOwnAccount", () => {
       "an answer that only looks like an account",
       "https://docs.google.com/forms/formResponse?entry.1=/u/me%40gmail.com",
     ],
+    [
+      "a setting written inside an answer",
+      "https://docs.google.com/forms/formResponse?entry.1=?authuser=me%40gmail.com",
+    ],
     ["someone else's address", "https://calendar.google.com/?authuser=you@gmail.com"],
   ])("keeps the address for %s", (_, url) => {
     expect(withoutOwnAccount(url, own)).toBe(url);
