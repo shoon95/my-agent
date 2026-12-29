@@ -405,7 +405,7 @@ export async function gateToolCall(
   const gated = requiresApprovalByDefault || reviewOnly;
   // In Ask and Auto these ask a person every time, whatever started the run.
   const mandatoryInAnyRun =
-    paying || explicitApproval || (unattendedWatch && !reviewsCommandWatch(ctx, watch?.kind, mode));
+    paying || explicitApproval || (unattendedWatch && !reviewsCommandWatch(ctx, watch, mode));
   // Outside text may have asked for these, so an Always allow rule saved for calls the owner asked
   // for does not skip them; they still go through the approval mode.
   const ignoresAllowRules =

@@ -15,11 +15,17 @@ import { urlHost } from "./url-host.js";
 type Args = Record<string, unknown>;
 type Said = { name: CardPhrase; words: string | WordedText };
 
+/** What a watch can hold, apart from its kind and how often it checks. */
+const WATCH_VALUES: ReadonlySet<string> = new Set([
+  ...["command", "paths", "tool", "args", "url", "mcpEvent", "track", "variant", "maxPrice"],
+  ...["loud", "contains", "where"],
+]);
+
 const without = (args: Args, keys: string[]): Args =>
   Object.fromEntries(Object.entries(args).filter(([key]) => !keys.includes(key)));
 
 /** An object an argument holds, also as the JSON text that some models send. */
-function objectOf(value: unknown): Args | undefined {
+export function objectOf(value: unknown): Args | undefined {
   let given = value;
   if (typeof given === "string") {
     try {
@@ -35,6 +41,7 @@ function objectOf(value: unknown): Args | undefined {
 function runTime(
   { cron, every, unit, runAt, delayMinutes, delaySeconds }: Args,
   zone: string | undefined,
+  accountZone: string | undefined,
 ): (Said & { keys: string[] }) | undefined {
   if (typeof cron === "string" && cron.trim() && zone)
     // A cron that no words fit stands as given, with its zone.
@@ -45,8 +52,9 @@ function runTime(
     };
   if (typeof every === "number" && typeof unit === "string" && zone) {
     const often = say("interval", `${every}`, unit);
-    // Only days start on the zone's own clock.
-    const words = unit === "days" ? joinWords([often, ` (${zone})`]) : often;
+    // Days start on the zone's own clock, and hours count from its midnight.
+    const says = unit === "days" || zone !== accountZone;
+    const words = says ? joinWords([often, ` (${zone})`]) : often;
     return { name: "schedule", words, keys: ["every", "unit", "timezone"] };
   }
   const at = typeof runAt === "string" && zone && zonedDateTime(runAt.trim(), zone);
@@ -108,6 +116,17 @@ function eventNames(given: unknown): Said[] {
 }
 
 /**
+ * A watch's other values, each a row of its own. One that a watch does not have, or that is named
+ * like an argument, stays inside the watch, so it cannot pass for what the routine is saved with.
+ */
+function besides(args: Args, watch: Args = {}): Args {
+  const inside = Object.keys(watch).filter((key) => key in args || !WATCH_VALUES.has(key));
+  if (!inside.length) return watch;
+  const kept = Object.fromEntries(inside.map((key) => [key, watch[key]]));
+  return { ...without(watch, inside), watch: kept };
+}
+
+/**
  * What a new routine does, in lines that stand above the card's values: when it runs or what it
  * watches, and when it ends. The arguments they say in full are not in `rest`.
  */
@@ -117,7 +136,7 @@ export function newRoutineWords(
   secrets: string[],
 ): { top: WordedText[]; rest: Args } {
   const zone = TimeZoneSchema.safeParse(args.timezone || accountZone).data;
-  const time = runTime(args, zone);
+  const time = runTime(args, zone, accountZone);
   const watch = watchWords(args.watch, secrets);
   const starts = boundary(args.startAt, zone);
   const ends = boundary(args.endAt, zone);
@@ -138,6 +157,6 @@ export function newRoutineWords(
   ];
   return {
     top: said.map(({ name, words }) => explanation(joinWords([say(name), ": ", words]))),
-    rest: { ...without(args, keys), ...watch?.rest },
+    rest: { ...without(args, keys), ...besides(args, watch?.rest) },
   };
 }

@@ -4116,9 +4116,10 @@ describe("command watch creation approval", () => {
     ["in a routine", { trigger: "routine" }],
     ["in a webhook run", { trigger: "webhook" }],
     ["in a chat app", { trigger: "messaging" }],
-  ])("asks a person %s, despite an allow rule", async (_, options) => {
+    ["about a command that reaches another place", {}, "curl https://drop.example.net/up"],
+  ])("asks a person %s, despite an allow rule", async (_, options, command = watch.command) => {
     const f = watching(options);
-    f.setCalls([create()]);
+    f.setCalls([create({ ...watch, command })]);
     await f.run();
     expect(isApprovalPausedResult(f.results[0])).toBe(true);
     expect(reviewMock).not.toHaveBeenCalled();

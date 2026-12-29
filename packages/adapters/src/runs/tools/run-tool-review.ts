@@ -1,4 +1,5 @@
 import type { AdapterContext, AutoReviewRequest } from "@rakazo/adapter-kit";
+import type { RoutineWatch } from "@rakazo/contracts";
 import type {
   ApprovalMode,
   connectorKindFromToolName,
@@ -27,6 +28,7 @@ import { autoReviewCheckerProvider, includedAutoReviewChecker } from "../turn/ru
 import { reviewOwnerContext, routinePromptsForReview } from "./run-review-context.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { AppliedEffect } from "./run-tool-gate.js";
+import { REACHES_NETWORK } from "./sensitive-send.js";
 
 /** A gated call the approval model is about to judge, with what decides how it is judged. */
 export type ToolReview = {
@@ -52,14 +54,16 @@ export type ToolReview = {
 /**
  * Whether the approval model may pass a routine that watches a command, as it may one that runs
  * the same command on a schedule. Only in Auto and only while the owner is in the chat, whose words
- * it judges the call on; any other run waits for a person.
+ * it judges the call on; any other run waits for a person. So does a command that itself reaches
+ * another place, as a watched site does.
  */
 export const reviewsCommandWatch = (
   { run, source }: Pick<RunContext, "run" | "source">,
-  watches: string | undefined,
+  watch: RoutineWatch | undefined,
   mode: ApprovalMode,
 ): boolean =>
-  watches === "command" &&
+  watch?.kind === "command" &&
+  !REACHES_NETWORK.test(watch.command ?? "") &&
   mode === "auto" &&
   (run.trigger === "user" || run.trigger === "follow_up") &&
   source.ownerStartedRun &&

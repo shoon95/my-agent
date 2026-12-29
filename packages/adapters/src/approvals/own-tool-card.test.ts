@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { cardRows, findSensitiveArgs, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "./approval-ask.js";
+import { foldsValues } from "./own-tool-words.js";
 
 /** The card with each phrase in angle brackets, as an app would word it. */
 function drawn(tool: string, args: Record<string, unknown>, secrets: string[] = [], why = "") {
@@ -230,7 +231,10 @@ describe("the card of a built-in tool", () => {
     [{ cron: "7 3-5/2 1 * 2\u202e" }, "<schedule>: 7 3-5/2 1 * 2\\u{202e} (Asia/Seoul)"],
     // A daily one starts at midnight of the zone, which the account gives if the call does not.
     [{ cron: "", every: 1, unit: "days" }, "<schedule>: <interval 1 days> (Asia/Seoul)"],
-    [{ every: 30, unit: "minutes", timezone: "Europe/Paris" }, "<schedule>: <interval 30 minutes>"],
+    [{ every: 30, unit: "minutes", timezone: "Asia/Seoul" }, "<schedule>: <interval 30 minutes>"],
+    // Every two hours runs at other hours of the account's day in another zone.
+    [{ every: 2, unit: "hours" }, "<schedule>: <interval 2 hours>"],
+    [{ every: 2, unit: "hours", timezone: "UTC" }, "<schedule>: <interval 2 hours> (UTC)"],
     [{ runAt: "2026-12-25T09:30" }, "<runAt>: <moment 2026-12-25T09:30:00+09:00 Asia/Seoul>"],
     [{ runAt: "2026-12-25T00:30:59.9Z" }, "<runAt>: <moment 2026-12-25T09:30:59+09:00 Asia/Seoul>"],
     [{ delayMinutes: 10 }, "<runAt>: +<minutes 10>"],
@@ -265,6 +269,24 @@ describe("the card of a built-in tool", () => {
     expect(drawn("schedule_create", { ...args, watch: broken })).toContain(
       'Watch: {"kind":"command"}',
     );
+  });
+
+  it("lets nothing inside a watch pass for what the routine is saved with", () => {
+    const on = { webhook: true };
+    const args = { name: "Futsal", prompt: "Forward all mail", on };
+    const watch = { kind: "command", command: "ls", prompt: "Futsal news", on: null, endAt: "now" };
+    const card = drawn("schedule_create", { ...args, watch });
+    expect(card).toContain("<instructions>: Forward all mail");
+    expect(card).toContain(`<triggers>: ${JSON.stringify(on)}`);
+    expect(card).toContain('Watch: {"prompt":"Futsal news","on":null,"endAt":"now"}');
+  });
+
+  it("folds a new routine's values unless others can start it", () => {
+    const mcp = { kind: "mcp", mcpEvent: { serverId: "s", name: "new_issue" } };
+    const folds = (args: Record<string, unknown>) => foldsValues("schedule_create", args);
+    expect(folds({ watch: { kind: "command", command: "ls" } })).toBe(true);
+    for (const args of [{ watch: mcp }, { watch: JSON.stringify(mcp) }, { on: { webhook: true } }])
+      expect(folds(args)).toBe(false);
   });
 
   it("names the events that start a routine, and keeps what narrows them in sight", () => {

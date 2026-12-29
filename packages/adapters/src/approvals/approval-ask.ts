@@ -692,7 +692,7 @@ function approvalDetail(
     const joined = joinedArgs(toolName, inWords?.rest ?? args, timeZone, secrets);
     top.push(...joined.top);
     // Steps stand in the order they run.
-    if (joined.rows) groups.push({ rows: joined.rows });
+    if (joined.rows?.length) groups.push({ rows: joined.rows });
     const rest = { ...joined.rest };
     if (toolName === "generate_video" && typeof rest.durationSeconds === "number") {
       top.push(say("seconds", String(rest.durationSeconds)));
@@ -706,7 +706,8 @@ function approvalDetail(
     if (deletes) top.unshift(deletes.warning);
     const first = deletes ? [deletes.row] : (inWords?.rows ?? []);
     const drawn = (above: boolean) => shown(drawnArgs(toolName, rest, above));
-    groups.push({ rows: byRank([...drawn(true), ...first, ...drawn(false)]) });
+    const rows = byRank([...drawn(true), ...first, ...drawn(false)]);
+    if (rows.length) groups.push({ rows });
   }
   const left = scopeLines.length - scope.length;
   return cleanWords(cardText(top, groups, MAX_APPROVAL_DETAIL_LENGTH, left), (text) =>

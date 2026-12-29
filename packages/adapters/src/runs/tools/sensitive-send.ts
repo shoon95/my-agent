@@ -13,6 +13,7 @@ import { hidePrivate } from "../../approvals/approval-ask.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { UPDATE_PERSONAL_PLAN } from "../../tasks/personal-plan.tool-definition.js";
 import { cardName } from "../../tools/fleet/fleet-fields.js";
+import { commandWatchFromTool } from "../../tools/schedule-tools.js";
 import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
 import { WEATHER_FORECAST } from "../../weather/weather.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -47,8 +48,10 @@ const REQUESTS = new Set([
   WEATHER_FORECAST,
 ]);
 const CREDENTIALS = new Set<SensitiveKind>(["password", "api_key"]);
+const SETS_WATCHES = new Set(["schedule_create", "schedule_update"]);
 const COMMANDS = new Set(["shell", "sandbox", "user_computer_shell"]);
-const REACHES_NETWORK = /\b(?:curl|wget|nc|scp|sftp|rsync|ssh|mail|sendmail)\b|:\/\//;
+/** A command that names an address or a tool that sends. */
+export const REACHES_NETWORK = /\b(?:curl|wget|nc|scp|sftp|rsync|ssh|mail|sendmail)\b|:\/\//;
 /**
  * The words of a message, which may change on the way to the same place. Only a key that ends in
  * one: `message_id` names a place, and so can an instruction or a query.
@@ -67,6 +70,9 @@ function sentOut(
   connectorWrite: boolean,
 ): SensitiveFinding[] {
   const { name } = request;
+  // A watch runs its command on its own from then on, so it is read as that command.
+  const watched = SETS_WATCHES.has(name) ? commandWatchFromTool(args.watch) : undefined;
+  if (watched) return sentOut({ ...request, name: "shell" }, { command: watched }, connectorWrite);
   // Read against the page, and only when people outside the space can open it (holdSharedPageSave).
   if (name === "save_page") return request.fleetSummary?.pageDetails?.added ?? [];
   const says =

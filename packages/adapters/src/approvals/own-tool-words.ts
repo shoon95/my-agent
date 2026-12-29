@@ -6,7 +6,7 @@ import { urlSite } from "@rakazo/core/egress";
 import { hostScreenAction } from "../computers/screens/host-screen-action.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
-import { newRoutineWords } from "./routine-words.js";
+import { newRoutineWords, objectOf } from "./routine-words.js";
 import { urlHost } from "./url-host.js";
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
@@ -155,10 +155,11 @@ const TECHNICAL_TOOLS: ReadonlySet<string> = new Set<BuiltinToolName>([
 /**
  * Whether what the approval model wrote can stand for a call's values. A new routine's are the
  * bot's notes to itself, below the lines that say when it runs. Events let others start it, so
- * then they stay in sight.
+ * then they stay in sight, as those of a connected service do.
  */
 export const foldsValues = (toolName: string, args: Record<string, unknown>) =>
-  TECHNICAL_TOOLS.has(toolName) || (toolName === "schedule_create" && !args.on);
+  TECHNICAL_TOOLS.has(toolName) ||
+  (toolName === "schedule_create" && !args.on && objectOf(args.watch)?.kind !== "mcp");
 
 /** The whole host of a page the bot opens, since a part of it can pass for another site. */
 export function pageHost(
