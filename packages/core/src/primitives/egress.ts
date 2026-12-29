@@ -57,8 +57,12 @@ export function normalizedHttpUrl(input: string): string | undefined {
   return httpUrl(input)?.href;
 }
 
-const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`]+/gi;
-const UNBROKEN_TEXT = /[^\s<>"'`]+/g;
+/**
+ * A link, up to where it ends: with its `https://`, or a bare host (captured) with a path or query.
+ * The one that starts first takes all of its path, so an address inside it is never a link itself.
+ */
+const LINK_IN_TEXT =
+  /\bhttps?:\/\/[^\s<>"'`]+|(?<![\p{L}\p{N}\p{M}_@.-])((?:[\p{L}\p{N}\p{M}_-]+\.)+[\p{L}\p{N}\p{M}_-]+|[\p{L}\p{N}_-]+(?=:\d))(?::\d+)?[/?#][^\s<>"'`]*/giu;
 // Delimit email-shaped text instead of requiring ASCII-only addresses or a public suffix.
 const EMAIL_IN_TEXT =
   /(?:"(?:[^"\\\r\n]|\\.)*"|(?<![^\s<>()[\]\\,;:"@，；、！？])[^\s<>()[\]\\,;:"@，；、！？]+)@(?:\[[^\]\r\n]+\]|[^\s<>()[\]\\,;:"@，；、！？]+)/g;
@@ -85,35 +89,19 @@ export function namesHostOf(text: string, input: string): boolean {
   );
 }
 
-/**
- * The text without the path and query of links written with no `https://`, such as
- * `shop.example.com/item?next=other.example`: like a full link, one names only its own host.
- */
-function withoutBareLinkPaths(text: string): string {
-  return text.replace(UNBROKEN_TEXT, (run) =>
-    run
-      .split("](") // A Markdown link's words end here, and its address starts.
-      .map((part) => {
-        const path = part.search(/[/?#]/);
-        const link = part.search(/\bhttps?:\/\//i);
-        if (path < 0 || (link >= 0 && link < path)) return part;
-        // An email address may hold a slash before its `@`, and names no site.
-        return part.includes("@", path) ? "" : part.slice(0, path);
-      })
-      .join(" "),
-  );
-}
-
-function hostsInText(written: string): Set<string> {
-  const text = withoutBareLinkPaths(written);
+function hostsInText(text: string): Set<string> {
   const hosts = new Set<string>();
-  for (const [match] of text.matchAll(URL_IN_TEXT)) {
-    const host = httpUrl(trimEndChars(match, ".,;:!?)]}*~"))?.hostname;
-    if (host) hosts.add(host);
-  }
   // A link grants only its own host: a domain in its path or query is not one the person named.
   // A domain-shaped email local part does not name a site either.
-  const withoutLinksOrEmails = text.replace(URL_IN_TEXT, " ").replace(EMAIL_IN_TEXT, " ");
+  const withoutLinksOrEmails = text
+    .replace(LINK_IN_TEXT, (link, bareHost?: string) => {
+      // An email address may hold a slash before its `@`, inside the link or right after it.
+      if (bareHost) return link.includes("@") ? " " : `${bareHost}/`;
+      const host = httpUrl(trimEndChars(link, ".,;:!?)]}*~"))?.hostname;
+      if (host) hosts.add(host);
+      return " ";
+    })
+    .replace(EMAIL_IN_TEXT, " ");
   for (const [match] of withoutLinksOrEmails.matchAll(DOMAIN_IN_TEXT)) {
     // Internationalized names are compared in the ASCII form a fetched URL's host takes.
     const hostname = httpUrl(`http://${match}`)?.hostname;

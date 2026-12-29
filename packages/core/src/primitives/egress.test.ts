@@ -92,6 +92,10 @@ describe("namesHostOf", () => {
     ["192.168.0.10:8080/login?next=evil.net 봐 줘", "https://evil.net/", false],
     ["nas.local/?next=https://evil.net 봐 줘", "https://evil.net/", false],
     ["[가격/재고](https://shop.example.com/item) 봐 줘", "https://shop.example.com/", true],
+    ["shop.example.com/s?q=](https://evil.net/) 봐 줘", "https://evil.net/", false],
+    ["https://shop.example.com/s?q=](https://evil.net/) 봐 줘", "https://evil.net/", false],
+    ["localhost:8080/?next=https://evil.net 봐 줘", "https://evil.net/", false],
+    ["가격/재고(https://shop.example.com/item) 봐 줘", "https://shop.example.com/", true],
     ["shop.example.com/item 말고 example.org 봐 줘", "https://example.org/", true],
     ["아무 말", "not a url", false],
   ])("in %s, for %s: %s", (text, url, named) => {
@@ -111,6 +115,8 @@ describe("sitesInText", () => {
   it("stays fast on many links without their protocol", () => {
     expectLinearTime(() => sitesInText("example.com/a ".repeat(20_000)));
     expectLinearTime(() => sitesInText(`example.com/${"a.com/".repeat(40_000)}`));
+    expectLinearTime(() => sitesInText("a.".repeat(100_000)));
+    expectLinearTime(() => sitesInText("a-".repeat(100_000)));
   });
 
   it("finds links and bare domains the person wrote", () => {
