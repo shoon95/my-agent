@@ -128,6 +128,18 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
     ).toEqual(["AUT=a1"]);
   });
 
+  it("keeps a renewed login when the shared copy expired", () => {
+    const short = [cookie("AUT", "a1", { expires: 2000 })];
+    const steps = merge([
+      { bot: "a", cookies: short },
+      { bot: "b", cookies: [] },
+      { bot: "b", cookies: signedIn, now: 3000 },
+      { bot: "a", cookies: [], now: 3000 },
+    ]);
+    expect(steps[2]?.removed).toEqual([]);
+    expect(steps[3]?.set).toEqual(["AUT=a1", "SES=s1"]);
+  });
+
   it("takes a login back from a bot its owner no longer allows it", () => {
     const limit = { restricted: ["naver.com"] };
     const own = [cookie("AUT", "a1", { expires: LATER + 9 }), cookie("SES", "own")];
@@ -148,12 +160,12 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
   it("keeps a login whose limit was lifted, but not one another account has since replaced", () => {
     const other = [cookie("AUT", "z9", { expires: 2000 })];
     const old = [cookie("AUT", "a1")];
-    const last = (between: Step[]) =>
+    const last = (between: Step[], ours = old) =>
       merge([
         { bot: "a", cookies: old },
         { bot: "b", cookies: [] },
         ...between,
-        { bot: "b", cookies: old, now: 3000 },
+        { bot: "b", cookies: ours, now: 40 * 86400 },
       ]).at(-1)?.removed;
     expect(last([{ bot: "a", cookies: old, restricted: ["naver.com"] }])).toEqual([]);
     const replaced = [
@@ -161,6 +173,10 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
       { bot: "a", cookies: other },
     ];
     expect(last(replaced)).toEqual(["AUT"]);
+    // Nor when this bot's own copy was renewed meanwhile, however long ago the other signed out.
+    const renewed = [cookie("AUT", "a1", { expires: LATER + 9 })];
+    expect(last(replaced, renewed)).toEqual(["AUT"]);
+    expect(last([{ bot: "a", cookies: [] }], renewed)).toEqual(["AUT"]);
     expect(last([...replaced, { bot: "a", cookies: other, restricted: ["naver.com"] }])).toEqual([
       "AUT",
     ]);

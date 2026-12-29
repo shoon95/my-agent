@@ -4,14 +4,13 @@
  *
  * `merge`는 세 갈래로 합친다: 지난번에 맞춘 뒤(seen) 이 브라우저만 바뀌었으면 파일에 쓰고, 파일만
  * 바뀌었으면 브라우저에 쓴다. 둘 다 바뀌었으면 그 사이트에 HttpOnly 쿠키가 더 많은 쪽, 곧 로그인된
- * 쪽을 남긴다. 다만 로그아웃은 갱신을 이긴다: 다른 봇이 로그아웃해 파일에서 지운 쿠키(gone)와, 이 브라우저가
+ * 쪽을 남긴다. 다만 로그아웃은 갱신을 이긴다: 다른 봇이 로그아웃해 파일에서 사라진 쿠키와, 이 브라우저가
  * 만료 전에 지운 쿠키는 되살리지 않는다.
  */
 export const SHARED_SIGN_INS_SCRIPT = String.raw`
 import base64, fcntl, glob, hashlib, json, os, re, socket, struct, sys, time, urllib.request, zlib
 
 NO_BROWSER = 3
-GONE_KEPT_S = 30 * 86400
 SECOND_LEVEL = {"co", "com", "net", "org", "or", "go", "ac", "ne", "re", "pe", "gov", "edu"}
 MONEY_WORDS = re.compile(r"bank|pay|card|securities|invest|insur|capital|coin|wallet")
 MONEY_SITES = {
@@ -55,14 +54,11 @@ def value_digest(cookie):
 
 def merge(state, profile, instance, cookies, now, private=(), restricted=(), barred=()):
     """Returns the cookies to set and to delete in this browser; updates the shared state."""
-    jar, gone, limited = (state.setdefault(kind, {}) for kind in ("cookies", "gone", "limited"))
+    # What left the file by a limit or by expiring. Anything else missing from it was signed out of.
+    jar, dropped = state.setdefault("cookies", {}), state.setdefault("dropped", {})
     for key, cookie in list(jar.items()):
-        if site_of(cookie["domain"]) in restricted:
-            limited[key] = digest(cookie)
-        if key in limited or not alive(cookie, now):
-            del jar[key]
-    for key in [key for key, at in gone.items() if at < now - GONE_KEPT_S]:
-        del gone[key]
+        if site_of(cookie["domain"]) in restricted or not alive(cookie, now):
+            dropped[key] = digest(jar.pop(key))
     own = state.setdefault("profiles", {}).setdefault(profile, {})
     held = {site_of(cookie["domain"]) for cookie in cookies}
     # A login its owner kept to one bot stays there until that browser is signed out of the site: had
@@ -104,28 +100,26 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
             jar_changed = True
         elif base and mine is None and alive({"expires": lasts}, now):
             jar_changed = False
-        if base and shared is None and limited.get(key) == base:
-            keep_mine = True  # A limit since lifted dropped it, not a sign-out.
-        elif base and shared is None and key in gone:
-            keep_mine = False
+        if base and shared is None:
+            keep_mine = dropped.get(key) == base
         elif i_changed and jar_changed:
             keep_mine = strength.get(("here", site), 0) > strength.get(("jar", site), 0)
         else:
             keep_mine = i_changed
         value = mine if keep_mine else shared
         if value is None:
-            if jar.pop(key, None):
-                gone[key] = now
+            jar.pop(key, None)
             if mine is not None:
                 delete_here.append(mine)
             continue
         jar[key] = value
-        gone.pop(key, None)
-        limited.pop(key, None)
+        dropped.pop(key, None)
         agreed[key] = [digest(value), value.get("expires", -1)]
         if digest(mine) != digest(value):
             set_here.append(value)
     own.update(seen=agreed, instance=instance, shared={**passed, **{key: value_digest(jar[key]) for key in agreed}})
+    known = {key for other in state["profiles"].values() for key in other.get("seen", {})}
+    state["dropped"] = {key: value for key, value in dropped.items() if key in known}
     return set_here, delete_here
 
 
