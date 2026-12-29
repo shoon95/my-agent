@@ -230,11 +230,17 @@ describe("the card of a built-in tool", () => {
     // No words fit it, so the card shows it as it is, with what hides in it.
     [{ cron: "7 3-5/2 1 * 2\u202e" }, "<schedule>: 7 3-5/2 1 * 2\\u{202e} (Asia/Seoul)"],
     // A daily one starts at midnight of the zone, which the account gives if the call does not.
-    [{ cron: "", every: 1, unit: "days" }, "<schedule>: <interval 1 days> (Asia/Seoul)"],
-    [{ every: 30, unit: "minutes", timezone: "Asia/Seoul" }, "<schedule>: <interval 30 minutes>"],
-    // Every two hours runs at other hours of the account's day in another zone.
-    [{ every: 2, unit: "hours" }, "<schedule>: <interval 2 hours>"],
-    [{ every: 2, unit: "hours", timezone: "UTC" }, "<schedule>: <interval 2 hours> (UTC)"],
+    [{ cron: "", every: 1, unit: "days" }, "<schedule>: <cron Every 1 day 0 0 */1 * * Asia/Seoul>"],
+    [
+      { every: 30, unit: "minutes", timezone: "Asia/Seoul" },
+      "<schedule>: <cron Every 30 minutes */30 * * * * Asia/Seoul>",
+    ],
+    // The app shows the zone of these too, wherever it is not the device's own.
+    [{ every: 2, unit: "hours" }, "<schedule>: <cron Every 2 hours 0 */2 * * * Asia/Seoul>"],
+    [
+      { every: 2, unit: "hours", timezone: "UTC" },
+      "<schedule>: <cron Every 2 hours 0 */2 * * * UTC>",
+    ],
     [{ runAt: "2026-12-25T09:30" }, "<runAt>: <moment 2026-12-25T09:30:00+09:00 Asia/Seoul>"],
     [{ runAt: "2026-12-25T00:30:59.9Z" }, "<runAt>: <moment 2026-12-25T09:30:59+09:00 Asia/Seoul>"],
     [{ delayMinutes: 10 }, "<runAt>: +<minutes 10>"],

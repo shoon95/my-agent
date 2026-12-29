@@ -1,6 +1,7 @@
 import { RoutineWatchSchema, TimeZoneSchema } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
 import {
+  cronFromPreset,
   explanation,
   joinWords,
   messagingProviderName,
@@ -14,6 +15,10 @@ import { cronWords, moment, SECOND } from "./schedule-words.js";
 import { urlHost } from "./url-host.js";
 
 type Args = Record<string, unknown>;
+type Unit = "minutes" | "hours" | "days";
+
+const isCronIntervalUnit = (unit: unknown): unit is Unit =>
+  unit === "minutes" || unit === "hours" || unit === "days";
 type Said = { name: CardPhrase; words: string | WordedText };
 
 /** What a watch can hold, apart from its kind and how often it checks. */
@@ -42,7 +47,6 @@ export function objectOf(value: unknown): Args | undefined {
 function runTime(
   { cron, every, unit, runAt, delayMinutes, delaySeconds }: Args,
   zone: string | undefined,
-  accountZone: string | undefined,
 ): (Said & { keys: string[] }) | undefined {
   if (typeof cron === "string" && cron.trim() && zone)
     // A cron that no words fit stands as given, with its zone.
@@ -51,11 +55,9 @@ function runTime(
       words: cronWords(previewLine(cron.trim()), zone),
       keys: ["cron", "timezone"],
     };
-  if (typeof every === "number" && typeof unit === "string" && zone) {
-    const often = say("interval", `${every}`, unit);
-    // Days start on the zone's own clock, and hours count from its midnight.
-    const says = unit === "days" || zone !== accountZone;
-    const words = says ? joinWords([often, ` (${zone})`]) : often;
+  if (typeof every === "number" && isCronIntervalUnit(unit) && zone) {
+    // As the schedule it is saved with, whose zone an app shows wherever it is not the device's.
+    const words = cronWords(cronFromPreset({ freq: "Interval", n: every, unit }), zone);
     return { name: "schedule", words, keys: ["every", "unit", "timezone"] };
   }
   const at = typeof runAt === "string" && zone && zonedDateTime(runAt.trim(), zone);
@@ -137,7 +139,7 @@ export function newRoutineWords(
   secrets: string[],
 ): { top: WordedText[]; rest: Args } {
   const zone = TimeZoneSchema.safeParse(args.timezone || accountZone).data;
-  const time = runTime(args, zone, accountZone);
+  const time = runTime(args, zone);
   const watch = watchWords(args.watch, secrets);
   const starts = boundary(args.startAt, zone);
   const ends = boundary(args.endAt, zone);
