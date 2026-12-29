@@ -139,7 +139,7 @@ export function AskDetail({
               ))}
             </dl>
           ) : null}
-          {folded ? (
+          {folded && button ? (
             <div>
               {button}
               {detail}

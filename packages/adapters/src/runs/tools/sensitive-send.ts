@@ -50,8 +50,7 @@ const REQUESTS = new Set([
 const CREDENTIALS = new Set<SensitiveKind>(["password", "api_key"]);
 const SETS_WATCHES = new Set(["schedule_create", "schedule_update"]);
 const COMMANDS = new Set(["shell", "sandbox", "user_computer_shell"]);
-/** A command that names an address or a tool that sends. */
-export const REACHES_NETWORK = /\b(?:curl|wget|nc|scp|sftp|rsync|ssh|mail|sendmail)\b|:\/\//;
+const REACHES_NETWORK = /\b(?:curl|wget|nc|scp|sftp|rsync|ssh|mail|sendmail|gh|git\s+push)\b|:\/\//;
 /**
  * The words of a message, which may change on the way to the same place. Only a key that ends in
  * one: `message_id` names a place, and so can an instruction or a query.

@@ -28,7 +28,6 @@ import { autoReviewCheckerProvider, includedAutoReviewChecker } from "../turn/ru
 import { reviewOwnerContext, routinePromptsForReview } from "./run-review-context.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { AppliedEffect } from "./run-tool-gate.js";
-import { REACHES_NETWORK } from "./sensitive-send.js";
 
 /** A gated call the approval model is about to judge, with what decides how it is judged. */
 export type ToolReview = {
@@ -51,11 +50,30 @@ export type ToolReview = {
   memberChecker: boolean;
 };
 
+const SCRIPT = /^[^\s-]\S*\.(?:py|sh|bash|js|mjs|cjs|ts|rb)$/;
+const RUNS_SCRIPT = /^(?:python3?|node|bash|sh|ruby)\s+(?:-u\s+)?/;
+const READS_FILES = /^(?:cd|ls|cat|stat|head|tail|wc|echo|date)(?:\s|$)/;
+
+/**
+ * Only a command known to stay on the computer: it runs a script of its own or reads files. Tools
+ * that send are too many to list, so any other command, and any shell syntax beyond `&&`, counts
+ * as one that may. What a script does inside is not seen here.
+ */
+function staysLocal(command: string): boolean {
+  if (command.includes("://")) return false;
+  return command.split("&&").every((part) => {
+    const step = part.trim();
+    if (/[|;&`$<>()\\\n\r]/.test(step)) return false;
+    const [script = ""] = step.replace(RUNS_SCRIPT, "").split(/\s/);
+    return READS_FILES.test(step) || SCRIPT.test(script);
+  });
+}
+
 /**
  * Whether the approval model may pass a routine that watches a command, as it may one that runs
  * the same command on a schedule. Only in Auto and only while the owner is in the chat, whose words
- * it judges the call on; any other run waits for a person. So does a command that itself reaches
- * another place, as a watched site does.
+ * it judges the call on; any other run waits for a person. So does a command that may
+ * itself reach another place, as a watched site does.
  */
 export const reviewsCommandWatch = (
   { run, source }: Pick<RunContext, "run" | "source">,
@@ -63,7 +81,7 @@ export const reviewsCommandWatch = (
   mode: ApprovalMode,
 ): boolean =>
   watch?.kind === "command" &&
-  !REACHES_NETWORK.test(watch.command ?? "") &&
+  staysLocal(watch.command ?? "") &&
   mode === "auto" &&
   (run.trigger === "user" || run.trigger === "follow_up") &&
   source.ownerStartedRun &&

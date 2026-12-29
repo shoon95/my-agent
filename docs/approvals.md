@@ -84,7 +84,7 @@ In **Auto** and **Ask**, these always show a card, and **Always allow** doesn't 
   doesn't cover watching it.
 - A routine that watches a command. In **Auto**, when you ask for it in the chat, the approval model
   checks it instead and the bot asks only if it doesn't fit what you asked for. A command that
-  itself names a web address or a tool that sends things still asks.
+  does more than run a script or read files, or names a web address, still asks.
 - A payment, and a saved login or card the bot fills in.
 - The first use of your own computer in a space, and of each app on it.
 - Sending a text as you from Messages on your Mac.
