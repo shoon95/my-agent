@@ -122,6 +122,8 @@ describe("namesHostOf", () => {
     ["a link's user name", "https://evil.net:80@a.example/", "https://evil.net/"],
     ["the start of a longer host", "evil.net.a.example", "https://evil.net/"],
     ["the start of a longer host in Korean", "evil.net가.kr", "https://evil.net/"],
+    ["the start of a host on a Korean domain", "https://evil.net.한국", "https://evil.net/"],
+    ["the same with more after it", "evil.net.한국, 봐 줘", "https://evil.net/"],
     ["no link at all", "아무 말", "https://evil.net/"],
     ["something that is no URL", "evil.net", "not a url"],
   ])("does not take %s for the host", (_, text, url) => {

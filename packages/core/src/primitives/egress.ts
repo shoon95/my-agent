@@ -89,10 +89,11 @@ export function sitesInText(text: string): Set<string> {
 
 /**
  * A host that a word starts with, after any opening mark: a link's, or one written bare. Only what
- * plainly ends a host may follow it, or a Korean particle. A word with an `@` names no host.
+ * plainly ends a host may follow it, or a Korean particle, which never follows a dot (`.한국`).
+ * A word with an `@` names no host.
  */
 const HOST_AT_WORD_START =
-  /(?<!\S)(?!\S*@)[(<[*~]*(?:https?:\/\/)?([a-z\d-]+(?:\.[a-z\d-]+)+)\.?(?::\d+)?(?=$|[\s/?#,;!)\]>*~]|[가-힣]{1,4}[,.!?]*(?:$|\s))/gi;
+  /(?<!\S)(?!\S*@)[(<[*~]*(?:https?:\/\/)?([a-z\d-]+(?:\.[a-z\d-]+)+)(?:\.(?![가-힣]))?(?::\d+)?(?=$|[\s/?#,;!)\]>*~]|[가-힣]{1,4}[,.!?]*(?:$|\s))/gi;
 
 /**
  * Whether the person's own words plainly name the very host a URL goes to, with or without `www.`.
