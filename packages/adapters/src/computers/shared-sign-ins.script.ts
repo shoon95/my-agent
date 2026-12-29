@@ -58,7 +58,7 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
     jar, dropped = state.setdefault("cookies", {}), state.setdefault("dropped", {})
     for key, cookie in list(jar.items()):
         if site_of(cookie["domain"]) in restricted or not alive(cookie, now):
-            dropped[key] = digest(jar.pop(key))
+            dropped[key] = value_digest(jar.pop(key))
     own = state.setdefault("profiles", {}).setdefault(profile, {})
     held = {site_of(cookie["domain"]) for cookie in cookies}
     # A login its owner kept to one bot stays there until that browser is signed out of the site: had
@@ -101,7 +101,8 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
         elif base and mine is None and alive({"expires": lasts}, now):
             jar_changed = False
         if base and shared is None:
-            keep_mine = dropped.get(key) == base
+            # Two bots may each have put off when the same login expires.
+            keep_mine = key in dropped and dropped[key] in (passed.get(key), value_digest(mine))
         elif i_changed and jar_changed:
             keep_mine = strength.get(("here", site), 0) > strength.get(("jar", site), 0)
         else:

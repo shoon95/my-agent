@@ -138,6 +138,14 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
     ]);
     expect(steps[2]?.removed).toEqual([]);
     expect(steps[3]?.set).toEqual(["AUT=a1", "SES=s1"]);
+    const until = (expires: number) => [cookie("AUT", "a1", { expires })];
+    const each = merge([
+      { bot: "a", cookies: until(2000) },
+      { bot: "b", cookies: [] },
+      { bot: "a", cookies: until(3000) },
+      { bot: "b", cookies: until(4000), now: 3500 },
+    ]);
+    expect(each[3]?.removed).toEqual([]);
   });
 
   it("takes a login back from a bot its owner no longer allows it", () => {
