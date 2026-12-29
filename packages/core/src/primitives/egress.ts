@@ -58,7 +58,7 @@ export function normalizedHttpUrl(input: string): string | undefined {
 }
 
 const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`]+/gi;
-const LINK_END = /[\s<>"'`]/g;
+const UNBROKEN_TEXT = /[^\s<>"'`]+/g;
 // Delimit email-shaped text instead of requiring ASCII-only addresses or a public suffix.
 const EMAIL_IN_TEXT =
   /(?:"(?:[^"\\\r\n]|\\.)*"|(?<![^\s<>()[\]\\,;:"@，；、！？])[^\s<>()[\]\\,;:"@，；、！？]+)@(?:\[[^\]\r\n]+\]|[^\s<>()[\]\\,;:"@，；、！？]+)/g;
@@ -85,7 +85,27 @@ export function namesHostOf(text: string, input: string): boolean {
   );
 }
 
-function hostsInText(text: string): Set<string> {
+/**
+ * The text without the path and query of links written with no `https://`, such as
+ * `shop.example.com/item?next=other.example`: like a full link, one names only its own host.
+ */
+function withoutBareLinkPaths(text: string): string {
+  return text.replace(UNBROKEN_TEXT, (run) =>
+    run
+      .split("](") // A Markdown link's words end here, and its address starts.
+      .map((part) => {
+        const path = part.search(/[/?#]/);
+        const link = part.search(/\bhttps?:\/\//i);
+        if (path < 0 || (link >= 0 && link < path)) return part;
+        // An email address may hold a slash before its `@`, and names no site.
+        return part.includes("@", path) ? "" : part.slice(0, path);
+      })
+      .join(" "),
+  );
+}
+
+function hostsInText(written: string): Set<string> {
+  const text = withoutBareLinkPaths(written);
   const hosts = new Set<string>();
   for (const [match] of text.matchAll(URL_IN_TEXT)) {
     const host = httpUrl(trimEndChars(match, ".,;:!?)]}*~"))?.hostname;
@@ -94,22 +114,12 @@ function hostsInText(text: string): Set<string> {
   // A link grants only its own host: a domain in its path or query is not one the person named.
   // A domain-shaped email local part does not name a site either.
   const withoutLinksOrEmails = text.replace(URL_IN_TEXT, " ").replace(EMAIL_IN_TEXT, " ");
-  let linkEnd = 0;
-  for (const { 0: match, index } of withoutLinksOrEmails.matchAll(DOMAIN_IN_TEXT)) {
-    // Inside the path or query of a link written without its `https://`.
-    if (index < linkEnd) continue;
+  for (const [match] of withoutLinksOrEmails.matchAll(DOMAIN_IN_TEXT)) {
     // Internationalized names are compared in the ASCII form a fetched URL's host takes.
     const hostname = httpUrl(`http://${match}`)?.hostname;
     if (!hostname) continue;
     const parsed = parse(hostname, { allowPrivateDomains: true });
-    if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) {
-      hosts.add(hostname);
-      const after = index + match.length;
-      if (/^(?::\d+)?[/?#]/.test(withoutLinksOrEmails.slice(after, after + 7))) {
-        LINK_END.lastIndex = after;
-        linkEnd = LINK_END.exec(withoutLinksOrEmails)?.index ?? withoutLinksOrEmails.length;
-      }
-    }
+    if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) hosts.add(hostname);
   }
   return hosts;
 }
