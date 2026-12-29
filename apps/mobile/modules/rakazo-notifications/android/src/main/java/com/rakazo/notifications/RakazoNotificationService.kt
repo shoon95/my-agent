@@ -191,15 +191,7 @@ class RakazoNotificationService : Service() {
                 if (reply != null) {
                   val bodyText = reply.ifBlank { run.prompt }
                   if (bodyText.isNotBlank()) {
-                    post(
-                      run,
-                      NotificationCopy(
-                        title = run.groupName ?: run.botName,
-                        body = bodyText,
-                        channel = if (run.trigger == "routine") Channels.SCHEDULED else Channels.MESSAGES,
-                      ),
-                      page.quietHours,
-                    )
+                    post(run, replyCopy(run, bodyText), page.quietHours)
                   }
                 }
               }
@@ -280,11 +272,14 @@ class RakazoNotificationService : Service() {
   private fun post(run: RunRecord, copy: NotificationCopy, hours: QuietHours?) {
     if (!run.notificationsEnabled || isOpenThread(run)) return
     if (quietNews.hold(run, hours)) return
-    val shown = NotificationContent.allowed(this, copy.copy(sender = NotificationSender(run.botId, run.botName)))
+    val shown = NotificationContent.allowed(this, copy)
     // A push can arrive alongside this status fallback. Only the server push can play sound.
     val notification = builder(shown.channel)
       .withoutSound()
       .setSmallIcon(R.drawable.ic_rakazo_notification)
+      .setContentTitle(shown.title)
+      .setContentText(shown.body)
+      .setStyle(Notification.BigTextStyle().bigText(shown.body))
       .setContentIntent(openApp(run))
       .addExtras(Bundle().apply {
         if (run.status == "completed") putString(EXTRA_RUN_ID, run.runId)
@@ -294,8 +289,8 @@ class RakazoNotificationService : Service() {
         putString("rakazo.threadId", run.threadId)
       })
       .setAutoCancel(true)
-    ChatNotice.draw(notification, shown)
-    manager.notify(run.threadId.hashCode(), notification.build())
+      .build()
+    manager.notify(run.threadId.hashCode(), notification)
   }
 
   private fun showLive(active: List<RunRecord>, avatarStyle: String, context: Context) {

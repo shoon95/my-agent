@@ -86,6 +86,9 @@ internal object SenderPush {
     @Suppress("DEPRECATION")
     val builder = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context))
       .setSmallIcon(R.drawable.ic_rakazo_notification)
+      .setContentTitle(shown.title)
+      .setContentText(shown.body)
+      .setStyle(Notification.BigTextStyle().bigText(shown.body))
       .setContentIntent(openThread(context, data, botId, threadId))
       .setAutoCancel(true)
       .apply { if (data.has("notificationBadge")) setNumber(data.optInt("notificationBadge")) }
@@ -99,21 +102,17 @@ internal object SenderPush {
         data.optString("runId").takeIf(String::isNotBlank)?.let { putString(RakazoNotificationService.EXTRA_RUN_ID, it) }
         data.optString("groupId").takeIf(String::isNotBlank)?.let { putString("rakazo.groupId", it) }
       })
-    ChatNotice.draw(builder, shown)
     context.getSystemService(NotificationManager::class.java).notify(notificationId(threadId), builder.build())
   }
 
   internal fun copy(data: JSONObject): NotificationCopy {
-    val sender = data.optJSONObject("sender")
-    val name = sender?.optString("name").orEmpty()
+    val name = data.optJSONObject("sender")?.optString("name").orEmpty()
     val title = data.optString("notificationTitle")
     return NotificationCopy(
       // 서버는 끝난 답을 영어로 "… finished"라고 보낸다. 이름만으로 충분하다.
-      title = if (title == "$name finished") name else title,
+      title = if (name.isNotBlank() && title == "$name finished") name else title,
       body = data.optString("notificationBody"),
       channel = if (data.optString("kind") in setOf("help", "takeover", "failure")) Channels.ATTENTION else Channels.MESSAGES,
-      sender = if (sender == null || name.isBlank()) null
-        else NotificationSender(sender.optString("botId").ifBlank { name }, name),
     )
   }
 

@@ -35,14 +35,12 @@ class NotificationContentTest {
   }
 
   @Test
-  fun `푸시에서 보낸 이와 종류를 읽고, 이름이 없으면 보낸 이를 넣지 않는다`() {
+  fun `푸시에서 제목과 글, 종류를 읽는다`() {
     fun push(kind: String, sender: Any) =
       SenderPush.copy(JSONObject(mapOf("notificationTitle" to "제목", "notificationBody" to "글", "kind" to kind, "sender" to sender)))
     val named = mapOf("botId" to "bot", "name" to "비밀봇", "avatar" to "AAAA")
-    assertEquals(NotificationCopy("제목", "글", Channels.MESSAGES, NotificationSender("bot", "비밀봇")), push("completion", named))
+    assertEquals(NotificationCopy("제목", "글", Channels.MESSAGES), push("completion", named))
     for (kind in listOf("help", "takeover", "failure")) assertEquals(Channels.ATTENTION, push(kind, named).channel)
-    assertEquals("비밀봇", push("message", mapOf("name" to "비밀봇")).sender?.id)
-    assertEquals(null, push("message", mapOf("botId" to "bot")).sender)
   }
 
   @Test

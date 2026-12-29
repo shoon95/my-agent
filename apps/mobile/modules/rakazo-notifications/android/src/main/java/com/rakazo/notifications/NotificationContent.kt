@@ -6,7 +6,12 @@ import android.content.Context
 
 internal data class NotificationSender(val id: String, val name: String)
 
-/** 대화 알림이 보여 주는 말과 보낸 이. */
+/**
+ * 대화 알림이 보여 주는 말과 보낸 이.
+ *
+ * 띄울 때 메시지로 표시하지 않는다(`CATEGORY_MESSAGE`, `MessagingStyle`). 후후처럼 문자를 대신 보여 주는 앱이 그
+ * 표시를 보고 문자로 여겨 큰 창을 띄우는 것으로 보인다.
+ */
 internal data class NotificationCopy(
   val title: String,
   val body: String,
@@ -27,6 +32,13 @@ internal data class NotificationCopy(
     channel = channel,
   )
 }
+
+/** 봇의 답장은 봇 이름과 메시지만 보인다. 그룹이면 그룹 이름 아래 글 앞에 이름을 둔다. */
+internal fun replyCopy(run: RunRecord, body: String) = NotificationCopy(
+  title = run.groupName ?: run.botName,
+  body = if (run.groupName == null) body else "${run.botName}: $body",
+  channel = if (run.trigger == "routine") Channels.SCHEDULED else Channels.MESSAGES,
+)
 
 internal fun attentionCopy(context: Context, run: RunRecord): NotificationCopy {
   val title = when (run.status) {
