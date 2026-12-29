@@ -109,8 +109,8 @@ internal object SenderPush {
     val name = data.optJSONObject("sender")?.optString("name").orEmpty()
     val title = data.optString("notificationTitle")
     return NotificationCopy(
-      // 서버는 끝난 답을 영어로 "… finished"라고 보낸다. 이름만으로 충분하다.
-      title = if (name.isNotBlank() && title == "$name finished") name else title,
+      // 서버는 끝난 답을 영어로 "… finished"라고 보낸다. 이름만으로 충분하다. 이모지뿐인 이름은 "Bot finished"로 온다.
+      title = if (name.isNotBlank() && title in setOf("$name finished", "Bot finished")) name else title,
       body = data.optString("notificationBody"),
       channel = if (data.optString("kind") in setOf("help", "takeover", "failure")) Channels.ATTENTION else Channels.MESSAGES,
     )

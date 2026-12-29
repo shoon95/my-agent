@@ -17,10 +17,11 @@ class NotificationCopyTest {
 
   @Test
   fun `푸시의 영어 완료 제목은 봇 이름으로 바꾸고 다른 제목은 둔다`() {
-    fun title(sent: String) = SenderPush.copy(
-      JSONObject(mapOf("notificationTitle" to sent, "kind" to "completion", "sender" to mapOf("botId" to "bot", "name" to "축구"))),
+    fun title(sent: String, name: String = "축구") = SenderPush.copy(
+      JSONObject(mapOf("notificationTitle" to sent, "kind" to "completion", "sender" to mapOf("botId" to "bot", "name" to name))),
     ).title
     assertEquals("축구", title("축구 finished"))
+    assertEquals("⚽", title("Bot finished", name = "⚽"))
     assertEquals("축구 failed", title("축구 failed"))
     assertEquals("주말 모임", title("주말 모임"))
   }
