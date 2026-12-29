@@ -77,8 +77,10 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
                 site = site_of(cookie["domain"])
                 strength[side, site] = strength.get((side, site), 0) + 1
     set_here, delete_here, agreed = [], [], {}
-    # What this bot shared of a login its owner has since kept from it.
-    delete_here += [cookie for key, cookie in here.items() if key in seen and site_of(cookie["domain"]) in barred]
+    # What this bot shared of a login its owner has since kept from it, however many limits ago.
+    shared_sites = {site for site in own.get("shared", []) if site in held}
+    recalled = shared_sites & set(barred)
+    delete_here += [cookie for cookie in here.values() if site_of(cookie["domain"]) in recalled]
     for key in sorted(set(here) | set(jar) | set(seen)):
         mine, shared, base = here.get(key), jar.get(key), seen.get(key)
         base, lasts = base or (None, -1)
@@ -113,7 +115,8 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
         agreed[key] = [digest(value), value.get("expires", -1)]
         if digest(mine) != digest(value):
             set_here.append(value)
-    own.update(seen=agreed, instance=instance)
+    shared_sites |= {site_of(json.loads(key)[1]) for key in agreed}
+    own.update(seen=agreed, instance=instance, shared=sorted(shared_sites - recalled))
     return set_here, delete_here
 
 
@@ -248,7 +251,7 @@ def forget(folder):
             fcntl.flock(lock, fcntl.LOCK_EX)
             state = load(file)
             if state.get("cookies"):
-                save(file, {"profiles": {name: {"private": own.get("private", {})}
+                save(file, {"profiles": {name: {field: own[field] for field in ("private", "shared") if field in own}
                                          for name, own in state.get("profiles", {}).items()}})
 
 

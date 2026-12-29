@@ -113,7 +113,7 @@ export async function syncSharedSignIns(
         ...scope,
         private: hostsOf(sync.keepHere ?? []),
       });
-      const attempt = () => runScript(deps.sandbox, sync.computer, config, context);
+      const attempt = () => runCommand(deps.sandbox, sync.computer, scriptArgv(config), context);
       let result = await attempt();
       if (result.code === NO_BROWSER && sync.startBrowser) {
         await deps.sandbox.observe(sync.computer, context);
@@ -142,24 +142,28 @@ export async function forgetSignInsOnceShared(
   const { runsOnUserMachine, unavailable } = sandboxKindCapabilities(computer.kind);
   if (computer.kind === "fake" || runsOnUserMachine || unavailable) return;
   if (await isAloneInSpace(deps.prisma, owner)) return;
-  const config = JSON.stringify({ forget: true });
-  const result = await runScript(deps.sandbox, computer, config, context);
-  // Without Python nothing was ever shared here.
-  if (result.code !== 0 && result.code !== NO_PYTHON)
+  const forget = (argv: string[]) => runCommand(deps.sandbox, computer, argv, context);
+  let { code } = await forget(scriptArgv(JSON.stringify({ forget: true })));
+  // A restored computer may lack Python, and then never shares again: the whole file can go.
+  if (code === NO_PYTHON)
+    ({ code } = await forget(["sh", "-c", "rm -f .browser-profiles/shared-sign-ins-*"]));
+  if (code !== 0)
     throw new Error("The computer could not be made ready for a shared space. Try again.");
 }
 
-async function runScript(
+const scriptArgv = (config: string) => ["python3", "-I", "-c", SHARED_SIGN_INS_SCRIPT, config];
+
+async function runCommand(
   sandbox: SandboxProvider,
   computer: ComputerRef,
-  config: string,
+  argv: string[],
   context: AdapterContext,
 ) {
   const result = { code: 1, stdout: "", stderr: "" };
   for await (const event of sandbox.execute(
     computer,
     {
-      argv: ["python3", "-I", "-c", SHARED_SIGN_INS_SCRIPT, config],
+      argv,
       cwd: ".",
       timeoutMs: SYNC_TIMEOUT_MS,
     },

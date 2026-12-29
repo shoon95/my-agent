@@ -134,10 +134,11 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
       merge([
         { bot: "a", cookies: signedIn },
         { bot: "b", cookies: [] },
+        { bot: "b", cookies: signedIn, ...limit },
         { bot: "b", cookies: signedIn, ...limit, barred: ["naver.com"] },
         { bot: "a", cookies: signedIn, ...limit },
       ]).map(({ removed }) => removed),
-    ).toEqual([[], [], ["AUT", "SES"], []]);
+    ).toEqual([[], [], [], ["AUT", "SES"], []]);
   });
 
   it("leaves out a login its owner limits, even one signed in to before", () => {
@@ -377,6 +378,11 @@ describe("syncSharedSignIns", () => {
     await joined.forget();
     expect(JSON.parse(joined.requests[0]!.argv.at(-1)!)).toEqual({ forget: true });
     await expect(setup({ others: 1, codes: [1] }).forget()).rejects.toThrow("Try again");
+    const withoutPython = setup({ others: 1, codes: [127, 0] });
+    await withoutPython.forget();
+    expect(withoutPython.requests[1]!.argv[2]).toContain(
+      "rm -f .browser-profiles/shared-sign-ins-",
+    );
   });
 
   it("types a private login only once it is recorded, and an open one without a record", async () => {
