@@ -50,7 +50,8 @@ export type ToolReview = {
   memberChecker: boolean;
 };
 
-const SCRIPT = /^[^\s-]\S*\.(?:py|sh|bash|js|mjs|cjs|ts|rb)$/;
+/** A plain path: `A=x.py` before a command is a setting, and the command is what follows it. */
+const SCRIPT = /^[\p{L}\p{N}_./~][\p{L}\p{N}_./~-]*\.(?:py|sh|bash|js|mjs|cjs|ts|rb)$/u;
 const RUNS_SCRIPT = /^(?:python3?|node|bash|sh|ruby)\s+(?:-u\s+)?/;
 const READS_FILES = /^(?:cd|ls|cat|stat|head|tail|wc|echo|date)(?:\s|$)/;
 

