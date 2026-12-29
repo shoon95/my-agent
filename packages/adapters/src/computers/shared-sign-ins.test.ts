@@ -136,9 +136,10 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
         { bot: "b", cookies: [] },
         { bot: "b", cookies: signedIn, ...limit },
         { bot: "b", cookies: signedIn, ...limit, barred: ["naver.com"] },
-        { bot: "a", cookies: signedIn, ...limit },
+        { bot: "b", cookies: signedIn, ...limit, barred: ["naver.com"] },
+        { bot: "b", cookies: signedIn, ...limit, barred: ["naver.com"], private: ["naver.com"] },
       ]).map(({ removed }) => removed),
-    ).toEqual([[], [], [], ["AUT", "SES"], []]);
+    ).toEqual([[], [], [], ["AUT", "SES"], ["AUT", "SES"], []]);
   });
 
   it("leaves out a login its owner limits, even one signed in to before", () => {

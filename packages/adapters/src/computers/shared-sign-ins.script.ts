@@ -79,7 +79,7 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
     set_here, delete_here, agreed = [], [], {}
     # What this bot shared of a login its owner has since kept from it, however many limits ago.
     shared_sites = {site for site in own.get("shared", []) if site in held}
-    recalled = shared_sites & set(barred)
+    recalled = (shared_sites & set(barred)) - set(own["private"])
     delete_here += [cookie for cookie in here.values() if site_of(cookie["domain"]) in recalled]
     for key in sorted(set(here) | set(jar) | set(seen)):
         mine, shared, base = here.get(key), jar.get(key), seen.get(key)
@@ -116,7 +116,7 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
         if digest(mine) != digest(value):
             set_here.append(value)
     shared_sites |= {site_of(json.loads(key)[1]) for key in agreed}
-    own.update(seen=agreed, instance=instance, shared=sorted(shared_sites - recalled))
+    own.update(seen=agreed, instance=instance, shared=sorted(shared_sites))
     return set_here, delete_here
 
 
@@ -277,15 +277,18 @@ def main():
         incoming, gone = merge(state, config["profile"], browser.instance, cookies, time.time(), *left_out)
         write(browser, incoming)
         write(browser, [{**cookie, "expires": 1} for cookie in gone])
-        if incoming:
+        if incoming or gone:
             # A cookie the browser refused is still to be received, not signed out of here.
-            seen = state["profiles"][config["profile"]]["seen"]
             before = {key_of(cookie): digest(cookie) for cookie in cookies}
             after = {key_of(cookie): cookie for cookie in browser.call("Storage.getCookies")["cookies"]}
+            # What was taken back is done with only once the browser really dropped it.
+            left = {site_of(cookie["domain"]) for cookie in after.values()}
+            own = state["profiles"][config["profile"]]
+            own["shared"] = [site for site in own["shared"] if site in left]
             for key in map(key_of, incoming):
                 held = after.get(key)
                 if digest(held) == before.get(key):
-                    seen[key] = held and [digest(held), held.get("expires", -1)]
+                    own["seen"][key] = held and [digest(held), held.get("expires", -1)]
         save(file, state)
     print(json.dumps({"received": len(incoming), "removed": len(gone), "shared": len(state["cookies"])}))
 
