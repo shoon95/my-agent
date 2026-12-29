@@ -113,7 +113,7 @@ internal object SenderPush {
       body = data.optString("notificationBody"),
       channel = if (data.optString("kind") in setOf("help", "takeover", "failure")) Channels.ATTENTION else Channels.MESSAGES,
       sender = if (sender == null || name.isBlank()) null
-        else NotificationSender(sender.optString("botId").ifBlank { name }, name, sender.optString("avatar")),
+        else NotificationSender(sender.optString("botId").ifBlank { name }, name),
     )
   }
 

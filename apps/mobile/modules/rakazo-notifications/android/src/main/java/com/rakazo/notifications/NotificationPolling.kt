@@ -139,16 +139,6 @@ internal class PollCompletions(private val seen: MutableSet<String>) {
     }
   }
 
-  /** 곧 [prepare]가 알릴 실패. 이미 알렸거나 알림을 끈 것은 얼굴을 받지 않는다. */
-  fun upcomingFailures(
-    recent: List<RunRecord>,
-    seeded: Boolean,
-    settings: NotificationSettings,
-    isOpenThread: (RunRecord) -> Boolean,
-  ): List<RunRecord> =
-    if (!seeded) emptyList()
-    else recent.filter { it.status == "failed" && it.runId !in seen && alerts(it, settings) && !isOpenThread(it) }
-
   fun prepare(
     recent: List<RunRecord>,
     seeded: Boolean,
@@ -222,10 +212,6 @@ internal class PollQuestions {
     told.clear()
     looked = false
   }
-
-  /** 곧 [fresh]가 알릴 질문. 잠금 밖에서 얼굴을 미리 받으려고 본다. */
-  fun upcoming(waiting: List<RunRecord>, settings: NotificationSettings): List<RunRecord> =
-    waiting.filter { alerts(it, settings) && it.notice !in told && (looked || !it.read) }
 
   /** 새로 알릴 질문. 처음 볼 때 이미 읽은 것은 답을 미뤄 둔 것이라, 앱을 켤 때마다 또 알리지 않는다. */
   fun fresh(waiting: List<RunRecord>, settings: NotificationSettings): List<RunRecord> {

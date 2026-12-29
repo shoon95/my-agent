@@ -4,7 +4,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 
-internal data class NotificationSender(val id: String, val name: String, val avatar: String = "")
+internal data class NotificationSender(val id: String, val name: String)
 
 /** 대화 알림이 보여 주는 말과 보낸 이. */
 internal data class NotificationCopy(
