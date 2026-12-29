@@ -191,21 +191,7 @@ class RakazoNotificationService : Service() {
                 if (reply != null) {
                   val bodyText = reply.ifBlank { run.prompt }
                   if (bodyText.isNotBlank()) {
-                    post(
-                      run,
-                      NotificationCopy(
-                        title = when {
-                          run.trigger == "routine" ->
-                            copyContext.getString(R.string.rakazo_scheduled_title, run.botName)
-                          run.groupName != null ->
-                            copyContext.getString(R.string.rakazo_replied_group, run.botName, run.groupName)
-                          else -> copyContext.getString(R.string.rakazo_replied, run.botName)
-                        },
-                        body = bodyText,
-                        channel = if (run.trigger == "routine") Channels.SCHEDULED else Channels.MESSAGES,
-                      ),
-                      page.quietHours,
-                    )
+                    post(run, replyCopy(run, bodyText), page.quietHours)
                   }
                 }
               }
@@ -303,7 +289,6 @@ class RakazoNotificationService : Service() {
         putString("rakazo.threadId", run.threadId)
       })
       .setAutoCancel(true)
-      .setCategory(Notification.CATEGORY_MESSAGE)
       .build()
     manager.notify(run.threadId.hashCode(), notification)
   }

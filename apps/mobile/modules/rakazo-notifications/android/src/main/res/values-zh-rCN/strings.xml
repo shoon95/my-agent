@@ -9,9 +9,6 @@
   <string name="rakazo_live_many">%1$s 和另外 %2$d 个正在工作</string>
   <string name="rakazo_live_working">正在工作</string>
 
-  <string name="rakazo_scheduled_title">%1$s · 计划任务</string>
-  <string name="rakazo_replied_group">%1$s 在 %2$s 中回复了</string>
-  <string name="rakazo_replied">%1$s 回复了</string>
 
   <string name="rakazo_attention_failed">%1$s 遇到问题</string>
   <string name="rakazo_attention_takeover">%1$s 需要你查看屏幕</string>

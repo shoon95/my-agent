@@ -9,9 +9,6 @@
   <string name="rakazo_live_many">%1$s i jeszcze %2$d pracują</string>
   <string name="rakazo_live_working">W trakcie pracy</string>
 
-  <string name="rakazo_scheduled_title">%1$s · Zaplanowane zadanie</string>
-  <string name="rakazo_replied_group">Odpowiedź od %1$s w %2$s</string>
-  <string name="rakazo_replied">Odpowiedź od %1$s</string>
 
   <string name="rakazo_attention_failed">Problem podczas pracy: %1$s</string>
   <string name="rakazo_attention_takeover">%1$s potrzebuje Twojej pomocy na ekranie</string>

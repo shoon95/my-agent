@@ -9,9 +9,6 @@
   <string name="rakazo_live_many">%1$s y %2$d más están trabajando</string>
   <string name="rakazo_live_working">Trabajando</string>
 
-  <string name="rakazo_scheduled_title">%1$s · Tarea programada</string>
-  <string name="rakazo_replied_group">%1$s respondió en %2$s</string>
-  <string name="rakazo_replied">%1$s respondió</string>
 
   <string name="rakazo_attention_failed">%1$s tuvo un problema</string>
   <string name="rakazo_attention_takeover">%1$s te necesita en la pantalla</string>

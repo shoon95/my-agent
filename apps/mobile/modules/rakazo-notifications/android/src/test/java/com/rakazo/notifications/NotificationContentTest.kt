@@ -20,7 +20,7 @@ class NotificationContentTest {
   }
 
   private fun words(channel: String) =
-    NotificationCopy("비밀봇이 비밀그룹에서 답장함", "월급 이야기", channel, NotificationSender("bot", "비밀봇", "AAAA")).hidden { "$it" }
+    NotificationCopy("비밀그룹", "월급 이야기", channel, NotificationSender("bot", "비밀봇")).hidden { "$it" }
 
   @Test
   fun `가린 알림에는 종류를 알리는 정해진 말만 남는다`() {
@@ -35,14 +35,12 @@ class NotificationContentTest {
   }
 
   @Test
-  fun `푸시에서 보낸 이와 종류를 읽고, 이름이 없으면 보낸 이를 넣지 않는다`() {
+  fun `푸시에서 제목과 글, 종류를 읽는다`() {
     fun push(kind: String, sender: Any) =
       SenderPush.copy(JSONObject(mapOf("notificationTitle" to "제목", "notificationBody" to "글", "kind" to kind, "sender" to sender)))
     val named = mapOf("botId" to "bot", "name" to "비밀봇", "avatar" to "AAAA")
-    assertEquals(NotificationCopy("제목", "글", Channels.MESSAGES, NotificationSender("bot", "비밀봇", "AAAA")), push("completion", named))
+    assertEquals(NotificationCopy("제목", "글", Channels.MESSAGES), push("completion", named))
     for (kind in listOf("help", "takeover", "failure")) assertEquals(Channels.ATTENTION, push(kind, named).channel)
-    assertEquals("비밀봇", push("message", mapOf("name" to "비밀봇")).sender?.id)
-    assertEquals(null, push("message", mapOf("botId" to "bot")).sender)
   }
 
   @Test

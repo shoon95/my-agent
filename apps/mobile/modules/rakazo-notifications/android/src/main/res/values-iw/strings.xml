@@ -9,9 +9,6 @@
   <string name="rakazo_live_many">%1$s ועוד %2$d עובדים</string>
   <string name="rakazo_live_working">בעבודה</string>
 
-  <string name="rakazo_scheduled_title">%1$s · משימה מתוזמנת</string>
-  <string name="rakazo_replied_group">%1$s ענה ב-%2$s</string>
-  <string name="rakazo_replied">%1$s ענה</string>
 
   <string name="rakazo_attention_failed">%1$s נתקל בבעיה</string>
   <string name="rakazo_attention_takeover">%1$s צריך אותך מול המסך</string>

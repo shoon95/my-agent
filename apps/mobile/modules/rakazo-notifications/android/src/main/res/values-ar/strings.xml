@@ -9,9 +9,6 @@
   <string name="rakazo_live_many">%1$s و%2$d غيره قيد العمل</string>
   <string name="rakazo_live_working">قيد العمل</string>
 
-  <string name="rakazo_scheduled_title">%1$s · مهمة مجدولة</string>
-  <string name="rakazo_replied_group">ردّ %1$s في %2$s</string>
-  <string name="rakazo_replied">ردّ %1$s</string>
 
   <string name="rakazo_attention_failed">واجه %1$s مشكلة</string>
   <string name="rakazo_attention_takeover">يحتاجك %1$s على الشاشة</string>
