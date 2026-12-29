@@ -54,6 +54,7 @@ async function sharedSignInsScope(prisma: PrismaClient, computerId: string, botI
     select: {
       origin: true,
       alsoOn: true,
+      policy: true,
       limits: { where: { spaceId: bot.spaceId }, select: { spaceId: true } },
       bots: { where: { botId }, select: { botId: true } },
     },
@@ -63,8 +64,12 @@ async function sharedSignInsScope(prisma: PrismaClient, computerId: string, botI
   return {
     file: `shared-sign-ins-${owner}`,
     restricted: hosts(limited),
-    // Kept for other bots only: what this one was given before is taken back.
-    barred: hosts(limited.filter(({ limits, bots }) => limits.length && !bots.length)),
+    // Blocked, or kept for other bots only: what this one was given before is taken back.
+    barred: hosts(
+      limited.filter(
+        ({ policy, limits, bots }) => policy === "off" || (limits.length && !bots.length),
+      ),
+    ),
   };
 }
 

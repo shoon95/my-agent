@@ -110,7 +110,7 @@ describe("merging one bot's cookies with the shared sign-ins", () => {
       { bot: "a", cookies: signedIn },
       { bot: "b", cookies: [] },
       { bot: "b", cookies: renewed },
-      { bot: "a", cookies: [] },
+      { bot: "a", cookies: [cookie("VISITOR", "v")] },
       { bot: "b", cookies: renewed },
     ]);
     expect(steps[3]?.set).toEqual([]);
@@ -284,10 +284,12 @@ describe("syncSharedSignIns", () => {
       {
         origin: "https://only.example.com",
         alsoOn: ["https://other.example"],
+        policy: "allow",
         limits: [{}],
         bots: [],
       },
-      { origin: "https://asks.example.org", alsoOn: [], limits: [], bots: [] },
+      { origin: "https://asks.example.org", policy: "ask", alsoOn: [], limits: [], bots: [] },
+      { origin: "https://off.example.net", policy: "off", alsoOn: [], limits: [], bots: [] },
     ];
     const requests: CommandRequest[] = [];
     const observe = vi.fn(async () => undefined);
@@ -337,8 +339,8 @@ describe("syncSharedSignIns", () => {
       profile: expect.stringMatching(/^chromium-bot-[0-9a-f]{32}$/),
       file: expect.stringMatching(/^shared-sign-ins-[0-9a-f]{32}$/),
       private: ["nid.naver.com"],
-      restricted: ["only.example.com", "other.example", "asks.example.org"],
-      barred: ["only.example.com", "other.example"],
+      restricted: ["only.example.com", "other.example", "asks.example.org", "off.example.net"],
+      barred: ["only.example.com", "other.example", "off.example.net"],
     });
   });
 

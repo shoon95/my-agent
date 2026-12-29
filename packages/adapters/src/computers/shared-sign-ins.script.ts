@@ -93,7 +93,7 @@ def merge(state, profile, instance, cookies, now, private=(), restricted=(), bar
         if restarted and mine is None and shared.get("expires", -1) < 0:
             i_changed = False
             jar_changed = True
-        elif base and mine is None and alive({"expires": lasts}, now) and not strength.get(("here", site)):
+        elif base and mine is None and alive({"expires": lasts}, now):
             jar_changed = False
         if base and shared is None and key in gone:
             keep_mine = False
