@@ -57,12 +57,7 @@ export function normalizedHttpUrl(input: string): string | undefined {
   return httpUrl(input)?.href;
 }
 
-/**
- * A link, up to where it ends: with its `https://`, or a bare host (captured) with a path or query.
- * The one that starts first takes all of its path, so an address inside it is never a link itself.
- */
-const LINK_IN_TEXT =
-  /\bhttps?:\/\/[^\s<>"'`]+|(?<![\p{L}\p{N}\p{M}_@.-])((?:[\p{L}\p{N}\p{M}_-]+\.)+[\p{L}\p{N}\p{M}_-]+|[\p{L}\p{N}_-]+(?=:\d))(?::\d+)?[/?#][^\s<>"'`]*/giu;
+const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`]+/gi;
 // Delimit email-shaped text instead of requiring ASCII-only addresses or a public suffix.
 const EMAIL_IN_TEXT =
   /(?:"(?:[^"\\\r\n]|\\.)*"|(?<![^\s<>()[\]\\,;:"@，；、！？])[^\s<>()[\]\\,;:"@，；、！？]+)@(?:\[[^\]\r\n]+\]|[^\s<>()[\]\\,;:"@，；、！？]+)/g;
@@ -74,42 +69,48 @@ const DOMAIN_IN_TEXT =
  * public suffix. Neither part of an email address names a site to fetch.
  */
 export function sitesInText(text: string): Set<string> {
-  return new Set([...hostsInText(text)].flatMap((host) => hostSite(host) ?? []));
-}
-
-/**
- * Whether the person's own words name the very host a URL goes to, with or without `www.`.
- * Narrower than `sitesInText`: naming one host says nothing about its site's other hosts.
- */
-export function namesHostOf(text: string, input: string): boolean {
-  const bare = (host: string) => host.replace(/^www\./, "").replace(/\.$/, "");
-  const url = httpUrl(input);
-  return (
-    url !== undefined && [...hostsInText(text)].some((host) => bare(host) === bare(url.hostname))
-  );
-}
-
-function hostsInText(text: string): Set<string> {
-  const hosts = new Set<string>();
+  const sites = new Set<string>();
+  for (const [match] of text.matchAll(URL_IN_TEXT)) {
+    const site = urlSite(trimEndChars(match, ".,;:!?)]}*~"));
+    if (site) sites.add(site);
+  }
   // A link grants only its own host: a domain in its path or query is not one the person named.
   // A domain-shaped email local part does not name a site either.
-  const withoutLinksOrEmails = text
-    .replace(LINK_IN_TEXT, (link, bareHost?: string) => {
-      // An email address may hold a slash before its `@`, inside the link or right after it.
-      if (bareHost) return link.includes("@") ? " " : `${bareHost}/`;
-      const host = httpUrl(trimEndChars(link, ".,;:!?)]}*~"))?.hostname;
-      if (host) hosts.add(host);
-      return " ";
-    })
-    .replace(EMAIL_IN_TEXT, " ");
+  const withoutLinksOrEmails = text.replace(URL_IN_TEXT, " ").replace(EMAIL_IN_TEXT, " ");
   for (const [match] of withoutLinksOrEmails.matchAll(DOMAIN_IN_TEXT)) {
     // Internationalized names are compared in the ASCII form a fetched URL's host takes.
     const hostname = httpUrl(`http://${match}`)?.hostname;
     if (!hostname) continue;
     const parsed = parse(hostname, { allowPrivateDomains: true });
-    if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) hosts.add(hostname);
+    if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) sites.add(parsed.domain);
   }
-  return hosts;
+  return sites;
+}
+
+/**
+ * A host that a word starts with, after any opening mark: a link's, or one written bare. Only what
+ * plainly ends a host may follow it, or a Korean particle. A word with an `@` names no host.
+ */
+const HOST_AT_WORD_START =
+  /(?<!\S)(?!\S*@)[(<[*~]*(?:https?:\/\/)?([a-z\d-]+(?:\.[a-z\d-]+)+)\.?(?::\d+)?(?=$|[\s/?#,;!)\]>*~]|[가-힣]{1,4}[,.!?]*(?:$|\s))/gi;
+
+/**
+ * Whether the person's own words plainly name the very host a URL goes to, with or without `www.`.
+ * Stricter than `sitesInText`, for what then runs unasked: another host of the same site, a host
+ * inside a link's path or query, and anything unclear all count as not named.
+ */
+export function namesHostOf(text: string, input: string): boolean {
+  const bare = (host: string) =>
+    host
+      .toLowerCase()
+      .replace(/^www\./, "")
+      .replace(/\.$/, "");
+  const url = httpUrl(input);
+  if (!url) return false;
+  const words = text.replace(EMAIL_IN_TEXT, "@");
+  return [...words.matchAll(HOST_AT_WORD_START)].some(
+    ([, host]) => bare(host!) === bare(url.hostname),
+  );
 }
 
 function httpUrl(input: string): URL | undefined {
