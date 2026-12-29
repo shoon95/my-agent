@@ -20,7 +20,7 @@ class NotificationContentTest {
   }
 
   private fun words(channel: String) =
-    NotificationCopy("비밀봇이 비밀그룹에서 답장함", "월급 이야기", channel, NotificationSender("bot", "비밀봇", "AAAA")).hidden { "$it" }
+    NotificationCopy("비밀그룹", "월급 이야기", channel, NotificationSender("bot", "비밀봇", "AAAA")).hidden { "$it" }
 
   @Test
   fun `가린 알림에는 종류를 알리는 정해진 말만 남는다`() {

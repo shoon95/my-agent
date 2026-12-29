@@ -4,16 +4,11 @@ import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Person
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.util.Base64
 import android.util.Log
 import com.rakazo.screencover.RakazoScreenCoverModule
 import org.json.JSONObject
@@ -26,9 +21,6 @@ internal enum class PushDisposition { EXPO, DROP, POST }
  * left to Expo.
  */
 internal object SenderPush {
-  private const val MAX_AVATAR_CHARS = 1400
-  private const val MAX_AVATAR_PIXELS = 96
-
   /** Its own ID per thread, as Expo's had, so the poller's fallback post never replaces it. */
   fun notificationId(threadId: String) = "push:$threadId".hashCode()
 
@@ -97,7 +89,14 @@ internal object SenderPush {
       .setContentTitle(shown.title)
       .setContentText(shown.body)
       .setStyle(Notification.BigTextStyle().bigText(shown.body))
-      .setContentIntent(openThread(context, data, botId, threadId))
+      .setContentIntent(
+        PendingIntent.getActivity(
+          context,
+          threadId.hashCode(),
+          openThread(context, data, botId, threadId, data.optString("messageId")),
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        ),
+      )
       .setAutoCancel(true)
       .setCategory(Notification.CATEGORY_MESSAGE)
       .apply { if (data.has("notificationBadge")) setNumber(data.optInt("notificationBadge")) }
@@ -111,16 +110,19 @@ internal object SenderPush {
         data.optString("runId").takeIf(String::isNotBlank)?.let { putString(RakazoNotificationService.EXTRA_RUN_ID, it) }
         data.optString("groupId").takeIf(String::isNotBlank)?.let { putString("rakazo.groupId", it) }
       })
-    runCatching { addSender(context, builder, shown) }
-      .onFailure { Log.w("RakazoSenderPush", "Posting without the sender", it) }
+    // 바로가기는 오래 남으므로 이번 답이 아니라 대화를 연다.
+    val chat = if (data.optString("groupId").isBlank()) openThread(context, data, botId, threadId, messageId = "") else null
+    ChatNotice.draw(context, builder, shown, threadId, chat, System.currentTimeMillis())
     context.getSystemService(NotificationManager::class.java).notify(notificationId(threadId), builder.build())
   }
 
   internal fun copy(data: JSONObject): NotificationCopy {
     val sender = data.optJSONObject("sender")
     val name = sender?.optString("name").orEmpty()
+    val title = data.optString("notificationTitle")
     return NotificationCopy(
-      title = data.optString("notificationTitle"),
+      // 서버는 끝난 답을 영어로 "… finished"라고 보낸다. 메신저에서는 이름만으로 충분하다.
+      title = if (title == "$name finished") name else title,
       body = data.optString("notificationBody"),
       channel = if (data.optString("kind") in setOf("help", "takeover", "failure")) Channels.ATTENTION else Channels.MESSAGES,
       sender = if (sender == null || name.isBlank()) null
@@ -128,50 +130,17 @@ internal object SenderPush {
     )
   }
 
-  private fun addSender(context: Context, builder: Notification.Builder, shown: NotificationCopy) {
-    val sender = shown.sender ?: return
-    val portrait = portrait(sender.avatar)
-    portrait?.let(builder::setLargeIcon)
-    if (Build.VERSION.SDK_INT < 28) return
-    val person = Person.Builder()
-      .setName(sender.name)
-      .setKey(sender.id)
-      .apply { portrait?.let { setIcon(Icon.createWithBitmap(it)) } }
-      .build()
-    val user = Person.Builder().setName(context.applicationInfo.loadLabel(context.packageManager)).build()
-    // The title says why it alerted ("… failed"), so it stays as the heading above the sender.
-    val style = Notification.MessagingStyle(user).addMessage(shown.body, System.currentTimeMillis(), person)
-      .setConversationTitle(shown.title).setGroupConversation(true)
-    builder.setStyle(style)
-  }
-
-  private fun portrait(encoded: String): Bitmap? = runCatching {
-    if (encoded.isBlank() || encoded.length > MAX_AVATAR_CHARS) return@runCatching null
-    val bytes = Base64.decode(encoded, Base64.DEFAULT)
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    if (bounds.outWidth !in 1..MAX_AVATAR_PIXELS || bounds.outHeight !in 1..MAX_AVATAR_PIXELS) null
-    else BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-  }.getOrNull()
-
-  private fun openThread(context: Context, data: JSONObject, botId: String, threadId: String): PendingIntent {
+  private fun openThread(context: Context, data: JSONObject, botId: String, threadId: String, messageId: String): Intent {
     val groupId = data.optString("groupId")
     val owner = if (groupId.isNotBlank()) "group-thread?groupId=${Uri.encode(groupId)}" else "thread?botId=${Uri.encode(botId)}"
     // 곁가지(임시 대화 포함)의 알림은 봇의 본 대화가 아니라 그 대화를 연다.
     val sideThreadId = data.optString("sideThreadId")
     val sideParam = if (sideThreadId.isNotBlank()) "&sideThreadId=${Uri.encode(sideThreadId)}" else ""
-    val messageId = data.optString("messageId")
     val messageParam = if (messageId.isNotBlank()) "&messageId=${Uri.encode(messageId)}" else ""
     val link = "rakazo://$owner&spaceId=${Uri.encode(data.optString("spaceId"))}&threadId=${Uri.encode(threadId)}$sideParam$messageParam"
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(context.packageName).apply {
+    return Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(context.packageName).apply {
       flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
-    return PendingIntent.getActivity(
-      context,
-      threadId.hashCode(),
-      intent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
   }
 
   /** 앱 잠금이 덮고 있으면 앱이 떠 있어도 답이 보이지 않으므로 앞에 있지 않은 것으로 본다. */

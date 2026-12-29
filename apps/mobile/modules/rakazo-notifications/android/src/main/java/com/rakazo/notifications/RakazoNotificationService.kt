@@ -67,6 +67,10 @@ class RakazoNotificationService : Service() {
   private var historySpaceId: String? = null
   private val tokenCache = PollTokenCache()
   private val historyWrites = PollHistoryWrites()
+  private val portraits = Portraits { botId ->
+    val storage = NotificationStorage(this)
+    fetchPortrait(storage.endpoint, storage.token, storage.spaceId, storage.headers, botId)
+  }
 
   override fun onCreate() {
     super.onCreate()
@@ -153,6 +157,8 @@ class RakazoNotificationService : Service() {
         val active = runs(storage.endpoint, token, storage.spaceId, storage.headers, "active").runs
         val working = active.filter(::isWorking).filter { it.notificationsEnabled }
         if (generation != sessionGeneration.get()) return
+        // 알림은 잠금 안에서 띄우므로 얼굴은 그 전에 받아 둔다.
+        active.map { it.botId }.distinct().forEach(portraits::load)
         val page = runs(storage.endpoint, token, storage.spaceId, storage.headers, "recent")
         val recent = page.runs
         var replyLookups = emptyList<RunRecord>()
@@ -179,6 +185,7 @@ class RakazoNotificationService : Service() {
         }
         for (run in replyLookups) {
           if (generation != sessionGeneration.get()) return
+          portraits.load(run.botId)
           val reply = runCatching {
             latestReply(storage.endpoint, token, storage.spaceId, storage.headers, run)
           }.getOrElse { if (it is ApiException && it.status == 401) throw it else "" }
@@ -194,13 +201,7 @@ class RakazoNotificationService : Service() {
                     post(
                       run,
                       NotificationCopy(
-                        title = when {
-                          run.trigger == "routine" ->
-                            copyContext.getString(R.string.rakazo_scheduled_title, run.botName)
-                          run.groupName != null ->
-                            copyContext.getString(R.string.rakazo_replied_group, run.botName, run.groupName)
-                          else -> copyContext.getString(R.string.rakazo_replied, run.botName)
-                        },
+                        title = run.groupName ?: run.botName,
                         body = bodyText,
                         channel = if (run.trigger == "routine") Channels.SCHEDULED else Channels.MESSAGES,
                       ),
@@ -286,7 +287,8 @@ class RakazoNotificationService : Service() {
   private fun post(run: RunRecord, copy: NotificationCopy, hours: QuietHours?) {
     if (!run.notificationsEnabled || isOpenThread(run)) return
     if (quietNews.hold(run, hours)) return
-    val shown = NotificationContent.allowed(this, copy)
+    val sender = NotificationSender(run.botId, run.botName, portraits.known(run.botId))
+    val shown = NotificationContent.allowed(this, copy.copy(sender = sender))
     // A push can arrive alongside this status fallback. Only the server push can play sound.
     val notification = builder(shown.channel)
       .withoutSound()
@@ -304,8 +306,8 @@ class RakazoNotificationService : Service() {
       })
       .setAutoCancel(true)
       .setCategory(Notification.CATEGORY_MESSAGE)
-      .build()
-    manager.notify(run.threadId.hashCode(), notification)
+    ChatNotice.draw(this, notification, shown, run.threadId, chatIntent(run).takeIf { run.groupId == null }, run.at ?: System.currentTimeMillis())
+    manager.notify(run.threadId.hashCode(), notification.build())
   }
 
   private fun showLive(active: List<RunRecord>, avatarStyle: String, context: Context) {
@@ -428,15 +430,16 @@ class RakazoNotificationService : Service() {
   private fun builder(channel: String): Notification.Builder =
     if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel) else Notification.Builder(this)
 
+  private fun chatIntent(run: RunRecord): Intent =
+    Intent(Intent.ACTION_VIEW, Uri.parse(chatLink(run) { Uri.encode(it) }))
+      .setPackage(packageName)
+      .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
   private fun openApp(run: RunRecord? = null): PendingIntent {
-    val intent = if (run == null) {
-      packageManager.getLaunchIntentForPackage(packageName) ?: Intent(Intent.ACTION_VIEW, Uri.parse("rakazo://"))
-    } else {
-      Intent(
-        Intent.ACTION_VIEW,
-        Uri.parse(chatLink(run) { Uri.encode(it) }),
-      ).setPackage(packageName)
-    }.apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP }
+    val intent = if (run != null) chatIntent(run) else {
+      (packageManager.getLaunchIntentForPackage(packageName) ?: Intent(Intent.ACTION_VIEW, Uri.parse("rakazo://")))
+        .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
     return PendingIntent.getActivity(
       this,
       run?.threadId?.hashCode() ?: 0,
@@ -517,6 +520,7 @@ class RakazoNotificationService : Service() {
         stop(context)
         context.getSharedPreferences(STATE_PREFERENCES, MODE_PRIVATE).edit().clear().apply()
         context.getSystemService(NotificationManager::class.java).cancelAll()
+        ChatNotice.forget(context)
       }
     }
   }
@@ -1073,7 +1077,7 @@ internal fun rpc(
 }
 
 /** The saved headers; a value that is not a JSON object of strings sends none. */
-private fun serverHeaders(headers: String): Map<String, String> {
+internal fun serverHeaders(headers: String): Map<String, String> {
   if (headers.isBlank()) return emptyMap()
   val root = try {
     JSONObject(headers)
