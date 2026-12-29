@@ -4045,7 +4045,7 @@ describe("routine event approval", () => {
     ]);
     await f.run();
     expect(isApprovalPausedResult(f.results[1])).toBe(true);
-    expect(askDetail(f)).toContain('On: {"webhook":true}');
+    expect(askDetail(f)).toContain('Triggers: {"webhook":true}');
     // The approval is recorded for the same short form the card shows.
     const recorded = f.effects.find((effect) => effect.kind === "schedule_create")?.request;
     expect((recorded as { on?: unknown } | undefined)?.on).toEqual({ webhook: true });
@@ -4072,34 +4072,58 @@ describe("routine event approval", () => {
 
 describe("command watch creation approval", () => {
   beforeEach(() => reviewMock.mockReset());
+  const watch = { kind: "command", command: "echo changed" };
+  const create = (given: unknown = watch) => ({
+    name: "schedule_create",
+    args: { name: "Check", prompt: "Summarize changes", watch: given },
+    executionId: "call-1",
+  });
+  const watching = (options: Parameters<typeof fixture>[0]) =>
+    fixture({
+      name: "schedule_create",
+      builtin: true,
+      autoReview: true,
+      sourceRole: "user",
+      rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "schedule_create" }],
+      ...options,
+    });
+
   it.each([false, true])(
-    "requires explicit approval for command watch JSON=%s even with an allow rule",
+    "asks the approval model about command watch JSON=%s from the owner's chat, whatever a rule allows",
     async (json) => {
-      const f = fixture({
-        name: "schedule_create",
-        builtin: true,
-        autoReview: true,
-        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "schedule_create" }],
-      });
-      const watch = { kind: "command", command: "echo changed" };
-      f.setCalls([
-        {
-          args: {
-            name: "Check",
-            prompt: "Summarize changes",
-            watch: json ? JSON.stringify(watch) : watch,
-          },
-          executionId: "call-1",
-        },
-      ]);
-      await f.run();
-      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
-      expect(isApprovalPausedResult(f.results[0])).toBe(true);
-      expect(reviewMock).not.toHaveBeenCalled();
-      // No rule could skip the next one, so the card offers no Always allow.
-      expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
+      reviewMock.mockResolvedValue({ decision: "pass", reason: "Asked for.", model: "mock" });
+      const f = watching({ prompt: "Futsal only." });
+      f.setCalls([create(json ? JSON.stringify(watch) : watch)]);
+      // The fixture cannot save a routine, so a call that passes the gate fails after it.
+      await f.run(true);
+      expect(reviewMock).toHaveBeenCalledOnce();
+      expect(reviewMock.mock.calls[0]![0]).toMatchObject({ userTask: "Futsal only." });
+      expect(f.pauseRunForInput).not.toHaveBeenCalled();
     },
   );
+
+  it("asks the owner when the approval model does not pass it, with no Always allow", async () => {
+    reviewMock.mockResolvedValue({ decision: "ask", reason: "Not asked for.", model: "mock" });
+    const f = watching({});
+    f.setCalls([create()]);
+    await f.run();
+    expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
+  });
+
+  it.each([
+    ["in Ask", { autoReview: false }],
+    ["in a routine", { trigger: "routine" }],
+    ["in a webhook run", { trigger: "webhook" }],
+    ["in a chat app", { trigger: "messaging" }],
+  ])("asks a person %s, despite an allow rule", async (_, options) => {
+    const f = watching(options);
+    f.setCalls([create()]);
+    await f.run();
+    expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    expect(reviewMock).not.toHaveBeenCalled();
+    expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
+  });
 
   it("returns a command watch sent with a schedule as an error without a card", async () => {
     const f = fixture({

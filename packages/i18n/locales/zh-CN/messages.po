@@ -1352,6 +1352,10 @@ msgstr "一项 Bot 设置：像发短信一样分几条简短消息回复，处�
 msgid "A bot you can't access"
 msgstr "你无法访问的 Bot"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "机器人自己编写的检查"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "命令的输出"
@@ -7497,6 +7501,11 @@ msgstr "创建分组"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "创建空间"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "创建例行任务“{0}”？"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

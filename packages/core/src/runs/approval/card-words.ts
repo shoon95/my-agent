@@ -139,6 +139,11 @@ export const CARD_PHRASES = {
   group: "Group",
   addsBots: "Add to group",
   removesBots: "Remove from group",
+  createRoutine: "Create routine “{0}”?",
+  // What a routine watches and how often, or that the bot made its own check for it.
+  watches: "What to watch",
+  checkEvery: "Check every",
+  ownCheck: "A check the bot made",
   scheduleFor: "Schedule “{0}” for {1}?",
   schedule: "Schedule",
   oneTime: "One-time",

@@ -1352,6 +1352,10 @@ msgstr "बॉट सेटिंग जो टेक्स्ट मैसे�
 msgid "A bot you can't access"
 msgstr "ऐसा बॉट जिस तक आपकी पहुँच नहीं है"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "बॉट की बनाई हुई जाँच"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "कमांड का आउटपुट"
@@ -7497,6 +7501,11 @@ msgstr "सेक्शन बनाएं"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "स्पेस बनाएं"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "‎“{0}” रूटीन बनाएं?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

@@ -1346,6 +1346,10 @@ msgstr "การตั้งค่าบอทให้ตอบเป็นข
 msgid "A bot you can't access"
 msgstr "บอทที่คุณเข้าถึงไม่ได้"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "การตรวจสอบที่บอตสร้างขึ้น"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "ผลลัพธ์ของคำสั่ง"
@@ -7491,6 +7495,11 @@ msgstr "สร้างส่วน"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "สร้างสเปซ"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "สร้างรูทีน “{0}” ไหม?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

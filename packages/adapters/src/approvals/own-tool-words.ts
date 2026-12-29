@@ -1,19 +1,13 @@
 import type { BuiltinToolName } from "@rakazo/contracts";
-import { isBuiltinToolName, TimeZoneSchema } from "@rakazo/contracts";
+import { isBuiltinToolName } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import {
-  CARD_PHRASES,
-  joinWords,
-  protectedValues,
-  redactSecrets,
-  say,
-  zonedDateTime,
-} from "@rakazo/core";
-import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
+import { CARD_PHRASES, joinWords, redactSecrets, say } from "@rakazo/core";
+import { urlSite } from "@rakazo/core/egress";
 import { hostScreenAction } from "../computers/screens/host-screen-action.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
-import { cronWords, moment, SECOND } from "./schedule-words.js";
+import { newRoutineWords } from "./routine-words.js";
+import { urlHost } from "./url-host.js";
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
 const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
@@ -27,7 +21,8 @@ const OWN_PHRASES: CardPhrase[] = [
 const ID: WordedText = { text: "ID", marks: [] };
 /** What built-in tools call by another name than the card. */
 const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase | WordedText>>> = {
-  send_email: { to: "to", inReplyTo: "reply" },
+  send_email: { to: "to", inReplyTo: "reply", attachments: "attachment" },
+  launch_app: { application: "name" },
   draft_mac_mail: { to: "to" },
   send_mac_message: { chat: "to" },
   generate_image: { prompt: "description", use_attached_images: "attachment", images: "image" },
@@ -36,6 +31,9 @@ const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase | Wor
   delete_email: { ids: ID },
   forget_memory: { entity: "category" },
   save_memory: { content: "text" },
+  remember: { content: "text", path: "file" },
+  write_file: { content: "text", path: "file" },
+  spawn_bot: { instructions: "instructions", prompt: "message" },
   skill_create: { content: "text" },
   attach_file: { path: "file" },
   message_bot: { confirm_name: "name", files: "file" },
@@ -50,6 +48,7 @@ const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase | Wor
   schedule_create: {
     ...{ prompt: "instructions", inChat: "inChat", timezone: "timeZone" },
     ...{ cron: "schedule", runAt: "runAt", startAt: "starts", endAt: "ends" },
+    ...{ on: "triggers", contains: "onlyContains", paths: "file" },
   },
 };
 /** What built-in tools ask. A call that names where it goes asks about that. */
@@ -96,7 +95,7 @@ export function argumentName(toolName: string, key: string, name: string): strin
 }
 
 /** Drawn above the rest, since a small screen folds what is below: what to do, and for which bot. */
-const ABOVE = ["schedule_create name", "schedule_create prompt", "schedule_cancel bot_name"];
+const ABOVE = ["schedule_create name", "schedule_cancel bot_name"];
 export const drawnArgs = (toolName: string, args: Record<string, unknown>, above: boolean) =>
   Object.fromEntries(
     Object.entries(args).filter(([key]) => ABOVE.includes(`${toolName} ${key}`) === above),
@@ -129,7 +128,7 @@ const mostCost = (toolName: string, { service, max_cost_usd }: Record<string, un
     : undefined;
 
 /**
- * What a call that spends money or uses a secret asks. `named` makes a name safe for it. `hide`
+ * What a call that spends money, uses a secret or makes a routine asks. `named` makes a name safe for it. `hide`
  * goes first on an address, whose site is in small letters, where a search misses a secret.
  */
 export function usingQuestion(
@@ -138,6 +137,8 @@ export function usingQuestion(
   named: (name: string) => string,
   hide: (text: string) => string,
 ): WordedText | undefined {
+  if (toolName === "schedule_create" && args.name)
+    return say("createRoutine", named(String(args.name)));
   const cost = mostCost(toolName, args);
   if (cost) return say("paidService", named(String(args.service)), cost);
   const site = toolName === "secret_request" ? urlSite(hide(String(args.url))) : undefined;
@@ -146,10 +147,18 @@ export function usingQuestion(
 }
 
 /** Built-in tools whose values are commands, addresses and page parts, which few people can read. */
-export const TECHNICAL_TOOLS: ReadonlySet<string> = new Set<BuiltinToolName>([
+const TECHNICAL_TOOLS: ReadonlySet<string> = new Set<BuiltinToolName>([
   ...(["browser_navigate", "browser_act", "computer_act", "open_path", "launch_app"] as const),
   ...(["web_fetch", "shell", "sandbox"] as const),
 ]);
+
+/**
+ * Whether what the approval model wrote can stand for a call's values. A new routine's are the
+ * bot's notes to itself, below the lines that say when it runs. Events let others start it, so
+ * then they stay in sight.
+ */
+export const foldsValues = (toolName: string, args: Record<string, unknown>) =>
+  TECHNICAL_TOOLS.has(toolName) || (toolName === "schedule_create" && !args.on);
 
 /** The whole host of a page the bot opens, since a part of it can pass for another site. */
 export function pageHost(
@@ -159,59 +168,34 @@ export function pageHost(
 ): string | undefined {
   const target =
     toolName === "browser_navigate" ? args.url : toolName === "open_path" ? args.path : undefined;
-  const url = typeof target === "string" ? normalizedHttpUrl(target) : undefined;
-  if (!url) return undefined;
-  // A host is in small letters, where a search for a secret as written would miss it.
-  const small = protectedValues(secrets).map((secret) => secret.toLowerCase());
-  return redactSecrets(new URL(url).hostname, small);
+  return urlHost(target, secrets);
 }
 
 /** The frame around the name of a tool. Apps word the name too where they know it. */
 export const toolFrame = (toolName: string): CardPhrase =>
   NAMED_TOOLS.has(toolName) ? "allowOwn" : isBuiltinToolName(toolName) ? "allowTool" : "allow";
 
-/** When a new routine runs, where words fit it. `keys` are the arguments that say it. */
-function runTime(
-  { cron, every, unit, runAt, delayMinutes, delaySeconds }: Record<string, unknown>,
-  zone: string | undefined,
-): { name: CardPhrase; when: WordedText; keys: string[] } | undefined {
-  const words = typeof cron === "string" && cron.trim() && zone && cronWords(cron.trim(), zone);
-  if (words && typeof words !== "string")
-    return { name: "schedule", when: words, keys: ["cron", "timezone"] };
-  if (typeof every === "number" && typeof unit === "string" && zone) {
-    const when = joinWords([say("interval", `${every}`, unit), ` (${zone})`]);
-    return { name: "schedule", when, keys: ["every", "unit", "timezone"] };
-  }
-  const at = typeof runAt === "string" && zone && zonedDateTime(runAt.trim(), zone);
-  if (at) return { name: "runAt", when: moment(at, zone, SECOND), keys: ["runAt", "timezone"] };
-  const minutes = typeof delayMinutes === "number" && say("minutes", `${delayMinutes}`);
-  const later = minutes || (typeof delaySeconds === "number" && say("seconds", `${delaySeconds}`));
-  const keys = [minutes ? "delayMinutes" : "delaySeconds"];
-  return later ? { name: "runAt", when: joinWords(["+", later]), keys } : undefined;
-}
-
 /** What a call says in several arguments, as one row of its card, and the arguments left. */
 export function joinedArgs(
   toolName: string,
   args: Record<string, unknown>,
-  accountZone?: string,
-): { rows: ValueRow[]; rest: Record<string, unknown> } {
-  const without = (keys: string[]) =>
-    Object.fromEntries(Object.entries(args).filter(([key]) => !keys.includes(key)));
-  const { url, method, cron } = args;
+  accountZone: string | undefined,
+  secrets: string[],
+): { top: WordedText[]; rows?: ValueRow[]; rest: Record<string, unknown> } {
+  const without = (key: string) =>
+    Object.fromEntries(Object.entries(args).filter(([name]) => name !== key));
+  const { url, method } = args;
   if (toolName === "secret_request" && typeof url === "string" && typeof method === "string")
-    return { rows: [], rest: { ...without(["method"]), url: `${method} ${url}` } };
-  if (mostCost(toolName, args)) return { rows: [], rest: without(["max_cost_usd"]) };
-  const zone = TimeZoneSchema.safeParse(args.timezone || accountZone).data;
-  if (toolName !== "schedule_create") return { rows: [], rest: args };
-  const time = runTime(args, zone);
-  if (time) {
-    const row = { ...valueRow(say(time.name), time.when.text), phrase: time.when };
-    return { rows: [row], rest: without(time.keys) };
+    return { top: [], rest: { ...without("method"), url: `${method} ${url}` } };
+  if (mostCost(toolName, args)) return { top: [], rest: without("max_cost_usd") };
+  if (toolName === "schedule_create") return newRoutineWords(args, accountZone, secrets);
+  if ((toolName === "browser_act" || toolName === "computer_act") && Array.isArray(args.actions)) {
+    // How long it waits for the screen, and whether it looks again, change nothing.
+    const { actions, observe: _, settle_ms: __, ...rest } = args;
+    const redact = (text: string) => redactSecrets(text, secrets);
+    return { top: [], rows: (actions as unknown[]).map((step) => pageStep(step, redact)), rest };
   }
-  // A cron that no words fit stands as given, with its zone.
-  if (typeof cron !== "string" || !cron.trim() || !zone) return { rows: [], rest: args };
-  return { rows: [], rest: { cron: `${cron} (${zone})`, ...without(["cron", "timezone"]) } };
+  return { top: [], rest: args };
 }
 
 /** For a tool that deletes something for good: its name, and what the card says above the values. */
@@ -276,4 +260,41 @@ export function screenStep(value: unknown, redact: (text: string) => string): Va
   return typeof does === "string"
     ? valueRow(named, redact(does))
     : { ...valueRow(named, does.text), phrase: does };
+}
+
+const PAGE_STEPS = new Map<unknown, CardPhrase>([
+  ...(["fill", "type"] as const).map((kind) => [kind, "typeText"] as const),
+  ...([
+    ["click", "click"],
+    ["key", "pressKey"],
+    ["scroll", "scroll"],
+  ] as const),
+  ...([
+    ["wait", "wait"],
+    ["upload", "attachment"],
+  ] as const),
+]);
+
+/**
+ * A step on the bot's own page or screen: what it does and where, then what it types, presses or
+ * attaches. A value without a place here stands under its own key, so the card leaves none out.
+ */
+function pageStep(value: unknown, redact: (text: string) => string): ValueRow {
+  if (!value || typeof value !== "object") return valueRow("", redact(JSON.stringify(value) ?? ""));
+  const { kind, ref, x, y, text, key, modifiers, paths, direction, ms, ...others } = value as Step;
+  const phrase = PAGE_STEPS.get(kind);
+  const at = ref ? `[${ref}]` : x !== undefined || y !== undefined ? `${x},${y}` : "";
+  const does = [
+    at,
+    text === undefined ? "" : quoted(text),
+    [...list(modifiers), ...(key === undefined ? [] : [key])].join("+"),
+    list(paths).join(", "),
+    direction === undefined ? "" : (ARROWS[String(direction)] ?? String(direction)),
+    ms === undefined ? "" : `${ms} ms`,
+    ...Object.entries(others).map(([name, given]) => `${name}: ${JSON.stringify(given)}`),
+  ];
+  return valueRow(
+    phrase ? say(phrase) : redact(String(kind)),
+    redact(does.filter(Boolean).join(" ")),
+  );
 }

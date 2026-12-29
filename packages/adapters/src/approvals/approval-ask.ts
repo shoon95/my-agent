@@ -1,10 +1,5 @@
 import type { ConnectorTool, ToolBatch } from "@rakazo/adapter-kit";
-import type {
-  AskReceipt,
-  BuiltinToolName,
-  MessageBlock,
-  RoutineUpdateApproval,
-} from "@rakazo/contracts";
+import type { AskReceipt, MessageBlock, RoutineUpdateApproval } from "@rakazo/contracts";
 import {
   ALWAYS_ALLOW_BATCH_LABEL,
   BOT_INSTRUCTIONS_MAX_LENGTH,
@@ -55,12 +50,12 @@ import {
   checksVideo,
   deletion,
   drawnArgs,
+  foldsValues,
   hiddenArgs,
   joinedArgs,
   ownQuestion,
   pageHost,
   screenStep,
-  TECHNICAL_TOOLS,
   toolFrame,
   usingQuestion,
   valuePhrase,
@@ -388,7 +383,7 @@ function approvalAskBlock(
     detail: detail.text || undefined,
     words: { text: title.marks, detail: detail.marks },
     // Only what the approval model wrote says enough to stand for a command or an address.
-    ...(TECHNICAL_TOOLS.has(toolName) && reviewed && !serverReason(reviewed)
+    ...(foldsValues(toolName, args) && reviewed && !serverReason(reviewed)
       ? { detailFolded: true as const }
       : {}),
     ...(fetchSite ? { site: fetchSite } : {}),
@@ -694,7 +689,10 @@ function approvalDetail(
     groups.push({ rows: byRank(rows) });
   } else {
     top.push(...(inWords?.top ?? []));
-    const joined = joinedArgs(toolName, inWords?.rest ?? args, timeZone);
+    const joined = joinedArgs(toolName, inWords?.rest ?? args, timeZone, secrets);
+    top.push(...joined.top);
+    // Steps stand in the order they run.
+    if (joined.rows) groups.push({ rows: joined.rows });
     const rest = { ...joined.rest };
     if (toolName === "generate_video" && typeof rest.durationSeconds === "number") {
       top.push(say("seconds", String(rest.durationSeconds)));
@@ -706,7 +704,7 @@ function approvalDetail(
     }
     const deletes = deletion(toolName, args);
     if (deletes) top.unshift(deletes.warning);
-    const first = deletes ? [deletes.row] : (inWords?.rows ?? joined.rows);
+    const first = deletes ? [deletes.row] : (inWords?.rows ?? []);
     const drawn = (above: boolean) => shown(drawnArgs(toolName, rest, above));
     groups.push({ rows: byRank([...drawn(true), ...first, ...drawn(false)]) });
   }

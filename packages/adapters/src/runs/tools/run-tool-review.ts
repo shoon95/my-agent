@@ -1,5 +1,9 @@
 import type { AdapterContext, AutoReviewRequest } from "@rakazo/adapter-kit";
-import type { connectorKindFromToolName, resolveActionApprovalForTools } from "@rakazo/core";
+import type {
+  ApprovalMode,
+  connectorKindFromToolName,
+  resolveActionApprovalForTools,
+} from "@rakazo/core";
 import {
   applyJudgeDecision,
   BACKGROUND_HELPER_TRIGGER,
@@ -44,6 +48,23 @@ export type ToolReview = {
   reviewSettings: Awaited<ReturnType<RunTrust["loadApprovalModel"]>> | null;
   memberChecker: boolean;
 };
+
+/**
+ * Whether the approval model may pass a routine that watches a command, as it may one that runs
+ * the same command on a schedule. Only in Auto and only while the owner is in the chat, whose words
+ * it judges the call on; any other run waits for a person.
+ */
+export const reviewsCommandWatch = (
+  { run, source }: Pick<RunContext, "run" | "source">,
+  watches: string | undefined,
+  mode: ApprovalMode,
+): boolean =>
+  watches === "command" &&
+  mode === "auto" &&
+  (run.trigger === "user" || run.trigger === "follow_up") &&
+  source.ownerStartedRun &&
+  !source.messagingChannelRun &&
+  !source.redoneAction;
 
 /** Runs whose task is the product's own prompt: a new bot's intro, and the wrap-up after a call. */
 const PRODUCT_PROMPT_TRIGGERS = new Set(["created", "call_end"]);

@@ -59,6 +59,7 @@ const named = [
   "updatePage",
   "askForTime",
   "scheduleFor",
+  "createRoutine",
   ...["setRule", "removeRule", "childInstructions"],
 ];
 

@@ -1346,6 +1346,10 @@ msgstr "Pengaturan bot untuk membalas dalam beberapa pesan singkat, seperti berk
 msgid "A bot you can't access"
 msgstr "Bot yang tidak dapat Anda akses"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "Pemeriksaan yang dibuat bot"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "Output perintah"
@@ -7491,6 +7495,11 @@ msgstr "Buat bagian"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "Buat ruang"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "Buat rutinitas “{0}”?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
