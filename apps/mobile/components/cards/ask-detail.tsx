@@ -8,6 +8,7 @@ import type { TextStyle, ViewProps } from "react-native";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 import { ReadingSheet } from "../messages/select-text-sheet";
+import { NativeSymbol } from "../native/native-symbol";
 
 /** Names at the edge and values inside it, also where a line wraps, so none passes for the other. */
 export function AskRow({
@@ -42,7 +43,8 @@ export function AskRow({
  * named or counted right above the answers, since any value may be who a call reaches. That line
  * is held to two lines, so that the rows above it stay on the screen with the answers. The whole
  * opens on a sheet: a chat grows upward, so a longer card would take its first rows off the screen.
- * A notice is never cut, however long it is.
+ * A notice is never cut, however long it is. Facts the card itself states stand in a table, and what
+ * folds away opens from that table's last line.
  */
 export function AskDetail({
   rows: all,
@@ -61,39 +63,64 @@ export function AskDetail({
   const maxHeight = Math.max(height * 0.3, ends[rows.findIndex(({ notice }) => notice)] ?? 0);
   const from = ends.findIndex((end) => end > maxHeight);
   const hidden = hiddenAfter(from < 0 ? rows.length : from);
+  const reasons = explains.filter(({ name }) => name === undefined);
+  const facts = explains.filter(({ name }) => name !== undefined);
+  const line = { borderColor: tokens.border };
+  const table = [styles.table, line, { backgroundColor: tokens.background }];
+  const button = hidden.length ? (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => setOpen(true)}
+      style={[styles.all, folded && [styles.fact, facts.length > 0 && [styles.under, line]]]}
+    >
+      <Text numberOfLines={2} style={[styles.allLabel, { color: tokens.foreground }]}>
+        {folded ? t`Details` : showAllLabel(hidden)}
+      </Text>
+      {folded ? (
+        <NativeSymbol
+          ios="chevron.forward"
+          android="chevron-forward"
+          size={13}
+          color={tokens.mutedForeground}
+        />
+      ) : null}
+    </Pressable>
+  ) : null;
   return (
     <View style={styles.detail}>
-      {explains.map(({ text }, index) => (
-        <Text key={index} style={[styles.explains, { color: tokens.foreground }]}>
+      {reasons.map(({ text }, index) => (
+        <Text key={index} style={[typeScale.secondary, { color: tokens.mutedForeground }]}>
           {text}
         </Text>
       ))}
-      <View style={hidden.length && !folded ? { maxHeight, overflow: "hidden" } : undefined}>
-        {inCard.map((row, index) => (
-          <AskRow
-            key={index}
-            row={row}
-            style={style}
-            onLayout={({ nativeEvent: { layout } }) =>
-              setEnds((now) => Object.assign([...now], { [index]: layout.y + layout.height }))
-            }
-          />
-        ))}
-      </View>
-      {hidden.length ? (
-        <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.all}>
-          <Text
-            numberOfLines={2}
-            style={{
-              ...typeScale.secondary,
-              color: tokens.foreground,
-              fontWeight: fontWeight.medium,
-            }}
-          >
-            {folded ? t`Details` : showAllLabel(hidden)}
-          </Text>
-        </Pressable>
+      {facts.length || (folded && button) ? (
+        <View style={table}>
+          {facts.map(({ name, text }, index) => (
+            <View key={index} style={[styles.fact, index > 0 && [styles.under, line]]}>
+              <Text style={[typeScale.secondary, { color: tokens.mutedForeground }]}>{name}</Text>
+              <Text style={[styles.said, { color: tokens.foreground }]}>{text}</Text>
+            </View>
+          ))}
+          {folded ? button : null}
+        </View>
       ) : null}
+      {inCard.length ? (
+        <View style={[table, styles.values]}>
+          <View style={hidden.length ? { maxHeight, overflow: "hidden" } : undefined}>
+            {inCard.map((row, index) => (
+              <AskRow
+                key={index}
+                row={row}
+                style={style}
+                onLayout={({ nativeEvent: { layout } }) =>
+                  setEnds((now) => Object.assign([...now], { [index]: layout.y + layout.height }))
+                }
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {folded ? null : button}
       {open ? (
         <ReadingSheet visible onClose={() => setOpen(false)}>
           {rows.map((row, index) => (
@@ -106,8 +133,27 @@ export function AskDetail({
 }
 
 const styles = StyleSheet.create({
-  detail: { marginTop: 8 },
-  explains: { ...typeScale.secondary, marginBottom: 6 },
+  detail: { marginTop: 6, gap: 10 },
+  table: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
+  values: { paddingHorizontal: 14, paddingVertical: 10 },
+  fact: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  under: { borderTopWidth: StyleSheet.hairlineWidth },
+  said: {
+    ...typeScale.secondary,
+    flexShrink: 1,
+    marginStart: "auto",
+    textAlign: "right",
+    fontWeight: fontWeight.medium,
+  },
+  allLabel: { ...typeScale.secondary, flexShrink: 1, fontWeight: fontWeight.medium },
   row: { flexDirection: "row", flexWrap: "wrap" },
   name: { fontWeight: fontWeight.medium },
   text: { flexShrink: 1 },

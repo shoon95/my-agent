@@ -6,6 +6,7 @@ import {
   messagingProviderName,
   previewLine,
   redactSecrets,
+  row,
   say,
   zonedDateTime,
 } from "@rakazo/core";
@@ -156,7 +157,7 @@ export function newRoutineWords(
     ...(args.inChat === false ? ["inChat"] : []),
   ];
   return {
-    top: said.map(({ name, words }) => explanation(joinWords([say(name), ": ", words]))),
+    top: said.map(({ name, words }) => explanation(row(say(name), words))),
     rest: { ...without(args, keys), ...besides(args, watch?.rest) },
   };
 }

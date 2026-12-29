@@ -441,7 +441,7 @@ function PromptAskCard({
         <div
           className={cn(
             "min-w-0 flex-1 text-body-lg leading-[1.5] text-foreground",
-            routineUpdate && "font-semibold",
+            (routineUpdate || approvalActions) && "font-semibold",
             optionQuestion && !answered && !canAnswer && "text-foreground/55",
           )}
         >
@@ -717,7 +717,7 @@ function PromptAskCard({
             "mt-3.5 flex gap-2",
             // A narrow card stacks an approval's answers at one width rather than wrapping them.
             approvalActions && !routineUpdate && !block.instructionUpdate
-              ? "flex-col @xs:flex-row @xs:flex-wrap"
+              ? "flex-col @xs:flex-row @xs:flex-wrap @xs:*:flex-1"
               : "flex-wrap",
           )}
         >
@@ -730,7 +730,12 @@ function PromptAskCard({
               className={
                 routineUpdate
                   ? undefined
-                  : "h-auto min-h-8 min-w-0 whitespace-normal py-1 text-start"
+                  : cn(
+                      "h-auto min-w-0 whitespace-normal py-1",
+                      approvalActions && !block.instructionUpdate
+                        ? "min-h-9 text-center"
+                        : "min-h-8 text-start",
+                    )
               }
               disabled={submitting}
               onClick={() =>

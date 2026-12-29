@@ -4,6 +4,7 @@ import type { CardRow } from "@rakazo/core";
 import type { AskRow } from "@rakazo/i18n/approval-card";
 import { detailLayout, showAllLabel } from "@rakazo/i18n/approval-card";
 import { Button, cn } from "@rakazo/ui-web";
+import { ChevronRight } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -37,7 +38,8 @@ export function AskRows({ rows, dir }: { rows: CardRow[]; dir?: "ltr" }) {
  * A card's detail, cut where it would push the answers away. What it does not show to its end is
  * named or counted right above the answers, since any value may be who a call reaches. That line
  * is held to two lines, so that the rows above it stay on the screen with the answers. A notice is
- * never cut, however long it is.
+ * never cut, however long it is. Facts the card itself states stand in a table, and what folds away
+ * opens from that table's last line.
  */
 export function AskDetail({
   rows: all,
@@ -66,43 +68,91 @@ export function AskDetail({
     return () => observer.disconnect();
   }, [measure]);
   useEventListener(window, "resize", measure);
+  const reasons = explains.filter(({ name }) => name === undefined);
+  const facts = explains.filter(({ name }) => name !== undefined);
+  const button = hidden.length ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      className={cn(
+        "h-auto max-w-full justify-start text-start whitespace-normal",
+        folded ? "min-h-10 w-full justify-between rounded-none px-3.5 py-2" : "-ms-2 mt-1",
+      )}
+      aria-expanded={open}
+      onClick={({ currentTarget }) => {
+        flushSync(() => setOpen(!open));
+        // Closing long details would leave a reader far below the card, and focus out of sight.
+        if (open) currentTarget.scrollIntoView({ block: "center" });
+      }}
+    >
+      <span className="line-clamp-2 min-w-0 break-words">
+        {folded ? t`Details` : open ? t`Hide` : showAllLabel(hidden)}
+      </span>
+      {folded ? (
+        <ChevronRight
+          aria-hidden
+          className={cn("size-4 text-muted-foreground", open ? "rotate-90" : "rtl:rotate-180")}
+        />
+      ) : null}
+    </Button>
+  ) : null;
+  const detail = (
+    <pre
+      {...props}
+      ref={ref}
+      hidden={!rows.length || (folded && !open)}
+      className={cn(
+        "relative overflow-clip whitespace-pre-wrap",
+        props.className,
+        folded && "mt-0 rounded-none border-0 bg-transparent px-3.5 pt-1.5 pb-3",
+      )}
+      style={hidden.length && !folded && !open ? { maxHeight: cut.height } : undefined}
+    >
+      <AskRows rows={rows} />
+    </pre>
+  );
   return (
     <>
-      {explains.map((row, index) => (
+      {reasons.map((row, index) => (
         <p
           key={index}
           dir={majorityDirection(row.text)}
-          className="mt-1.5 break-words text-body leading-[1.5] text-foreground"
+          className="mt-1.5 break-words text-body leading-[1.5] text-muted-foreground"
         >
           {row.text}
         </p>
       ))}
-      <pre
-        {...props}
-        ref={ref}
-        hidden={!rows.length || (folded && !open)}
-        className={cn("relative overflow-clip whitespace-pre-wrap", props.className)}
-        style={hidden.length && !folded && !open ? { maxHeight: cut.height } : undefined}
-      >
-        <AskRows rows={rows} />
-      </pre>
-      {hidden.length ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-ms-2 mt-1 h-auto max-w-full justify-start text-start whitespace-normal"
-          aria-expanded={open}
-          onClick={({ currentTarget }) => {
-            flushSync(() => setOpen(!open));
-            // Closing long details would leave a reader far below the card, and focus out of sight.
-            if (open) currentTarget.scrollIntoView({ block: "center" });
-          }}
-        >
-          <span className="line-clamp-2 min-w-0 break-words">
-            {open ? t`Hide` : folded ? t`Details` : showAllLabel(hidden)}
-          </span>
-        </Button>
+      {facts.length || (folded && button) ? (
+        <div className="mt-3 divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background/50">
+          {facts.length ? (
+            <dl className="divide-y divide-border/60">
+              {facts.map(({ name, text }, index) => (
+                <div
+                  key={index}
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 px-3.5 py-2.5 text-body leading-[1.45]"
+                >
+                  <dt className="text-muted-foreground">{name}</dt>
+                  <dd className="ms-auto min-w-0 break-words text-end font-medium text-foreground">
+                    <bdi>{text}</bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {folded ? (
+            <div>
+              {button}
+              {detail}
+            </div>
+          ) : null}
+        </div>
       ) : null}
+      {folded ? null : (
+        <>
+          {detail}
+          {button}
+        </>
+      )}
     </>
   );
 }

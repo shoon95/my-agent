@@ -633,7 +633,11 @@ it("keeps code previews LTR before and after approval even when Arabic letters d
 
 it("explains a technical call in plain text and folds its address until asked", async () => {
   const detail = joinWords(
-    [explanation("지메일에서 메일을 찾으려고 해요."), row("URL", "https://mail.google.com/")],
+    [
+      explanation("지메일에서 메일을 찾으려고 해요."),
+      explanation(row("Runs", "Every day")),
+      row("URL", "https://mail.google.com/"),
+    ],
     "\n",
   );
   await render({
@@ -651,6 +655,9 @@ it("explains a technical call in plain text and folds its address until asked", 
   });
   const address = () => container.querySelector<HTMLElement>('[data-testid="ask-detail"]')!;
   expect(container.textContent).toContain("지메일에서 메일을 찾으려고 해요.");
+  // A fact of the card's own stands in its table, and does not fold.
+  expect(container.querySelector("dt")?.textContent).toBe("Runs");
+  expect(container.querySelector("dd")?.textContent).toBe("Every day");
   expect(address().hidden).toBe(true);
   await act(async () => button("Details")!.click());
   expect(address().hidden).toBe(false);
