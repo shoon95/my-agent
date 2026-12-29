@@ -59,6 +59,7 @@ const named = [
   "updatePage",
   "askForTime",
   "scheduleFor",
+  "createRoutine",
   ...["setRule", "removeRule", "childInstructions"],
 ];
 
@@ -691,6 +692,8 @@ describe("approval card phrases", () => {
     ],
     ["cron", ["-", "0 9,17 * * *", seoul], "매일 09:00 및 17:00에 (Asia/Seoul)", "ko-KR-u-hc-h23"],
     ["cron", ["-", "0 */5 * * *", seoul], "매 5 시간 (Asia/Seoul)"],
+    // No zone where it is the device's own.
+    ["cron", ["-", "0 */5 * * *", "Pacific/Honolulu"], "매 5 시간"],
     ["cron", ["-", "5 8 31 * *", seoul], "매월 31일 08:05 (Asia/Seoul)", "ko-KR-u-hc-h23"],
     ["cron", ["-", "5 8 1 * *", seoul], "매월 1일 08:05 (Asia/Seoul)", "ko-KR-u-hc-h23"],
     // A schedule that this app has no words for stays as stored.

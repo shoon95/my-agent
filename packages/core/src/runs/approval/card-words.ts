@@ -139,6 +139,11 @@ export const CARD_PHRASES = {
   group: "Group",
   addsBots: "Add to group",
   removesBots: "Remove from group",
+  createRoutine: "Create routine “{0}”?",
+  // What a routine watches and how often, or that the bot made its own check for it.
+  watches: "What to watch",
+  checkEvery: "Check every",
+  ownCheck: "A check the bot made",
   scheduleFor: "Schedule “{0}” for {1}?",
   schedule: "Schedule",
   oneTime: "One-time",
@@ -385,7 +390,8 @@ export function wordCard(
 
 /**
  * One name with its value, or text that stands alone, such as the name of an action or a
- * `sentence` of the card's own. One that `explains` says what the bot is about to do and why it asks.
+ * `sentence` of the card's own. One that `explains` says what the bot is about to do and why it
+ * asks, or with a name, a fact of it, such as when it runs.
  */
 export type CardRow = {
   name?: string;
@@ -407,6 +413,14 @@ export function cardRows(
     const moves = inside.map((mark) => moved(mark, -start));
     return wordCard(text.slice(start, end), moves, word);
   };
+  const lines = (indented: string) => indented.replaceAll("\n  ", "\n");
+  // Like a sentence, a row counts only where the text is that row to the letter.
+  const namedRow = ({ at, values: [name, value] = [] }: CardMark): CardRow | undefined =>
+    name &&
+    value &&
+    row(text.slice(...name), lines(text.slice(...value))).text === text.slice(...at)
+      ? { name: part(name), text: lines(part(value)) }
+      : undefined;
   let from = 0;
   const alone = (end: number) => {
     // Without the line breaks that part it from the rows around it.
@@ -414,12 +428,15 @@ export function cardRows(
     const worded = marks.some(({ at, say }) => at[0] >= from && at[1] <= end && say !== ROW);
     if (between) rows.push({ text: between, ...(worded ? { sentence: true } : {}) });
   };
-  for (const { at, say, values: [name, value] = [] } of marks) {
+  for (const mark of marks) {
+    const { at, say } = mark;
     if (at[0] < from) continue;
     const line = text.slice(...at);
     if (say === EXPLAINS && line) {
       alone(at[0]);
-      rows.push({ text: part(at), explains: true });
+      const named = marks.find((mark) => mark.say === ROW && `${mark.at}` === `${at}`);
+      const inside = named && namedRow(named);
+      rows.push({ ...(inside ?? { text: part(at) }), explains: true });
       from = at[1];
       continue;
     }
@@ -431,12 +448,10 @@ export function cardRows(
       from = at[1];
       continue;
     }
-    if (say !== ROW || !name || !value) continue;
-    const lines = (indented: string) => indented.replaceAll("\n  ", "\n");
-    // Like a sentence, a row counts only where the text is that row to the letter.
-    if (row(text.slice(...name), lines(text.slice(...value))).text !== line) continue;
+    const inside = say === ROW && namedRow(mark);
+    if (!inside) continue;
     alone(at[0]);
-    rows.push({ name: part(name), text: lines(part(value)) });
+    rows.push(inside);
     from = at[1];
   }
   alone(text.length);

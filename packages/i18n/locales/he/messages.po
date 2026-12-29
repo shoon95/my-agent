@@ -1352,6 +1352,10 @@ msgstr "הגדרת בוט למענה בכמה הודעות קצרות, כמו ב
 msgid "A bot you can't access"
 msgstr "בוט שאין לך גישה אליו"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "בדיקה שהבוט יצר"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "פלט של פקודה"
@@ -7497,6 +7501,11 @@ msgstr "יצירת מקטע"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "יצירת מרחב"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "ליצור את הרוטינה ”{0}“?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

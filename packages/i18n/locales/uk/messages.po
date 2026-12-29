@@ -1347,6 +1347,10 @@ msgstr "Налаштування бота, щоб він відповідав к
 msgid "A bot you can't access"
 msgstr "Бот, до якого у вас немає доступу"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "Перевірка, створена ботом"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "Вивід команди"
@@ -7492,6 +7496,11 @@ msgstr "Створити розділ"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "Створити простір"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "Створити рутину «{0}»?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

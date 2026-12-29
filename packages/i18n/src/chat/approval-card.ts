@@ -109,11 +109,11 @@ function clock(dates: string, zone: string, ...times: string[]): string {
   return sameTimeZone(zone, here) ? inZone(here) : `${inZone(here)} (${zone}: ${inZone(zone)})`;
 }
 
-/** A schedule in the words of the routine list, on the clock of `zone`, which stands beside it. */
+/** A schedule in the words of the routine list, on the clock of `zone`. */
 function repeating(dates: string, cron: string, zone: string): string {
   // Without a word for them, schedules that no words fit come back as given.
   const words = formatCron(cron, { ...cronLabels(i18n.locale, dates), cron: "" });
-  return words === cron ? "" : `${words} (${zone})`;
+  return words === cron ? "" : words + away(zone);
 }
 
 /** A rule that a card would save, by its English. Another one stays as the server wrote it. */
@@ -302,6 +302,10 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   group: () => t`Group`,
   addsBots: () => t`Add to group`,
   removesBots: () => t`Remove from group`,
+  createRoutine: (v) => t`Create routine “${v[0]}”?`,
+  watches: () => t`What to watch`,
+  checkEvery: () => t`Check every`,
+  ownCheck: () => t`A check the bot made`,
   scheduleFor: (v) => t`Schedule “${v[0]}” for ${v[1]}?`,
   schedule: () => t`Schedule`,
   oneTime: () => cronLabels(i18n.locale).oneTime,

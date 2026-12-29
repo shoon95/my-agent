@@ -310,7 +310,7 @@ describe("buildApprovalAskBlock", () => {
 
     expect(block).toMatchObject({
       kind: "ask",
-      text: "Allow Schedule create?",
+      text: "Create routine “Check”?",
       actions: [
         { id: "allow", label: "Allow once" },
         { id: "deny", label: "Deny" },

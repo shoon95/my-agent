@@ -1352,6 +1352,10 @@ msgstr "チャットのように短いメッセージを数回に分けて返信
 msgid "A bot you can't access"
 msgstr "アクセスできないボット"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "ボットが作った確認処理"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "コマンドの出力"
@@ -7497,6 +7501,11 @@ msgstr "セクションを作成"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "スペースを作成"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "ルーティン「{0}」を作成しますか？"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

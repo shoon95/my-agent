@@ -1351,6 +1351,10 @@ msgstr "문자를 주고받듯 짧은 메시지 몇 개로 답장하고, 작업 
 msgid "A bot you can't access"
 msgstr "지금은 볼 수 없는 봇"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "봇이 직접 만든 확인 작업"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "명령 출력"
@@ -7504,6 +7508,11 @@ msgstr "섹션 만들기"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "스페이스 만들기"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "‎“{0}” 자동 실행을 만들까요?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
@@ -20445,7 +20454,7 @@ msgstr "불러올 내용"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "What to watch"
-msgstr "감시 대상"
+msgstr "지켜볼 대상"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What you get back"

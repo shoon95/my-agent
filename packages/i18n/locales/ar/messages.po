@@ -1352,6 +1352,10 @@ msgstr "إعداد للبوت ليرد في بضع رسائل قصيرة، كم�
 msgid "A bot you can't access"
 msgstr "بوت لا يمكنك الوصول إليه"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "فحص أعدّه البوت"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "مخرجات أمر"
@@ -7497,6 +7501,11 @@ msgstr "إنشاء قسم"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "إنشاء مساحة"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "هل تريد إنشاء الروتين «{0}»؟"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

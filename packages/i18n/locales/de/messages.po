@@ -1352,6 +1352,10 @@ msgstr "Eine Bot-Einstellung, um in wenigen kurzen Nachrichten zu antworten, wie
 msgid "A bot you can't access"
 msgstr "Bot ohne Zugriff"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "Eine vom Bot erstellte Prüfung"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "Ausgabe eines Befehls"
@@ -7497,6 +7501,11 @@ msgstr "Abschnitt erstellen"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "Space erstellen"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "Routine „{0}“ erstellen?"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

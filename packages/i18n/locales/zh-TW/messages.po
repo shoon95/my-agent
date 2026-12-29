@@ -1353,6 +1353,10 @@ msgstr "機器人設定：像傳簡訊一樣用幾則簡短訊息回覆，處理
 msgid "A bot you can't access"
 msgstr "你無法存取的機器人"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A check the bot made"
+msgstr "機器人自行編寫的檢查"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "命令的輸出"
@@ -7498,6 +7502,11 @@ msgstr "建立分組"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "建立空間"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create routine “{0}”?"
+msgstr "要建立例行任務「{0}」嗎？"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

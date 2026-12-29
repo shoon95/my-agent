@@ -1,5 +1,10 @@
 import type { AdapterContext, AutoReviewRequest } from "@rakazo/adapter-kit";
-import type { connectorKindFromToolName, resolveActionApprovalForTools } from "@rakazo/core";
+import type { RoutineWatch } from "@rakazo/contracts";
+import type {
+  ApprovalMode,
+  connectorKindFromToolName,
+  resolveActionApprovalForTools,
+} from "@rakazo/core";
 import {
   applyJudgeDecision,
   BACKGROUND_HELPER_TRIGGER,
@@ -44,6 +49,45 @@ export type ToolReview = {
   reviewSettings: Awaited<ReturnType<RunTrust["loadApprovalModel"]>> | null;
   memberChecker: boolean;
 };
+
+/** A plain path: `A=x.py` before a command is a setting, and the command is what follows it. */
+const SCRIPT = /^[\p{L}\p{N}_./~][\p{L}\p{N}_./~-]*\.(?:py|sh|bash|js|mjs|cjs|ts|rb)$/u;
+const RUNS_SCRIPT = /^(?:python3?|node|bash|sh|ruby)\s+(?:-u\s+)?/;
+const READS_FILES = /^(?:cd|ls|cat|stat|head|tail|wc|echo|date)(?:\s|$)/;
+
+/**
+ * Only a command known to stay on the computer: it runs a script of its own or reads files. Tools
+ * that send are too many to list, so any other command, and any shell syntax beyond `&&`, counts
+ * as one that may. What a script does inside is not seen here.
+ */
+function staysLocal(command: string): boolean {
+  if (command.includes("://")) return false;
+  return command.split("&&").every((part) => {
+    const step = part.trim();
+    if (/[|;&`$<>()\\\n\r]/.test(step)) return false;
+    const [script = ""] = step.replace(RUNS_SCRIPT, "").split(/\s/);
+    return READS_FILES.test(step) || SCRIPT.test(script);
+  });
+}
+
+/**
+ * Whether the approval model may pass a routine that watches a command, as it may one that runs
+ * the same command on a schedule. Only in Auto and only while the owner is in the chat, whose words
+ * it judges the call on; any other run waits for a person. So does a command that may
+ * itself reach another place, as a watched site does.
+ */
+export const reviewsCommandWatch = (
+  { run, source }: Pick<RunContext, "run" | "source">,
+  watch: RoutineWatch | undefined,
+  mode: ApprovalMode,
+): boolean =>
+  watch?.kind === "command" &&
+  staysLocal(watch.command ?? "") &&
+  mode === "auto" &&
+  (run.trigger === "user" || run.trigger === "follow_up") &&
+  source.ownerStartedRun &&
+  !source.messagingChannelRun &&
+  !source.redoneAction;
 
 /** Runs whose task is the product's own prompt: a new bot's intro, and the wrap-up after a call. */
 const PRODUCT_PROMPT_TRIGGERS = new Set(["created", "call_end"]);

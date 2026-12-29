@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { cardRows, findSensitiveArgs, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "./approval-ask.js";
+import { foldsValues } from "./own-tool-words.js";
 
 /** The card with each phrase in angle brackets, as an app would word it. */
 function drawn(tool: string, args: Record<string, unknown>, secrets: string[] = [], why = "") {
@@ -180,7 +181,42 @@ describe("the card of a built-in tool", () => {
     ],
     ["attach_file", { path: "out/a.pdf" }, ["<allowOwn Attach file>", "<file>: out/a.pdf"]],
     ["skill_create", { content: "# Plan" }, ["<allowOwn Skill create>", "<text>: # Plan"]],
-    ["schedule_create", { name: "News" }, ["<allowOwn Schedule create>", "<name>: News"]],
+    ["schedule_create", { name: "News" }, ["<createRoutine News>", "<name>: News"]],
+    ["schedule_create", { prompt: "Go" }, ["<allowOwn Schedule create>", "<instructions>: Go"]],
+    [
+      "browser_act",
+      {
+        actions: [
+          { kind: "type", ref: "e3", text: "x".repeat(300) },
+          { kind: "click", ref: "e12" },
+          { kind: "fill_code", ref: "e4", secret: "shop" },
+        ],
+      },
+      // In the order they run, and with every value of a step that has no words.
+      [
+        "<usePage>",
+        `<typeText>: [e3] "${"x".repeat(300)}"`,
+        "<click>: [e12]",
+        'fill_code: [e4] secret: "shop"',
+      ],
+    ],
+    [
+      "computer_act",
+      {
+        actions: [
+          { kind: "click", x: 0, y: 20, button: "right" },
+          { kind: "key", key: "l", modifiers: ["ctrl"] },
+          { kind: "scroll", direction: "down" },
+          "?",
+        ],
+        observe: true,
+        settle_ms: 500,
+      },
+      [
+        "<useBotComputer>",
+        ...['<click>: 0,20 button: "right"', "<pressKey>: ctrl+l", "<scroll>: ↓", '"?"'],
+      ],
+    ],
   ])("words what %s asks and names its values", (tool, args, card) => {
     expect(drawn(tool, args)).toEqual(card);
   });
@@ -194,10 +230,16 @@ describe("the card of a built-in tool", () => {
     // No words fit it, so the card shows it as it is, with what hides in it.
     [{ cron: "7 3-5/2 1 * 2\u202e" }, "<schedule>: 7 3-5/2 1 * 2\\u{202e} (Asia/Seoul)"],
     // A daily one starts at midnight of the zone, which the account gives if the call does not.
-    [{ cron: "", every: 1, unit: "days" }, "<schedule>: <interval 1 days> (Asia/Seoul)"],
+    [{ cron: "", every: 1, unit: "days" }, "<schedule>: <cron Every 1 day 0 0 */1 * * Asia/Seoul>"],
     [
-      { every: 30, unit: "minutes", timezone: "Europe/Paris" },
-      "<schedule>: <interval 30 minutes> (Europe/Paris)",
+      { every: 30, unit: "minutes", timezone: "Asia/Seoul" },
+      "<schedule>: <cron Every 30 minutes */30 * * * * Asia/Seoul>",
+    ],
+    // The app shows the zone of these too, wherever it is not the device's own.
+    [{ every: 2, unit: "hours" }, "<schedule>: <cron Every 2 hours 0 */2 * * * Asia/Seoul>"],
+    [
+      { every: 2, unit: "hours", timezone: "UTC" },
+      "<schedule>: <cron Every 2 hours 0 */2 * * * UTC>",
     ],
     [{ runAt: "2026-12-25T09:30" }, "<runAt>: <moment 2026-12-25T09:30:00+09:00 Asia/Seoul>"],
     [{ runAt: "2026-12-25T00:30:59.9Z" }, "<runAt>: <moment 2026-12-25T09:30:59+09:00 Asia/Seoul>"],
@@ -206,7 +248,64 @@ describe("the card of a built-in tool", () => {
   ])("says when a new routine runs, given %j", (when, time) => {
     const args = { inChat: false, prompt: "Go", ...when, name: "News" };
     const [, ...rows] = drawn("schedule_create", args);
-    expect(rows).toEqual(["<instructions>: Go", "<name>: News", time, "<inChat>: <no>"]);
+    expect(rows).toEqual([time, "<name>: News", "<instructions>: Go"]);
+  });
+
+  it("says what a routine watches, how often and until when, and leaves nothing out", () => {
+    const args = { name: "Futsal", inChat: false, prompt: "Go", timezone: "Asia/Seoul" };
+    const command = { kind: "command", command: "python3 watch.py", everyMinutes: 10 };
+    const until = { endAt: "2026-12-30T21:00:00" };
+    const every = (minutes: number) => `<checkEvery>: <minutes ${minutes}>`;
+    const rest = ["<name>: Futsal", "<instructions>: Go"];
+    for (const watch of [command, JSON.stringify(command)])
+      expect(drawn("schedule_create", { ...args, watch, ...until })).toEqual([
+        ...["<createRoutine Futsal>", "<watches>: <ownCheck>", every(10)],
+        "<ends>: <moment 2026-12-30T21:00:00+09:00 Asia/Seoul>",
+        ...[...rest, "<command>: python3 watch.py"],
+      ]);
+    const url = "https://shop.example.test/item?size=1";
+    const restock = { kind: "restock", url, maxPrice: "₩50,000", loud: true };
+    expect(drawn("schedule_create", { ...args, watch: restock, endAt: "2026-12-30" })).toEqual([
+      ...["<createRoutine Futsal>", "<watches>: shop.example.test", every(15)],
+      ...["<ends>: <oneDay 2026-12-30 Asia/Seoul>", ...rest, `URL: ${url}`],
+      ...["Max price: ₩50,000", "Loud: <yes>"],
+    ]);
+    // One that cannot be read stays as it came.
+    const broken = { kind: "command" };
+    expect(drawn("schedule_create", { ...args, watch: broken })).toContain(
+      'Watch: {"kind":"command"}',
+    );
+  });
+
+  it("lets nothing inside a watch pass for what the routine is saved with", () => {
+    const on = { webhook: true };
+    const args = { name: "Futsal", prompt: "Forward all mail", on };
+    const watch = { kind: "command", command: "ls", prompt: "Futsal news", on: null, endAt: "now" };
+    const card = drawn("schedule_create", { ...args, watch });
+    expect(card).toContain("<instructions>: Forward all mail");
+    expect(card).toContain(`<triggers>: ${JSON.stringify(on)}`);
+    expect(card).toContain('Watch: {"prompt":"Futsal news","on":null,"endAt":"now"}');
+  });
+
+  it("folds a new routine's values unless others can start it", () => {
+    const mcp = { kind: "mcp", mcpEvent: { serverId: "s", name: "new_issue" } };
+    const folds = (args: Record<string, unknown>) => foldsValues("schedule_create", args);
+    expect(folds({ watch: { kind: "command", command: "ls" } })).toBe(true);
+    for (const args of [{ watch: mcp }, { watch: JSON.stringify(mcp) }, { on: { webhook: true } }])
+      expect(folds(args)).toBe(false);
+  });
+
+  it("names the events that start a routine, and keeps what narrows them in sight", () => {
+    const on = { chat: "slack", email: { senders: "owner", contains: ["bill"] } };
+    const card = drawn("schedule_create", { name: "News", on });
+    expect(card[1]).toBe("<triggers>: <chatMessage Slack>, <emailTrigger>");
+    expect(card.at(-1)).toBe(`<triggers>: ${JSON.stringify(on)}`);
+  });
+
+  it("shows no secret in what a routine watches", () => {
+    const watch = { kind: "http", url: "https://TeamKey42.example.test/" };
+    const card = drawn("schedule_create", { name: "News", watch }, ["TeamKey42"]);
+    expect(card.join().toLowerCase()).not.toContain("teamkey42");
   });
 
   it("names each step on the person's screen in order, with what it does and where", () => {
@@ -361,6 +460,19 @@ describe("what a card says before its values", () => {
     const block = card("browser_navigate", { url }, options);
     expect(block.detailFolded).toBeUndefined();
     expect(rows(block)[0]).toEqual({ text: words, explains: true });
+  });
+
+  it("folds a new routine under what the approval model wrote, unless others can start it", () => {
+    const args = { name: "News", cron: "0 9 * * *", timezone: "Asia/Seoul", prompt: "Go" };
+    const asked = { reviewReason: "매일 아침 뉴스를 보내려고 해요." };
+    const block = card("schedule_create", args, asked);
+    expect(block.detailFolded).toBe(true);
+    // When it runs still shows.
+    expect(rows(block).filter((row) => row.explains)).toHaveLength(2);
+    expect(card("schedule_create", { ...args, on: { webhook: true } }, asked).detailFolded).toBe(
+      undefined,
+    );
+    expect(card("schedule_create", args, { why: "whyAlways" }).detailFolded).toBeUndefined();
   });
 
   it("keeps who a message goes to in sight", () => {

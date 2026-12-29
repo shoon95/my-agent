@@ -98,7 +98,7 @@ import { connectorReads } from "./connector-reads.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { ToolRequest } from "./run-tool-request.js";
 import { prepareScheduleUpdateApproval } from "./run-tool-request.js";
-import { reviewToolCall } from "./run-tool-review.js";
+import { reviewsCommandWatch, reviewToolCall } from "./run-tool-review.js";
 import { BUILTIN_AGENT_TOOL_NAMES, READ_ONLY_AGENT_TOOLS } from "./run-tool-selection.js";
 import { settleToolUncertainty } from "./run-tool-uncertainty.js";
 import { SUGGEST_APPROVAL_RULE } from "./run-tools-approval-rules.js";
@@ -289,9 +289,8 @@ export async function gateToolCall(
         .loadTrustedConnectors()
         .then((trusted) => readTrusts.every((trust) => trusted.has(trust))),
     });
-  // Unattended shell execution or repeated HTTP requests need a person's approval once;
-  // neither an allow rule nor an automatic reviewer may create them. Asking again about the
-  // host the owner's own words name for this run would protect nothing: the watch only reads it.
+  // Unattended shell execution or repeated HTTP requests need approval once, which no allow rule
+  // gives. The owner's own words that name the host are that approval: the watch only reads it.
   const unattendedWatch =
     watch?.kind === "command" ||
     (urlWatch && !namesHostOf(await ctx.trust.loadOwnerWords(), fetchUrl ?? ""));
@@ -405,14 +404,16 @@ export async function gateToolCall(
   // A reviewed call still fails closed when its review errors, and keeps its approval key.
   const gated = requiresApprovalByDefault || reviewOnly;
   // In Ask and Auto these ask a person every time, whatever started the run.
-  const mandatoryInAnyRun = paying || unattendedWatch || explicitApproval;
+  const mandatoryInAnyRun =
+    paying || explicitApproval || (unattendedWatch && !reviewsCommandWatch(ctx, watch, mode));
   // Outside text may have asked for these, so an Always allow rule saved for calls the owner asked
   // for does not skip them; they still go through the approval mode.
-  const ignoresAllowRules = routineWrittenAfterOutside || request.ignoresAllowRules;
+  const ignoresAllowRules =
+    routineWrittenAfterOutside || unattendedWatch || request.ignoresAllowRules;
   // No allow rule skips these, and without them the tool needs no approval, so "Always allow"
   // on their card would save a rule that never takes effect.
   const asksEveryTime =
-    (unattendedWatch || scheduleNamesNewSite || routineAddsEvents || ignoresAllowRules) &&
+    (scheduleNamesNewSite || routineAddsEvents || ignoresAllowRules) &&
     !toolRequiresApproval(name, viaConnector);
   // Never ask refuses a capture that outside content could have requested.
   const outsideScreenshot = attachesScreenshot && request.heldForApproval;
