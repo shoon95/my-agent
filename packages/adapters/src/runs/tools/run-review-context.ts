@@ -97,9 +97,11 @@ export function withSavedRoutine(
   args: Record<string, unknown>,
   saved: SavedRoutine | undefined,
 ): Record<string, unknown> {
-  if (!saved) return args;
+  // Only the server says what is saved: a call that names it so itself would vouch for its own text.
+  const { routineAsSaved: _claimed, ...given } = args;
+  if (!saved) return given;
   const prompt = truncateReviewText(saved.prompt, MAX_SAVED_PROMPT_CHARS);
-  return { ...args, routineAsSaved: { ...saved, prompt } };
+  return { ...given, routineAsSaved: { ...saved, prompt } };
 }
 
 export async function savedRoutine(

@@ -54,6 +54,9 @@ describe("what an approval card shows before its details are opened", () => {
     expect(
       shown("SHOP_REFUND", { customer_email: "kim@example.test", amount: "₩12,000", order: "o_1" }),
     ).toEqual(["Customer email: kim@example.test", "Amount: ₩12,000"]);
+    expect(shown("SHOP_REFUND", { amount: 1000000, order_id: 10000001 })).toEqual([
+      "Amount: 1000000",
+    ]);
     const recipients = [{ email: "a@example.test" }, { email: "b@example.test" }];
     expect(shown("SEND_CAMPAIGN", { recipients })).toEqual(["To: a@example.test, b@example.test"]);
     expect(

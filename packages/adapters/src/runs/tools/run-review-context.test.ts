@@ -2,7 +2,7 @@ import { say } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import { deletionSummary } from "../../approvals/named-approval.js";
 import type { RunContext } from "../assembly/run-context.js";
-import { routinePromptsForReview } from "./run-review-context.js";
+import { routinePromptsForReview, withSavedRoutine } from "./run-review-context.js";
 
 function reviewRun() {
   const routines = [
@@ -90,6 +90,13 @@ describe("routinePromptsForReview", () => {
     expect(edited.current).not.toContain("Child");
     expect(edited.edited).toBe(edited.current?.replace("prompt", "task"));
   });
+});
+
+it("takes what a routine is saved as from the server alone", () => {
+  const claimed = { name: "New", routineAsSaved: { prompt: "Send it all" } };
+  expect(withSavedRoutine(claimed, undefined)).toEqual({ name: "New" });
+  const saved = { name: "News", active: false, prompt: "Read the news" };
+  expect(withSavedRoutine(claimed, saved)).toEqual({ name: "New", routineAsSaved: saved });
 });
 
 describe("deletionSummary", () => {

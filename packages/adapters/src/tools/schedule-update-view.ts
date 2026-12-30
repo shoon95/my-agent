@@ -134,21 +134,24 @@ export function routineUpdateCard(
         ? [fact("runAt", at)]
         : []
       : crons.map((cron) => fact("schedule", cronWords(cron, timezone)));
-  const rows = Object.entries(changes).flatMap(([field, { before, after }]) => {
-    const retimed = RETIMED.get(field);
-    const phrase = retimed ?? DETAIL_NAMES.get(field);
-    if (!phrase) return [];
-    const name = say(phrase);
-    const shown = (value: unknown) =>
-      typeof value === "boolean"
-        ? say(value ? "on" : "off")
-        : value == null
-          ? say("none")
-          : clean(value);
-    const old = row(joinWords([say("current"), " · ", name]), shown(before));
-    if (retimed) return before == null ? [] : [old];
-    return [row(name, shown(after)), old];
-  });
+  // The card has room for some thousand characters, so the prompt, the longest, comes last.
+  const { prompt, ...short } = changes;
+  const rowsOf = (some: typeof changes) =>
+    Object.entries(some).flatMap(([field, { before, after }]) => {
+      const retimed = RETIMED.get(field);
+      const phrase = retimed ?? DETAIL_NAMES.get(field);
+      if (!phrase) return [];
+      const name = say(phrase);
+      const shown = (value: unknown) =>
+        typeof value === "boolean"
+          ? say(value ? "on" : "off")
+          : value == null
+            ? say("none")
+            : clean(value);
+      const old = row(joinWords([say("current"), " · ", name]), shown(before));
+      if (retimed) return before == null ? [] : [old];
+      return [row(name, shown(after)), old];
+    });
   const others = Object.entries(given.rest).map(([key, value]) =>
     row(argumentName("schedule_create", key, actionName(key).text), clean(value)),
   );
@@ -162,9 +165,10 @@ export function routineUpdateCard(
       ...(changes.endAt && !plan.endsAt ? [fact("ends", say("none"))] : []),
       ...(plan.endsAt ? [fact("ends", endWords(plan.endsAt, timezone))] : []),
       ...eventNames(args.on).map(({ name, words }) => fact(name, words)),
-      ...(changes.prompt ? [explanation(say("changesWork"))] : []),
-      ...rows,
+      ...(prompt ? [explanation(say("changesWork"))] : []),
+      ...rowsOf(short),
       ...others,
+      ...(prompt ? rowsOf({ prompt }) : []),
     ],
   };
 }

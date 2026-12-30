@@ -3,6 +3,29 @@ import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
 import { askCard, inSightOf } from "../approvals/card-test-utils.js";
 import { routineUpdateCard } from "./schedule-update-view.js";
 
+const PLAN = {
+  name: "Reports",
+  active: true,
+  crons: [],
+  oneShot: false,
+  timezone: "UTC",
+  nextRunAt: null,
+  changes: {},
+};
+
+it("keeps every short change on a card that long instructions fill", () => {
+  const changes = {
+    prompt: { before: "a".repeat(2_600), after: "b".repeat(2_600) },
+    sendToMessagingApp: { before: false, after: true },
+  };
+  const summary = routineUpdateCard({ ...PLAN, changes }, "Reports", {}, []);
+  const { detail } = askCard(
+    buildApprovalAskBlock("e", "schedule_update", {}, [], { summary, reviewReason: "까닭이에요." }),
+  );
+  expect(detail).toMatch(/: On\n/);
+  expect(detail).toContain("b".repeat(2_600));
+});
+
 it("shows which events an update watches, and keeps what narrows them in the details", () => {
   const args = {
     routineId: "r",
@@ -14,14 +37,8 @@ it("shows which events an update watches, and keeps what narrows them in the det
     },
   };
   const plan = {
-    name: "Reports",
-    active: true,
-    crons: [],
-    oneShot: false,
-    timezone: "UTC",
-    nextRunAt: null,
+    ...PLAN,
     everyMinutes: 15,
-    changes: {},
   };
   const summary = routineUpdateCard(plan, "Reports", args, []);
   const block = askCard(buildApprovalAskBlock("e", "schedule_update", args, [], { summary }));

@@ -46,7 +46,8 @@ const RAW = [
   /^[a-z0-9]+(?:_[a-z0-9]+)+$/i,
   /^\S+\.(?:py|[cm]?js|ts|sh|json|ya?ml|html?|log)$/i,
 ];
-const isId = (name: string, value: string) => /^\d{7,}$/.test(value) && !/phone|number/i.test(name);
+const isId = (name: string, value: string) =>
+  /^\d{7,}$/.test(value) && !/phone|number|amount|price|cost|total|quantity/i.test(name);
 
 /** Text in brackets, such as `[Notice] Lunch [moved]`, is not data. */
 function isData(text: string): boolean {
