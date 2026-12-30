@@ -29,9 +29,13 @@ function shortened(value: string): string {
   return start === value ? value : `${start}…`;
 }
 
-/** The name as the card's own word, such as `Schedule`, or the last of `Email · Subject`. */
+/**
+ * The name as the card's own word, such as `Schedule`, or the last of `Email · Subject`. What a value
+ * was before, `Current · Schedule`, has none, so it waits in the details.
+ */
 function phraseOf(name: WordedText): CardPhrase | undefined {
   const last = name.marks.at(-1);
+  if (name.marks[0]?.say === "current") return undefined;
   if (!last || last.at[1] !== name.text.length || !Object.hasOwn(CARD_PHRASES, last.say))
     return undefined;
   return last.say as CardPhrase;

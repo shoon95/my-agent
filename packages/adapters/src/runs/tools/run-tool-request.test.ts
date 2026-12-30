@@ -1154,7 +1154,7 @@ describe("a schedule_update that needs an approval preview", () => {
     expect(cardText(interval.request)).toEqual([
       "Update “Groceries”?",
       "Check every: 30 minutes",
-      "Current · Check every: 60",
+      "Current · Check every: 60 minutes",
     ]);
   });
 

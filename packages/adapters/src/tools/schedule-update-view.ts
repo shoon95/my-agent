@@ -147,7 +147,9 @@ export function routineUpdateCard(
           ? say(value ? "on" : "off")
           : value == null
             ? say("none")
-            : clean(value);
+            : field === "everyMinutes"
+              ? say("minutes", String(value))
+              : clean(value);
       const old = row(joinWords([say("current"), " · ", name]), shown(before));
       if (retimed) return before == null ? [] : [old];
       return [row(name, shown(after)), old];

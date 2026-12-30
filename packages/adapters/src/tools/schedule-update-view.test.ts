@@ -49,3 +49,17 @@ it("shows which events an update watches, and keeps what narrows them in the det
   expect(block.detail).toContain("Only when it contains: invoice");
   expect(block.detail?.match(/Check every/g)).toHaveLength(1);
 });
+
+it("shows the new time of a routine and keeps the old one in the details", () => {
+  const changes = {
+    schedule: { before: "Every day at 8:00 AM", after: "Weekdays at 9:00 AM" },
+    everyMinutes: { before: 30, after: null },
+  };
+  const plan = { ...PLAN, crons: ["0 9 * * 1-5"], changes };
+  const summary = routineUpdateCard(plan, "Reports", {}, []);
+  const block = askCard(buildApprovalAskBlock("e", "schedule_update", {}, [], { summary }));
+  expect(inSightOf(block).join("\n")).toMatch(/^Schedule: Weekdays/m);
+  expect(inSightOf(block).join("\n")).not.toContain("Current");
+  expect(block.detail).toContain("Current · Schedule: Every day at 8:00 AM");
+  expect(block.detail).toContain("Current · Check every: 30 minutes");
+});
