@@ -92,6 +92,7 @@ const RETIMED = new Map<string, CardPhrase>([
   ["schedule", "schedule"],
   ["everyMinutes", "checkEvery"],
   ["endAt", "ends"],
+  ["nextRun", "nextRun"],
 ]);
 const DETAIL_NAMES = new Map<string, CardPhrase>([
   ["prompt", "instructions"],
@@ -99,6 +100,20 @@ const DETAIL_NAMES = new Map<string, CardPhrase>([
   ["sendToMessagingApp", "sendsToApp"],
   ["on", "triggers"],
 ]);
+
+/** Room for old and new instructions together, below what a card's details hold. */
+const PROMPTS_LENGTH = 3_000;
+const BEFORE_CHANGE = 100;
+
+/** Two instructions from shortly before they part, where both in full would not fit. */
+function fromChange(before: string, after: string) {
+  if (before.length + after.length <= PROMPTS_LENGTH) return { before, after };
+  let same = 0;
+  while (same < after.length && before[same] === after[same]) same += 1;
+  const from = same - BEFORE_CHANGE;
+  const cut = (text: string) => (from > 0 ? `…${text.slice(from)}` : text);
+  return { before: cut(before), after: cut(after) };
+}
 
 /**
  * An update's card: turning a routine on or off is asked as that, with when it runs and when it
@@ -138,7 +153,10 @@ export function routineUpdateCard(
         : []
       : crons.map((cron) => fact("schedule", cronWords(cron, timezone)));
   // The card has room for some thousand characters, so the prompt, the longest, comes last.
-  const { prompt, ...short } = changes;
+  const { prompt, nextRun, ...rest } = changes;
+  // The next run moves with most changes. Only a call that sets the first run says where it was.
+  const moved = nextRun && startAt;
+  const short = { ...rest, ...(moved ? { nextRun } : {}) };
   const rowsOf = (some: typeof changes) =>
     Object.entries(some).flatMap(([field, { before, after }]) => {
       const retimed = RETIMED.get(field);
@@ -184,7 +202,7 @@ export function routineUpdateCard(
       ...(prompt ? [explanation(say("changesWork"))] : []),
       ...rowsOf(short),
       ...others,
-      ...(prompt ? rowsOf({ prompt }) : []),
+      ...(prompt ? rowsOf({ prompt: fromChange(clean(prompt.before), clean(prompt.after)) }) : []),
     ],
   };
 }

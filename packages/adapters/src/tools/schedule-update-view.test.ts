@@ -76,3 +76,27 @@ it("shows the interval a watch keeps when a call leaves it out, and what it no l
   expect(block.detail).toMatch(/: false$/m);
   expect(block.detail).toContain("Only when it contains: None");
 });
+
+it("shows the changed end of instructions that are longer than a card", () => {
+  const long = "Read the board and tell me. ".repeat(200);
+  const changes = { prompt: { before: `${long}Stop at 9.`, after: `${long}Stop at 11.` } };
+  const summary = routineUpdateCard({ ...PLAN, changes }, "Reports", {}, []);
+  const { detail } = askCard(buildApprovalAskBlock("e", "schedule_update", {}, [], { summary }));
+  expect(detail).toContain("Stop at 9.");
+  expect(detail).toContain("Stop at 11.");
+});
+
+it("keeps the next run that a new first run replaces in the details", () => {
+  const changes = { nextRun: { before: "2026-08-03 08:00", after: "2026-09-07 08:00" } };
+  const plan = { ...PLAN, crons: ["0 8 * * 1"], changes };
+  const card = (args: Record<string, unknown>) =>
+    askCard(
+      buildApprovalAskBlock("e", "schedule_update", args, [], {
+        summary: routineUpdateCard(plan, "Reports", args, []),
+      }),
+    );
+  const block = card({ startAt: "2026-09-07" });
+  expect(block.detail).toContain("Current · Next run: 2026-08-03 08:00");
+  expect(inSightOf(block).join("\n")).not.toContain("Current");
+  expect(card({}).detail).not.toContain("Current");
+});

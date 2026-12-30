@@ -1104,6 +1104,7 @@ describe("a schedule_update that needs an approval preview", () => {
       "Schedule: Every Monday at 9:00 AM (0 9 * * 1, Europe/Berlin)",
       "Starts: 2026-11-02 (Europe/Berlin)",
       "Current · Schedule: Every Monday at 10:00 AM",
+      "Current · Next run: Monday, 2026-10-26 10:00 (UTC+01:00)",
     ]);
   });
 
@@ -1114,6 +1115,7 @@ describe("a schedule_update that needs an approval preview", () => {
       "Update “Groceries”?",
       MONDAYS,
       "Starts: 2026-11-02 (Europe/Berlin)",
+      "Current · Next run: Monday, 2026-10-26 10:00 (UTC+01:00)",
     ]);
   });
 
