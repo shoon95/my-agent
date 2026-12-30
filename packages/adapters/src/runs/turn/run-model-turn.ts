@@ -16,6 +16,7 @@ import { turnMediaLoader } from "../../storage/thread-artifacts.js";
 import { backgroundHelpersAllowed, HELPER_RUN_LIMITS } from "../../tasks/background-helpers.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { promptVersion } from "../assembly/prompt-version.js";
+import { replyLanguageInstruction } from "../assembly/reply-language.prompt.js";
 import { snapshotReply } from "../assembly/reply-snapshot.js";
 import { resultsInstruction } from "../assembly/results.prompt.js";
 import type { AssembledTurn } from "../assembly/run-assembly.js";
@@ -85,7 +86,12 @@ export async function runModelTurn(
       .catch((error: unknown) => getLogger().warn("run.prompt_version_failed", { error }));
     const personal = await personalContext(hold, turn);
     const request = modelTurnRequest(services, hold, turn, personal);
-    request.routineScript = await prepareRoutineScript(ctx, request, turn.prompt.basePrompt);
+    request.routineScript = await prepareRoutineScript(
+      ctx,
+      request,
+      turn.prompt.basePrompt,
+      replyLanguageInstruction(turn.records),
+    );
     const runtimeEvents = deps.runtime.run(request, {
       ...context,
       signal: AbortSignal.any([context.signal, ctx.runtimeAbortController.signal]),
@@ -252,6 +258,7 @@ function modelTurnRequest(
     instructions: userTurnInstructions({
       botInstructions: [
         runIdentityInstruction(bot, run.trigger),
+        replyLanguageInstruction(turn.records),
         runSpeaksToUser(run.trigger, turn.records) && speakingStyleInstruction(bot.speakingStyle),
         !isStrategicInitiativeRun(run) &&
           !temporaryChat &&

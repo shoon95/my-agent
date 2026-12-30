@@ -75,10 +75,11 @@ async function answerIn(
     throughCli = false,
     checkpoint = undefined as string | undefined,
     locale = "ko-KR",
+    trigger = "user",
   } = {},
 ) {
   const at = { spaceId: "space-1", userId: "user-1", botId: "bot-1", threadId: "thread-1" };
-  const from = { taskId: "task-1", trigger: "user", sourceMessageId: "message-1" };
+  const from = { taskId: "task-1", trigger, sourceMessageId: "message-1" };
   const run = { id: "run-1", ...at, ...from, status: "queued", leaseFence: 0, thread };
   const stored = { id: "thread-1", groupId: null, ...thread };
   const computer = { id: "computer-1", scope: "dedicated" };
@@ -173,6 +174,7 @@ async function answerIn(
         discoverTools: async () => [CONNECTED_APP_TOOL, CONNECTED_APP_SEARCH],
         execute: connected,
       },
+      jobs: { cancel: async () => undefined, enqueue: async () => undefined },
       notifications: { send },
       events: {
         append: vi.fn(async () => undefined),
@@ -332,6 +334,17 @@ describe("임시 대화", () => {
     expect(JSON.stringify(notices)).not.toContain(WORD);
   });
 
+  it.each(["user", "routine", "webhook", "follow_up", "created"])(
+    "앱을 한국어로 쓰면 %s 실행에도 한국어로 쓰라고 한다",
+    async (trigger) => {
+      const korean = "Always write what they read in Korean";
+      const told = async (locale: string) =>
+        (await answerIn({}, undefined, { trigger, locale })).request?.instructions;
+      expect(await told("ko")).toContain(korean);
+      expect(await told("de")).toEqual(expect.not.stringContaining(korean));
+    },
+  );
+
   it("실패한 까닭은 대화에만 남기고 로그에는 적지 않는다", async () => {
     const { logs, outcome } = await answerIn(TEMPORARY_CHAT, fails);
     expect(outcome).toMatchObject({ outcome: "failed", error: expect.stringContaining(WORD) });
@@ -375,6 +388,7 @@ describe("임시 대화", () => {
       const { system, frames } = clis.received();
       expect(JSON.stringify(frames)).toContain(WORD);
       expect(system).toContain("This is a temporary chat.");
+      expect(system).toContain("Always write what they read in Korean");
       expect(system).not.toContain(WORD);
     });
 

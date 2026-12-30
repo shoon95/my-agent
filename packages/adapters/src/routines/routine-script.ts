@@ -16,6 +16,7 @@ export async function prepareRoutineScript(
   ctx: RunContext,
   request: AgentRunRequest,
   basePrompt: string,
+  replyLanguage?: string,
 ): Promise<AgentRunRequest["routineScript"]> {
   const { run, fence } = ctx;
   const { routineId, userId, spaceId, threadId, botId } = run;
@@ -47,6 +48,8 @@ export async function prepareRoutineScript(
         request.tools,
         // A script may hold the words of its reply. The default adds nothing, so saved keys still match.
         ...(speakingStyleInstruction(ctx.bot.speakingStyle) ? [ctx.bot.speakingStyle] : []),
+        // 영어로 답하던 때 저장한 스크립트를 한국어로 답할 때 다시 쓰지 않는다.
+        ...(replyLanguage ? [replyLanguage] : []),
       ]),
     )
     .digest("hex");
