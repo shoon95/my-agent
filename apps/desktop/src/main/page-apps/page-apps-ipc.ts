@@ -30,7 +30,7 @@ function callerServer(event: IpcCaller) {
 }
 
 /** The `pageApps` bridge, where Rakazo can make page apps. */
-export function registerPageApps(userDataDir: string) {
+export function registerPageApps(userDataDir: string, { refresh }: { refresh: boolean }) {
   if (!pageAppsSupported()) return;
   const appData = app.getPath("appData");
   const launcher = process.platform === "darwin" ? null : platformLauncher(appData);
@@ -128,5 +128,5 @@ export function registerPageApps(userDataDir: string) {
       return false;
     }
   });
-  void bestEffort("refresh page apps", installer.refresh());
+  if (refresh) void bestEffort("refresh page apps", installer.refresh());
 }

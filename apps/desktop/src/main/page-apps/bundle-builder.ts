@@ -46,6 +46,7 @@ export function pageAppInfo(info: Plist, name: string, bundleId: string): Plist 
     CFBundleIconName: _icon,
     CFBundleURLTypes: _links,
     ElectronTeamID: _team,
+    LSHasLocalizedDisplayName: _localized,
     ...kept
   } = info;
   return {

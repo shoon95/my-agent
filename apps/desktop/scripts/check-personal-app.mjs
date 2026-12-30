@@ -5,7 +5,8 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { _electron } from "@playwright/test";
 
-// 만든 모아 앱이 이 Mac에서 정말 켜지는지 본다. 빈 임시 자료로 켜므로 쓰던 앱의 로그인은 건드리지 않는다.
+// 만든 모아 앱이 이 Mac에서 정말 켜지는지 본다. 빈 임시 자료로 켜므로 쓰던 앱의
+// 로그인, 링크 연결, 페이지 앱은 건드리지 않는다.
 // 사용법: node scripts/check-personal-app.mjs <앱 경로> [화면을 저장할 PNG]
 
 const [appPath, screenshot] = process.argv.slice(2);
@@ -44,7 +45,10 @@ try {
     const name = await app.evaluate(({ app: electron }) => electron.name);
     if (name !== "Rakazo") throw new Error(`로그인 자료를 찾는 이름이 바뀌었어요: "${name}"`);
     await sleep(5_000);
-    if (app.process().exitCode !== null) throw new Error("켠 뒤에 스스로 꺼졌어요.");
+    // 신호로 죽으면 exitCode는 null이고 signalCode만 남는다.
+    const { exitCode, signalCode } = app.process();
+    if (exitCode !== null || signalCode !== null)
+      throw new Error(`켠 뒤에 스스로 꺼졌어요: ${signalCode ?? exitCode}`);
     if (screenshot) {
       await page.bringToFront();
       execFileSync("screencapture", ["-x", path.resolve(screenshot)]);
