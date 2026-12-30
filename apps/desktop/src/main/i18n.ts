@@ -18,7 +18,8 @@ let writtenLocale: string | null = null;
 let saving: Promise<void> = Promise.resolve();
 
 export function t(message: string, values?: Record<string, string | number>): string {
-  return shownName(translate(activeMessages, message, values));
+  // 이름은 우리 문구에서만 바꾸고 값은 나중에 채운다. 받는 사람 주소처럼 확인받을 값은 그대로 보여야 한다.
+  return translate(ENGLISH_MESSAGES, shownName(translate(activeMessages, message)), values);
 }
 
 /** `EXPO_PUBLIC_MOA=1`로 만든 앱에서는 글 속의 앱 이름을 모아로 보여 준다. */

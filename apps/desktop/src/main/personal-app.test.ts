@@ -48,6 +48,9 @@ describe("모아로 만든 맥 앱", () => {
     expect(desktopMessages().Rakazo).toBe("모아");
     expect(t("Can’t reach Rakazo Cloud")).toBe("Rakazo Cloud에 연결할 수 없습니다");
 
+    // 허락받는 창에는 실제 값이 그대로 보인다.
+    expect(t("Allow {name}?", { name: "Rakazo@example.com" })).toBe("Allow Rakazo@example.com?");
+
     startDesktopLocale("en", "en");
     expect(t("Open Rakazo")).toBe("Open 모아");
     expect(desktopMessages()["Welcome to Rakazo"]).toBe("Welcome to 모아");
