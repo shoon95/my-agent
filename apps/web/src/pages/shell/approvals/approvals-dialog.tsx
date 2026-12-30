@@ -3,7 +3,7 @@ import { useCardsMoved, usePickedApprovals } from "@rakazo/chat-ui/hooks";
 import type { AnswerApprovalsInput, PendingApproval, WaitingApproval } from "@rakazo/contracts";
 import { plainCardTitle } from "@rakazo/core";
 import { leftOutReasons } from "@rakazo/i18n/approval-action";
-import { askSummary, wordAsk } from "@rakazo/i18n/approval-card";
+import { askRows, wordAsk } from "@rakazo/i18n/approval-card";
 import { Button, Checkbox, Empty, EmptyDescription, Label, toast } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +13,7 @@ import {
   formatAnsweredState,
   moreLabel,
 } from "../../../components/messages/AskCard";
+import { AskDetail } from "../../../components/messages/AskDetail";
 import { Notice } from "../../../components/Notice";
 import { OverlayDialog } from "../../../components/OverlayDialog";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
@@ -229,7 +230,7 @@ export function ApprovalsDialog({
   );
 }
 
-/** What one press would allow, as each card shows it before its details are opened. */
+/** What one press would allow, as each card shows it, with its details a press away. */
 function Requests({ cards }: { cards: WaitingApproval[] }) {
   return (
     <ul className="max-h-[min(20rem,40dvh)] space-y-3 overflow-y-auto text-body-sm">
@@ -242,7 +243,15 @@ function Requests({ cards }: { cards: WaitingApproval[] }) {
             <p className="text-foreground">
               {bot.name}: {plainCardTitle(card.text)}
             </p>
-            <p className="whitespace-pre-wrap text-muted-foreground">{askSummary(block)}</p>
+            {block.detailFolded ? (
+              <AskDetail
+                rows={askRows(block)}
+                folded
+                className="break-words font-sans text-body-sm"
+              />
+            ) : (
+              <p className="whitespace-pre-wrap text-muted-foreground">{card.detail}</p>
+            )}
           </li>
         );
       })}

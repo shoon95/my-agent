@@ -61,6 +61,14 @@ describe("what an approval card shows before its details are opened", () => {
     ).toEqual(["Destination: hooks.example.test"]);
   });
 
+  it("shows a subject in brackets and a message that starts with a link as written", () => {
+    const subject = "[공지] 내일 회의 안내 [수정]";
+    const text = "https://example.test/a 여기서 봐요";
+    const card = shown("send_email", { to: "a@example.test", subject, text });
+    expect(card).toContain(`Subject: ${subject}`);
+    expect(card).toContain(`Text: ${text}`);
+  });
+
   it("starts a long message in sight, and keeps all of it in the details", () => {
     const text = "안녕하세요. ".repeat(60);
     const block = askCard(
@@ -70,5 +78,19 @@ describe("what an approval card shows before its details are opened", () => {
     expect(start).toMatch(/^Text: 안녕하세요\..*…$/);
     expect(start!.length).toBeLessThan(180);
     expect(block.detail).toContain(text.trim());
+  });
+
+  it("keeps addresses and names from code out of the reason that a model wrote", () => {
+    const why = "whyUnsure" as const;
+    const reason = (reviewReason: string) => shown("run_command", {}, { why, reviewReason });
+    expect(reason("https://files.example.test/a/run?id=1 에서 받은 것을 실행하려고 해요.")).toEqual(
+      ["files.example.test 에서 받은 것을 실행하려고 해요."],
+    );
+    expect(reason("kim_lee@example.test 로 보내라는 말씀이 없었어요.")).toEqual([
+      "kim_lee@example.test 로 보내라는 말씀이 없었어요.",
+    ]);
+    for (const raw of ["watch.py를", "/home/rakazo/a 를", "schedule_update를", "a1b2c3d4e5f6g7을"])
+      expect(reason(`${raw} 실행하려고 해요.`).join()).not.toContain("실행하려고");
+    expect(reason("watch.py를 실행하려고 해요.")).toHaveLength(1);
   });
 });

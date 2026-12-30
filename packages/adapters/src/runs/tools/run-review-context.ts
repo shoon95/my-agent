@@ -1,4 +1,5 @@
 import { redactSecrets, textEditsGiven, writesRoutinePrompt } from "@rakazo/core";
+import { isPrivateBot, routineVisibleWhere } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { truncateReviewText } from "../../approvals/auto-review.prompt.js";
 import { reviewOwnerMessages } from "../../approvals/review-owner-messages.js";
@@ -16,8 +17,6 @@ export async function reviewOwnerContext(
   ctx: RunContext,
   reviewArgs: Record<string, unknown>,
   withTargets: boolean,
-  /** The routine as saved: its text runs as the owner's own, so what it names is no news. */
-  savedRoutine?: string,
 ) {
   // Extra context only: a failed lookup drops it and never fails the review.
   // Words from before an action was asked for again were not about it.
@@ -33,7 +32,6 @@ export async function reviewOwnerContext(
         ownerWords: [
           await ctx.trust.loadOwnerWords(),
           ...earlier,
-          ...(savedRoutine ? [savedRoutine] : []),
           // Only a task that cannot hold outside text counts as the owner's words.
           ...(taskPromptIsOutside(ctx.run, ctx.source.ownerStartedRun, ctx.task.prompt)
             ? []
@@ -76,6 +74,18 @@ export async function routinePromptsForReview(
   return saved ? { saved, current: saved.prompt } : {};
 }
 
+/** The routines this run may see on a bot: a private chat's own, never another member's. */
+export async function routineVisibilityFor(ctx: RunContext, botId: string) {
+  const bot =
+    botId === ctx.bot.id
+      ? ctx.bot
+      : await ctx.deps.prisma.bot.findFirst({
+          where: { id: botId, spaceId: ctx.run.spaceId },
+          select: { conversationMode: true },
+        });
+  return routineVisibleWhere(ctx.privateMemberUserId, bot ? isPrivateBot(bot) : false);
+}
+
 /** Enough of a saved prompt to tell what the routine does. */
 const MAX_SAVED_PROMPT_CHARS = 1_500;
 
@@ -105,7 +115,7 @@ export async function savedRoutine(
       { prisma: ctx.deps.prisma, fleetRun: ctx.fleetRun, botId: ctx.bot.id, thread: ctx.thread },
       toolName,
       args,
-    ).then((target) =>
+    ).then(async (target) =>
       "error" in target
         ? null
         : ctx.deps.prisma.routine.findFirst({
@@ -114,6 +124,7 @@ export async function savedRoutine(
               spaceId: ctx.run.spaceId,
               botId: target.botId,
               ...(target.groupThreadId ? { threadId: target.groupThreadId } : {}),
+              ...(await routineVisibilityFor(ctx, target.botId)),
             },
             select: { name: true, active: true, prompt: true },
           }),

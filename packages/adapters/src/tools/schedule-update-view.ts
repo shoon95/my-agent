@@ -1,5 +1,6 @@
 import type { CardPhrase, WordedText } from "@rakazo/core";
 import {
+  actionName,
   explanation,
   formatCron,
   joinWords,
@@ -10,7 +11,8 @@ import {
 } from "@rakazo/core";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
 import { plainLines } from "../approvals/card-rows.js";
-import { eventNames } from "../approvals/routine-words.js";
+import { argumentName } from "../approvals/own-tool-words.js";
+import { eventNames, newRoutineWords } from "../approvals/routine-words.js";
 import { cronWords, endWords, moment } from "../approvals/schedule-words.js";
 import type { routineEventsView } from "../routines/routine-triggers.js";
 import { localDateTime } from "../runs/assembly/current-time.prompt.js";
@@ -83,15 +85,11 @@ type RoutinePlan = {
   changes: ReturnType<typeof routineChanges>;
 };
 
-/** Changes that the card says in its question or its table, not among its details. */
-const TOLD = new Set([
-  "active",
-  "name",
-  "schedule",
-  "timezone",
-  "everyMinutes",
-  "endAt",
-  "nextRun",
+/** Changes whose new value the card's table says, so that its details add only the old one. */
+const RETIMED = new Map<string, CardPhrase>([
+  ["schedule", "schedule"],
+  ["everyMinutes", "checkEvery"],
+  ["endAt", "ends"],
 ]);
 const DETAIL_NAMES = new Map<string, CardPhrase>([
   ["prompt", "instructions"],
@@ -118,18 +116,27 @@ export function routineUpdateCard(
   const turned = changes.active && (changes.active.after ? "resumeRoutine" : "pauseRoutine");
   const fact = (name: CardPhrase, words: string | WordedText) => explanation(row(say(name), words));
   const at = plan.nextRunAt && moment(new Date(plan.nextRunAt), timezone);
+  // What a call sets that no change names: a delay, a first run, and what a watch looks at.
+  const { delayMinutes, delaySeconds, startAt, watch } = args;
+  const set = Object.entries({ delayMinutes, delaySeconds, startAt, watch }).filter(
+    ([, value]) => value != null && value !== "",
+  );
+  const given = newRoutineWords(Object.fromEntries(set), timezone, [...secrets]);
+  const watches = watch && !("watch" in given.rest);
   // A delay counts from when the approved call runs, so its time is not known yet.
-  const delayed = [args.delayMinutes, args.delaySeconds].some((it) => it != null && it !== "");
+  const delayed = set.some(([name]) => name.startsWith("delay"));
   const when = plan.everyMinutes
-    ? [fact("checkEvery", say("minutes", String(plan.everyMinutes)))]
+    ? watches
+      ? []
+      : [fact("checkEvery", say("minutes", String(plan.everyMinutes)))]
     : plan.oneShot
       ? at && !delayed
         ? [fact("runAt", at)]
         : []
       : crons.map((cron) => fact("schedule", cronWords(cron, timezone)));
   const rows = Object.entries(changes).flatMap(([field, { before, after }]) => {
-    if (TOLD.has(field)) return [];
-    const phrase = DETAIL_NAMES.get(field);
+    const retimed = RETIMED.get(field);
+    const phrase = retimed ?? DETAIL_NAMES.get(field);
     if (!phrase) return [];
     const name = say(phrase);
     const shown = (value: unknown) =>
@@ -138,18 +145,26 @@ export function routineUpdateCard(
         : value == null
           ? say("none")
           : clean(value);
-    return [row(name, shown(after)), row(joinWords([say("current"), " · ", name]), shown(before))];
+    const old = row(joinWords([say("current"), " · ", name]), shown(before));
+    if (retimed) return before == null ? [] : [old];
+    return [row(name, shown(after)), old];
   });
+  const others = Object.entries(given.rest).map(([key, value]) =>
+    row(argumentName("schedule_create", key, actionName(key).text), clean(value)),
+  );
   return {
     redacted: true,
     title: say(turned ?? "updateRoutine", title),
     lines: [
       ...(changes.name ? [fact("name", previewLine(clean(changes.name.after)))] : []),
       ...when,
+      ...given.top,
+      ...(changes.endAt && !plan.endsAt ? [fact("ends", say("none"))] : []),
       ...(plan.endsAt ? [fact("ends", endWords(plan.endsAt, timezone))] : []),
       ...eventNames(args.on).map(({ name, words }) => fact(name, words)),
       ...(changes.prompt ? [explanation(say("changesWork"))] : []),
       ...rows,
+      ...others,
     ],
   };
 }

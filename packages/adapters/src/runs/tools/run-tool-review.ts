@@ -192,12 +192,7 @@ export async function reviewToolCall(
       ...(newSiteUrl ? { newSite: true } : {}),
       ...(review.savedContextWrite ? { savedContextWrite: true } : {}),
       ...(review.ownComputerAction ? { ownComputerAction: true } : {}),
-      ...(await reviewOwnerContext(
-        ctx,
-        targetArgs,
-        !newSiteUrl && !review.savedContextWrite,
-        routine.saved?.prompt,
-      )),
+      ...(await reviewOwnerContext(ctx, targetArgs, !newSiteUrl && !review.savedContextWrite)),
     };
     // The usage names the reviewed action, so a run's reviews are counted and priced one by one.
     const operationId = applied

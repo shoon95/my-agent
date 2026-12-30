@@ -48,10 +48,20 @@ const RAW = [
 ];
 const isId = (name: string, value: string) => /^\d{7,}$/.test(value) && !/phone|number/i.test(name);
 
+/** Text in brackets, such as `[Notice] Lunch [moved]`, is not data. */
+function isData(text: string): boolean {
+  if (!/^[[{]/.test(text)) return false;
+  try {
+    return typeof JSON.parse(text) === "object";
+  } catch {
+    return false;
+  }
+}
+
 /** The site of an address, or who a list written as data names: the part that people can check. */
 function plainValue(value: string, title: string): string | undefined {
   const text = value.trim();
-  const data = /^[[{][\s\S]*[\]}]$/.test(text);
+  const data = isData(text);
   const people = data && [...new Set(text.match(/[^\s"'<>,:]+@[^\s"'<>,]+/g))].join(", ");
   if (people) return people;
   const site = /^\w+:\/\/(?:[^\s/?#]*@)?([^\s/?#"]+)/.exec(
@@ -63,6 +73,8 @@ function plainValue(value: string, title: string): string | undefined {
 
 /** What a card shows of a value before its details are opened, or nothing. */
 function shownValue(named: NamedValue, title: string): string | undefined {
+  // A message is shown as written, also one that starts with a link. Only data in it is not.
+  if (named.phrase && PROSE.has(named.phrase) && !isData(named.value.trim())) return named.value;
   const value = plainValue(named.value, title);
   if (value === undefined) return undefined;
   return value !== named.value || inSight(named, title) ? value : undefined;
@@ -77,6 +89,20 @@ function inSight({ name, phrase, value }: NamedValue, title: string): boolean {
   const text = value.trim();
   if (RAW.some((shape) => shape.test(text)) || isId(name, text)) return false;
   return phrase ? IN_SIGHT.has(phrase) : APP_NAMES.test(name);
+}
+
+/** A file, a folder, a name from code or an id inside a sentence. */
+const RAW_IN_TEXT =
+  /\b[\w-]+\.(?:py|[cm]?js|ts|sh|json|ya?ml|html?|log)\b|(?:^|[\s"'`(])[~.]{0,2}\/[\w.-]+\/|\b[a-z0-9]+_\w+|\b(?=\w*\d)(?=\w*[a-z])\w{12,}\b/i;
+
+/**
+ * Why a card asks, as a model wrote it. The model is told to leave out addresses and names from
+ * code but at times writes them, so an address becomes its site and a reason with the rest is folded.
+ */
+export function plainReason(reason: string): WordedText {
+  const text = reason.replace(/\b\w+:\/\/(?:[^\s/?#@]*@)?([\w.-]*\w)[\w/?#=&%.~:+@-]*/g, "$1");
+  const raw = RAW_IN_TEXT.test(text.replace(/[^\s@]+@[\w.-]+/g, ""));
+  return raw ? joinWords([reason]) : explanation(text);
 }
 
 /** Tools whose values are commands, addresses and parts of a page, whatever they are called. */

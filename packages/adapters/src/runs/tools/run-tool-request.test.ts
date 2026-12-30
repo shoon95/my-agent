@@ -1102,13 +1102,33 @@ describe("a schedule_update that needs an approval preview", () => {
     expect(cardText(request)).toEqual([
       "Update “Groceries”?",
       "Schedule: Every Monday at 9:00 AM (0 9 * * 1, Europe/Berlin)",
+      "Starts: 2026-11-02 (Europe/Berlin)",
+      "Current · Schedule: Every Monday at 10:00 AM",
     ]);
   });
 
   it("shows a moved first run as the next run it moves to", async () => {
     const { ctx, request } = updateCall({ routineId: "routine-1", startAt: "2026-11-02" });
     await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    expect(cardText(request)).toEqual(["Update “Groceries”?", MONDAYS]);
+    expect(cardText(request)).toEqual([
+      "Update “Groceries”?",
+      MONDAYS,
+      "Starts: 2026-11-02 (Europe/Berlin)",
+    ]);
+  });
+
+  it("shows an end date that goes away, and a delay", async () => {
+    const ends = { ...weekly, endsAt: new Date("2026-10-31T20:00:00.000Z") };
+    const endless = updateCall({ routineId: "routine-1", endAt: "none" }, ends);
+    await prepareScheduleUpdateApproval(endless.ctx as never, endless.request);
+    expect(cardText(endless.request).slice(1)).toEqual([
+      MONDAYS,
+      "Ends: None",
+      expect.stringMatching(/^Current · Ends: .*2026-10-31/),
+    ]);
+    const later = updateCall({ routineId: "routine-1", delayMinutes: 20 });
+    await prepareScheduleUpdateApproval(later.ctx as never, later.request);
+    expect(cardText(later.request)).toContain("Run at: +20 minutes");
   });
 
   it("shows a retime without a start as the schedule alone, since the save picks its first run then", async () => {
@@ -1117,6 +1137,7 @@ describe("a schedule_update that needs an approval preview", () => {
     expect(cardText(request)).toEqual([
       "Update “Groceries”?",
       "Schedule: Every Monday at 9:00 AM (0 9 * * 1, Europe/Berlin)",
+      "Current · Schedule: Every Monday at 10:00 AM",
     ]);
   });
 
@@ -1130,7 +1151,11 @@ describe("a schedule_update that needs an approval preview", () => {
     ]);
     const interval = updateCall({ routineId: "routine-1", everyMinutes: 30 }, watching);
     await prepareScheduleUpdateApproval(interval.ctx as never, interval.request);
-    expect(cardText(interval.request)).toEqual(["Update “Groceries”?", "Check every: 30 minutes"]);
+    expect(cardText(interval.request)).toEqual([
+      "Update “Groceries”?",
+      "Check every: 30 minutes",
+      "Current · Check every: 60",
+    ]);
   });
 
   it("shows a new name and a new end date", async () => {
@@ -1182,8 +1207,8 @@ describe("a schedule_update that needs an approval preview", () => {
     const args = { routineId: "routine-1", ...change };
     const { ctx, request } = updateCall(args);
     await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    // When a delay ends is not known before the call runs, so the card names no time for it.
-    expect(cardText(request).join()).not.toMatch(/Run at|Next run/);
+    // When a delay ends is not known before the call runs, so the card names no clock time for it.
+    expect(cardText(request).join()).not.toContain("Next run");
     expect(request.args).toEqual(args);
     expect(request.effectRequest).toEqual({ ...args, expected });
   });

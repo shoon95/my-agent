@@ -60,7 +60,7 @@ import {
   usingQuestion,
   valuePhrase,
 } from "./own-tool-words.js";
-import { plainCard } from "./plain-card.js";
+import { plainCard, plainReason } from "./plain-card.js";
 import type { WhyAsked } from "./why-asked.js";
 import { serverReason } from "./why-asked.js";
 
@@ -274,7 +274,7 @@ function approvalAskBlock(
     const before = redactSecrets(String(args.previousInstructions ?? ""), secrets);
     const after = redactSecrets(String(args.instructions ?? ""), secrets);
     const reason = redactSecrets(String(args.reason), secrets);
-    const detail = joinWords([explanation(reason), instructionUpdateDiff(before, after)], "\n");
+    const detail = joinWords([plainReason(reason), instructionUpdateDiff(before, after)], "\n");
     return {
       kind: "ask",
       approvalEffectId: effectId,
@@ -411,7 +411,8 @@ function approvalAskBlock(
 /** Why the approval model asks, or the card's own words where only the server gave a reason. */
 function reasonWords(reviewReason: string, secrets: string[], limit: number): WordedText {
   const reason = redactSecrets(reviewReason.trim(), secrets).replace(/\u2014|\u2013/g, "-");
-  return explanation(serverReason(reviewReason) ?? cutText(reason, limit));
+  const own = serverReason(reviewReason);
+  return own ? explanation(own) : plainReason(cutText(reason, limit));
 }
 
 /** A folder with a space at either end is quoted, or it reads as another folder. */

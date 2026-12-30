@@ -32,6 +32,7 @@ function reviewRun() {
         bot: {
           findMany: async ({ where }: { where: { id?: string } }) =>
             where.id === "child" ? [{ id: "child", name: "Child", thread: null }] : [],
+          findFirst: async () => ({ conversationMode: "shared" }),
         },
       },
     },
@@ -55,6 +56,16 @@ describe("routinePromptsForReview", () => {
       current: "Child prompt",
       saved: { name: "News", active: false, prompt: "Child prompt" },
     });
+  });
+
+  it("reads no routine of another member's private chat", async () => {
+    const ctx = reviewRun();
+    await routinePromptsForReview(ctx, "schedule_update", { bot_id: "child", routineId: "child" });
+    expect(ctx.deps.prisma.routine.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ OR: [{ memberUserId: null }] }),
+      }),
+    );
   });
 
   it("keeps a group run's own update to the group's routines", async () => {

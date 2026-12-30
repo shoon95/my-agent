@@ -3,7 +3,7 @@
 import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import type { PendingApprovals, WaitingApproval } from "@rakazo/contracts";
-import { say } from "@rakazo/core";
+import { row, say } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { toast } from "@rakazo/ui-web";
@@ -193,6 +193,22 @@ it("allows together only what the server lets, and says in full what that is", a
   const confirmation = document.querySelector('[role="alertdialog"]')!.textContent;
   expect(confirmation).toContain("Allow once (1)");
   expect(confirmation).toContain("Worker: Do a?in full");
+});
+
+it("keeps what a card folds a press away, before several are allowed at once", async () => {
+  const detail = "Command: ls";
+  const words = { detail: [row("Command", "ls").marks[0]!] };
+  wait([waiting("a", {}, { detail, words, detailFolded: true }), waiting("b")]);
+  await show(dialog);
+  await press("Select");
+  await toggle(0);
+  await press("Allow once");
+  const confirmation = document.querySelector('[role="alertdialog"]')!;
+  const details = confirmation.querySelector("pre")!;
+  expect(details.hidden).toBe(true);
+  await act(async () => confirmation.querySelector<HTMLElement>("[aria-expanded]")!.click());
+  expect(details.hidden).toBe(false);
+  expect(details.textContent).toContain("ls");
 });
 
 it("asks in the app's language what one press would allow", async () => {

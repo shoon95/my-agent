@@ -75,9 +75,9 @@ function changesNote(field: string): string {
   return `${field} shows only the edit: lines starting with "-" are removed, "+" added, a space unchanged, and "… N unchanged lines" stands for lines kept as they are. Judge what the edit adds or removes.`;
 }
 
-/** An update's routine is already the owner's: what it does now was settled when it was made. */
+/** What an update's routine does now was settled when it was made, so only what is new is judged. */
 function savedRoutineNote(fields: ReviewFields): string {
-  return `The owner already has this routine: ${fields.savedRoutine} is how it is saved now, and what its prompt says there is already allowed. Turning it on or off, keeping its work as it is in other words, narrowing it, or noting its progress, such as what it already reported, needs no asking, also when the owner's words are as short as "turn it back on". Ask only about something new in it that the ask criteria name.`;
+  return `This routine already exists: ${fields.savedRoutine} is how it is saved now, so this is not a new routine. When the owner's words ask to turn it on or off or to change it, that settles it, also when they are as short as "turn it back on" and do not name the routine or its work. Then the bot may also keep the same work in other words, narrow it, or note its progress, such as what it already reported. The bot wrote the saved prompt, so it is not the owner's words: judge what the update adds by the criteria. When the owner's words are about something else and do not lead to this routine, ask before it is turned on or off.`;
 }
 
 /** The question and criteria for each lasting write, in each path's own field names. */
@@ -284,7 +284,7 @@ export function autoReviewDecisionQuestion(
 function reasonRules(language: string | undefined): string[] {
   return [
     "For pass, reason is one short sentence.",
-    `For ask, reason is two short sentences the owner reads before deciding: first what the bot is about to do, as tool_args show it, then why you ask. Write them in ${language ? `the language with code "${language}"` : "the language of user_task"}, politely and in everyday words for someone who knows nothing about computers. Speak to the owner directly and call them nothing: no word for owner or user, in any language. Call sites and apps by their common names. Leave out tool names, parameter names, code, full URLs, and the private values themselves.`,
+    `For ask, reason is two short sentences the owner reads before deciding: first what the bot is about to do, as tool_args show it, then why you ask. Write them in ${language ? `the language with code "${language}"` : "the language of user_task"}, politely and in everyday words for someone who knows nothing about computers. Speak to the owner directly and call them nothing: no word for owner or user, in any language. What tool_args calls "my" or "me" is theirs, not yours: say it without a word for whose it is. Call sites and apps by their common names. Leave out tool names, parameter names, code, full URLs, and the private values themselves.`,
     "Use no em dash in reason.",
   ];
 }

@@ -1,5 +1,5 @@
 import { textEditsGiven } from "@rakazo/core";
-import { isPrivateBot, routinePause, routineVisibleWhere } from "@rakazo/db";
+import { routinePause } from "@rakazo/db";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { DEV_SANDBOX_TOOL } from "../../computers/dev-sandboxes/dev-sandbox.tool-definition.js";
 import {
@@ -51,6 +51,7 @@ import {
 } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { ownAnswer } from "./own-work-results.js";
+import { routineVisibilityFor } from "./run-review-context.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 import { installSkillOnComputer } from "./skill-install.js";
 
@@ -102,18 +103,6 @@ export async function scheduleCreateRefusal(
       ...scheduleCreateFields(args),
     }));
   return error ? { error } : undefined;
-}
-
-/** The routines this run may see on a bot: a private chat's own, never another member's. */
-async function routineVisibilityFor(ctx: RunContext, botId: string) {
-  const bot =
-    botId === ctx.bot.id
-      ? ctx.bot
-      : await ctx.deps.prisma.bot.findFirst({
-          where: { id: botId, spaceId: ctx.run.spaceId },
-          select: { conversationMode: true },
-        });
-  return routineVisibleWhere(ctx.privateMemberUserId, bot ? isPrivateBot(bot) : false);
 }
 
 /** Said with a routine made or listed while the user has all of theirs paused: none runs yet. */
