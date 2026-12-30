@@ -46,7 +46,8 @@ costs more, and helps on hard, multi-step work.
 inexpensive model works well here. See [Approvals](./approvals.md).
 
 In every mode, it also puts in plain words what a card leaves out, such as a bot's new instructions
-or a routine's prompt. It gets only that action, not the chat, and you still decide.
+or a routine's prompt. When the card is yours to answer whatever the model thinks, such as in
+**Ask**, it gets only that action, not the chat. In **Auto**, it also reads what you asked for.
 
 ## Per bot and per routine
 
