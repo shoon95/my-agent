@@ -218,7 +218,7 @@ it("asks in the app's language what one press would allow", async () => {
   await show(dialog);
   await press("Select");
   await toggle(0);
-  await press("한 번 허용");
+  await press("이번만 허용");
   expect(document.body.textContent).toContain("Worker: “Trip” 스페이스를 만들까요?in full");
 });
 

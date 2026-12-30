@@ -1,5 +1,5 @@
 import { ROUTINE_NAME_MAX_LENGTH } from "@rakazo/contracts";
-import { REDACTED_MARKER, say } from "@rakazo/core";
+import { say } from "@rakazo/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { relabelVaultItem, resolveLoginFill, storeBotSecret } from "../../secrets/bot-secrets.js";
@@ -1038,19 +1038,12 @@ describe("a schedule_update that needs an approval preview", () => {
       typeof it === "string" ? it : it.text,
     );
   const MONDAYS = "Schedule: Every Monday at 10:00 AM (0 10 * * 1, Europe/Berlin)";
-  const CHANGES_WORK = "Changes what the bot does each time. The new text is in the details.";
-  const before = "Current · Instructions: Order the usual groceries";
+  const CHANGES_WORK = "Changes what the bot does each time.";
 
-  it("shows both versions of an edited prompt and pins the old prompt", async () => {
+  it("says that the work changes, not how, and pins the old prompt", async () => {
     const { ctx, request } = updateCall({ routineId: "routine-1", prompt: "Order less" });
     await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    expect(cardText(request)).toEqual([
-      "Update “Groceries”?",
-      MONDAYS,
-      CHANGES_WORK,
-      "Instructions: Order less",
-      before,
-    ]);
+    expect(cardText(request)).toEqual(["Update “Groceries”?", MONDAYS, CHANGES_WORK]);
     // The card lists what the model sent; the approved call replays with the baseline beside it.
     expect(request.args).toEqual({ routineId: "routine-1", prompt: "Order less" });
     expect(request.effectRequest).toEqual({
@@ -1058,18 +1051,6 @@ describe("a schedule_update that needs an approval preview", () => {
       prompt: "Order less",
       expected: { prompt: "Order the usual groceries" },
     });
-  });
-
-  it("keeps a multiline prompt inside its field on the plain-text card", async () => {
-    const { ctx, request } = updateCall({
-      routineId: "routine-1",
-      prompt: "Order less\r\nStatus: Active\u2028Schedule: Every day",
-    });
-    await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    expect(cardText(request).slice(3)).toEqual([
-      "Instructions: Order less\n  Status: Active\n  Schedule: Every day",
-      before,
-    ]);
   });
 
   it("asks to pause as that", async () => {
@@ -1182,22 +1163,6 @@ describe("a schedule_update that needs an approval preview", () => {
     expect(ctx.deps.events.append).not.toHaveBeenCalled();
   });
 
-  it("lists a prompt edit after the other changes, so a long one cannot push them off the card", async () => {
-    const { ctx, request } = updateCall({
-      routineId: "routine-1",
-      prompt: "x".repeat(2_600),
-      active: false,
-    });
-    await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    expect(cardText(request)).toEqual([
-      "Pause “Groceries”?",
-      MONDAYS,
-      CHANGES_WORK,
-      `Instructions: ${"x".repeat(2_600)}`,
-      before,
-    ]);
-  });
-
   it.each([
     [
       "a delay",
@@ -1299,34 +1264,6 @@ describe("a schedule_update that needs an approval preview", () => {
     expect(cardText(request)).toEqual(["Pause “Groceries”?", MONDAYS]);
   });
 
-  it("redacts a secret that spans lines in both versions of the instructions", async () => {
-    // Each line of this secret is short and spaced, so only the whole value is protected.
-    const secret = "user: alice\npass: s3cret";
-    const { ctx, request } = updateCall(
-      { routineId: "routine-1", prompt: `${secret}\nSummarize daily.` },
-      { ...weekly, prompt: `${secret}\nSummarize weekly.` },
-      [secret],
-    );
-    await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    expect(cardText(request).slice(-2)).toEqual([
-      `Instructions: ${REDACTED_MARKER}\n  Summarize daily.`,
-      `Current · Instructions: ${REDACTED_MARKER}\n  Summarize weekly.`,
-    ]);
-    expect(JSON.stringify(request.fleetSummary)).not.toMatch(/s3cret|alice/);
-  });
-
-  it("redacts a secret within the old prompt", async () => {
-    const secret = "s3cr3t-token-value-1234";
-    const { ctx, request } = updateCall(
-      { routineId: "routine-1", prompt: "Order less" },
-      { ...weekly, prompt: `${"x".repeat(790)}${secret}${"y".repeat(50)}` },
-      [secret],
-    );
-    await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    expect(cardText(request).at(-1)).toContain(`${"x".repeat(790)}${REDACTED_MARKER}y`);
-    expect(JSON.stringify(request.fleetSummary)).not.toContain("s3cr3t");
-  });
-
   it("redacts a secret in the routine's name before the title escapes it", async () => {
     // A card title escapes asterisks and a sign that turns the question around, which would break
     // the secret apart before redaction.
@@ -1375,12 +1312,12 @@ describe("a schedule_update that needs an approval preview", () => {
     });
   });
 
-  it("shows a change to part of a prompt and saves it over the prompt the card showed", async () => {
+  it("asks about a change to part of a prompt and saves it over the pinned prompt", async () => {
     const promptEdits = [{ find: "the usual", replace: "fewer" }];
     const { ctx, request, updateMany } = updateCall({ routineId: "routine-1", promptEdits });
     await expect(prepareToolRequest(ctx as never, request)).resolves.toBeUndefined();
     await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    expect(cardText(request).slice(-2)).toEqual(["Instructions: Order fewer groceries", before]);
+    expect(cardText(request).at(-1)).toBe(CHANGES_WORK);
     expect(request.effectRequest).toEqual({
       routineId: "routine-1",
       promptEdits,

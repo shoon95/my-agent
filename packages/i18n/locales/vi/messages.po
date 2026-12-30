@@ -2446,6 +2446,11 @@ msgid "Always allow"
 msgstr "Luôn cho phép"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "Luôn cho phép"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "Luôn cho phép với các mục này"
 
@@ -7513,8 +7518,12 @@ msgid "Pause “{0}”?"
 msgstr "Tạm dừng “{0}”?"
 
 #: packages/i18n/src/chat/approval-card.ts
-msgid "Changes what the bot does each time. The new text is in the details."
-msgstr "Thay đổi việc bot làm mỗi lần. Nội dung mới nằm trong chi tiết."
+msgid "Changes what the bot does each time."
+msgstr "Thay đổi việc bot làm mỗi lần."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "Địa chỉ mới"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

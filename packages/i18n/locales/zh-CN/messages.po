@@ -2446,6 +2446,11 @@ msgid "Always allow"
 msgstr "始终允许"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "始终允许"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "对这些项目始终允许"
 
@@ -7513,8 +7518,12 @@ msgid "Pause “{0}”?"
 msgstr "暂停“{0}”？"
 
 #: packages/i18n/src/chat/approval-card.ts
-msgid "Changes what the bot does each time. The new text is in the details."
-msgstr "这会更改机器人每次执行的内容。新内容在详情中。"
+msgid "Changes what the bot does each time."
+msgstr "这会更改机器人每次执行的内容。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "新增的地址"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

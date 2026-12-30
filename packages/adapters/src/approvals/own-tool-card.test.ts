@@ -150,7 +150,7 @@ describe("the card of a built-in tool", () => {
       "cloud_agent_launch",
       { prompt: "Fix it", repository: "https://example.test/a", openPr: true },
       [
-        ...["<allowOwn Cloud agent launch>", "<instructions>: Fix it"],
+        "<allowOwn Cloud agent launch>",
         ...["<eventField repository>: https://example.test/a", "<pullRequest>: <yes>"],
       ],
     ],
@@ -178,9 +178,9 @@ describe("the card of a built-in tool", () => {
       ["<allowOwn Ticket create>", "<title>: a@example.test", "<priority>: constructor"],
     ],
     ["attach_file", { path: "out/a.pdf" }, ["<allowOwn Attach file>", "<file>: out/a.pdf"]],
-    ["skill_create", { content: "# Plan" }, ["<allowOwn Skill create>", "<text>: # Plan"]],
+    ["skill_create", { content: "# Plan" }, ["<allowOwn Skill create>"]],
     ["schedule_create", { name: "News" }, ["<createRoutine News>", "<name>: News"]],
-    ["schedule_create", { prompt: "Go" }, ["<allowOwn Schedule create>", "<instructions>: Go"]],
+    ["schedule_create", { prompt: "Go" }, ["<allowOwn Schedule create>"]],
     [
       "browser_act",
       {
@@ -246,7 +246,7 @@ describe("the card of a built-in tool", () => {
   ])("says when a new routine runs, given %j", (when, time) => {
     const args = { inChat: false, prompt: "Go", ...when, name: "News" };
     const [, ...rows] = drawn("schedule_create", args);
-    expect(rows).toEqual([time, "<name>: News", "<instructions>: Go"]);
+    expect(rows).toEqual([time, "<name>: News"]);
   });
 
   it("says what a routine watches, how often and until when, and leaves nothing out", () => {
@@ -254,7 +254,7 @@ describe("the card of a built-in tool", () => {
     const command = { kind: "command", command: "python3 watch.py", everyMinutes: 10 };
     const until = { endAt: "2026-12-30T21:00:00" };
     const every = (minutes: number) => `<checkEvery>: <minutes ${minutes}>`;
-    const rest = ["<name>: Futsal", "<instructions>: Go"];
+    const rest = ["<name>: Futsal"];
     for (const watch of [command, JSON.stringify(command)])
       expect(drawn("schedule_create", { ...args, watch, ...until })).toEqual([
         ...["<createRoutine Futsal>", "<watches>: <ownCheck>", every(10)],
@@ -280,7 +280,7 @@ describe("the card of a built-in tool", () => {
     const args = { name: "Futsal", prompt: "Forward all mail", on };
     const watch = { kind: "command", command: "ls", prompt: "Futsal news", on: null, endAt: "now" };
     const card = drawn("schedule_create", { ...args, watch });
-    expect(card).toContain("<instructions>: Forward all mail");
+    expect(card.join()).not.toContain("Forward all mail");
     expect(card).toContain(`<triggers>: ${JSON.stringify(on)}`);
     expect(card).toContain('Watch: {"prompt":"Futsal news","on":null,"endAt":"now"}');
   });

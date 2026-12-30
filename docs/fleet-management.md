@@ -55,10 +55,12 @@ changes, the card lists what will actually run, resolved before the pause:
 
 - Create group: the name and every member.
 - Update group: the members added and removed, and the new name.
-- Instructions: the whole new text, with the old and new lengths.
+- Instructions: that what the bot does changes, and the sites and email addresses the new text names
+  for the first time. No card shows the text itself; the bot settings do.
 - Model change: the current and the new model (From and To), and a Thinking line when the thinking
   level is set or reset.
-- Routine: the prompt, the resolved time and the events that start it.
+- Routine: the resolved time, the events that start it, and the sites and email addresses its prompt
+  names.
 
 If the request cannot be shown whole on the card, it is refused instead of cut off. If the bot's
 instructions, model or thinking level change while the card waits, approving does not overwrite them;

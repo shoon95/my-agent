@@ -1,4 +1,4 @@
-import { BUILTIN_TOOL_NAMES } from "@rakazo/contracts";
+import { BUILTIN_TOOL_NAMES, isBuiltinToolName } from "@rakazo/contracts";
 import { say } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCardOptions } from "./approval-ask.js";
@@ -39,6 +39,8 @@ describe("what an approval card shows before its details are opened", () => {
         // A few cards name what they do and list no value at all.
         expect(block.detailFolded ?? !block.detail).toBe(true);
         expect(inSightOf(block).join("\n")).not.toContain("RAW");
+        // What a bot is told to do is not in the details either.
+        if (isBuiltinToolName(tool)) expect(block.detail ?? "").not.toContain(RAW.instructions);
       }
     },
   );
@@ -46,7 +48,7 @@ describe("what an approval card shows before its details are opened", () => {
   it("folds what a card made elsewhere lists, unless it says that a line explains", () => {
     const summary = { title: "Do it?", lines: ["Prompt: RAW", say("changesWork")] };
     expect(shown("a_tool_made_later", {}, { summary })).toEqual([
-      "Changes what the bot does each time. The new text is in the details.",
+      "Changes what the bot does each time.",
     ]);
   });
 

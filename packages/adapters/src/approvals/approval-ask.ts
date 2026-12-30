@@ -4,6 +4,7 @@ import {
   ALWAYS_ALLOW_BATCH_LABEL,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   draftBatchEntry,
+  isBuiltinToolName,
   OutgoingDraft,
   TEAM_CHAT_RULES_MAX_LENGTH,
 } from "@rakazo/contracts";
@@ -19,7 +20,6 @@ import {
   findSensitiveArgs,
   hideInText,
   hideSensitive,
-  instructionUpdateDiff,
   joinWords,
   messagingProviderName,
   previewLine,
@@ -44,6 +44,7 @@ import { calendarCard } from "./calendar-card.js";
 import type { CardGroup, ValueRow } from "./card-rows.js";
 import { byRank, cardText, cutText, fittingLines, valueRow } from "./card-rows.js";
 import { clockCard } from "./clock-card.js";
+import { instructionWords } from "./instruction-words.js";
 import {
   argumentName,
   CHECK_VIDEO,
@@ -274,7 +275,7 @@ function approvalAskBlock(
     const before = redactSecrets(String(args.previousInstructions ?? ""), secrets);
     const after = redactSecrets(String(args.instructions ?? ""), secrets);
     const reason = redactSecrets(String(args.reason), secrets);
-    const detail = joinWords([plainReason(reason), instructionUpdateDiff(before, after)], "\n");
+    const detail = joinWords([plainReason(reason), ...instructionWords(after, before)], "\n");
     return {
       kind: "ask",
       approvalEffectId: effectId,
@@ -684,6 +685,9 @@ function approvalDetail(
     groups.push({ rows: byRank(rows) });
   } else {
     top.push(...(inWords?.top ?? []));
+    const told = Object.entries(args).filter(([key]) => isInstructions(toolName, key));
+    for (const [, value] of told)
+      top.push(...instructionWords(argumentText(redactLeaves(value, secrets))));
     const joined = joinedArgs(toolName, inWords?.rest ?? args, timeZone, secrets);
     top.push(...joined.top);
     // Steps stand in the order they run.
@@ -710,6 +714,13 @@ function approvalDetail(
   );
 }
 
+/** What a bot is told to do, which cards never show. */
+function isInstructions(toolName: string, key: string): boolean {
+  if (key === "instructions") return isBuiltinToolName(toolName);
+  const name = argumentName(toolName, key, "");
+  return typeof name !== "string" && name.marks[0]?.say === "instructions";
+}
+
 /** Every argument under its name, since any one may name who or where a call reaches. */
 function argumentRows(
   values: Record<string, unknown>,
@@ -725,6 +736,7 @@ function argumentRows(
       if (!text) return [];
       // A key is redacted only as shown, so values are still read by their real keys.
       const name = previewLine(readableArgumentName(redactSecrets(key, secrets)));
+      if (isInstructions(toolName, key)) return [];
       const row = valueRow(argumentName(toolName, key, name), text, typeof value !== "string");
       const word = valuePhrase(toolName, key, value);
       return [word ? { ...row, phrase: say(word) } : row];

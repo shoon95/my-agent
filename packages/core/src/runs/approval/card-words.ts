@@ -41,7 +41,9 @@ export const CARD_PHRASES = {
   updateRoutine: "Update “{0}”?",
   resumeRoutine: "Turn “{0}” back on?",
   pauseRoutine: "Pause “{0}”?",
-  changesWork: "Changes what the bot does each time. The new text is in the details.",
+  changesWork: "Changes what the bot does each time.",
+  // The sites and email addresses that instructions name for the first time.
+  newAddresses: "New addresses in it",
   sendsToApp: "Send replies to linked messaging app",
   payOn: "Pay on {0}?",
   payHere: "Complete a payment on this page?",

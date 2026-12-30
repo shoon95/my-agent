@@ -32,6 +32,7 @@ import {
   MAX_APPROVAL_DETAIL_LENGTH,
   MAX_APPROVAL_SUMMARY_LENGTH,
 } from "../approvals/approval-ask.js";
+import { instructionWords } from "../approvals/instruction-words.js";
 import {
   attachedImageArtifactIds,
   resolveUpdateBotAvatar,
@@ -401,13 +402,7 @@ async function prepareChildInstructions(
     },
     summary: {
       title: say("childInstructions", cardName(child.name)),
-      lines: [
-        `Old length: ${current.instructions.length} characters`,
-        `New length: ${instructions.length} characters`,
-        // Not a row, whose indents could make a long text too long to ask.
-        joinWords([say("instructions"), ":"]),
-        instructions,
-      ],
+      lines: instructionWords(instructions, current.instructions),
     },
   };
 }

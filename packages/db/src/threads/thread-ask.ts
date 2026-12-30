@@ -21,7 +21,6 @@ import {
   callIdFromClientNonce,
   choicePrompt,
   DISMISSED_SECRET_PROMPT,
-  instructionUpdateDiff,
   isApprovalAskBlock,
   isSecretAskBlock,
   messageReaction,
@@ -581,10 +580,6 @@ async function commitAnswerRunInput(
           ...(editedInstructions !== undefined && pendingAsk.instructionUpdate
             ? {
                 instructionUpdate: { ...pendingAsk.instructionUpdate, after: editedInstructions },
-                detail: instructionUpdateDiff(
-                  pendingAsk.instructionUpdate.before,
-                  editedInstructions,
-                ),
               }
             : {}),
         }

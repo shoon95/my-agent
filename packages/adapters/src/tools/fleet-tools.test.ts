@@ -4,7 +4,7 @@ import type {
   JobPublisher,
   SandboxProvider,
 } from "@rakazo/adapter-kit";
-import { cardRows, joinWords, say, wordCard } from "@rakazo/core";
+import { cardRows, explanation, say, wordCard } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { ModelLockedError } from "@rakazo/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -706,7 +706,6 @@ describe("prepareFleetRequest create_child_routine", () => {
 
   const routine = { bot_name: "Writer", name: "Daily", prompt: "Check in" };
   const ask = ["<scheduleFor|Daily|Writer>"];
-  const says = ["<instructions>: Check in"];
   const paris = "Europe/Paris";
 
   // Times are on the clock of the routine's own zone, which stands beside each.
@@ -786,14 +785,10 @@ describe("prepareFleetRequest create_child_routine", () => {
   ])("shows %s", async (_, given, rows) => {
     const { deps } = fakeFleet(fleet);
     const args = { ...routine, ...given };
-    expect(await cardOf(deps, run, "create_child_routine", args)).toEqual([
-      ...ask,
-      ...rows,
-      ...says,
-    ]);
+    expect(await cardOf(deps, run, "create_child_routine", args)).toEqual([...ask, ...rows]);
   });
 
-  it("keeps the lines of the prompt, and shows whole what the title cuts", async () => {
+  it("shows whole what the title cuts, and never the prompt", async () => {
     const { deps } = fakeFleet({
       ...fleet,
       bots: [...fleet.bots, { id: "bot-long", name: `${"긴".repeat(130)}` }],
@@ -815,7 +810,6 @@ describe("prepareFleetRequest create_child_routine", () => {
       `<bot>: ${"긴".repeat(130)}`,
       "<schedule>: <oneTime> (UTC)",
       expect.stringContaining("<nextRun>: "),
-      "<instructions>: Read [redacted] mail:\n\tNew\\u{ad} ones\nSchedule: never",
     ]);
     // Secrets go first: a sign for the line break or quote in one would hide it from the search.
     const hook = { webhook: { contains: ['a\n"b-9'], where: { "key\nb-9": ["x"] } } };
@@ -824,7 +818,6 @@ describe("prepareFleetRequest create_child_routine", () => {
       "<triggers>: <webhook>",
       '<webhook> · <onlyContains>: "[redacted]"',
       '<webhook>: [redacted]: "x"',
-      ...says,
     ]);
   });
 
@@ -848,7 +841,6 @@ describe("prepareFleetRequest create_child_routine", () => {
         "Triggers: Email",
         "Email · Who can start it: Anyone at @example.test",
         'Email · Only when it contains: "bill"',
-        "Instructions: Check in\n  and report",
       ].join("\n"),
     });
   });
@@ -1251,7 +1243,7 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     expect(prepared).toMatchObject({ ok: false, error: expect.stringMatching(/^name: /) });
   });
 
-  it("refuses a prompt that would not fit whole on the card", async () => {
+  it("refuses a prompt that is too long", async () => {
     const { deps } = fakeFleet(fleet);
     const prepared = await prepareFleetRequest(deps, run, "create_child_routine", {
       bot_id: "bot-writer",
@@ -1263,14 +1255,6 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
       ok: false,
       error: "This request is too long to show on the approval card. Shorten it.",
     });
-    // A sign for a hidden character takes more room than it, and the card still shows each.
-    const signs = { bot_id: "bot-writer", name: "Daily", prompt: "\u00ad".repeat(4_000) };
-    const [, , , last] = await cardOf(deps, run, "create_child_routine", {
-      ...signs,
-      every: 1,
-      unit: "days",
-    });
-    expect(last).toBe(`<instructions>: ${"\\u{ad}".repeat(4_000)}`);
   });
 
   it("collapses blank-line padding in the prompt it stores and shows", async () => {
@@ -1787,7 +1771,7 @@ describe("prepareFleetRequest set_child_instructions", () => {
     expected_version: "version-2",
   };
 
-  it("shows the whole new text with the old and new lengths and stores the canonical request", async () => {
+  it("says that the work changes and stores the canonical request", async () => {
     const { deps } = fakeFleet({ bots });
     expect(await prepareFleetRequest(deps, run, "set_child_instructions", edit)).toEqual({
       ok: true,
@@ -1801,10 +1785,7 @@ describe("prepareFleetRequest set_child_instructions", () => {
       },
       summary: {
         title: say("childInstructions", "Child"),
-        lines: [
-          ...["Old length: 16 characters", "New length: 17 characters"],
-          ...[joinWords([say("instructions"), ":"]), "Plan the offsite."],
-        ],
+        lines: [explanation(say("changesWork"))],
       },
     });
   });
@@ -1872,16 +1853,13 @@ describe("prepareFleetRequest set_child_instructions", () => {
     ).toEqual({ ok: false, error: "instructions cannot contain credentials." });
   });
 
-  it("shows 20,000 characters whole and refuses one more", async () => {
+  it("takes 20,000 characters and refuses one more", async () => {
     const { deps } = fakeFleet({ bots });
     const longest = await prepareFleetRequest(deps, run, "set_child_instructions", {
       ...edit,
       instructions: "i".repeat(20_000),
     });
-    expect(longest).toMatchObject({
-      ok: true,
-      summary: { lines: expect.arrayContaining(["i".repeat(20_000)]) },
-    });
+    expect(longest).toMatchObject({ ok: true });
     expect(
       await prepareFleetRequest(deps, run, "set_child_instructions", {
         ...edit,

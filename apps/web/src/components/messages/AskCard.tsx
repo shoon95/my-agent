@@ -715,9 +715,9 @@ function PromptAskCard({
         <div
           className={cn(
             "mt-3.5 flex gap-2",
-            // A narrow card stacks an approval's answers at one width rather than wrapping them.
+            // A narrow card stacks an approval's answers at one width. A wide one gives each its room.
             approvalActions && !routineUpdate && !block.instructionUpdate
-              ? "flex-col @xs:flex-row @xs:flex-wrap @xs:*:flex-1"
+              ? "flex-col @xs:flex-row @xs:flex-wrap @xs:*:flex-auto"
               : "flex-wrap",
           )}
         >
@@ -733,7 +733,7 @@ function PromptAskCard({
                   : cn(
                       "h-auto min-w-0 whitespace-normal py-1",
                       approvalActions && !block.instructionUpdate
-                        ? "min-h-9 text-center"
+                        ? "min-h-9 break-keep text-center"
                         : "min-h-8 text-start",
                     )
               }

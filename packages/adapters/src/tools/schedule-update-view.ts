@@ -1,7 +1,6 @@
 import type { CardPhrase, WordedText } from "@rakazo/core";
 import {
   actionName,
-  diffLines,
   explanation,
   formatCron,
   joinWords,
@@ -9,10 +8,10 @@ import {
   redactSecrets,
   row,
   say,
-  sliceWellFormed,
 } from "@rakazo/core";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
 import { plainLines } from "../approvals/card-rows.js";
+import { instructionWords } from "../approvals/instruction-words.js";
 import { argumentName } from "../approvals/own-tool-words.js";
 import { eventNames, newRoutineWords } from "../approvals/routine-words.js";
 import { cronWords, endWords, moment } from "../approvals/schedule-words.js";
@@ -100,55 +99,14 @@ const RETIMED = new Map<string, CardPhrase>([
   ["nextRun", "nextRun"],
 ]);
 const DETAIL_NAMES = new Map<string, CardPhrase>([
-  ["prompt", "instructions"],
   ["inChat", "inChat"],
   ["sendToMessagingApp", "sendsToApp"],
   ["on", "triggers"],
 ]);
 
-/** Room for old and new instructions, which together stay below what a card's details hold. */
-const PROMPTS_LENGTH = 3_600;
-const NEW_PROMPT_LENGTH = 3_000;
-
-/** The sentences of instructions, and the words of one that runs on without an end. */
-const pieces = (text: string) =>
-  text
-    .split(/(?<=[.!?。]\s|\n)/)
-    .flatMap((part) => (part.length > 300 ? (part.match(/\S{1,40}\s*|\s+/g) ?? []) : [part]));
-
-/** Two instructions, or where both would not fit, only what changed between them, in order. */
-function changedText(before: string, after: string) {
-  if (before.length + after.length <= PROMPTS_LENGTH) return { before, after };
-  const lines = diffLines(pieces(before), pieces(after));
-  // The start of what stands next to a change stays, as it tells where a sentence moved or went.
-  const near = (at: number) =>
-    [lines[at - 1], lines[at + 1]].some((line) => line && line.sign !== " ");
-  const nextTo = (text: string) => (text.length > 60 ? `${sliceWellFormed(text, 50)}\0` : text);
-  const only = (sign: "-" | "+", around: boolean) => {
-    const kept = lines.map((line, at) => {
-      if (line.sign === " ") return around && near(at) ? nextTo(line.text) : "\0";
-      return line.sign === sign ? line.text : "";
-    });
-    return kept.join("").replace(/\0+/g, "… ").trim();
-  };
-  const both = (around: boolean) => ({ before: only("-", around), after: only("+", around) });
-  const full = both(true);
-  if (full.before.length + full.after.length <= PROMPTS_LENGTH) return full;
-  // The changes themselves come before what stands next to them.
-  const bare = both(false);
-  const cut = (text: string, room: number) =>
-    text.length > room ? `${sliceWellFormed(text, room)}…` : text;
-  const next = cut(
-    bare.after,
-    Math.max(NEW_PROMPT_LENGTH, PROMPTS_LENGTH - bare.before.length - 1),
-  );
-  return { before: cut(bare.before, PROMPTS_LENGTH - next.length), after: next };
-}
-
 /**
  * An update's card: turning a routine on or off is asked as that, with when it runs and when it
- * ends. What the bot is told to do each time is its note to itself, so it waits in the details, and
- * the card only says that it changes.
+ * ends. Of what the bot is told to do each time it says only that it changes.
  */
 export function routineUpdateCard(
   plan: RoutinePlan,
@@ -182,7 +140,6 @@ export function routineUpdateCard(
         ? [fact("runAt", at)]
         : []
       : crons.map((cron) => fact("schedule", cronWords(cron, timezone)));
-  // The card has room for some thousand characters, so the prompt, the longest, comes last.
   const { prompt, nextRun, ...rest } = changes;
   // The next run moves with most changes. Only a call that sets the first run says where it was.
   const moved = nextRun && startAt;
@@ -231,10 +188,9 @@ export function routineUpdateCard(
       ...(changes.endAt && !plan.endsAt ? [fact("ends", say("none"))] : []),
       ...(plan.endsAt ? [fact("ends", endWords(plan.endsAt, timezone))] : []),
       ...eventNames(args.on).map(({ name, words }) => fact(name, words)),
-      ...(prompt ? [explanation(say("changesWork"))] : []),
+      ...(prompt ? instructionWords(clean(prompt.after), clean(prompt.before)) : []),
       ...rowsOf(short),
       ...others,
-      ...(prompt ? rowsOf({ prompt: changedText(clean(prompt.before), clean(prompt.after)) }) : []),
     ],
   };
 }

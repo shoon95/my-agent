@@ -101,7 +101,7 @@ function removalsFirst(lines: DiffLine[]): DiffLine[] {
 }
 
 /** The lines both sides share are kept; everything else is a removal then an addition. */
-export function diffLines(before: string[], after: string[]): DiffLine[] {
+function diffLines(before: string[], after: string[]): DiffLine[] {
   let start = 0;
   while (start < before.length && start < after.length && sameLine(before[start]!, after[start]!))
     start++;

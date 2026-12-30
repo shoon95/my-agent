@@ -1,8 +1,8 @@
 import type { RoutineEventTrigger } from "@rakazo/contracts";
 import type { WordedText } from "@rakazo/core";
-import { joinWords, messagingProviderName, redactSecrets, row, say } from "@rakazo/core";
+import { joinWords, messagingProviderName, redactSecrets, say } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
-import { valueRow } from "../../approvals/card-rows.js";
+import { instructionWords } from "../../approvals/instruction-words.js";
 import { cronWords, endWords, moment } from "../../approvals/schedule-words.js";
 import type { RoutineEvents } from "../../routines/routine-triggers.js";
 import type { CardValues } from "./fleet-fields.js";
@@ -92,8 +92,6 @@ export function routineCard(
     ["bot", botName],
   ];
   const { summary, length } = fleetCard("scheduleFor", names, rows, secrets);
-  // Last, with its own lines: where a card has no room for all, the rows above stay in sight.
-  const { text } = valueRow("", redactSecrets(prompt, secrets));
-  const lines = [...summary.lines, row(say("instructions"), text)];
+  const lines = [...summary.lines, ...instructionWords(redactSecrets(prompt, secrets))];
   return { summary: { ...summary, lines }, length: length + prompt.length };
 }

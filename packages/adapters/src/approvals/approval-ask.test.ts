@@ -369,7 +369,7 @@ describe("buildApprovalAskBlock", () => {
   });
 });
 
-it("shows the instruction change as a line diff with Apply and Dismiss", () => {
+it("says that instructions change, not what they say, with Apply and Dismiss", () => {
   const block = buildApprovalAskBlock(
     "effect-1",
     "update_bot",
@@ -384,7 +384,7 @@ it("shows the instruction change as a line diff with Apply and Dismiss", () => {
   );
   expect(block).toMatchObject({
     kind: "ask",
-    detail: "Learned preference\n  Draft only\n+ Ask before sending",
+    detail: "Learned preference\nChanges what the bot does each time.",
     detailFolded: true,
     instructionUpdate: {
       botId: "bot-1",
@@ -568,14 +568,17 @@ describe("agent connection response cards", () => {
   });
 });
 
-it("shows a bot's first instructions as plain text", () => {
+it("does not show a bot's first instructions", () => {
   const block = buildApprovalAskBlock(
     "effect-1",
     "update_bot",
     { botId: "bot-1", previousInstructions: "", instructions: "Draft only", reason: "Set in chat" },
     [],
   );
-  expect(block).toMatchObject({ detail: "Set in chat\nDraft only", detailFolded: true });
+  expect(block).toMatchObject({
+    detail: "Set in chat\nChanges what the bot does each time.",
+    detailFolded: true,
+  });
 });
 
 describe("private details on an approval card", () => {

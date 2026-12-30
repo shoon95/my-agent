@@ -2441,6 +2441,11 @@ msgid "Always allow"
 msgstr "Завжди дозволяти"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "Завжди дозволяти"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "Завжди дозволяти для цих елементів"
 
@@ -7508,8 +7513,12 @@ msgid "Pause “{0}”?"
 msgstr "Призупинити «{0}»?"
 
 #: packages/i18n/src/chat/approval-card.ts
-msgid "Changes what the bot does each time. The new text is in the details."
-msgstr "Змінює те, що бот робить щоразу. Новий текст — у подробицях."
+msgid "Changes what the bot does each time."
+msgstr "Змінює те, що бот робить щоразу."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "Нові адреси"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

@@ -2440,6 +2440,11 @@ msgid "Always allow"
 msgstr "Selalu izinkan"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "Selalu izinkan"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "Selalu izinkan untuk item ini"
 
@@ -7507,8 +7512,12 @@ msgid "Pause “{0}”?"
 msgstr "Jeda “{0}”?"
 
 #: packages/i18n/src/chat/approval-card.ts
-msgid "Changes what the bot does each time. The new text is in the details."
-msgstr "Mengubah apa yang dilakukan bot setiap kali. Teks barunya ada di detail."
+msgid "Changes what the bot does each time."
+msgstr "Mengubah apa yang dilakukan bot setiap kali."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "Alamat baru di dalamnya"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

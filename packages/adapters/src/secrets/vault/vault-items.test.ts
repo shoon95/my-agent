@@ -468,12 +468,12 @@ describe("approving a saved login", () => {
     const [title, code] = [summary.title, say("typesCode")] as ReturnType<typeof say>[];
     expect(buildApprovalAskBlock("id", "browser_act", {}, [], { summary })).toMatchObject({
       text: "Sign in to login.example.test with Work login?",
-      words: { text: title!.marks, detail: code!.marks },
+      words: { text: title!.marks, detail: expect.arrayContaining(code!.marks) },
       detail: "This types the login's authenticator code.",
     });
     // Each part keeps its own words when only the other hides something.
     const hidden = buildApprovalAskBlock("id", "browser_act", {}, ["Work login"], { summary });
-    expect(hidden).toMatchObject({ words: { detail: code!.marks } });
+    expect(hidden).toMatchObject({ words: { detail: expect.arrayContaining(code!.marks) } });
     expect(vaultLoginUseOf(use)).toEqual(use);
     expect(vaultLoginUseOf({ ...use, account: "alice" })).toEqual(use);
     expect(vaultLoginUseOf({ ...use, site: "http://login.example.test" })).toBeUndefined();

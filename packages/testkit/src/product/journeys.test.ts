@@ -4834,9 +4834,8 @@ describeJourneys("required product journeys", () => {
       );
       const card = JSON.stringify(pending.waiting.messages);
       expect(card).toContain("Replace the instructions of Scout?");
-      expect(card).toContain("Old length: 0 characters");
-      expect(card).toContain("New length: 16 characters");
-      expect(card).toContain("Plan the offsite");
+      expect(card).toContain("Changes what the bot does each time.");
+      expect(card.split("Plan the offsite")).toHaveLength(2); // Only in what the owner wrote.
       expect(card).not.toContain("Always allow this tool");
       expect((await childState(scout.id)).instructions).toBe("");
       await answerAndSettle(cookie, chief.id, pending, "allow");
@@ -5099,7 +5098,7 @@ describeJourneys("required product journeys", () => {
       const pending = await sendForApproval(cookie, chief.id, prompt);
       const card = JSON.stringify(pending.waiting.messages);
       expect(card).toContain("Schedule “Brief” for Scout?");
-      expect(card).toContain("Instructions: Summarize the news");
+      expect(card.split("Summarize the news")).toHaveLength(2); // Only in what the owner wrote.
       expect(await prisma.routine.count({ where: { botId: scout.id } })).toBe(0);
       await answerAndSettle(cookie, chief.id, pending, "allow");
 

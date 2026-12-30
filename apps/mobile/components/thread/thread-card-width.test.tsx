@@ -1886,7 +1886,7 @@ describe("thread cards", () => {
     renderBlocks([{ ...answered, text: title.text, detail: detail.text }]);
     act(() => container.querySelector("button")!.click());
     expect(container.textContent).toBe(
-      `“Trip” 스페이스를 만들까요?한 번 허용됨이름: Trip\n${nine}`,
+      `“Trip” 스페이스를 만들까요?이번만 허용함이름: Trip\n${nine}`,
     );
   });
 
@@ -2493,7 +2493,7 @@ describe("answering approvals together", () => {
     ];
     expect(boxes().map(({ ariaLabel }) => ariaLabel)).toEqual(expect.arrayContaining([a, b]));
     for (const box of boxes().slice(0, 2)) act(() => box.click());
-    press("한 번 허용");
+    press("이번만 허용");
     expect(alert()[1]).toBe(`${a}\n\n${b}`);
   });
 
