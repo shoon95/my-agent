@@ -41,6 +41,10 @@ jobs:
         run: |
           defaults write -g AppleLanguages '("ko-KR")'
           pnpm check:personal "$RUNNER_TEMP/moa.png"
+          # 앱 이름이 무엇이든, 켜 보기가 진짜 키체인에 암호화 열쇠를 남겼으면 실패한다.
+          security dump-keychain > "$RUNNER_TEMP/keychain.txt"
+          if grep "Safe Storage" "$RUNNER_TEMP/keychain.txt"; then exit 1; fi
+          echo "진짜 키체인을 쓰지 않았어요."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
