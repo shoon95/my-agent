@@ -11681,7 +11681,7 @@ msgstr "마이크를 사용할 수 없습니다."
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
 msgid "Minimal"
-msgstr "미니멀"
+msgstr "두부"
 
 #: packages/i18n/src/thinking-level.ts
 msgid "Minimal"

@@ -1,5 +1,11 @@
 import { BOT_COLOR_LIST } from "@rakazo/contracts";
-import { contrastRatio, seededLogoAvatarColor } from "@rakazo/core";
+import type { LogoAvatarActivity } from "@rakazo/core";
+import {
+  contrastRatio,
+  LOGO_AVATAR_PAINT,
+  logoAvatarPlate,
+  seededLogoAvatarColor,
+} from "@rakazo/core";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BotAvatar } from "./bot-avatar.js";
@@ -22,16 +28,12 @@ describe("logo-derived avatar prototype", () => {
     expect(html).toContain('data-vector-body="true"');
     expect(html).not.toContain("<image");
     expect(html).not.toContain("<filter");
-    // The two light windows contain vector gradients only, never an image or baked eyes.
-    expect([...html.matchAll(/<mask\b/g)]).toHaveLength(2);
-    expect(html).toContain("mask-type:luminance");
-    expect(html).not.toContain("orange-bot.png");
     expect(html).toContain("logo-avatar-gaze");
     expect(html).toContain('role="img"');
     expect(html).toContain('aria-label="Inbox is reading"');
   });
 
-  it("gives repeated avatars unique local mask and gradient references", () => {
+  it("gives repeated avatars unique local clip and gradient references", () => {
     const html = renderToString(
       <>
         <LogoAvatar />
@@ -40,7 +42,7 @@ describe("logo-derived avatar prototype", () => {
     );
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThan(4);
+    expect(ids.length).toBeGreaterThanOrEqual(4);
   });
 
   it.each([16, 20])("keeps %spx avatars still", (size) => {
@@ -68,24 +70,24 @@ describe("logo-derived avatar prototype", () => {
     expect(html).not.toContain("<image");
   });
 
-  it("retains a supplied body colour and uses light eyes on a dark body", () => {
-    const html = renderToString(<LogoAvatar identity="dark-bot" avatarValue="#101014" />);
-    expect(html).toContain('data-color="#101014"');
-    const eyeInk = html.match(
-      /<linearGradient[^>]*id="logo-eye[^>]*>[\s\S]*?stop-color="([^"]+)"/,
-    )?.[1];
-    expect(eyeInk).toBeDefined();
-    expect(contrastRatio("#101014", eyeInk!)).toBeGreaterThanOrEqual(3);
-    expect(html).toContain("radialGradient");
-    expect(html).not.toContain("feColorMatrix");
-  });
+  it.each([...BOT_COLOR_LIST.map(({ hex }) => hex), "#101014"])(
+    "puts %s behind the tofu, apart from its body",
+    (hex) => {
+      const html = renderToString(<LogoAvatar identity="plate" avatarValue={hex} />);
+      const plate = logoAvatarPlate(hex);
+      expect(html).toContain(`data-color="${hex}"`);
+      expect(html).toContain(`fill="${plate}"`);
+      expect(contrastRatio(plate, LOGO_AVATAR_PAINT.mid)).toBeGreaterThan(1.25);
+    },
+  );
 
-  it.each(BOT_COLOR_LIST)("keeps $name eyes legible", ({ hex }) => {
-    const html = renderToString(<LogoAvatar identity="contrast-sample" avatarValue={hex} />);
-    const eyeInk = html.match(
-      /<linearGradient[^>]*id="logo-eye[^>]*>[\s\S]*?stop-color="([^"]+)"/,
-    )?.[1];
-    expect(eyeInk).toBeDefined();
-    expect(contrastRatio(hex, eyeInk!)).toBeGreaterThanOrEqual(3);
+  it("changes the mouth with the activity", () => {
+    const mouth = (activity: LogoAvatarActivity) =>
+      renderToString(<LogoAvatar activity={activity} />).match(
+        /class="logo-avatar-mouth" d="([^"]+)"/,
+      )?.[1];
+    expect(new Set([mouth("idle"), mouth("reading"), mouth("waiting"), mouth("error")]).size).toBe(
+      4,
+    );
   });
 });

@@ -1,17 +1,19 @@
 {
-  "fill": "system-dark",
+  "fill": {
+    "solid": "srgb:0.81176,0.89020,0.93333,1.00000"
+  },
   "groups": [
     {
       "layers": [
         {
           "glass": false,
-          "image-name": "orange-bot.png",
-          "name": "orange-bot"
+          "image-name": "tofu.png",
+          "name": "tofu"
         }
       ],
       "position": {
         "scale": 1,
-        "translation-in-points": [0, 90]
+        "translation-in-points": [0, 0]
       },
       "shadow": {
         "kind": "neutral",

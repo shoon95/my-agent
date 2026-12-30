@@ -21,6 +21,11 @@ test("bot settings open Avatar Studio on the Bot tab", async ({ page }, testInfo
   await expect(studio.getByTestId("avatar-studio-bot-tab")).toBeVisible();
 
   const pack = studio.getByTestId("bot-style-select");
+  // 새 봇은 두부로 시작한다. 모양 고르기는 Original에 있다.
+  await expect(pack).toHaveText("Minimal");
+  await expect(studio.locator(".rakazo-logo-avatar").first()).toBeVisible();
+  await pack.click();
+  await page.getByTestId("avatar-packs").getByRole("button", { name: "Original" }).click();
   await expect(pack).toHaveText("Original");
   const ownShape = studio.getByRole("button", { name: "Own shape", exact: true });
   const wedge = studio.getByRole("button", { name: "Shape 2", exact: true });

@@ -5,9 +5,6 @@
   overflow: hidden;
   vertical-align: middle;
 }
-.logo-avatar-plate {
-  fill: var(--sidebar);
-}
 .logo-avatar-outline {
   fill: none;
   stroke: var(--border);
@@ -18,10 +15,6 @@
 }
 .logo-avatar-gaze {
   transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.logo-avatar-glint {
-  fill: var(--logo-eye-light);
-  opacity: 0.15;
 }
 .logo-avatar-eye-lid {
   transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);

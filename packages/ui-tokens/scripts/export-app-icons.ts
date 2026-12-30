@@ -12,29 +12,24 @@ const variants = (await readdir(path(sources)))
 const icons = [{ id: "default", square: path("apps/mobile/assets/icon.png") }, ...variants];
 
 // The pre-Tahoe Dock shape: a rounded plate inset from the canvas, with a soft shadow below it.
-const MAC_SIZE = 512;
-const MAC_PLATE = 412;
-const MAC_INSET = (MAC_SIZE - MAC_PLATE) / 2;
-const plateMask = Buffer.from(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${MAC_PLATE}" height="${MAC_PLATE}"><rect width="${MAC_PLATE}" height="${MAC_PLATE}" rx="92" fill="white"/></svg>`,
-);
-const shadow = await sharp(
-  Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${MAC_SIZE}" height="${MAC_SIZE}"><rect x="${MAC_INSET}" y="${MAC_INSET + 6}" width="${MAC_PLATE}" height="${MAC_PLATE}" rx="92" fill="black" fill-opacity="0.45"/></svg>`,
-  ),
-)
-  .blur(8)
-  .png()
-  .toBuffer();
-
-async function macIcon(square: string) {
+async function macIcon(square: string, size = 512) {
+  const at = (value: number) => Math.round((value * size) / 512);
+  const plateSize = at(412);
+  const inset = at(50);
+  const mask = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${plateSize}" height="${plateSize}"><rect width="${plateSize}" height="${plateSize}" rx="${at(92)}" fill="white"/></svg>`,
+  );
+  const shadow = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect x="${inset}" y="${inset + at(6)}" width="${plateSize}" height="${plateSize}" rx="${at(92)}" fill="black" fill-opacity="0.45"/></svg>`,
+  );
   const plate = await sharp(square)
-    .resize(MAC_PLATE, MAC_PLATE)
-    .composite([{ input: plateMask, blend: "dest-in" }])
+    .resize(plateSize, plateSize)
+    .composite([{ input: mask, blend: "dest-in" }])
     .png()
     .toBuffer();
-  return sharp(shadow)
-    .composite([{ input: plate, top: MAC_INSET, left: MAC_INSET }])
+  const base = await sharp(shadow).blur(at(8)).png().toBuffer();
+  return sharp(base)
+    .composite([{ input: plate, top: inset, left: inset }])
     .png()
     .toBuffer();
 }
@@ -48,12 +43,7 @@ for (const dir of [
   await mkdir(path(dir), { recursive: true });
 }
 for (const { id, square } of icons) {
-  // The default Dock icon comes from the packaged app; these restore or replace it at runtime.
-  const mac =
-    id === "default"
-      ? await sharp(path("apps/desktop/assets/icon-macos.png")).resize(MAC_SIZE).png().toBuffer()
-      : await macIcon(square);
-  await sharp(mac).toFile(path(`apps/desktop/assets/app-icons/${id}-macos.png`));
+  await sharp(await macIcon(square)).toFile(path(`apps/desktop/assets/app-icons/${id}-macos.png`));
   await sharp(square)
     .resize(256)
     .png()
@@ -75,3 +65,7 @@ for (const { id, square } of icons) {
     .webp({ quality: 88 })
     .toFile(path(`apps/web/public/app-icons/${id}.webp`));
 }
+// 개발용으로 띄운 맥 앱의 Dock 아이콘은 두 배 크기로 따로 둔다.
+await sharp(await macIcon(path("apps/mobile/assets/icon.png"), 1024)).toFile(
+  path("apps/desktop/assets/icon-macos.png"),
+);

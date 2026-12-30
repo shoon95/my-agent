@@ -4,10 +4,11 @@ import {
   LOGO_AVATAR_BODY_Y,
   LOGO_AVATAR_EYES,
   LOGO_AVATAR_VIEWBOX,
-  logoAvatarEyeInk,
+  logoAvatarMouth,
+  logoAvatarPlate,
   logoAvatarTraits,
+  LOGO_AVATAR_PAINT as paint,
 } from "@rakazo/core";
-import { botEyeColor, tokens } from "@rakazo/ui-tokens";
 import type { CSSProperties } from "react";
 import { memo, useId, useMemo } from "react";
 import { useAvatarGaze } from "./hooks/use-avatar-gaze.js";
@@ -17,7 +18,7 @@ import { cn } from "./lib/utils.js";
 import { LogoAvatarBody } from "./logo-avatar-body.js";
 import "./logo-avatar.css";
 
-/** Generated vector logo renderer. BotAvatar owns set selection and custom images. */
+/** 말랑이 봇 얼굴. BotAvatar owns set selection and custom images. */
 const eyes = LOGO_AVATAR_EYES;
 const VIEWBOX_WIDTH = Number(LOGO_AVATAR_VIEWBOX.split(" ")[2]);
 /** The point between the eyes, which a turned head narrows them around. */
@@ -70,7 +71,6 @@ export const LogoAvatar = memo(function LogoAvatar({
     VIEWBOX_WIDTH,
     gazeKey,
   );
-  const eyeInk = logoAvatarEyeInk(traits.color, tokens);
   return (
     <svg
       ref={ref}
@@ -92,7 +92,6 @@ export const LogoAvatar = memo(function LogoAvatar({
       style={
         {
           "--logo-task-stroke": Math.max(2.4, 100 / Math.max(1, size)),
-          "--logo-eye-light": eyeInk === botEyeColor ? tokens.foreground : botEyeColor,
           "--logo-blink-name": `logo-avatar-blink-${traits.blinkVariant}`,
           "--logo-blink-duration": `${traits.blinkMs}ms`,
           "--logo-blink-delay": `${traits.blinkDelayMs}ms`,
@@ -104,14 +103,9 @@ export const LogoAvatar = memo(function LogoAvatar({
         <clipPath id={`logo-plate-${id}`}>
           <rect width="100" height="100" rx="23" />
         </clipPath>
-        <linearGradient id={`logo-eye-${id}`} x2="0.8" y2="1">
-          <stop stopColor={eyeInk} stopOpacity="0.8" />
-          <stop offset="0.35" stopColor={eyeInk} />
-          <stop offset="1" stopColor={eyeInk} />
-        </linearGradient>
       </defs>
       <g clipPath={`url(#logo-plate-${id})`}>
-        <rect className="logo-avatar-plate" width="100" height="100" rx="23" />
+        <rect width="100" height="100" rx="23" fill={logoAvatarPlate(traits.color)} />
         {layers.map((layer) => (
           <g
             key={layer.key}
@@ -136,17 +130,21 @@ export const LogoAvatar = memo(function LogoAvatar({
               data-avatar-gaze={layer.key === gazeKey ? "head" : undefined}
             >
               <g transform={`translate(0 ${LOGO_AVATAR_BODY_Y})`}>
-                <LogoAvatarBody
-                  id={`${id}-${layer.key}`}
-                  color={traits.color}
-                  originalOrange={traits.originalOrange}
-                />
+                <LogoAvatarBody id={`${id}-${layer.key}`} />
                 <g
                   className="logo-avatar-gaze"
                   data-avatar-gaze={layer.key === gazeKey ? "eyes" : undefined}
                   style={{ transformOrigin: EYES_ORIGIN }}
                 >
                   <g className="logo-avatar-scan">
+                    <path
+                      className="logo-avatar-mouth"
+                      d={logoAvatarMouth(layer.activity)}
+                      fill="none"
+                      stroke={paint.ink}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
                     {[eyes.leftCx, eyes.rightCx].map((x, index) => (
                       <g
                         className={`logo-avatar-eye-lid logo-avatar-eye-${index}`}
@@ -162,14 +160,15 @@ export const LogoAvatar = memo(function LogoAvatar({
                             cy={eyes.cy}
                             rx={eyes.width / 2}
                             ry={eyes.height / 2}
-                            fill={`url(#logo-eye-${id})`}
+                            fill={paint.ink}
                           />
                           <ellipse
                             className="logo-avatar-glint"
-                            cx={x - 1.2}
-                            cy={eyes.cy - 3.6}
-                            rx="1.4"
-                            ry="2.2"
+                            cx={x + 1.5}
+                            cy={eyes.cy - 2.2}
+                            rx="1.5"
+                            ry="1.5"
+                            fill={paint.gloss}
                           />
                         </g>
                       </g>

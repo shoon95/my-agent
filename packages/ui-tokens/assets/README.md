@@ -1,23 +1,29 @@
 # App icon source
 
 `Rakazo.icon` is the shared editable source for macOS and iOS. Open it in Apple's
-Icon Composer with Xcode 26 or newer. The orange foreground keeps its original
-lighting, sits 90 points below center, and uses the system dark background.
+Icon Composer with Xcode 26 or newer. The foreground is the 두부 character on a
+plain pale blue background.
+
+The character is drawn from the same paths as the bot avatar
+(`packages/core/src/avatars/logo-avatar-art.ts`). After changing it, run these in order:
+
+1. `pnpm --filter @rakazo/ui-tokens draw:tofu` draws the icon source and the alternate icons.
+2. `pnpm --filter @rakazo/ui-tokens export:brand`
+3. `pnpm --filter @rakazo/ui-tokens export:app-icons`
 
 macOS packaging compiles the source into a Tahoe asset catalog and generates the
 legacy ICNS fallback. Expo copies the same source into the iOS project.
 
 The platform exports are:
 
-- `apps/desktop/assets/icon-macos.png`: Icon Composer's default appearance,
-  1024-pixel macOS pre-Tahoe export, including Dock margins for development launches.
+- `apps/desktop/assets/icon-macos.png`: 1024-pixel macOS export written by
+  `export:app-icons`, including Dock margins for development launches.
 - `apps/mobile/assets/icon.png`: opaque 1024-pixel square for the generic/legacy icon,
   with no rounded mask or Dock margins.
 - `apps/mobile/assets/adaptive-icon.png`: transparent 1024-pixel Android foreground;
-  the bot is 820 pixels wide, centered horizontally and offset 179 pixels from the top.
-  Its face stays inside the launcher's safe area and the body extends below the mask.
-- `apps/mobile/assets/icon-background.png`: opaque Android background using the
-  shared dark background token.
+  the whole character stays inside the launcher's safe area.
+- `apps/mobile/assets/icon-background.png`: opaque Android background in the
+  same pale blue.
 - `apps/mobile/assets/monochrome-icon.png`: matching Android alpha silhouette with
   transparent eyes for themed launchers.
 
@@ -26,7 +32,7 @@ never bake Mac corners, a rim, or an outer shadow into adaptive layers.
 
 Run `pnpm --filter @rakazo/ui-tokens export:brand` to refresh the web and marketing
 favicons, install icons, marketing mark, Windows/Linux icons, mobile splash, and
-mobile web favicon. These use the same orange foreground with the shared dark
+mobile web favicon. These use the same character and pale blue
 background, a rounded mask for small browser marks, and transparent splash padding.
 The notification export uses the Android monochrome silhouette so its eyes remain
 transparent. Apple Icon Composer and Android launcher exports remain separate
@@ -46,9 +52,6 @@ build resizes into its alternate icon sets, and the web picker thumbnails.
 
 ## Animated vector avatars
 
-The animated Rakazo avatar uses SVG paths and gradients in the shared
-`logo-avatar-art.ts` definition. Its contour is sampled from this canonical
-source's alpha silhouette. The hands and lighting are simplified vector shapes;
-the original photographic skin grain is intentionally not reproduced. No raster
-body is embedded or loaded by the vector renderer. The canonical icon and its
-platform exports remain unchanged.
+The default bot avatar uses the SVG paths in the shared `logo-avatar-art.ts` definition,
+which the icons above are also drawn from. No raster image is embedded or loaded by the
+vector renderer.
