@@ -203,6 +203,8 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   updateRoutine: (v) => t`Update “${v[0]}”?`,
   resumeRoutine: (v) => t`Turn “${v[0]}” back on?`,
   pauseRoutine: (v) => t`Pause “${v[0]}”?`,
+  whyUnexplained: () =>
+    t`Nothing here could put this change in plain words. If you're not sure, deny it.`,
   changesWork: () => t`Changes what the bot does each time.`,
   newAddresses: () => t`New addresses in it`,
   sendsToApp: () => t`Send replies to linked messaging app`,

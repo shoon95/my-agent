@@ -56,6 +56,7 @@ import {
   resolveAutoReviewChecker,
 } from "../../approvals/auto-review.js";
 import { asksByName, prepareNamedApproval } from "../../approvals/named-approval.js";
+import { hidesInstructions } from "../../approvals/own-tool-words.js";
 import { whyAsked } from "../../approvals/why-asked.js";
 import { pagePaymentPrecheck, paysWithWallet } from "../../billing/spending-gate.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
@@ -449,22 +450,8 @@ export async function gateToolCall(
         : resolvedRules;
   const reviewable =
     mode === "auto" && !mandatoryInAnyRun && !(redoneAction && requiresApprovalByDefault);
-  const injectedReview = reviewable ? deps.autoReview : undefined;
-  const reviewSettings = !reviewable || injectedReview ? null : await ctx.trust.loadApprovalModel();
-  const memberChecker = reviewSettings?.primarySource === "member";
-  const checker = !reviewable
-    ? undefined
-    : reviewSettings
-      ? reviewSettings.primary
-        ? {
-            provider: reviewSettings.primary.provider,
-            model: reviewSettings.primary.modelId,
-            thinkingLevel: reviewSettings.primary.thinkingLevel,
-            credentialId: reviewSettings.primary.credentialId,
-            creditOfferingId: reviewSettings.primary.creditOfferingId,
-          }
-        : null
-      : resolveAutoReviewChecker();
+  const reviewer = reviewable ? await chosenReviewer(ctx) : undefined;
+  const { injectedReview, checker, reviewSettings, memberChecker = false } = reviewer ?? {};
   const checkerConfigured =
     reviewable &&
     (Boolean(injectedReview) ||
@@ -707,7 +694,8 @@ export async function gateToolCall(
           "reject",
         ).expected
       : undefined;
-  const runAutoReview = async () => {
+  const runAutoReview = async (explainOnly = false) => {
+    const judge = explainOnly ? await chosenReviewer(ctx) : reviewer;
     const judged = await reviewToolCall(ctx, {
       name,
       args: sensitive.forReview(args),
@@ -721,10 +709,11 @@ export async function gateToolCall(
       matchingRules: approvalResolved.matchingRules,
       gated,
       applied,
-      injectedReview,
-      checker,
-      reviewSettings,
-      memberChecker,
+      injectedReview: judge?.injectedReview,
+      checker: judge?.checker,
+      reviewSettings: judge?.reviewSettings ?? null,
+      memberChecker: judge?.memberChecker ?? false,
+      explainOnly,
     });
     if (!judged) {
       gateDecision = "ask";
@@ -753,8 +742,15 @@ export async function gateToolCall(
         await runAutoReview();
       }
     }
-  } else if (applied?.duplicate && plan === "ask") {
+  } else if (applied && plan === "ask") {
     gateDecision = "ask";
+    // Its card hides what the bot is told to do, so the approval model says it, whatever the mode.
+    const waiting = !applied.duplicate || applied.effect.status === "intended";
+    if (waiting && nextApprovedTool !== name && hidesInstructions(name, args)) {
+      if (typeof applied.effect.reviewReason === "string")
+        reviewReason = applied.effect.reviewReason;
+      else await runAutoReview(true);
+    }
   }
   if (context.signal.aborted) return { result: pauseForApproval(ctx) };
 
@@ -877,6 +873,29 @@ export async function gateToolCall(
     for (const trust of connectorTrusts) trusted.add(trust);
   }
   return { call };
+}
+
+/** The approval model that judges this run's calls: the member's choice, or the deployment's. */
+async function chosenReviewer(ctx: RunContext) {
+  const injectedReview = ctx.deps.autoReview;
+  const reviewSettings = injectedReview ? null : await ctx.trust.loadApprovalModel();
+  const primary = reviewSettings?.primary;
+  return {
+    injectedReview,
+    reviewSettings,
+    memberChecker: reviewSettings?.primarySource === "member",
+    checker: !reviewSettings
+      ? resolveAutoReviewChecker()
+      : primary
+        ? {
+            provider: primary.provider,
+            model: primary.modelId,
+            thinkingLevel: primary.thinkingLevel,
+            credentialId: primary.credentialId,
+            creditOfferingId: primary.creditOfferingId,
+          }
+        : null,
+  };
 }
 
 function createToolCall(

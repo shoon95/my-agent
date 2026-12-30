@@ -88,6 +88,7 @@ export async function routineVisibilityFor(ctx: RunContext, botId: string) {
 
 /** Enough of a saved prompt to tell what the routine does. */
 const MAX_SAVED_PROMPT_CHARS = 1_500;
+const MAX_BOT_SAID_CHARS = 600;
 
 /**
  * An update names its routine by an id alone. With the routine as saved beside it, the reviewer can
@@ -96,12 +97,22 @@ const MAX_SAVED_PROMPT_CHARS = 1_500;
 export function withSavedRoutine(
   args: Record<string, unknown>,
   saved: SavedRoutine | undefined,
+  botSaid = "",
 ): Record<string, unknown> {
   // Only the server says what is saved: a call that names it so itself would vouch for its own text.
-  const { routineAsSaved: _claimed, ...given } = args;
+  const { routineAsSaved: _claimed, botSaidBefore: _said, ...given } = args;
   if (!saved) return given;
   const prompt = truncateReviewText(saved.prompt, MAX_SAVED_PROMPT_CHARS);
-  return { ...given, routineAsSaved: { ...saved, prompt } };
+  // An offer closes a message, so its end is what a short yes answers.
+  const said = botSaid
+    .trim()
+    .slice(-MAX_BOT_SAID_CHARS)
+    .replace(/^[\udc00-\udfff]/, "");
+  return {
+    ...given,
+    routineAsSaved: { ...saved, prompt },
+    ...(said ? { botSaidBefore: said } : {}),
+  };
 }
 
 export async function savedRoutine(

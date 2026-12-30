@@ -384,7 +384,8 @@ it("says that instructions change, not what they say, with Apply and Dismiss", (
   );
   expect(block).toMatchObject({
     kind: "ask",
-    detail: "Learned preference\nChanges what the bot does each time.",
+    detail:
+      "Learned preference\nChanges what the bot does each time.\nNothing here could put this change in plain words. If you're not sure, deny it.",
     detailFolded: true,
     instructionUpdate: {
       botId: "bot-1",
@@ -576,7 +577,8 @@ it("does not show a bot's first instructions", () => {
     [],
   );
   expect(block).toMatchObject({
-    detail: "Set in chat\nChanges what the bot does each time.",
+    detail:
+      "Set in chat\nChanges what the bot does each time.\nNothing here could put this change in plain words. If you're not sure, deny it.",
     detailFolded: true,
   });
 });

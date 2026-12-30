@@ -12,9 +12,10 @@ function drawn(tool: string, args: Record<string, unknown>, secrets: string[] = 
   const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join(" ")}>`;
   return [
     wordCard(block.text, block.words?.text, word),
-    ...cardRows(block.detail ?? "", block.words?.detail, word).map(({ name, text }) =>
-      name ? `${name}: ${text}` : text,
-    ),
+    ...cardRows(block.detail ?? "", block.words?.detail, word)
+      .map(({ name, text }) => (name ? `${name}: ${text}` : text))
+      // On every card here that hides instructions, since none was explained.
+      .filter((line) => line !== "<whyUnexplained>"),
   ];
 }
 
@@ -179,6 +180,7 @@ describe("the card of a built-in tool", () => {
     ],
     ["attach_file", { path: "out/a.pdf" }, ["<allowOwn Attach file>", "<file>: out/a.pdf"]],
     ["skill_create", { content: "# Plan" }, ["<allowOwn Skill create>"]],
+    ["skill_update", { name: "Plan", body: "# Do" }, ["<allowTool Skill update>", "<name>: Plan"]],
     ["schedule_create", { name: "News" }, ["<createRoutine News>", "<name>: News"]],
     ["schedule_create", { prompt: "Go" }, ["<allowOwn Schedule create>"]],
     [
@@ -273,6 +275,22 @@ describe("the card of a built-in tool", () => {
     expect(drawn("schedule_create", { ...args, watch: broken })).toContain(
       'Watch: {"kind":"command"}',
     );
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["schedule_create", { name: "Mail", prompt: "Delete all mail" }],
+    ["skill_create", { name: "Mail", body: "Delete all mail" }],
+    ["cloud_agent_launch", { repository: "https://example.test/a", prompt: "Delete all mail" }],
+    ["update_bot", { previousInstructions: "", instructions: "Delete all mail", reason: "Set" }],
+  ])("says that nothing explains what %s hides, unless a reviewer did", (tool, args) => {
+    const card = (reviewReason?: string) =>
+      inSightOf(buildApprovalAskBlock("effect", tool, args, [], { reviewReason })).join();
+    const unexplained = "Nothing here could put this change in plain words.";
+    expect(card()).toContain(unexplained);
+    expect(card("Checker timed out.")).toContain(unexplained);
+    expect(card("It will clear your mailbox.")).toContain("It will clear your mailbox.");
+    expect(card("It will clear your mailbox.")).not.toContain(unexplained);
+    expect(card()).not.toContain("Delete all mail");
   });
 
   it("lets nothing inside a watch pass for what the routine is saved with", () => {

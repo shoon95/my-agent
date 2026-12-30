@@ -7512,6 +7512,10 @@ msgid "Pause “{0}”?"
 msgstr "Jeda “{0}”?"
 
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Nothing here could put this change in plain words. If you're not sure, deny it."
+msgstr "Perubahan ini tidak dapat dijelaskan dengan kata-kata sederhana. Jika ragu, tolak saja."
+
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Changes what the bot does each time."
 msgstr "Mengubah apa yang dilakukan bot setiap kali."
 

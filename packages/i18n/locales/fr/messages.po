@@ -7518,6 +7518,10 @@ msgid "Pause “{0}”?"
 msgstr "Mettre « {0} » en pause ?"
 
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Nothing here could put this change in plain words. If you're not sure, deny it."
+msgstr "Cette modification n’a pas pu être expliquée simplement. En cas de doute, refusez-la."
+
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Changes what the bot does each time."
 msgstr "Change ce que le bot fait à chaque fois."
 

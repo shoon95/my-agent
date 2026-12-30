@@ -52,6 +52,8 @@ export type ToolReview = {
   checker: AutoReviewChecker | null | undefined;
   reviewSettings: Awaited<ReturnType<RunTrust["loadApprovalModel"]>> | null;
   memberChecker: boolean;
+  /** The owner is asked whatever it says; it only tells what the card's hidden instructions do. */
+  explainOnly?: boolean;
 };
 
 /** A plain path: `A=x.py` before a command is a setting, and the command is what follows it. */
@@ -119,7 +121,8 @@ export async function reviewToolCall(
       ? await ctx.trust.loadOwnerWords()
       : (continuation && (await ctx.trust.loadOwnerWords()).trim()) || ctx.task.prompt;
     // Older helpers and deleted origins cannot establish authorization from their brief.
-    if (delegated && !userTask.trim()) return { decision: "ask", reason: undefined };
+    if (!review.explainOnly && delegated && !userTask.trim())
+      return { decision: "ask", reason: undefined };
     const botDescription = redactSecrets(`${bot.name}\n${bot.description}`, ctx.secrets);
     // A webhook, meeting or shared text can carry someone else's instructions. Only the owner's
     // words can authorize a call. The task prompt does not hold what joined the run later.
@@ -128,7 +131,8 @@ export async function reviewToolCall(
       containsOutsideText(ctx.task.prompt) ||
       (await ctx.trust.loadSharedTexts()).length > 0;
     const ownerWords = outsideRun ? await ctx.trust.loadOwnerWords() : "";
-    if (outsideRun && !ownerWords.trim()) return { reason: undefined, decision: "ask" };
+    if (!review.explainOnly && outsideRun && !ownerWords.trim())
+      return { reason: undefined, decision: "ask" };
     // A new site, a write that outlives the run (a memory or skill save, a routine, the bot's own
     // instructions), or an action on the bot's own computer after outside content, is judged on the
     // owner's own words only: the task prompt of a webhook or bot-started run carries text someone
@@ -176,6 +180,11 @@ export async function reviewToolCall(
         ? withSavedRoutine(
             changedTextReviewArgs(name, redacted, routine.current, routine.edited),
             routine.saved,
+            routine.saved &&
+              redactSecrets(
+                (await bestEffort("auto_review.bot_said", ctx.trust.loadAnsweredReply())) ?? "",
+                ctx.secrets,
+              ),
           )
         : targetArgs;
     const reviewRequest: AutoReviewRequest = {
@@ -189,6 +198,7 @@ export async function reviewToolCall(
       botDescription,
       matchingRules: review.matchingRules,
       ...(owner?.locale ? { language: owner.locale } : {}),
+      ...(review.explainOnly ? { explainOnly: true } : {}),
       ...(newSiteUrl ? { newSite: true } : {}),
       ...(review.savedContextWrite ? { savedContextWrite: true } : {}),
       ...(review.ownComputerAction ? { ownComputerAction: true } : {}),
@@ -262,6 +272,8 @@ export async function reviewToolCall(
       context.signal,
     );
     if (context.signal.aborted) return;
+    if (review.explainOnly && judge.decision !== "ask")
+      return { reason: undefined, decision: "ask" };
     const verdict = {
       reason: judge.reason,
       decision: applyJudgeDecision({ decision: judge.decision, consequential: gated }),
@@ -282,6 +294,7 @@ export async function reviewToolCall(
   } catch {
     // Cancellation must not write a review the next attempt would reuse.
     if (context.signal.aborted) return;
+    if (review.explainOnly) return { reason: undefined, decision: "ask" };
     // Auth/refresh failures must fail closed like a checker error, not fail the run.
     const reviewReason = "Checker could not authenticate.";
     const verdict = {

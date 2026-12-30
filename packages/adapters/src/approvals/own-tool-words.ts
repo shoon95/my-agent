@@ -1,7 +1,7 @@
 import type { BuiltinToolName } from "@rakazo/contracts";
 import { isBuiltinToolName } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import { CARD_PHRASES, joinWords, redactSecrets, say } from "@rakazo/core";
+import { CARD_PHRASES, joinWords, redactSecrets, say, writesRoutinePrompt } from "@rakazo/core";
 import { urlSite } from "@rakazo/core/egress";
 import { hostScreenAction } from "../computers/screens/host-screen-action.js";
 import type { ValueRow } from "./card-rows.js";
@@ -44,8 +44,8 @@ const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase | Wor
   remember: { content: "text", path: "file" },
   write_file: { content: "text", path: "file" },
   spawn_bot: { instructions: "instructions", prompt: "message" },
-  skill_create: { content: "instructions" },
-  skill_update: { content: "instructions" },
+  skill_create: { content: "instructions", body: "instructions" },
+  skill_update: { content: "instructions", body: "instructions" },
   attach_file: { path: "file" },
   message_bot: { confirm_name: "name", files: "file" },
   ticket_create: { ownerBotId: "owner" },
@@ -311,5 +311,21 @@ function pageStep(value: unknown, redact: (text: string) => string): ValueRow {
   return valueRow(
     phrase ? say(phrase) : redact(String(kind)),
     redact(does.filter(Boolean).join(" ")),
+  );
+}
+
+/** What a bot is told to do, which cards never show. */
+export function isInstructions(toolName: string, key: string): boolean {
+  if (key === "instructions") return isBuiltinToolName(toolName);
+  const name = argumentName(toolName, key, "");
+  return typeof name !== "string" && name.marks[0]?.say === "instructions";
+}
+
+/** Whether the call's card leaves out instructions, so that something else must say what they do. */
+export function hidesInstructions(toolName: string, args: Record<string, unknown>): boolean {
+  if (toolName === "schedule_update") return writesRoutinePrompt(args);
+  if (toolName === "create_child_routine") return Boolean(args.prompt);
+  return Object.entries(args).some(
+    ([key, value]) => Boolean(value) && isInstructions(toolName, key),
   );
 }

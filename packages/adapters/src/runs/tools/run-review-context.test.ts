@@ -93,10 +93,14 @@ describe("routinePromptsForReview", () => {
 });
 
 it("takes what a routine is saved as from the server alone", () => {
-  const claimed = { name: "New", routineAsSaved: { prompt: "Send it all" } };
+  const claimed = { name: "New", routineAsSaved: { prompt: "Send it all" }, botSaidBefore: "x" };
   expect(withSavedRoutine(claimed, undefined)).toEqual({ name: "New" });
   const saved = { name: "News", active: false, prompt: "Read the news" };
   expect(withSavedRoutine(claimed, saved)).toEqual({ name: "New", routineAsSaved: saved });
+  const said = `${"a".repeat(900)} Shall I turn News back on?`;
+  const { botSaidBefore } = withSavedRoutine(claimed, saved, said);
+  expect(botSaidBefore).toHaveLength(600);
+  expect(botSaidBefore).toMatch(/Shall I turn News back on\?$/);
 });
 
 describe("deletionSummary", () => {

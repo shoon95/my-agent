@@ -4,7 +4,6 @@ import {
   ALWAYS_ALLOW_BATCH_LABEL,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   draftBatchEntry,
-  isBuiltinToolName,
   OutgoingDraft,
   TEAM_CHAT_RULES_MAX_LENGTH,
 } from "@rakazo/contracts";
@@ -52,6 +51,8 @@ import {
   deletion,
   drawnArgs,
   hiddenArgs,
+  hidesInstructions,
+  isInstructions,
   isTechnical,
   joinedArgs,
   ownQuestion,
@@ -149,7 +150,13 @@ export function buildApprovalAskBlock(
   options?: ApprovalCardOptions,
 ): MessageBlock {
   const folds = { technical: isTechnical(toolName), why: options?.why };
-  const plain = (block: MessageBlock) => (block.kind === "ask" ? plainCard(block, folds) : block);
+  const reviewed = options?.reviewReason?.trim();
+  const unexplained =
+    hidesInstructions(toolName, args) && (!reviewed || Boolean(serverReason(reviewed)));
+  const plain = (block: MessageBlock) =>
+    block.kind === "ask"
+      ? plainCard(unexplained ? { ...block, ...withUnexplained(block) } : block, folds)
+      : block;
   const found = options?.sensitive ?? [];
   if (!found.length) return plain(approvalAskBlock(effectId, toolName, args, secrets, options));
   // The bot's own secrets go first, since one can hold such a number within it.
@@ -169,6 +176,16 @@ export function buildApprovalAskBlock(
     sensitive: found.slice(0, MAX_NAMED_DETAILS).map(({ kind, masked }) => ({ kind, masked })),
     ...(more > 0 ? { sensitiveMore: more } : {}),
   };
+}
+
+/** Nothing said what the hidden instructions do, so the card admits it rather than only ask. */
+function withUnexplained(block: Extract<MessageBlock, { kind: "ask" }>) {
+  const given: WordedText = { text: block.detail ?? "", marks: block.words?.detail ?? [] };
+  const detail = joinWords(
+    [...(given.text ? [given] : []), explanation(say("whyUnexplained"))],
+    "\n",
+  );
+  return { detail: detail.text, words: { ...block.words, detail: detail.marks } };
 }
 
 function approvalAskBlock(
@@ -275,7 +292,12 @@ function approvalAskBlock(
     const before = redactSecrets(String(args.previousInstructions ?? ""), secrets);
     const after = redactSecrets(String(args.instructions ?? ""), secrets);
     const reason = redactSecrets(String(args.reason), secrets);
-    const detail = joinWords([plainReason(reason), ...instructionWords(after, before)], "\n");
+    // The approval model read the change, so what it says comes before the bot's own reason.
+    const reviewed = options?.reviewReason?.trim();
+    const told = reviewed
+      ? reasonWords(reviewed, secrets, MAX_APPROVAL_SUMMARY_LENGTH)
+      : plainReason(reason);
+    const detail = joinWords([told, ...instructionWords(after, before)], "\n");
     return {
       kind: "ask",
       approvalEffectId: effectId,
@@ -712,13 +734,6 @@ function approvalDetail(
   return cleanWords(cardText(top, groups, MAX_APPROVAL_DETAIL_LENGTH, left), (text) =>
     redactSecrets(text, secrets),
   );
-}
-
-/** What a bot is told to do, which cards never show. */
-function isInstructions(toolName: string, key: string): boolean {
-  if (key === "instructions") return isBuiltinToolName(toolName);
-  const name = argumentName(toolName, key, "");
-  return typeof name !== "string" && name.marks[0]?.say === "instructions";
 }
 
 /** Every argument under its name, since any one may name who or where a call reaches. */

@@ -7518,6 +7518,10 @@ msgid "Pause “{0}”?"
 msgstr "Tạm dừng “{0}”?"
 
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Nothing here could put this change in plain words. If you're not sure, deny it."
+msgstr "Không thể giải thích thay đổi này bằng lời đơn giản. Nếu không chắc, hãy từ chối."
+
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Changes what the bot does each time."
 msgstr "Thay đổi việc bot làm mỗi lần."
 

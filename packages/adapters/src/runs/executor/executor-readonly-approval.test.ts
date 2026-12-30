@@ -94,6 +94,11 @@ const autoReviewProvider: AutoReviewProvider = {
   }),
   review: reviewMock,
 };
+/** The call always asks: the approval model only said what its card hides, and decided nothing. */
+const expectOnlyExplained = () => {
+  expect(reviewMock).toHaveBeenCalledOnce();
+  expect(reviewMock.mock.calls[0]![0]).toMatchObject({ explainOnly: true });
+};
 
 type Effect = {
   id: string;
@@ -3858,7 +3863,7 @@ describe("HTTP watch creation approval", () => {
       ]);
       await f.run();
       expect(isApprovalPausedResult(f.results[0])).toBe(true);
-      expect(reviewMock).not.toHaveBeenCalled();
+      expectOnlyExplained();
       expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
     },
   );
@@ -3887,7 +3892,7 @@ describe("HTTP watch creation approval", () => {
       ]);
       await f.run();
       expect(isApprovalPausedResult(f.results[1])).toBe(true);
-      expect(reviewMock).not.toHaveBeenCalled();
+      expectOnlyExplained();
       expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
     },
   );
@@ -3910,7 +3915,7 @@ describe("HTTP watch creation approval", () => {
     ]);
     await f.run();
     expect(isApprovalPausedResult(f.results[0])).toBe(true);
-    expect(reviewMock).not.toHaveBeenCalled();
+    expectOnlyExplained();
     expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
     // The card and the stored effect name the address the gate checked.
     expect(f.effects[0]?.request).toMatchObject({
@@ -3985,7 +3990,7 @@ describe("HTTP watch creation approval", () => {
     ]);
     await f.run();
     // Nobody may be watching, so the card expires unanswered (see approvalCardExpires).
-    expect(reviewMock).not.toHaveBeenCalled();
+    expectOnlyExplained();
     expect(f.pauseRunForInput).toHaveBeenCalledOnce();
     expect(f.effects.map((effect) => effect.status)).toEqual(["intended"]);
   });
@@ -4127,12 +4132,26 @@ describe("command watch creation approval", () => {
     ["about a tool that sends after a setting", {}, "A=watch.py gh issue comment 1 --body hi"],
     ["about code in the command", {}, "python3 -c 'import watch.py'"],
   ])("asks a person %s, despite an allow rule", async (_, options, command = watch.command) => {
+    reviewMock.mockResolvedValue({ decision: "pass", reason: "Fine.", model: "mock" });
     const f = watching(options);
     f.setCalls([create({ ...watch, command })]);
     await f.run();
     expect(isApprovalPausedResult(f.results[0])).toBe(true);
-    expect(reviewMock).not.toHaveBeenCalled();
+    expectOnlyExplained();
     expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
+  });
+
+  it.each([
+    ["what the approval model says it does", "ask", "Every ten minutes it mails the list out."],
+    ["that nothing could say it", "error", undefined],
+  ] as const)("shows %s when it always asks", async (_, decision, reason) => {
+    reviewMock.mockResolvedValue({ decision, reason, model: "mock" });
+    const f = watching({ autoReview: false });
+    f.setCalls([create()]);
+    await f.run();
+    const card = JSON.stringify(f.pauseRunForInput.mock.calls);
+    expect(card).toContain(reason ?? "Nothing here could put this change in plain words.");
+    expect(card).not.toContain("Summarize changes");
   });
 
   it("returns a command watch sent with a schedule as an error without a card", async () => {

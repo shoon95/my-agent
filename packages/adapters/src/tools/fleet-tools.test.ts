@@ -248,7 +248,8 @@ async function cardOf(...request: Parameters<typeof prepareFleetRequest>) {
   const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
   const rows = cardRows(block.detail ?? "", block.words?.detail, word);
   const title = wordCard(block.text, block.words?.text, word);
-  return [title, ...rows.map(({ name, text }) => `${name}: ${text}`)];
+  const lines = rows.map(({ name, text }) => (name ? `${name}: ${text}` : text));
+  return [title, ...lines.filter((line) => line !== "<whyUnexplained>")];
 }
 
 const fleet = {
@@ -841,6 +842,7 @@ describe("prepareFleetRequest create_child_routine", () => {
         "Triggers: Email",
         "Email · Who can start it: Anyone at @example.test",
         'Email · Only when it contains: "bill"',
+        "Nothing here could put this change in plain words. If you're not sure, deny it.",
       ].join("\n"),
     });
   });

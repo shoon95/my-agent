@@ -41,6 +41,7 @@ export const CARD_PHRASES = {
   updateRoutine: "Update “{0}”?",
   resumeRoutine: "Turn “{0}” back on?",
   pauseRoutine: "Pause “{0}”?",
+  whyUnexplained: "Nothing here could put this change in plain words. If you're not sure, deny it.",
   changesWork: "Changes what the bot does each time.",
   // The sites and email addresses that instructions name for the first time.
   newAddresses: "New addresses in it",
