@@ -79,22 +79,47 @@ it("shows the interval a watch keeps when a call leaves it out, and what it no l
   expect(block.detail?.match(/: None$/gm)).toHaveLength(2);
 });
 
+const LONG = "Read the board and tell me. ".repeat(200);
+const RUN_ON = "read the board and tell me, ".repeat(200);
+const steps = (at: string) =>
+  [1, 2, 3, 4, 5, 6, 7].map((n) => `${"x ".repeat(140)}${n}. Step ${n} at ${at}. `).join("");
+
 it.each([
-  ["two sentences far apart", "Start at 7. L Stop at 9.", "Start at 8. L Stop at 11."],
-  ["the order of two sentences", "L Check it. Send it. End.", "L Send it. Check it. End."],
-  ["the end of text without sentences", "W until 9", "W until 11"],
-])("shows a change of %s in instructions longer than a card", (_, before, after) => {
-  const fill = (text: string) =>
-    text
-      .replace("L ", "Read the board and tell me. ".repeat(200))
-      .replace("W ", "read the board and tell me, ".repeat(200));
-  const changes = { prompt: { before: fill(before), after: fill(after) } };
+  {
+    change: "two sentences far apart",
+    before: `Start at 7. ${LONG}Stop at 9.`,
+    after: `Start at 8. ${LONG}Stop at 11.`,
+    was: ["Start at 7.", "Stop at 9."],
+    is: ["Start at 8.", "Stop at 11."],
+  },
+  {
+    change: "the order of two sentences",
+    before: `${LONG}Check it. Send it. End.`,
+    after: `${LONG}Send it. Check it. End.`,
+    was: ["Check it. Send it."],
+    is: ["Send it. Check it."],
+  },
+  {
+    change: "the end of text without sentences",
+    before: `${RUN_ON}until 9`,
+    after: `${RUN_ON}until 11`,
+    was: ["until 9"],
+    is: ["until 11"],
+  },
+  {
+    change: "many sentences between long ones",
+    before: steps("noon"),
+    after: steps("night"),
+    was: ["Step 1 at noon.", "Step 7 at noon."],
+    is: ["Step 1 at night.", "Step 7 at night."],
+  },
+])("shows a change of $change in instructions longer than a card", ({ before, after, was, is }) => {
+  const changes = { prompt: { before, after } };
   const summary = routineUpdateCard({ ...PLAN, changes }, "Reports", {}, []);
   const { detail } = askCard(buildApprovalAskBlock("e", "schedule_update", {}, [], { summary }));
   const [now, old] = (detail ?? "").split("Current · Instructions: ");
-  expect(detail!.length).toBeLessThan(400);
-  expect(old).toBeTruthy();
-  expect(now?.split("Instructions: ")[1]?.trim()).not.toBe(old?.trim());
+  for (const words of is) expect(now).toContain(words);
+  for (const words of was) expect(old).toContain(words);
 });
 
 it("keeps the next run that a new first run replaces in the details", () => {

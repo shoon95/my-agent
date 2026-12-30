@@ -119,12 +119,13 @@ const pieces = (text: string) =>
 function changedText(before: string, after: string) {
   if (before.length + after.length <= PROMPTS_LENGTH) return { before, after };
   const lines = diffLines(pieces(before), pieces(after));
-  // What stands next to a change stays, as it tells where a moved or a dropped sentence was.
+  // The start of what stands next to a change stays, as it tells where a sentence moved or went.
   const near = (at: number) =>
     [lines[at - 1], lines[at + 1]].some((line) => line && line.sign !== " ");
+  const nextTo = (text: string) => (text.length > 60 ? `${text.slice(0, 50)}\0` : text);
   const only = (sign: "-" | "+", room: number) => {
     const kept = lines.map((line, at) => {
-      if (line.sign === " ") return near(at) ? line.text : "\0";
+      if (line.sign === " ") return near(at) ? nextTo(line.text) : "\0";
       return line.sign === sign ? line.text : "";
     });
     const short = kept.join("").replace(/\0+/g, "… ").trim();
