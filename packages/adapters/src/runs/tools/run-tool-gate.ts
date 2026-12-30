@@ -55,6 +55,7 @@ import {
   isAutoReviewCheckerConfigured,
   resolveAutoReviewChecker,
 } from "../../approvals/auto-review.js";
+import { asksByName, prepareNamedApproval } from "../../approvals/named-approval.js";
 import { whyAsked } from "../../approvals/why-asked.js";
 import { pagePaymentPrecheck, paysWithWallet } from "../../billing/spending-gate.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
@@ -95,7 +96,6 @@ import { notifyRun } from "../lifecycle/run-notifications.js";
 import { publishNarrationBeforeAsk } from "../lifecycle/run-progress.js";
 import { locationInputRefusal, refusal } from "../turn/tool-refusal.js";
 import { connectorReads } from "./connector-reads.js";
-import { asksByName, prepareNamedApproval } from "./named-approval.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { ToolRequest } from "./run-tool-request.js";
 import { reviewsCommandWatch, reviewToolCall } from "./run-tool-review.js";

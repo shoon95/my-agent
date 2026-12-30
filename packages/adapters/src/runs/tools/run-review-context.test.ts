@@ -1,7 +1,7 @@
 import { say } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
+import { deletionSummary } from "../../approvals/named-approval.js";
 import type { RunContext } from "../assembly/run-context.js";
-import { deletionSummary } from "./named-approval.js";
 import { routinePromptsForReview } from "./run-review-context.js";
 
 function reviewRun() {

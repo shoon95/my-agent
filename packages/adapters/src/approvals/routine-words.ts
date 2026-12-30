@@ -31,7 +31,7 @@ const without = (args: Args, keys: string[]): Args =>
   Object.fromEntries(Object.entries(args).filter(([key]) => !keys.includes(key)));
 
 /** An object an argument holds, also as the JSON text that some models send. */
-export function objectOf(value: unknown): Args | undefined {
+function objectOf(value: unknown): Args | undefined {
   let given = value;
   if (typeof given === "string") {
     try {
