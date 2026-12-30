@@ -37,6 +37,7 @@ const result = await build({
   // Only the release workflow's builds report errors; local and agent builds never do.
   define: {
     "process.env.RAKAZO_DESKTOP_RELEASE": JSON.stringify(process.env.RAKAZO_DESKTOP_RELEASE ?? ""),
+    "process.env.EXPO_PUBLIC_MOA": JSON.stringify(process.env.EXPO_PUBLIC_MOA ?? ""),
     // Self-hosted builds associated with their own passkey domain (see src/main/auth/passkeys.ts).
     "process.env.RAKAZO_PASSKEY_RP_ID": JSON.stringify(process.env.RAKAZO_PASSKEY_RP_ID ?? ""),
     "process.env.RAKAZO_DESKTOP_PUSH": JSON.stringify(process.env.RAKAZO_DESKTOP_PUSH ?? ""),
@@ -68,6 +69,7 @@ await build({
   external: ["electron", "electron-updater", "koffi", "@sentry/electron"],
   define: {
     "process.env.RAKAZO_DESKTOP_RELEASE": JSON.stringify(process.env.RAKAZO_DESKTOP_RELEASE ?? ""),
+    "process.env.EXPO_PUBLIC_MOA": JSON.stringify(process.env.EXPO_PUBLIC_MOA ?? ""),
   },
 });
 

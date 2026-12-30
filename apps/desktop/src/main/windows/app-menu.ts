@@ -1,7 +1,7 @@
 import type { DesktopMenuCommand, DesktopSetup, DesktopUpdateState } from "@rakazo/contracts";
 import { app, BrowserWindow, dialog, Menu } from "electron";
 import { desktop } from "../desktop-state.js";
-import { desktopLocale, t } from "../i18n.js";
+import { desktopLocale, shownName, t } from "../i18n.js";
 import {
   isSetupSaveInProgress,
   leftBehindStopSettled,
@@ -353,9 +353,9 @@ export function applicationMenuInstaller({
       process.platform === "darwin"
         ? [
             {
-              label: app.name,
+              label: shownName(app.name),
               submenu: [
-                { role: "about", label: t("About {name}", { name: app.name }) },
+                { role: "about", label: t("About {name}", { name: shownName(app.name) }) },
                 openSettings,
                 checkForUpdates,
                 { type: "separator" },
@@ -364,11 +364,11 @@ export function applicationMenuInstaller({
                 revokeComputerAccess,
                 changeServer,
                 { type: "separator" },
-                { role: "hide", label: t("Hide {name}", { name: app.name }) },
+                { role: "hide", label: t("Hide {name}", { name: shownName(app.name) }) },
                 { role: "hideOthers", label: t("Hide Others") },
                 { role: "unhide", label: t("Show All") },
                 { type: "separator" },
-                { role: "quit", label: t("Quit {name}", { name: app.name }) },
+                { role: "quit", label: t("Quit {name}", { name: shownName(app.name) }) },
                 quitAndStopBots,
               ],
             },

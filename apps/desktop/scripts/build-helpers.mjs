@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, readdir, rm } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { personalHelperPlist } from "./personal-app.ts";
 
 // The macOS helpers ship as extra resources, outside asar, so they can run. Each is one universal
 // binary: the universal app build keeps a file that is already universal as is. Other platforms
@@ -30,6 +31,12 @@ for (const { folder, binary } of HELPERS) {
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
 
+  const plist = path.join(out, "Info.plist");
+  if (folder !== "point") {
+    const text = await readFile(path.join(source, "Info.plist"), "utf8");
+    await writeFile(plist, process.env.EXPO_PUBLIC_MOA === "1" ? personalHelperPlist(text) : text);
+  }
+
   const slices = [];
   for (const arch of ["arm64", "x86_64"]) {
     const slice = path.join(out, `${binary}-${arch}`);
@@ -45,9 +52,7 @@ for (const { folder, binary } of HELPERS) {
         ...files,
         ...(folder === "point"
           ? []
-          : ["-sectcreate", "__TEXT", "__info_plist", path.join(source, "Info.plist")].flatMap(
-              (arg) => ["-Xlinker", arg],
-            )),
+          : ["-sectcreate", "__TEXT", "__info_plist", plist].flatMap((arg) => ["-Xlinker", arg])),
         "-o",
         slice,
       ],

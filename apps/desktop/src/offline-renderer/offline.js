@@ -49,6 +49,9 @@
     document.documentElement.lang = payload.locale?.lang ?? "en";
     document.documentElement.dir = payload.locale?.dir ?? "ltr";
     messages = payload.locale?.messages ?? {};
+    document.title = t(document.title);
+    const appName = document.querySelector(".titlebar-name");
+    appName.textContent = t(appName.textContent);
     retryButton.textContent = t("Retry");
     switchButton.textContent = t("Switch server");
     render(payload);
