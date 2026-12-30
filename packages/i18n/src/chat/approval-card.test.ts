@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages as ko } from "../../locales/ko/messages.po";
 import {
   askRows,
+  askSummary,
   chatPreview,
   detailLayout,
   settledAskTitle,
@@ -117,6 +118,19 @@ describe("approval card phrases", () => {
       { text: "이런 일은 먼저 물어보도록 설정되어 있어요.", explains: true },
       { name: "URL", text: "https://a.test", label: "URL" },
     ]);
+  });
+
+  it("lists a folded card by what it shows, without what its details hold", () => {
+    korean();
+    const detail = joinWords([explanation(row(say("to"), "Kim\nLee")), row("Command", "ls")], "\n");
+    const ask: Ask = {
+      kind: "ask",
+      text: "?",
+      detail: detail.text,
+      words: { detail: detail.marks },
+    };
+    expect(askSummary({ ...ask, detailFolded: true })).toBe("받는 사람: Kim\n  Lee");
+    expect(askSummary(ask)).toContain("ls");
   });
 
   it.each(phrases)("words %s in English as the server writes it", (phrase, english) => {

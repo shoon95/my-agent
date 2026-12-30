@@ -5010,6 +5010,8 @@ describe("Auto Review of new sites", () => {
       expect(reviewRequest()?.args).toEqual({
         routineId: "routine-1",
         prompt: "Back up the project files",
+        // The model sees that the routine is not a new one, and what the user already has.
+        routineAsSaved: { name: "Backups", active: true, prompt: "Back up the files" },
       });
       expect(f.results[1]).toEqual({
         error: "The schedule changed while saving. Call schedule_list and try again.",
@@ -6140,7 +6142,7 @@ describe("user_computer_shell", () => {
           expect.objectContaining({
             kind: "ask",
             text: "Run on your computer?",
-            detail: "ssh pi.local hostname",
+            detail: "Your settings have the bot ask before it does this.\nssh pi.local hostname",
             actions: [
               { id: "allow", label: "Allow in this space" },
               { id: "deny", label: "Deny" },

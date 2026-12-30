@@ -7505,6 +7505,20 @@ msgstr "建立空間"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "要重新開啟「{0}」嗎？"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "要暫停「{0}」嗎？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time. The new text is in the details."
+msgstr "這會變更機器人每次執行的內容。新內容在詳細資訊中。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Create routine “{0}”?"
 msgstr "要建立例行任務「{0}」嗎？"
 

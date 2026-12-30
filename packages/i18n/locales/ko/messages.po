@@ -7511,6 +7511,20 @@ msgstr "스페이스 만들기"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "‎“{0}” 자동 실행을 다시 켤까요?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "‎“{0}” 자동 실행을 잠시 멈출까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time. The new text is in the details."
+msgstr "봇이 매번 할 일이 바뀌어요. 바뀐 내용은 세부 정보에 있어요."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Create routine “{0}”?"
 msgstr "‎“{0}” 자동 실행을 만들까요?"
 

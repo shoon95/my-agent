@@ -7504,6 +7504,20 @@ msgstr "Tạo không gian"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "Bật lại “{0}”?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "Tạm dừng “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time. The new text is in the details."
+msgstr "Thay đổi việc bot làm mỗi lần. Nội dung mới nằm trong chi tiết."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Create routine “{0}”?"
 msgstr "Tạo tác vụ định kỳ “{0}”?"
 

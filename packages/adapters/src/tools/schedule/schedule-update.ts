@@ -371,9 +371,10 @@ export async function updateScheduleFromTool(
   // the answer the save would give: a card built from it can only show a change the save makes.
   if (options.preview) {
     // The save makes the bot's webhook key for the events a call sets, and answers when it cannot.
-    if (input.on === undefined) return result;
+    const preview = { ...result, endsAt };
+    if (input.on === undefined) return preview;
     const key = webhookKeyStore(deps, events);
-    return "error" in key ? { error: key.error } : result;
+    return "error" in key ? { error: key.error } : preview;
   }
   if (edit.eventChanged && watch) {
     try {

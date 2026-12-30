@@ -1,8 +1,20 @@
-import type { RoutineApprovalChange } from "@rakazo/contracts";
-import { RoutineApprovalField } from "@rakazo/contracts";
-import { formatCron, redactSecrets, sliceWellFormed } from "@rakazo/core";
+import type { CardPhrase, WordedText } from "@rakazo/core";
+import {
+  explanation,
+  formatCron,
+  joinWords,
+  previewLine,
+  redactSecrets,
+  row,
+  say,
+} from "@rakazo/core";
+import type { FleetCardSummary } from "../approvals/approval-ask.js";
+import { plainLines } from "../approvals/card-rows.js";
+import { eventNames } from "../approvals/routine-words.js";
+import { cronWords, endWords, moment } from "../approvals/schedule-words.js";
 import type { routineEventsView } from "../routines/routine-triggers.js";
 import { localDateTime } from "../runs/assembly/current-time.prompt.js";
+import { cardName } from "./fleet/fleet-fields.js";
 
 /** The stored timing as the bot should report it: in the routine's timezone, with the next run and end. */
 export function describeRoutineTiming(row: {
@@ -58,62 +70,86 @@ export function routineChanges(before: RoutineView, after: RoutineView) {
   return changes;
 }
 
-const CARD_BEFORE_PROMPT_MAX = 800;
+/** What a preview of an update answers, as far as its card needs it. */
+type RoutinePlan = {
+  name: string;
+  active: boolean;
+  crons: string[];
+  oneShot: boolean;
+  timezone: string;
+  nextRunAt: string | null;
+  endsAt?: Date | null;
+  everyMinutes?: number;
+  changes: ReturnType<typeof routineChanges>;
+};
 
-export function routineApprovalChanges(
-  changes: Record<string, { before: unknown; after: unknown }>,
+/** Changes that the card says in its question or its table, not among its details. */
+const TOLD = new Set([
+  "active",
+  "name",
+  "schedule",
+  "timezone",
+  "everyMinutes",
+  "endAt",
+  "nextRun",
+]);
+const DETAIL_NAMES = new Map<string, CardPhrase>([
+  ["prompt", "instructions"],
+  ["inChat", "inChat"],
+  ["sendToMessagingApp", "sendsToApp"],
+  ["on", "triggers"],
+]);
+
+/**
+ * An update's card: turning a routine on or off is asked as that, with when it runs and when it
+ * ends. What the bot is told to do each time is its note to itself, so it waits in the details, and
+ * the card only says that it changes.
+ */
+export function routineUpdateCard(
+  plan: RoutinePlan,
+  storedName: string,
+  args: Record<string, unknown>,
   secrets: readonly string[],
-): RoutineApprovalChange[] {
+): FleetCardSummary {
+  const { changes, timezone, crons } = plan;
   const clean = (value: unknown) =>
-    typeof value === "string"
-      ? redactSecrets(value, secrets)
-      : typeof value === "boolean"
-        ? value
-        : null;
-  return RoutineApprovalField.options.flatMap((field) => {
-    const change = changes[field];
-    if (!change) return [];
-    const before = clean(change.before);
-    return [
-      {
-        field,
-        // Redact the whole value before clipping it, so a secret crossing the boundary stays hidden.
-        before:
-          field === "prompt" && typeof before === "string" && before.length > CARD_BEFORE_PROMPT_MAX
-            ? `${sliceWellFormed(before, CARD_BEFORE_PROMPT_MAX)}…`
-            : before,
-        after: clean(change.after),
-      },
-    ];
+    plainLines(redactSecrets(typeof value === "string" ? value : JSON.stringify(value), secrets));
+  const title = previewLine(cardName(redactSecrets(storedName, secrets)));
+  const turned = changes.active && (changes.active.after ? "resumeRoutine" : "pauseRoutine");
+  const fact = (name: CardPhrase, words: string | WordedText) => explanation(row(say(name), words));
+  const at = plan.nextRunAt && moment(new Date(plan.nextRunAt), timezone);
+  // A delay counts from when the approved call runs, so its time is not known yet.
+  const delayed = [args.delayMinutes, args.delaySeconds].some((it) => it != null && it !== "");
+  const when = plan.everyMinutes
+    ? [fact("checkEvery", say("minutes", String(plan.everyMinutes)))]
+    : plan.oneShot
+      ? at && !delayed
+        ? [fact("runAt", at)]
+        : []
+      : crons.map((cron) => fact("schedule", cronWords(cron, timezone)));
+  const rows = Object.entries(changes).flatMap(([field, { before, after }]) => {
+    if (TOLD.has(field)) return [];
+    const phrase = DETAIL_NAMES.get(field);
+    if (!phrase) return [];
+    const name = say(phrase);
+    const shown = (value: unknown) =>
+      typeof value === "boolean"
+        ? say(value ? "on" : "off")
+        : value == null
+          ? say("none")
+          : clean(value);
+    return [row(name, shown(after)), row(joinWords([say("current"), " · ", name]), shown(before))];
   });
-}
-
-/** A readable fallback for clients that only render an approval's text detail. */
-export function routineApprovalLines(changes: RoutineApprovalChange[]): string[] {
-  const labels: Record<RoutineApprovalChange["field"], string> = {
-    active: "Status",
-    name: "Name",
-    schedule: "Schedule",
-    timezone: "Time zone",
-    nextRun: "Next run",
-    sendToMessagingApp: "Send replies to linked messaging app",
-    inChat: "Where it runs",
-    prompt: "Instructions",
+  return {
+    redacted: true,
+    title: say(turned ?? "updateRoutine", title),
+    lines: [
+      ...(changes.name ? [fact("name", previewLine(clean(changes.name.after)))] : []),
+      ...when,
+      ...(plan.endsAt ? [fact("ends", endWords(plan.endsAt, timezone))] : []),
+      ...eventNames(args.on).map(({ name, words }) => fact(name, words)),
+      ...(changes.prompt ? [explanation(say("changesWork"))] : []),
+      ...rows,
+    ],
   };
-  return changes.flatMap(({ field, before, after }) => {
-    const text = (value: RoutineApprovalChange["after"]) => {
-      // Put continuation lines inside the value, so they cannot look like another approval field.
-      if (typeof value === "string") return value.replace(/\r\n|[\r\n\u2028\u2029]/g, "\n    ");
-      if (value === null) return "None";
-      if (field === "sendToMessagingApp") return value ? "On" : "Off";
-      return field === "inChat"
-        ? value
-          ? "In this chat"
-          : "Separately from this chat"
-        : value
-          ? "Active"
-          : "Paused";
-    };
-    return [`${labels[field]}: ${text(after)}`, `Previously: ${text(before)}`];
-  });
 }

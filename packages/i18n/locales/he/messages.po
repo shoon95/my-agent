@@ -7504,6 +7504,20 @@ msgstr "יצירת מרחב"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "להפעיל שוב את ”{0}“?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "להשהות את ”{0}“?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time. The new text is in the details."
+msgstr "משנה את מה שהבוט עושה בכל פעם. הטקסט החדש נמצא בפרטים."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Create routine “{0}”?"
 msgstr "ליצור את הרוטינה ”{0}“?"
 

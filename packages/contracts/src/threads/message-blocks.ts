@@ -239,7 +239,7 @@ export const MessageBlock = z.discriminatedUnion("kind", [
       // Broken places leave the card in English. Not `undefined`, which cannot be hashed as JSON.
       .catch({}),
     detailFormat: z.enum(["text", "code"]).optional(),
-    /** The detail's explanation says what the rest does, so apps fold the rest until asked. */
+    /** Apps show the detail's explaining lines, and fold the rest until asked. */
     detailFolded: z.literal(true).optional(),
     /** Older clients keep showing the text literally. */
     detailMarkdown: z.literal(true).optional(),

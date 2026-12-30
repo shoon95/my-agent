@@ -1,6 +1,8 @@
 import type { BrowserProvider } from "@rakazo/adapter-kit";
 import { say } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
+import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
+import { inSightOf } from "../approvals/card-test-utils.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolRequest } from "../runs/tools/run-tool-request.js";
 import { prepareToolRequest } from "../runs/tools/run-tool-request.js";
@@ -599,8 +601,17 @@ describe("purchase detection for the page tools", () => {
     expect(request.fleetSummary).toEqual({
       onceOnly: true,
       title: say("sendOn", "mail.example.test"),
-      lines: [say("keyButton", "보내기"), ...fields, say("sendUnchecked")],
+      lines: [
+        say("keyButton", "보내기"),
+        ...fields.map((text) => expect.objectContaining({ text })),
+        say("sendUnchecked"),
+      ],
     });
+    // 누가 받고 무엇이 나가는지는 세부 정보를 열지 않아도 보인다.
+    const options = { summary: request.fleetSummary };
+    expect(inSightOf(buildApprovalAskBlock("e", "browser_act", request.args, [], options))).toEqual(
+      expect.arrayContaining(fields),
+    );
     // 결제 허락은 쓰지도 지우지도 않는다.
     expect([...ctx.state.walletHosts]).toEqual(["mail.example.test"]);
     // 글이나 카드를 넣는 호출에서는 카드가 보여 줄 내용이 아직 화면에 없다.

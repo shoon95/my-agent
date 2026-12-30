@@ -1,4 +1,4 @@
-import { say } from "@rakazo/core";
+import { explanation, row, say } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
 import { redactConnectorPayload } from "../integrations/connector-safety.js";
@@ -152,6 +152,12 @@ function withoutCutSecret(line: string, secrets: readonly string[]): string {
   return line;
 }
 
+/** 화면의 칸 하나. 이름이 있으면 표의 한 줄로 그린다. 글자는 그대로다. */
+function fieldLine(field: string) {
+  const [name = "", ...value] = field.split(": ");
+  return explanation(name && value.length ? row(name, value.join(": ")) : field);
+}
+
 /** 메일이나 신청서를 내보내는 카드. 봇의 말이 아니라 화면에서 읽은 내용을 보여 준다. */
 function sendCardSummary(purchase: PurchaseApproval): FleetCardSummary {
   return {
@@ -159,7 +165,8 @@ function sendCardSummary(purchase: PurchaseApproval): FleetCardSummary {
     title: purchase.site ? say("sendOn", cardName(purchase.site)) : say("sendHere"),
     lines: [
       ...(purchase.label ? [say("keyButton", purchase.label)] : []),
-      ...(purchase.fields ?? []),
+      // What the page would send, and to whom, always stands in sight.
+      ...(purchase.fields ?? []).map(fieldLine),
       say("sendUnchecked"),
     ],
   };

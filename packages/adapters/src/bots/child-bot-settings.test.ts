@@ -3,6 +3,7 @@ import { cardRows, wordCard } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
+import { withoutStarts } from "../approvals/card-test-utils.js";
 import type { FleetPrepareDeps } from "../tools/fleet-tools.js";
 import { childSettingsGiven, prepareChildBotUpdate, updateChildBot } from "./child-bot-settings.js";
 
@@ -58,8 +59,9 @@ async function card(...request: Parameters<typeof prepare>) {
   const prepared = await prepare(...request);
   if ("error" in prepared) return prepared;
   const { canonical, summary } = prepared;
-  const block = buildApprovalAskBlock("e", "update_bot", canonical, request[2] ?? [], { summary });
-  if (block.kind !== "ask") throw new Error("Not a card");
+  const block = withoutStarts(
+    buildApprovalAskBlock("e", "update_bot", canonical, request[2] ?? [], { summary }),
+  );
   const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
   const rows = cardRows(block.detail ?? "", block.words?.detail, word);
   return {

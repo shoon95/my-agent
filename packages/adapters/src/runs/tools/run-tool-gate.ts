@@ -95,9 +95,9 @@ import { notifyRun } from "../lifecycle/run-notifications.js";
 import { publishNarrationBeforeAsk } from "../lifecycle/run-progress.js";
 import { locationInputRefusal, refusal } from "../turn/tool-refusal.js";
 import { connectorReads } from "./connector-reads.js";
+import { asksByName, prepareNamedApproval } from "./named-approval.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { ToolRequest } from "./run-tool-request.js";
-import { prepareScheduleUpdateApproval } from "./run-tool-request.js";
 import { reviewsCommandWatch, reviewToolCall } from "./run-tool-review.js";
 import { BUILTIN_AGENT_TOOL_NAMES, READ_ONLY_AGENT_TOOLS } from "./run-tool-selection.js";
 import { settleToolUncertainty } from "./run-tool-uncertainty.js";
@@ -560,8 +560,8 @@ export async function gateToolCall(
   const needsApprovalEarly = plan === "ask" || plan === "judge";
   // The save validates an allowed edit directly. A call that can produce a card
   // needs the same validation and its before-values before the effect is stored.
-  if (name === "schedule_update" && needsApprovalEarly && nextApprovedTool !== name) {
-    const refused = await prepareScheduleUpdateApproval(ctx, request);
+  if (asksByName(name) && needsApprovalEarly && nextApprovedTool !== name) {
+    const refused = await prepareNamedApproval(ctx, request);
     if (refused) return { result: refused };
     effectRequest = request.effectRequest;
   }

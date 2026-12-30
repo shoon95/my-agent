@@ -3,7 +3,7 @@ import { useCardsMoved, usePickedApprovals } from "@rakazo/chat-ui/hooks";
 import type { AnswerApprovalsInput, PendingApproval, WaitingApproval } from "@rakazo/contracts";
 import { plainCardTitle } from "@rakazo/core";
 import { leftOutReasons } from "@rakazo/i18n/approval-action";
-import { wordAsk } from "@rakazo/i18n/approval-card";
+import { askSummary, wordAsk } from "@rakazo/i18n/approval-card";
 import { Button, Checkbox, Empty, EmptyDescription, Label, toast } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -229,7 +229,7 @@ export function ApprovalsDialog({
   );
 }
 
-/** What one press would allow, in full. */
+/** What one press would allow, as each card shows it before its details are opened. */
 function Requests({ cards }: { cards: WaitingApproval[] }) {
   return (
     <ul className="max-h-[min(20rem,40dvh)] space-y-3 overflow-y-auto text-body-sm">
@@ -242,7 +242,7 @@ function Requests({ cards }: { cards: WaitingApproval[] }) {
             <p className="text-foreground">
               {bot.name}: {plainCardTitle(card.text)}
             </p>
-            <p className="whitespace-pre-wrap text-muted-foreground">{card.detail}</p>
+            <p className="whitespace-pre-wrap text-muted-foreground">{askSummary(block)}</p>
           </li>
         );
       })}

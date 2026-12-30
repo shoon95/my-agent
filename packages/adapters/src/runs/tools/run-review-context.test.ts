@@ -1,11 +1,20 @@
+import { say } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
+import { deletionSummary } from "./named-approval.js";
 import { routinePromptsForReview } from "./run-review-context.js";
 
 function reviewRun() {
   const routines = [
     { id: "own", botId: "b", threadId: "dm-thread", prompt: "Own prompt" },
-    { id: "child", botId: "child", threadId: "child-thread", prompt: "Child prompt" },
+    {
+      id: "child",
+      botId: "child",
+      threadId: "child-thread",
+      prompt: "Child prompt",
+      name: "News",
+      active: false,
+    },
   ];
   const findFirst = vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
     const row = routines.find(
@@ -14,7 +23,7 @@ function reviewRun() {
         routine.botId === where.botId &&
         (where.threadId === undefined || routine.threadId === where.threadId),
     );
-    return row ? { prompt: row.prompt } : null;
+    return row ?? null;
   });
   return {
     deps: {
@@ -42,7 +51,10 @@ describe("routinePromptsForReview", () => {
         routineId: "child",
         prompt: "New",
       }),
-    ).resolves.toEqual({ current: "Child prompt" });
+    ).resolves.toEqual({
+      current: "Child prompt",
+      saved: { name: "News", active: false, prompt: "Child prompt" },
+    });
   });
 
   it("keeps a group run's own update to the group's routines", async () => {
@@ -66,5 +78,18 @@ describe("routinePromptsForReview", () => {
     );
     expect(edited.current).not.toContain("Child");
     expect(edited.edited).toBe(edited.current?.replace("prompt", "task"));
+  });
+});
+
+describe("deletionSummary", () => {
+  it("names the routine that an id alone would leave unknown, and hides a secret in its name", async () => {
+    const ctx = reviewRun();
+    const args = { bot_id: "child", routineId: "child" };
+    const title = async () => (await deletionSummary(ctx, "schedule_cancel", args))?.title;
+    expect(await title()).toEqual(say("delete", "News"));
+    (ctx as { secrets: string[] }).secrets = ["News"];
+    expect(JSON.stringify(await title())).not.toContain("News");
+    // A call that names it by name has a card already.
+    expect(await deletionSummary(ctx, "schedule_cancel", { name: "News" })).toBeUndefined();
   });
 });

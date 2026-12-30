@@ -1,5 +1,6 @@
 import { redactSecrets, textEditsGiven, writesRoutinePrompt } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
+import { truncateReviewText } from "../../approvals/auto-review.prompt.js";
 import { reviewOwnerMessages } from "../../approvals/review-owner-messages.js";
 import { outsideOnlyTargets, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
 import { findRoutinesTarget } from "../../routines/routine-target.js";
@@ -15,6 +16,8 @@ export async function reviewOwnerContext(
   ctx: RunContext,
   reviewArgs: Record<string, unknown>,
   withTargets: boolean,
+  /** The routine as saved: its text runs as the owner's own, so what it names is no news. */
+  savedRoutine?: string,
 ) {
   // Extra context only: a failed lookup drops it and never fails the review.
   // Words from before an action was asked for again were not about it.
@@ -30,6 +33,7 @@ export async function reviewOwnerContext(
         ownerWords: [
           await ctx.trust.loadOwnerWords(),
           ...earlier,
+          ...(savedRoutine ? [savedRoutine] : []),
           // Only a task that cannot hold outside text counts as the owner's words.
           ...(taskPromptIsOutside(ctx.run, ctx.source.ownerStartedRun, ctx.task.prompt)
             ? []
@@ -44,24 +48,57 @@ export async function reviewOwnerContext(
   };
 }
 
-/** Use the pinned prompt for partial edits so the reviewer sees what the save can apply. */
+/** A routine that an update changes, as it is saved now. */
+type SavedRoutine = { name: string; active: boolean; prompt: string };
+
+/**
+ * The routine an update changes, and its prompt after a partial edit. That edit is applied to the
+ * pinned prompt, so the reviewer sees what the save can apply.
+ */
 export async function routinePromptsForReview(
   ctx: RunContext,
   toolName: string,
   args: Record<string, unknown>,
   pinnedPrompt?: string,
-): Promise<{ current?: string; edited?: string }> {
-  if (toolName !== "schedule_update" || !writesRoutinePrompt(args)) return {};
+): Promise<{ saved?: SavedRoutine; current?: string; edited?: string }> {
+  if (toolName !== "schedule_update") return {};
+  const saved = await savedRoutine(ctx, toolName, args);
+  if (!writesRoutinePrompt(args)) return saved ? { saved } : {};
   if (textEditsGiven(args.promptEdits)) {
-    if (pinnedPrompt === undefined) return {};
+    if (pinnedPrompt === undefined) return saved ? { saved } : {};
     const edited = editText(pinnedPrompt, args.promptEdits, "promptEdits", "the prompt");
     return {
+      ...(saved ? { saved } : {}),
       current: redactSecrets(pinnedPrompt, ctx.secrets),
       ...(edited.ok ? { edited: redactSecrets(edited.text, ctx.secrets) } : {}),
     };
   }
+  return saved ? { saved, current: saved.prompt } : {};
+}
+
+/** Enough of a saved prompt to tell what the routine does. */
+const MAX_SAVED_PROMPT_CHARS = 1_500;
+
+/**
+ * An update names its routine by an id alone. With the routine as saved beside it, the reviewer can
+ * tell what "turn it back on" means, however long ago the owner asked for the routine.
+ */
+export function withSavedRoutine(
+  args: Record<string, unknown>,
+  saved: SavedRoutine | undefined,
+): Record<string, unknown> {
+  if (!saved) return args;
+  const prompt = truncateReviewText(saved.prompt, MAX_SAVED_PROMPT_CHARS);
+  return { ...args, routineAsSaved: { ...saved, prompt } };
+}
+
+export async function savedRoutine(
+  ctx: RunContext,
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<SavedRoutine | undefined> {
   const routineId = typeof args.routineId === "string" ? args.routineId.trim() : "";
-  if (!routineId) return {};
+  if (!routineId) return undefined;
   const routine = await bestEffort(
     "auto_review.routine_prompt",
     findRoutinesTarget(
@@ -78,9 +115,15 @@ export async function routinePromptsForReview(
               botId: target.botId,
               ...(target.groupThreadId ? { threadId: target.groupThreadId } : {}),
             },
-            select: { prompt: true },
+            select: { name: true, active: true, prompt: true },
           }),
     ),
   );
-  return routine ? { current: redactSecrets(routine.prompt, ctx.secrets) } : {};
+  return routine
+    ? {
+        name: redactSecrets(routine.name, ctx.secrets),
+        active: routine.active,
+        prompt: redactSecrets(routine.prompt, ctx.secrets),
+      }
+    : undefined;
 }

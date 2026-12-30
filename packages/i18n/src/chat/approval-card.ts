@@ -201,6 +201,10 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   body: () => t`Body`,
   fetch: (v) => t`Fetch ${v[0]}?`,
   updateRoutine: (v) => t`Update “${v[0]}”?`,
+  resumeRoutine: (v) => t`Turn “${v[0]}” back on?`,
+  pauseRoutine: (v) => t`Pause “${v[0]}”?`,
+  changesWork: () => t`Changes what the bot does each time. The new text is in the details.`,
+  sendsToApp: () => t`Send replies to linked messaging app`,
   payOn: (v) => t`Pay on ${v[0]}?`,
   payHere: () => t`Complete a payment on this page?`,
   sendOn: (v) => t`Send this on ${v[0]}?`,
@@ -420,6 +424,7 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   normal: () => t`Normal`,
   high: () => t`High`,
   urgent: () => t`Urgent`,
+  amount: () => t`Amount`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */
@@ -541,6 +546,21 @@ export function settledAskTitle(ask: Ask, dates = i18n.locale): string {
     return settledApprovalTitle(ask.text);
   return plainCardTitle(asked);
 }
+
+/** What a card shows before its details are opened, as text for a list of cards. */
+export function askSummary(ask: Ask, dates = i18n.locale): string {
+  if (!ask.detailFolded) return wordAsk(ask, dates).detail ?? "";
+  const shown = askRows(ask, dates).filter((row) => row.explains);
+  // A value's own lines stay inside it, so that none reads as another value.
+  return shown
+    .map(({ name, text }) => (name ? `${name}: ${text.replaceAll("\n", "\n  ")}` : text))
+    .join("\n");
+}
+
+/** A fact that reads as text, such as a message, which stands under its name and not beside it. */
+export const isLongFact = (text: string) =>
+  // Korean, Chinese and Japanese characters take the room of two.
+  text.includes("\n") || text.length + (text.match(/[\u1100-\uffdc]/g)?.length ?? 0) > 38;
 
 /**
  * How a card's detail is laid out: why it asks always shows. Folded, no other row shows until the

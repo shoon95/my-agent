@@ -1852,7 +1852,7 @@ describe("thread cards", () => {
     },
   );
 
-  it("opens the previous instructions on a routine approval", () => {
+  it("keeps a routine's instructions behind its details on an older card", () => {
     i18n.load("en", {});
     i18n.activate("en");
     const card = renderAsk(
@@ -1868,13 +1868,12 @@ describe("thread cards", () => {
       },
       true,
     );
-    const previous = [...card!.querySelectorAll("button")].find(
-      (button) => button.textContent === "Previous instructions",
+    const details = [...card!.querySelectorAll("button")].find(
+      (button) => button.textContent === "Details",
     );
-    expect(card?.textContent).toContain("Order five");
-    expect(card?.textContent).not.toContain("Order ten");
-    act(() => previous!.click());
-    expect(card?.textContent).toContain("Order ten");
+    expect(card?.textContent).not.toMatch(/Order (five|ten)/);
+    act(() => details!.click());
+    expect(card?.textContent).toMatch(/Order five.*Order ten/);
   });
 
   it("words an answered approval's title and the details under it", () => {

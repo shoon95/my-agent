@@ -7498,6 +7498,20 @@ msgstr "สร้างสเปซ"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "เปิด “{0}” อีกครั้งไหม?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "หยุด “{0}” ชั่วคราวไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time. The new text is in the details."
+msgstr "เปลี่ยนสิ่งที่บอททำในแต่ละครั้ง ข้อความใหม่อยู่ในรายละเอียด"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Create routine “{0}”?"
 msgstr "สร้างรูทีน “{0}” ไหม?"
 

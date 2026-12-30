@@ -1,7 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { MessageBlock } from "@rakazo/contracts";
-import { mcpAppLogo, mcpPresetLogo, mcpPresetSite } from "@rakazo/core";
+import { mcpAppLogo, mcpPresetLogo, mcpPresetSite, mcpServerSite } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
 import type { ViewProps } from "react-native";
@@ -83,7 +83,7 @@ export function McpApprovalCard({
     return () => signIn.current?.abort();
   }, [block.status]);
   const status = block.status && block.status !== "pending" ? block.status : localStatus;
-  const summary = block.endpoint ?? `stdio (${block.transport})`;
+  const site = mcpServerSite(block.endpoint);
 
   function submit(action: "approve" | "dismiss") {
     if (!readOnly && status === "pending") answer.run(action);
@@ -106,7 +106,9 @@ export function McpApprovalCard({
           >
             {block.name}
           </Text>
-          <Text style={[styles.summary, { color: tokens.mutedForeground }]}>{summary}</Text>
+          {site ? (
+            <Text style={[styles.summary, { color: tokens.mutedForeground }]}>{site}</Text>
+          ) : null}
         </View>
         {status === "connected" ? (
           <Text style={{ color: tokens.success, ...typeScale.secondary }}>{t`Connected`}</Text>

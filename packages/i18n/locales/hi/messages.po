@@ -7504,6 +7504,20 @@ msgstr "स्पेस बनाएं"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "‎“{0}” को फिर से चालू करें?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "‎“{0}” को रोकें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time. The new text is in the details."
+msgstr "बॉट हर बार जो करता है वह बदल जाएगा। नया टेक्स्ट विवरण में है।"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Create routine “{0}”?"
 msgstr "‎“{0}” रूटीन बनाएं?"
 

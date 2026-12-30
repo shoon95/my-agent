@@ -1,7 +1,6 @@
-import { previewLine, redactSecrets, say, textEditsGiven } from "@rakazo/core";
+import { textEditsGiven } from "@rakazo/core";
 import { isPrivateBot, routinePause, routineVisibleWhere } from "@rakazo/db";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
-import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
 import { DEV_SANDBOX_TOOL } from "../../computers/dev-sandboxes/dev-sandbox.tool-definition.js";
 import {
   isKnownSandboxKind,
@@ -29,7 +28,6 @@ import {
   listBoardTickets,
   updateTicket,
 } from "../../tasks/ticket-tools.js";
-import { cardName } from "../../tools/fleet-tools.js";
 import { fitRoutineList, readRoutine } from "../../tools/routine-list-view.js";
 import type { ScheduleToolDeps } from "../../tools/schedule-tools.js";
 import {
@@ -44,7 +42,7 @@ import {
   scheduleTimingArgs,
   updateScheduleFromTool,
 } from "../../tools/schedule-tools.js";
-import { routineApprovalChanges, routineApprovalLines } from "../../tools/schedule-update-view.js";
+import { routineUpdateCard } from "../../tools/schedule-update-view.js";
 import {
   skillCreateFromTool,
   skillDeleteFromTool,
@@ -498,45 +496,19 @@ async function onScheduleUpdateCall<T>(
   });
 }
 
-/** Arguments the comparison cannot represent faithfully keep the generic approval card. */
-const PLAIN_CARD_FIELDS = ["delayMinutes", "delaySeconds", "on", "everyMinutes", "endAt", "watch"];
-
 /** The stored name and prompt an approval of a routine edit pins, each for a field the call writes. */
 type RoutineBaseline = { name?: string; prompt?: string };
 
 /**
- * The changes a card can show as they will be saved. The save takes the next run from its own
- * clock, as a resumed routine's and a repeating schedule's first occurrence are, unless the call
- * fixes it: an absolute time, a first start, or a pause that clears it.
- */
-function cardChanges(
-  changes: Record<string, { before: unknown; after: unknown }>,
-  args: Record<string, unknown>,
-) {
-  const { nextRun, ...shown } = changes;
-  // A pause is already shown as a status change.
-  if (changes.active?.after === false && nextRun?.after === null) return shown;
-  const fixed =
-    nextRun?.after == null ||
-    isScheduleValueProvided(args.runAt) ||
-    isScheduleValueProvided(args.startAt);
-  return fixed ? changes : shown;
-}
-
-/**
  * A schedule_update before the approval gate, answered by the save's own checks: the error that
- * ends the call with no card, or the baseline the approved call replays with and the card to show
- * beside the call's own arguments. The baseline is the routine's name and prompt as the preview
- * read them, for the fields the call writes, whatever the card: an edit that rewrites one is
- * answered, not saved over a newer one. The card shows a change as the save will make it. A
- * call it cannot show whole keeps the plain card: a delay is counted from the clock when the
- * approved call runs, events and a watch's interval are each one whole argument, and a change too
- * long for the card once redacted would lose its tail.
+ * ends the call with no card, or the baseline the approved call replays with and the card to show.
+ * The baseline is the routine's name and prompt as the preview read them, for the fields the call
+ * writes: an edit that rewrites one is answered, not saved over a newer one.
  */
 export async function scheduleUpdatePreview(
   ctx: RunContext,
   args: Record<string, unknown>,
-): Promise<{ error: string } | { summary?: FleetCardSummary; pinned?: RoutineBaseline }> {
+): Promise<{ error: string } | { summary: FleetCardSummary; pinned?: RoutineBaseline }> {
   const planned = await onScheduleUpdateCall(ctx, args, (deps, input) =>
     updateScheduleFromTool(deps, input, { preview: true }),
   );
@@ -553,21 +525,8 @@ export async function scheduleUpdatePreview(
         ? { prompt: String(args.prompt).trim() }
         : {}),
   };
-  const plain = Object.keys(pinned).length ? { pinned } : {};
-  if (PLAIN_CARD_FIELDS.some((field) => isScheduleValueProvided(args[field]))) return plain;
-  const { secrets } = ctx;
-  const review = routineApprovalChanges(cardChanges(changes, args), secrets);
-  if (review.length === 0) return plain;
-  const lines = routineApprovalLines(review);
-  // With room for a review reason of the longest allowed length leading the detail.
-  const room = approvalDetailLength("schedule_update") - MAX_APPROVAL_SUMMARY_LENGTH - 2;
-  if (lines.join("\n").length > room) return plain;
   return {
-    ...plain,
-    summary: {
-      title: say("updateRoutine", previewLine(cardName(redactSecrets(storedName, secrets)))),
-      lines,
-      routineUpdate: { changes: review },
-    },
+    ...(Object.keys(pinned).length ? { pinned } : {}),
+    summary: routineUpdateCard(planned, storedName, args, ctx.secrets),
   };
 }

@@ -12,6 +12,7 @@ import {
   mcpPresetInstallInput,
   mcpPresetLogo,
   mcpPresetSite,
+  mcpServerSite,
   waitForSignIn,
 } from "@rakazo/core";
 import { catalogDescription } from "@rakazo/i18n/korean-catalog";
@@ -620,7 +621,7 @@ export function McpApprovalCard({
   const { t } = useLingui();
   const client = useSpaceRpc();
   const spaceId = useBoundSpaceId();
-  const { name, serverId, transport, endpoint, needsOAuth, status: savedStatus } = block;
+  const { name, serverId, endpoint, needsOAuth, status: savedStatus } = block;
   const [localStatus, setLocalStatus] = useState<McpApprovalState>("pending");
   const [error, setError] = useState<ErrorDetails | null>(null);
   const [busy, setBusy] = useState(false);
@@ -683,7 +684,6 @@ export function McpApprovalCard({
     }
   }
 
-  const summary = endpoint ?? `stdio (${transport})`;
   const logo = mcpAppLogo(endpoint ?? null) ?? mcpPresetLogo(endpoint) ?? null;
   const site = mcpPresetSite(endpoint) ?? endpoint;
   return (
@@ -692,7 +692,7 @@ export function McpApprovalCard({
       title={name}
       logo={logo}
       site={site}
-      subtitle={summary}
+      subtitle={mcpServerSite(endpoint)}
       testId="mcp-approval-card"
       action={
         state === "connected" ? (

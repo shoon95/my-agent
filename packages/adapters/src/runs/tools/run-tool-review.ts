@@ -25,7 +25,11 @@ import { changedTextReviewArgs } from "../../approvals/changed-text-review-args.
 import type { RunContext, RunTrust } from "../assembly/run-context.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { autoReviewCheckerProvider, includedAutoReviewChecker } from "../turn/run-auto-review.js";
-import { reviewOwnerContext, routinePromptsForReview } from "./run-review-context.js";
+import {
+  reviewOwnerContext,
+  routinePromptsForReview,
+  withSavedRoutine,
+} from "./run-review-context.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { AppliedEffect } from "./run-tool-gate.js";
 
@@ -169,7 +173,10 @@ export async function reviewToolCall(
         : {};
     const reviewArgs =
       targetArgs === redacted
-        ? changedTextReviewArgs(name, redacted, routine.current, routine.edited)
+        ? withSavedRoutine(
+            changedTextReviewArgs(name, redacted, routine.current, routine.edited),
+            routine.saved,
+          )
         : targetArgs;
     const reviewRequest: AutoReviewRequest = {
       toolName: name,
@@ -185,7 +192,12 @@ export async function reviewToolCall(
       ...(newSiteUrl ? { newSite: true } : {}),
       ...(review.savedContextWrite ? { savedContextWrite: true } : {}),
       ...(review.ownComputerAction ? { ownComputerAction: true } : {}),
-      ...(await reviewOwnerContext(ctx, targetArgs, !newSiteUrl && !review.savedContextWrite)),
+      ...(await reviewOwnerContext(
+        ctx,
+        targetArgs,
+        !newSiteUrl && !review.savedContextWrite,
+        routine.saved?.prompt,
+      )),
     };
     // The usage names the reviewed action, so a run's reviews are counted and priced one by one.
     const operationId = applied

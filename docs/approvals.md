@@ -33,7 +33,8 @@ The mode works the same in a routine and in a chat app you linked as in the app 
 ## Approval cards
 
 When a bot needs a yes, it posts a card in the chat. It says in plain words what the bot is about to
-do and why it asks. For a command or a web address, **Details** shows exactly what would run:
+do and why it asks, with who it goes to, what it costs and when it happens. Commands, web addresses
+and the instructions a bot writes for itself stay under **Details**, on every kind of card:
 
 - **Allow once**: just this time.
 - **Always allow this tool**, or **Always allow** a site: stop asking for it.

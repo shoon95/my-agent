@@ -6,15 +6,25 @@ import { urlSite } from "@rakazo/core/egress";
 import { hostScreenAction } from "../computers/screens/host-screen-action.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
-import { newRoutineWords, objectOf } from "./routine-words.js";
+import { newRoutineWords } from "./routine-words.js";
 import { urlHost } from "./url-host.js";
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
-const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
+const ARGUMENT_PHRASES: CardPhrase[] = [
+  "command",
+  "name",
+  "cc",
+  "bcc",
+  "subject",
+  "body",
+  "text",
+  "title",
+  "amount",
+];
 /** And in every built-in tool. A connected app names its own arguments. */
 const OWN_PHRASES: CardPhrase[] = [
   ...ARGUMENT_PHRASES,
-  ...(["text", "title", "description", "reason", "headers", "kind"] as const),
+  ...(["description", "reason", "headers", "kind"] as const),
   ...(["bot", "group", "skill", "routine", "message", "file", "model", "priority"] as const),
 ];
 /** An id that stands alone, without the name of what it belongs to. */
@@ -82,11 +92,20 @@ const DELETIONS: Partial<Record<BuiltinToolName, { kind: CardPhrase; named: stri
   schedule_cancel: { kind: "routine", named: ["routineId", "name"] },
 };
 
+/** What connected apps call who a call reaches. A bare `To` can also be a date. */
+const APP_RECIPIENT = /^(?:recipients?|to)(?: (?:emails?|address(?:es)?))$|^recipients?$/i;
+
+/** And when it happens. */
+const APP_TIME = /^(start|end)(?: (?:date ?time|date|time|at))?$/i;
+
 /** What the card calls the argument `key`, which reads `name`. */
 export function argumentName(toolName: string, key: string, name: string): string | WordedText {
   const own = isBuiltinToolName(toolName);
   const given = new Map(Object.entries((own && OWN_NAMES[toolName]) || {})).get(key);
   if (given) return typeof given === "string" ? say(given) : given;
+  if (!own && APP_RECIPIENT.test(name)) return say("to");
+  const time = own ? undefined : APP_TIME.exec(name)?.[1];
+  if (time) return say(time.toLowerCase() === "start" ? "starts" : "ends");
   const phrases = own ? OWN_PHRASES : ARGUMENT_PHRASES;
   // `Bot ID` is the id of a bot.
   const [, of = name, id = ""] = (own && /^(.+)( ID)$/.exec(name)) || [];
@@ -149,17 +168,11 @@ export function usingQuestion(
 /** Built-in tools whose values are commands, addresses and page parts, which few people can read. */
 const TECHNICAL_TOOLS: ReadonlySet<string> = new Set<BuiltinToolName>([
   ...(["browser_navigate", "browser_act", "computer_act", "open_path", "launch_app"] as const),
-  ...(["web_fetch", "shell", "sandbox"] as const),
+  ...(["web_fetch", "shell", "sandbox", "user_computer_shell", "user_computer_act"] as const),
 ]);
 
-/**
- * Whether what the approval model wrote can stand for a call's values. A new routine's are the
- * bot's notes to itself, below the lines that say when it runs. Events let others start it, so
- * then they stay in sight, as those of a connected service do.
- */
-export const foldsValues = (toolName: string, args: Record<string, unknown>) =>
-  TECHNICAL_TOOLS.has(toolName) ||
-  (toolName === "schedule_create" && !args.on && objectOf(args.watch)?.kind !== "mcp");
+/** Whether no value of a call stays in sight, whatever it is called. */
+export const isTechnical = (toolName: string) => TECHNICAL_TOOLS.has(toolName);
 
 /** The whole host of a page the bot opens, since a part of it can pass for another site. */
 export function pageHost(

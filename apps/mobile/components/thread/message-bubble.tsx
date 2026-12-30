@@ -549,7 +549,8 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                       {askBlock.detail}
                     </ChatMarkdown>
                   </View>
-                ) : rows.some(({ label, explains }) => label || explains) ? (
+                ) : askBlock.detailFolded ||
+                  rows.some(({ label, explains }) => label || explains) ? (
                   <AskDetail
                     rows={rows}
                     folded={askBlock.detailFolded}

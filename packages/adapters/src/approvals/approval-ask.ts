@@ -1,5 +1,5 @@
 import type { ConnectorTool, ToolBatch } from "@rakazo/adapter-kit";
-import type { AskReceipt, MessageBlock, RoutineUpdateApproval } from "@rakazo/contracts";
+import type { AskReceipt, MessageBlock } from "@rakazo/contracts";
 import {
   ALWAYS_ALLOW_BATCH_LABEL,
   BOT_INSTRUCTIONS_MAX_LENGTH,
@@ -50,8 +50,8 @@ import {
   checksVideo,
   deletion,
   drawnArgs,
-  foldsValues,
   hiddenArgs,
+  isTechnical,
   joinedArgs,
   ownQuestion,
   pageHost,
@@ -60,6 +60,7 @@ import {
   usingQuestion,
   valuePhrase,
 } from "./own-tool-words.js";
+import { plainCard } from "./plain-card.js";
 import type { WhyAsked } from "./why-asked.js";
 import { serverReason } from "./why-asked.js";
 
@@ -80,8 +81,6 @@ export type FleetCardSummary = {
   redacted?: true;
   onceOnly?: boolean;
   receipt?: AskReceipt;
-  /** The routine preview's values, with secrets already redacted. */
-  routineUpdate?: RoutineUpdateApproval;
   /** A page save's private details, already masked in the lines: those it adds, and all of them. */
   pageDetails?: { added: SensitiveFinding[]; all: SensitiveFinding[] };
 };
@@ -148,17 +147,20 @@ export function buildApprovalAskBlock(
   secrets: string[],
   options?: ApprovalCardOptions,
 ): MessageBlock {
+  const folds = { technical: isTechnical(toolName), why: options?.why };
+  const plain = (block: MessageBlock) => (block.kind === "ask" ? plainCard(block, folds) : block);
   const found = options?.sensitive ?? [];
-  if (!found.length) return approvalAskBlock(effectId, toolName, args, secrets, options);
+  if (!found.length) return plain(approvalAskBlock(effectId, toolName, args, secrets, options));
   // The bot's own secrets go first, since one can hold such a number within it.
   const hide = <T>(node: T) => hideSensitive(redactLeaves(node, secrets) as T, found);
-  const block = approvalAskBlock(effectId, toolName, hiddenArgs(toolName, args, hide), secrets, {
+  const hidden = approvalAskBlock(effectId, toolName, hiddenArgs(toolName, args, hide), secrets, {
     ...options,
     reviewReason: hide(options?.reviewReason),
     summary: hide(options?.summary),
     // Editing the draft would need the values themselves.
     allowOutgoingDraft: false,
   });
+  const block = plain(hidden);
   if (block.kind !== "ask") return block;
   const more = found.length - MAX_NAMED_DETAILS;
   return {
@@ -199,26 +201,16 @@ function approvalAskBlock(
   }
   if (options?.summary) {
     // Built from what was resolved before the effect was recorded, not from what the model typed.
-    // The review reason leads, so the approver still sees why the call was held. It is redacted
-    // like every other card text, bounded like the title, and draws on the same length budget
-    // as the lines: a reason on top of a near-limit summary cuts the lines' tail only as far as
-    // the reason is long, never more, and no reason can push the detail past the limit.
-    const { routineUpdate } = options.summary;
+    // The review reason leads, so the approver still sees why the call was held. It is redacted and
+    // bounded like the title. The lines were checked to fit by themselves, so they keep their room.
     const toHide = options.summary.redacted ? [] : secrets;
-    const reason =
-      routineUpdate && options.reviewReason?.trim()
-        ? truncate(redactSecrets(options.reviewReason.trim(), secrets), MAX_APPROVAL_SUMMARY_LENGTH)
-        : undefined;
+    const reviewed = options.reviewReason?.trim();
+    const reason = reviewed && reasonWords(reviewed, secrets, MAX_APPROVAL_SUMMARY_LENGTH);
     const lines = cleanWords(joinWords(options.summary.lines, "\n"), (text) =>
-      truncate(
-        redactSecrets(text, toHide),
-        reason
-          ? Math.max(0, approvalDetailLength(toolName) - reason.length - 2)
-          : approvalDetailLength(toolName),
-      ),
+      truncate(redactSecrets(text, toHide), approvalDetailLength(toolName)),
     );
     const title = cardTitle(options.summary.title, toHide);
-    const detail = reason ? joinWords([reason, lines], "\n") : lines;
+    const detail = reason ? joinWords([reason, ...(lines.text ? [lines] : [])], "\n") : lines;
     return {
       kind: "ask",
       approvalEffectId: effectId,
@@ -228,9 +220,6 @@ function approvalAskBlock(
         : {}),
       detail: detail.text,
       detailFormat: toolName === "set_child_instructions" ? "code" : "text",
-      ...(routineUpdate
-        ? { routineUpdate: { changes: routineUpdate.changes, ...(reason ? { reason } : {}) } }
-        : {}),
       ...(options.summary.receipt
         ? { receipt: redactReceipt(options.summary.receipt, secrets) }
         : {}),
@@ -260,15 +249,18 @@ function approvalAskBlock(
     const name = escapeCardTitle(sanitizeMessagingLabel(String(args.requester_name ?? "agent")));
     const answer = args.accept === true ? "Approve" : "Decline";
     const title = cardTitle(say("answerConnection", answer, redactSecrets(name, secrets)), secrets);
+    const from = explanation(
+      redactSecrets(
+        `${messagingProviderName(String(args.requester_provider ?? ""))}: ${String(args.requester_address ?? "").replace(/[\r\n]/g, " ")}`,
+        secrets,
+      ),
+    );
     return {
       kind: "ask",
       approvalEffectId: effectId,
       text: title.text,
-      words: { text: title.marks },
-      detail: redactSecrets(
-        `${messagingProviderName(String(args.requester_provider ?? ""))}: ${String(args.requester_address ?? "").replace(/[\r\n]/g, " ")}`,
-        secrets,
-      ),
+      words: { text: title.marks, detail: from.marks },
+      detail: from.text,
       detailFormat: "text",
       status: "pending",
       actions: [
@@ -282,11 +274,13 @@ function approvalAskBlock(
     const before = redactSecrets(String(args.previousInstructions ?? ""), secrets);
     const after = redactSecrets(String(args.instructions ?? ""), secrets);
     const reason = redactSecrets(String(args.reason), secrets);
+    const detail = joinWords([explanation(reason), instructionUpdateDiff(before, after)], "\n");
     return {
       kind: "ask",
       approvalEffectId: effectId,
       text: "Update instructions?",
-      detail: instructionUpdateDiff(before, after),
+      detail: detail.text,
+      words: { detail: detail.marks },
       instructionUpdate: {
         botId: String(args.botId ?? ""),
         before,
@@ -374,7 +368,6 @@ function approvalAskBlock(
     options?.timeZone,
     options?.why,
   );
-  const reviewed = options?.reviewReason?.trim();
   const fullScopeShown = detail.text.startsWith(scopeLines.join("\n"));
   return {
     kind: "ask",
@@ -382,10 +375,6 @@ function approvalAskBlock(
     text: title.text,
     detail: detail.text || undefined,
     words: { text: title.marks, detail: detail.marks },
-    // Only what the approval model wrote says enough to stand for a command or an address.
-    ...(foldsValues(toolName, args) && reviewed && !serverReason(reviewed)
-      ? { detailFolded: true as const }
-      : {}),
     ...(fetchSite ? { site: fetchSite } : {}),
     // Fetches can ask about many sites, so the owner can stop being asked about any of them. A
     // flag rather than an action, so apps that predate it keep showing the usual card.
@@ -417,6 +406,12 @@ function approvalAskBlock(
               { id: "deny", label: "Deny" },
             ],
   };
+}
+
+/** Why the approval model asks, or the card's own words where only the server gave a reason. */
+function reasonWords(reviewReason: string, secrets: string[], limit: number): WordedText {
+  const reason = redactSecrets(reviewReason.trim(), secrets).replace(/\u2014|\u2013/g, "-");
+  return explanation(serverReason(reviewReason) ?? cutText(reason, limit));
 }
 
 /** A folder with a space at either end is quoted, or it reads as another folder. */
@@ -572,8 +567,7 @@ function approvalDetail(
   const top = scope.map((line, index): string | WordedText => (index ? actionName(line) : line));
   if (reviewReason?.trim()) {
     // Each part is redacted before the card cuts it. A long reason leaves room for the rest.
-    const reason = redactSecrets(reviewReason.trim(), secrets).replace(/\u2014|\u2013/g, "-");
-    top.push(explanation(serverReason(reviewReason) ?? cutText(reason, 1_000)));
+    top.push(reasonWords(reviewReason, secrets, 1_000));
   } else if (why) {
     top.push(explanation(say(why)));
   }

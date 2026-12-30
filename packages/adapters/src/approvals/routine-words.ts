@@ -105,7 +105,7 @@ function watchWords(given: unknown, secrets: string[]): { said: Said[]; rest: Ar
 }
 
 /** The events that start a routine, by name. What narrows them stays among the values. */
-function eventNames(given: unknown): Said[] {
+export function eventNames(given: unknown): Said[] {
   const on = objectOf(given);
   if (!on) return [];
   const app = typeof on.chat === "string" ? on.chat : (objectOf(on.chat)?.app ?? "");

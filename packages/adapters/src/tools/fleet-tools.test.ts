@@ -9,6 +9,7 @@ import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { ModelLockedError } from "@rakazo/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
+import { withoutStarts } from "../approvals/card-test-utils.js";
 import { updateChildBot } from "../bots/child-bot-settings.js";
 import {
   ROUTINE_CHAT_TRIGGER_NOTE,
@@ -241,8 +242,9 @@ async function cardOf(...request: Parameters<typeof prepareFleetRequest>) {
   const prepared = await prepareFleetRequest(...request);
   if (!prepared.ok) return [prepared.error];
   const { canonical, summary } = prepared;
-  const block = buildApprovalAskBlock("e", tool, canonical, [...secrets], { summary });
-  if (block.kind !== "ask") throw new Error("Not a card");
+  const block = withoutStarts(
+    buildApprovalAskBlock("e", tool, canonical, [...secrets], { summary }),
+  );
   const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
   const rows = cardRows(block.detail ?? "", block.words?.detail, word);
   const title = wordCard(block.text, block.words?.text, word);

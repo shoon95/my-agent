@@ -3,7 +3,7 @@ import { usePickedApprovals } from "@rakazo/chat-ui/hooks";
 import type { PendingApproval, WaitingApproval } from "@rakazo/contracts";
 import { previewLine, truncatePlainText } from "@rakazo/core";
 import { leftOutReason, leftOutReasons } from "@rakazo/i18n/approval-action";
-import { wordAsk } from "@rakazo/i18n/approval-card";
+import { askSummary, wordAsk } from "@rakazo/i18n/approval-card";
 import { usePreventRemove } from "expo-router";
 import { Alert, Keyboard } from "react-native";
 import { formatApprovalAnswer } from "../../components/cards/SettledApprovalRow";
@@ -34,7 +34,12 @@ export function approvalText({ bot, chat, message }: PendingApproval): string {
   const card = wordAsk(ask, dateLocaleForUi());
   const draft: { to?: string; subject?: string; body?: string } = card.outgoingDraft?.values ?? {};
   // An indented line goes on with the part before it.
-  const parts = [...(card.detail ?? "").split(/\n(?!\s)/), draft.to, draft.subject, draft.body];
+  const parts = [
+    ...askSummary(ask, dateLocaleForUi()).split(/\n(?!\s)/),
+    draft.to,
+    draft.subject,
+    draft.body,
+  ];
   const shown = parts.map((part) => oneLine(part ?? "")).filter(Boolean);
   // Only the first line has no mark, so a bot's name cannot open with one.
   const names = chat.kind !== "bot" && chat.name ? `${bot.name}, ${chat.name}` : bot.name;
