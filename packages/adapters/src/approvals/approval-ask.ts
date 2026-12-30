@@ -292,11 +292,12 @@ function approvalAskBlock(
     const before = redactSecrets(String(args.previousInstructions ?? ""), secrets);
     const after = redactSecrets(String(args.instructions ?? ""), secrets);
     const reason = redactSecrets(String(args.reason), secrets);
-    // The approval model read the change, so what it says comes before the bot's own reason.
+    // The approval model read the change, so what it says takes the place of the bot's own reason.
     const reviewed = options?.reviewReason?.trim();
-    const told = reviewed
-      ? reasonWords(reviewed, secrets, MAX_APPROVAL_SUMMARY_LENGTH)
-      : plainReason(reason);
+    const told =
+      reviewed && !serverReason(reviewed)
+        ? reasonWords(reviewed, secrets, MAX_APPROVAL_SUMMARY_LENGTH)
+        : plainReason(reason);
     const detail = joinWords([told, ...instructionWords(after, before)], "\n");
     return {
       kind: "ask",

@@ -97,7 +97,13 @@ const autoReviewProvider: AutoReviewProvider = {
 /** The call always asks: the approval model only said what its card hides, and decided nothing. */
 const expectOnlyExplained = () => {
   expect(reviewMock).toHaveBeenCalledOnce();
-  expect(reviewMock.mock.calls[0]![0]).toMatchObject({ explainOnly: true });
+  // Only the action goes along: what was said in the chat does not help to describe it.
+  expect(reviewMock.mock.calls[0]![0]).toMatchObject({
+    explainOnly: true,
+    ...{ userTask: "", botDescription: "" },
+  });
+  for (const chat of ["ownerMessages", "newSite"])
+    expect(reviewMock.mock.calls[0]![0]).not.toHaveProperty(chat);
 };
 
 type Effect = {
@@ -3864,9 +3870,40 @@ describe("HTTP watch creation approval", () => {
       await f.run();
       expect(isApprovalPausedResult(f.results[0])).toBe(true);
       expectOnlyExplained();
+      // The card hides the prompt, so the explanation needs it, not only the new site's address.
+      expect(reviewMock.mock.calls[0]![0].args).toMatchObject({ prompt: "Summarize changes" });
       expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
     },
   );
+
+  it("shows the card when only a decision model could explain it, or none can be found", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      for (const broken of [false, true]) {
+        const f = fixture({
+          name: "schedule_create",
+          ...{ builtin: true, autoReview: true, nativeReview: true },
+          approvalRole: {
+            primary: { provider: "openrouter", modelId: "typesafe/jev-1.14" },
+            backups: [],
+          },
+        });
+        if (broken)
+          f.prisma.userModelRoleChoice.findMany.mockImplementation(async ({ where }) => {
+            if (where.role === "approval") throw new Error("down");
+            return [];
+          });
+        const watch = { kind: "http", url: "https://example.com/status" };
+        f.setCalls([{ args: { name: "Check", prompt: "Tell me", watch }, executionId: "call-1" }]);
+        await f.run();
+        expect(isApprovalPausedResult(f.results[0])).toBe(true);
+        expect(fetchMock).not.toHaveBeenCalled();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it.each(["user", "routine"])(
     "does not let a %s run schedule HTTP requests after reading outside content",

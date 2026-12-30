@@ -401,6 +401,20 @@ it("says that instructions change, not what they say, with Apply and Dismiss", (
   expect(JSON.stringify(block)).not.toContain("previousInstructionsFromBaseline");
 });
 
+it.each([
+  ["Asks you before it sends.", "Asks you before it sends."],
+  ["Checker timed out.", "Learned preference"],
+])("puts what the approval model says (%s) in place of the bot's reason", (reviewReason, first) => {
+  const args = {
+    botId: "b",
+    previousInstructions: "",
+    instructions: "Ask",
+    reason: "Learned preference",
+  };
+  const card = buildApprovalAskBlock("effect-1", "update_bot", args, [], { reviewReason });
+  expect(card).toMatchObject({ detail: expect.stringMatching(new RegExp(`^${first}\\n`)) });
+});
+
 it("redacts known secrets in instruction approval details and editable metadata", () => {
   const block = buildApprovalAskBlock(
     "effect-1",

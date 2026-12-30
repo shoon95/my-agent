@@ -22,6 +22,7 @@ import { ownComputerReviewArgs, redactToolArgsForReview } from "../../approvals/
 import type { AutoReviewCandidate } from "../../approvals/auto-review-backups.js";
 import { reviewWithBackups } from "../../approvals/auto-review-backups.js";
 import { changedTextReviewArgs } from "../../approvals/changed-text-review-args.js";
+import { decisionModel } from "../../approvals/decision-models.js";
 import type { RunContext, RunTrust } from "../assembly/run-context.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { autoReviewCheckerProvider, includedAutoReviewChecker } from "../turn/run-auto-review.js";
@@ -107,7 +108,9 @@ export async function reviewToolCall(
   review: ToolReview,
 ): Promise<{ reason: string | undefined; decision: "ask" | "allow" } | undefined> {
   const { deps, run, runId, bot, thread, context } = ctx;
-  const { name, args, connectorKind, newSiteUrl, gated, applied } = review;
+  const { name, args, connectorKind, gated, applied } = review;
+  // A new site is judged on its address alone, which does not say what a watch of it will do.
+  const newSiteUrl = review.explainOnly ? undefined : review.newSiteUrl;
   const { injectedReview, checker, reviewSettings, memberChecker } = review;
   if (!injectedReview && !checker && !reviewSettings?.backups.length) return;
   // 임시 대화의 말은 답하는 모델에만 보낸다. 검토 모델 대신 사람에게 묻는다.
@@ -180,29 +183,39 @@ export async function reviewToolCall(
         ? withSavedRoutine(
             changedTextReviewArgs(name, redacted, routine.current, routine.edited),
             routine.saved,
-            routine.saved &&
-              redactSecrets(
-                (await bestEffort("auto_review.bot_said", ctx.trust.loadAnsweredReply())) ?? "",
-                ctx.secrets,
-              ),
+            routine.saved && !review.explainOnly
+              ? redactSecrets(
+                  (await bestEffort("auto_review.bot_said", ctx.trust.loadAnsweredReply())) ?? "",
+                  ctx.secrets,
+                )
+              : undefined,
           )
         : targetArgs;
     const reviewRequest: AutoReviewRequest = {
       toolName: name,
       connectorKind,
       args: reviewArgs,
+      // To say what an action does takes only the action, so nothing said in the chat goes along.
       userTask: redactSecrets(
-        outsideRun ? ownerWords : ownerWordsOnly ? await ctx.trust.loadOwnerWords() : userTask,
+        review.explainOnly
+          ? ""
+          : outsideRun
+            ? ownerWords
+            : ownerWordsOnly
+              ? await ctx.trust.loadOwnerWords()
+              : userTask,
         ctx.secrets,
       ),
-      botDescription,
+      botDescription: review.explainOnly ? "" : botDescription,
       matchingRules: review.matchingRules,
       ...(owner?.locale ? { language: owner.locale } : {}),
       ...(review.explainOnly ? { explainOnly: true } : {}),
       ...(newSiteUrl ? { newSite: true } : {}),
       ...(review.savedContextWrite ? { savedContextWrite: true } : {}),
       ...(review.ownComputerAction ? { ownComputerAction: true } : {}),
-      ...(await reviewOwnerContext(ctx, targetArgs, !newSiteUrl && !review.savedContextWrite)),
+      ...(review.explainOnly
+        ? {}
+        : await reviewOwnerContext(ctx, targetArgs, !newSiteUrl && !review.savedContextWrite)),
     };
     // The usage names the reviewed action, so a run's reviews are counted and priced one by one.
     const operationId = applied
@@ -264,7 +277,11 @@ export async function reviewToolCall(
         })) ?? []),
         // A member's unusable choice falls back to the deployment's included reviewer.
         ...(included && !includedIsPrimary ? [{ ...included, role: "default" as const }] : []),
-      ],
+        // A decision model answers with no words, so it cannot explain and would stop the backups.
+      ].filter(
+        ({ provider, model }) =>
+          !review.explainOnly || (provider !== "jev" && !decisionModel(provider, model)),
+      ),
       async (checker) => {
         const provider = await checkerProvider(checker);
         return provider.review(reviewRequest, reviewContext);

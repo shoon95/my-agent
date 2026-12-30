@@ -356,6 +356,8 @@ describe("buildAutoReviewPrompt", () => {
     expect(prompt({})).toContain("does not count as asking for this");
     const said = prompt({ botSaidBefore: "Shall I turn News back on?" });
     expect(said).toContain("agrees to that alone");
+    // A question about its history is about the routine too, and its yes turns nothing on.
+    expect(said).toContain("also one about this routine, does not");
     expect(said).not.toContain("You do not see what the bot said before");
   });
 

@@ -32,6 +32,7 @@ import {
   readJsonColumn,
   runSecretKind,
 } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
 import { z } from "zod";
 import { koreanToolName, waitingAlert } from "../../approvals/approval-alert.js";
 import type { ApprovalCardOptions } from "../../approvals/approval-ask.js";
@@ -695,7 +696,10 @@ export async function gateToolCall(
         ).expected
       : undefined;
   const runAutoReview = async (explainOnly = false) => {
-    const judge = explainOnly ? await chosenReviewer(ctx) : reviewer;
+    // The card can do without the words: failing to find who writes them must not keep it back.
+    const judge = explainOnly
+      ? await bestEffort("auto_review.explainer", chosenReviewer(ctx))
+      : reviewer;
     const judged = await reviewToolCall(ctx, {
       name,
       args: sensitive.forReview(args),
