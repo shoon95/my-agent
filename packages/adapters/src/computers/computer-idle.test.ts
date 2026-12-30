@@ -28,6 +28,7 @@ import {
   fakeBoatProvider,
 } from "../providers/computer/boat/boat-sandbox.test-support.js";
 import { e2bCreateOptions } from "../providers/computer/e2b/e2b-sandbox.js";
+import { createBackgroundJobHandlers } from "../runs/wakeups/background-job-handlers.js";
 import { InMemoryJobQueue } from "../runs/wakeups/in-memory-job-queue.js";
 import { HomeSaveConflictError } from "../storage/home-object-store.js";
 import {
@@ -218,26 +219,24 @@ describe("sandbox idle", () => {
     },
   );
 
-  it.each([-1, 30_000])(
-    "예약된 재우기는 예정 시각(사용 %i ms 뒤)과 상관없이 65초 안에 쓴 컴퓨터를 끄지 않는다",
-    async (dueAfterUse) => {
-      vi.stubEnv("SANDBOX_IDLE_MS", "30000");
-      const harness = idleHarness();
-      const now = Date.now();
-      const usedAt = now - Math.max(dueAfterUse, 0);
-      Object.assign(harness.computer, { lastForegroundAt: new Date(usedAt) });
-      const dueAt = new Date(usedAt + dueAfterUse);
-      const sleep = () => sleepComputerIfIdle(harness.deps, harness.computer.id, false, dueAt);
+  it.each([0, 30_000])("예약된 재우기는 %i ms 전에 쓴 컴퓨터를 끄지 않는다", async (sinceUse) => {
+    vi.stubEnv("SANDBOX_IDLE_MS", "30000");
+    const harness = idleHarness();
+    const now = Date.now();
+    Object.assign(harness.computer, { lastForegroundAt: new Date(now - sinceUse) });
+    const handlers = createBackgroundJobHandlers(
+      harness.deps as unknown as Parameters<typeof createBackgroundJobHandlers>[0],
+    );
+    const sleep = () => handlers["computer.sleep"]({ computerId: harness.computer.id });
 
-      await sleep();
-      expect(harness.sandbox.stop).not.toHaveBeenCalled();
-      expect(harness.jobs.enqueue).toHaveBeenCalledOnce();
+    await sleep();
+    expect(harness.sandbox.stop).not.toHaveBeenCalled();
+    expect(harness.jobs.enqueue).toHaveBeenCalledOnce();
 
-      Object.assign(harness.computer, { lastForegroundAt: new Date(now - 65_000) });
-      await sleep();
-      expect(harness.sandbox.stop).toHaveBeenCalledOnce();
-    },
-  );
+    Object.assign(harness.computer, { lastForegroundAt: new Date(now - 65_000) });
+    await sleep();
+    expect(harness.sandbox.stop).toHaveBeenCalledOnce();
+  });
 
   it("leaves a held computer whose heartbeat finds the sandbox gone to its recovery", async () => {
     const harness = idleHarness();
@@ -966,7 +965,7 @@ describe("sandbox idle", () => {
     for (const id of ["running", "abandoned"]) {
       expect(enqueue).toHaveBeenCalledWith({
         name: "computer.sleep",
-        payload: { computerId: id, dueAt: new Date(now + DEFAULT_SANDBOX_IDLE_MS).toISOString() },
+        payload: { computerId: id },
         availableAt: new Date(now + DEFAULT_SANDBOX_IDLE_MS),
         replaceKey: `computer.sleep:${id}`,
         keepExisting: true,

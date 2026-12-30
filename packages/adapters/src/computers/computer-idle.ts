@@ -424,7 +424,7 @@ export async function sleepComputerIfIdle(
   },
   computerId: string,
   renewHold = false,
-  dueAt?: Date,
+  queued = false,
 ): Promise<void> {
   if (!renewHold && !computerIdleSleepEnabled()) return;
   let computer = await loadComputer(deps.prisma, computerId);
@@ -526,10 +526,10 @@ export async function sleepComputerIfIdle(
     if (policy.reason === "user_input") await sendHeldHeartbeat(deps.sandbox, ref);
     return;
   }
-  // A queued sleep, however old, must not stop a routine's check. A call without a due time is an
-  // explicit one.
+  // A queued sleep, however old, must not stop a routine's check. A direct call asks for the
+  // sleep now.
   const inUseUntil = (computer.lastForegroundAt?.getTime() ?? 0) + FOREGROUND_USE_MS;
-  if (!allowanceUsed && !holdingRun && dueAt && inUseUntil > Date.now()) {
+  if (!allowanceUsed && !holdingRun && queued && inUseUntil > Date.now()) {
     logHold("recent_use", "before_checkpoint");
     scheduleComputerSleep(deps.jobs, computerId, new Date(inUseUntil));
     await sendHeldHeartbeat(deps.sandbox, ref);

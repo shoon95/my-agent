@@ -419,7 +419,7 @@ async function readComputer(
   if (inUse.count !== 1) throw new RoutineWatchRetry();
   scheduleComputerSleep(
     deps.jobs,
-    bot.computer.id,
+    computerId,
     computer.started === true ? routineSleepNotAfter() : undefined,
   );
   ctx.signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);

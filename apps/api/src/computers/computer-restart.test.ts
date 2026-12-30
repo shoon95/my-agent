@@ -530,10 +530,7 @@ it("restores a running computer and idle sleep when the provider refuses the sto
   expect(row.state).toBe("running");
   expect(row.updatedAt.getTime()).toBe(originalStamp.getTime());
   expect(enqueue).toHaveBeenCalledWith(
-    expect.objectContaining({
-      name: "computer.sleep",
-      payload: expect.objectContaining({ computerId: "computer" }),
-    }),
+    expect.objectContaining({ name: "computer.sleep", payload: { computerId: "computer" } }),
   );
 });
 
