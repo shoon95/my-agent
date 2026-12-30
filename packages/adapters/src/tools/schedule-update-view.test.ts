@@ -83,6 +83,11 @@ const LONG = "Read the board and tell me. ".repeat(200);
 const RUN_ON = "read the board and tell me, ".repeat(200);
 const steps = (at: string) =>
   [1, 2, 3, 4, 5, 6, 7].map((n) => `${"x ".repeat(140)}${n}. Step ${n} at ${at}. `).join("");
+const crowded = (at: string) =>
+  Array.from({ length: 20 }, (_, n) => {
+    const kept = `${"y".repeat(56)} ${n + 1}. `;
+    return `${kept}${"z".repeat(36)}. Step ${n + 1} at ${at}. ${"w".repeat(58)}. `;
+  }).join("");
 
 it.each([
   {
@@ -112,6 +117,13 @@ it.each([
     after: steps("night"),
     was: ["Step 1 at noon.", "Step 7 at noon."],
     is: ["Step 1 at night.", "Step 7 at night."],
+  },
+  {
+    change: "more sentences than fit with what stands next to them",
+    before: crowded("noon"),
+    after: crowded("night"),
+    was: ["Step 1 at noon.", "Step 20 at noon."],
+    is: ["Step 1 at night.", "Step 20 at night."],
   },
 ])("shows a change of $change in instructions longer than a card", ({ before, after, was, is }) => {
   const changes = { prompt: { before, after } };

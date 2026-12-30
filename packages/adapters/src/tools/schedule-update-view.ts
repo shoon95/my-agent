@@ -9,6 +9,7 @@ import {
   redactSecrets,
   row,
   say,
+  sliceWellFormed,
 } from "@rakazo/core";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
 import { plainLines } from "../approvals/card-rows.js";
@@ -122,17 +123,26 @@ function changedText(before: string, after: string) {
   // The start of what stands next to a change stays, as it tells where a sentence moved or went.
   const near = (at: number) =>
     [lines[at - 1], lines[at + 1]].some((line) => line && line.sign !== " ");
-  const nextTo = (text: string) => (text.length > 60 ? `${text.slice(0, 50)}\0` : text);
-  const only = (sign: "-" | "+", room: number) => {
+  const nextTo = (text: string) => (text.length > 60 ? `${sliceWellFormed(text, 50)}\0` : text);
+  const only = (sign: "-" | "+", around: boolean) => {
     const kept = lines.map((line, at) => {
-      if (line.sign === " ") return near(at) ? nextTo(line.text) : "\0";
+      if (line.sign === " ") return around && near(at) ? nextTo(line.text) : "\0";
       return line.sign === sign ? line.text : "";
     });
-    const short = kept.join("").replace(/\0+/g, "… ").trim();
-    return short.length > room ? `${short.slice(0, room)}…` : short;
+    return kept.join("").replace(/\0+/g, "… ").trim();
   };
-  const next = only("+", NEW_PROMPT_LENGTH);
-  return { before: only("-", PROMPTS_LENGTH - next.length), after: next };
+  const both = (around: boolean) => ({ before: only("-", around), after: only("+", around) });
+  const full = both(true);
+  if (full.before.length + full.after.length <= PROMPTS_LENGTH) return full;
+  // The changes themselves come before what stands next to them.
+  const bare = both(false);
+  const cut = (text: string, room: number) =>
+    text.length > room ? `${sliceWellFormed(text, room)}…` : text;
+  const next = cut(
+    bare.after,
+    Math.max(NEW_PROMPT_LENGTH, PROMPTS_LENGTH - bare.before.length - 1),
+  );
+  return { before: cut(bare.before, PROMPTS_LENGTH - next.length), after: next };
 }
 
 /**
