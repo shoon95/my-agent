@@ -27,6 +27,7 @@ import {
   privateMemberOfRun,
   readMessageBlocks,
   readSpacePolicy,
+  readsKorean,
   teamChatRunFromOwner,
 } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
@@ -264,6 +265,7 @@ export async function loadRunRecords(
     purchaseRedactions,
     runLoginRedactions,
     runCodeRedactions,
+    korean,
   ] = await Promise.all([
     deps.prisma.bot
       .findUniqueOrThrow({
@@ -349,6 +351,8 @@ export async function loadRunRecords(
     deps.paymentWallet ? loadPurchaseRedactions(deps, run) : [],
     loadRunLoginRedactions(deps.prisma, deps.secretStore, run, run.id),
     loadRunCodeRedactions(deps.prisma, deps.secretStore, run, run.id),
+    // 언어를 못 읽어도 답은 나가야 한다.
+    bestEffort("read the language of the reply", readsKorean(deps.prisma, run.userId)),
   ]);
   // Timer ticks and manual snapshots never append watch data, even when they quote its marker.
   const routineInstructions =
@@ -517,6 +521,7 @@ export async function loadRunRecords(
     ),
     agentSkills,
     nonOwnerChatRun,
+    readsKorean: korean ?? false,
     replaysToolHistory,
     ticketBoardEnabled,
     calendarEnabled,

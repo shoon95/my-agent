@@ -94,6 +94,9 @@ describe.runIf(Boolean(codeModeRuntime("bot")))("isolated code mode", () => {
     ctx.bot.speakingStyle = "casual";
     expect((await prepareRoutineScript(ctx, today.request, ctx.task.prompt))?.code).toBeUndefined();
     ctx.bot.speakingStyle = "default";
+    // 영어로 답하던 때의 스크립트는 한국어로 답하게 된 뒤에 쓰지 않는다.
+    const korean = await prepareRoutineScript(ctx, today.request, ctx.task.prompt, "Korean");
+    expect(korean?.code).toBeUndefined();
     today.request.routineScript = await prepareRoutineScript(ctx, today.request, ctx.task.prompt);
     delete state.routineScript;
     const tool = script(today)!;
