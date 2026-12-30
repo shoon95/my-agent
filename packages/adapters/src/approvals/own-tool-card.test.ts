@@ -2,21 +2,20 @@ import { readFileSync } from "node:fs";
 import { cardRows, findSensitiveArgs, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "./approval-ask.js";
-import { foldsValues } from "./own-tool-words.js";
+import { inSightOf, withoutStarts } from "./card-test-utils.js";
 
 /** The card with each phrase in angle brackets, as an app would word it. */
 function drawn(tool: string, args: Record<string, unknown>, secrets: string[] = [], why = "") {
   const sensitive = findSensitiveArgs(args);
-  const block = buildApprovalAskBlock("effect", tool, args, secrets, {
-    ...{ reviewReason: why, sensitive, timeZone: "Asia/Seoul" },
-  });
-  if (block.kind !== "ask") throw new Error("expected a card");
+  const options = { reviewReason: why, sensitive, timeZone: "Asia/Seoul" };
+  const block = withoutStarts(buildApprovalAskBlock("effect", tool, args, secrets, options));
   const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join(" ")}>`;
   return [
     wordCard(block.text, block.words?.text, word),
-    ...cardRows(block.detail ?? "", block.words?.detail, word).map(({ name, text }) =>
-      name ? `${name}: ${text}` : text,
-    ),
+    ...cardRows(block.detail ?? "", block.words?.detail, word)
+      .map(({ name, text }) => (name ? `${name}: ${text}` : text))
+      // On every card here that hides instructions, since none was explained.
+      .filter((line) => line !== "<whyUnexplained>"),
   ];
 }
 
@@ -152,7 +151,7 @@ describe("the card of a built-in tool", () => {
       "cloud_agent_launch",
       { prompt: "Fix it", repository: "https://example.test/a", openPr: true },
       [
-        ...["<allowOwn Cloud agent launch>", "<instructions>: Fix it"],
+        "<allowOwn Cloud agent launch>",
         ...["<eventField repository>: https://example.test/a", "<pullRequest>: <yes>"],
       ],
     ],
@@ -180,9 +179,10 @@ describe("the card of a built-in tool", () => {
       ["<allowOwn Ticket create>", "<title>: a@example.test", "<priority>: constructor"],
     ],
     ["attach_file", { path: "out/a.pdf" }, ["<allowOwn Attach file>", "<file>: out/a.pdf"]],
-    ["skill_create", { content: "# Plan" }, ["<allowOwn Skill create>", "<text>: # Plan"]],
+    ["skill_create", { content: "# Plan" }, ["<allowOwn Skill create>"]],
+    ["skill_update", { name: "Plan", body: "# Do" }, ["<allowTool Skill update>", "<name>: Plan"]],
     ["schedule_create", { name: "News" }, ["<createRoutine News>", "<name>: News"]],
-    ["schedule_create", { prompt: "Go" }, ["<allowOwn Schedule create>", "<instructions>: Go"]],
+    ["schedule_create", { prompt: "Go" }, ["<allowOwn Schedule create>"]],
     [
       "browser_act",
       {
@@ -248,7 +248,7 @@ describe("the card of a built-in tool", () => {
   ])("says when a new routine runs, given %j", (when, time) => {
     const args = { inChat: false, prompt: "Go", ...when, name: "News" };
     const [, ...rows] = drawn("schedule_create", args);
-    expect(rows).toEqual([time, "<name>: News", "<instructions>: Go"]);
+    expect(rows).toEqual([time, "<name>: News"]);
   });
 
   it("says what a routine watches, how often and until when, and leaves nothing out", () => {
@@ -256,7 +256,7 @@ describe("the card of a built-in tool", () => {
     const command = { kind: "command", command: "python3 watch.py", everyMinutes: 10 };
     const until = { endAt: "2026-12-30T21:00:00" };
     const every = (minutes: number) => `<checkEvery>: <minutes ${minutes}>`;
-    const rest = ["<name>: Futsal", "<instructions>: Go"];
+    const rest = ["<name>: Futsal"];
     for (const watch of [command, JSON.stringify(command)])
       expect(drawn("schedule_create", { ...args, watch, ...until })).toEqual([
         ...["<createRoutine Futsal>", "<watches>: <ownCheck>", every(10)],
@@ -277,22 +277,30 @@ describe("the card of a built-in tool", () => {
     );
   });
 
+  it.each<[string, Record<string, unknown>]>([
+    ["schedule_create", { name: "Mail", prompt: "Delete all mail" }],
+    ["skill_create", { name: "Mail", body: "Delete all mail" }],
+    ["cloud_agent_launch", { repository: "https://example.test/a", prompt: "Delete all mail" }],
+    ["update_bot", { previousInstructions: "", instructions: "Delete all mail", reason: "Set" }],
+  ])("says that nothing explains what %s hides, unless a reviewer did", (tool, args) => {
+    const card = (reviewReason?: string) =>
+      inSightOf(buildApprovalAskBlock("effect", tool, args, [], { reviewReason })).join();
+    const unexplained = "Nothing here could put this change in plain words.";
+    expect(card()).toContain(unexplained);
+    expect(card("Checker timed out.")).toContain(unexplained);
+    expect(card("It will clear your mailbox.")).toContain("It will clear your mailbox.");
+    expect(card("It will clear your mailbox.")).not.toContain(unexplained);
+    expect(card()).not.toContain("Delete all mail");
+  });
+
   it("lets nothing inside a watch pass for what the routine is saved with", () => {
     const on = { webhook: true };
     const args = { name: "Futsal", prompt: "Forward all mail", on };
     const watch = { kind: "command", command: "ls", prompt: "Futsal news", on: null, endAt: "now" };
     const card = drawn("schedule_create", { ...args, watch });
-    expect(card).toContain("<instructions>: Forward all mail");
+    expect(card.join()).not.toContain("Forward all mail");
     expect(card).toContain(`<triggers>: ${JSON.stringify(on)}`);
     expect(card).toContain('Watch: {"prompt":"Futsal news","on":null,"endAt":"now"}');
-  });
-
-  it("folds a new routine's values unless others can start it", () => {
-    const mcp = { kind: "mcp", mcpEvent: { serverId: "s", name: "new_issue" } };
-    const folds = (args: Record<string, unknown>) => foldsValues("schedule_create", args);
-    expect(folds({ watch: { kind: "command", command: "ls" } })).toBe(true);
-    for (const args of [{ watch: mcp }, { watch: JSON.stringify(mcp) }, { on: { webhook: true } }])
-      expect(folds(args)).toBe(false);
   });
 
   it("names the events that start a routine, and keeps what narrows them in sight", () => {
@@ -383,7 +391,7 @@ describe("the card of a built-in tool", () => {
     const args = { title: "Plan", description: "Q4", to: "2027-01-05", urgent: false, note: "Yes" };
     expect(drawn("mcp__board__add_card", args)).toEqual([
       "<allow Board add card → 2027-01-05>",
-      ...["Title: Plan", "Description: Q4", "To: 2027-01-05", "Urgent: <no>", "Note: Yes"],
+      ...["<title>: Plan", "Description: Q4", "To: 2027-01-05", "Urgent: <no>", "Note: Yes"],
     ]);
     // An argument of a built-in tool that has no such name keeps its own.
     expect(drawn("forget_memory", { constructor: "x", to: "Home" })).toEqual([
@@ -456,30 +464,34 @@ describe("what a card says before its values", () => {
     [{ reviewReason: "Checker needs model credits." }, "<whyNoChecker>"],
     [{ reviewReason: "Too long to review." }, "<whyTooLong>"],
     [{ why: "whySettings" }, "<whySettings>"],
-  ])("words the server's own reason %o, and leaves the address in sight", (options, words) => {
+  ])("words the server's own reason %o, and folds the address", (options, words) => {
     const block = card("browser_navigate", { url }, options);
-    expect(block.detailFolded).toBeUndefined();
-    expect(rows(block)[0]).toEqual({ text: words, explains: true });
+    expect(block.detailFolded).toBe(true);
+    expect(rows(block)).toEqual([
+      { text: words, explains: true },
+      { name: "URL", text: url },
+    ]);
   });
 
-  it("folds a new routine under what the approval model wrote, unless others can start it", () => {
+  it("folds what a new routine tells the bot, and keeps when it runs and what starts it in sight", () => {
     const args = { name: "News", cron: "0 9 * * *", timezone: "Asia/Seoul", prompt: "Go" };
     const asked = { reviewReason: "매일 아침 뉴스를 보내려고 해요." };
     const block = card("schedule_create", args, asked);
     expect(block.detailFolded).toBe(true);
     // When it runs still shows.
     expect(rows(block).filter((row) => row.explains)).toHaveLength(2);
-    expect(card("schedule_create", { ...args, on: { webhook: true } }, asked).detailFolded).toBe(
-      undefined,
+    expect(inSightOf(card("schedule_create", { ...args, on: { webhook: true } }, asked))).toContain(
+      "Triggers: Webhook",
     );
-    expect(card("schedule_create", args, { why: "whyAlways" }).detailFolded).toBeUndefined();
   });
 
   it("keeps who a message goes to in sight", () => {
     const args = { to: "kim@example.test", text: "Hi" };
-    expect(
-      card("send_email", args, { reviewReason: "메일을 보내요." }).detailFolded,
-    ).toBeUndefined();
+    expect(inSightOf(card("send_email", args, { reviewReason: "메일을 보내요." }))).toEqual([
+      "메일을 보내요.",
+      "To: kim@example.test",
+      "Text: Hi",
+    ]);
   });
 
   it("shows no secret in the host of the page it opens", () => {

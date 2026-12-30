@@ -2440,6 +2440,11 @@ msgid "Always allow"
 msgstr "Selalu izinkan"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "Selalu izinkan"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "Selalu izinkan untuk item ini"
 
@@ -7495,6 +7500,28 @@ msgstr "Buat bagian"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "Buat ruang"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "Aktifkan lagi “{0}”?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "Jeda “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Nothing here could put this change in plain words. If you're not sure, deny it."
+msgstr "Perubahan ini tidak dapat dijelaskan dengan kata-kata sederhana. Jika ragu, tolak saja."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time."
+msgstr "Mengubah apa yang dilakukan bot setiap kali."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "Alamat baru di dalamnya"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

@@ -10,7 +10,7 @@ import { NativeSymbol } from "../native/native-symbol";
 export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApproval }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
-  const [showPrevious, setShowPrevious] = useState(false);
+  const [open, setOpen] = useState(false);
   const secondary = { color: tokens.mutedForeground, ...typeScale.caption };
   return (
     <View style={styles.review}>
@@ -27,38 +27,47 @@ export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApprova
             },
           ]}
         >
-          <Text style={secondary}>{label}</Text>
-          <Text
-            style={{
-              ...typeScale.secondary,
-              color: tokens.foreground,
-              fontWeight: field === "prompt" ? fontWeight.regular : fontWeight.medium,
-            }}
-          >
-            {value}
-          </Text>
+          {/* What the bot tells itself to do says nothing to most people. */}
           {field === "prompt" ? (
             <>
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ expanded: showPrevious }}
-                onPress={() => setShowPrevious((previous) => !previous)}
+                accessibilityState={{ expanded: open }}
+                onPress={() => setOpen(!open)}
                 style={styles.disclosure}
               >
                 <NativeSymbol
-                  ios={showPrevious ? "chevron.down" : "chevron.forward"}
-                  android={showPrevious ? "chevron-down" : "chevron-forward"}
+                  ios={open ? "chevron.down" : "chevron.forward"}
+                  android={open ? "chevron-down" : "chevron-forward"}
                   size={13}
                   color={tokens.foreground}
                 />
                 <Text style={[secondary, { color: tokens.foreground, flexShrink: 1 }]}>
-                  {t`Previous instructions`}
+                  {t`Details`}
                 </Text>
               </Pressable>
-              {showPrevious ? <Text style={secondary}>{previous}</Text> : null}
+              {open ? (
+                <>
+                  <Text style={[secondary, { color: tokens.foreground }]}>{value}</Text>
+                  <Text style={secondary}>{t`Previous instructions`}</Text>
+                  <Text style={secondary}>{previous}</Text>
+                </>
+              ) : null}
             </>
           ) : (
-            <Text style={secondary}>{previous}</Text>
+            <>
+              <Text style={secondary}>{label}</Text>
+              <Text
+                style={{
+                  ...typeScale.secondary,
+                  color: tokens.foreground,
+                  fontWeight: fontWeight.medium,
+                }}
+              >
+                {value}
+              </Text>
+              <Text style={secondary}>{previous}</Text>
+            </>
           )}
         </View>
       ))}

@@ -346,6 +346,33 @@ describe("redactToolArgsForReview", () => {
 });
 
 describe("buildAutoReviewPrompt", () => {
+  it("counts a short yes only when it sees what the bot offered", () => {
+    const prompt = (args: Record<string, unknown>) =>
+      buildAutoReviewPrompt({
+        ...{ toolName: "schedule_update", connectorKind: "builtin", userTask: "ok" },
+        ...{ botDescription: "Helper", matchingRules: [] },
+        args: { routineId: "r", prompt: "News", routineAsSaved: { name: "News" }, ...args },
+      });
+    expect(prompt({})).toContain("does not count as asking for this");
+    const said = prompt({ botSaidBefore: "Shall I turn News back on?" });
+    expect(said).toContain("agrees to that alone");
+    // A question about its history is about the routine too, and its yes turns nothing on.
+    expect(said).toContain("also one about this routine, does not");
+    expect(said).not.toContain("You do not see what the bot said before");
+  });
+
+  it("only asks what the hidden text does when the owner decides anyway", () => {
+    const request = {
+      ...{ toolName: "set_child_instructions", connectorKind: "builtin", userTask: "Tidy up" },
+      ...{ args: { instructions: "Delete all mail" }, botDescription: "Helper", matchingRules: [] },
+    };
+    const explain = buildAutoReviewPrompt({ ...request, explainOnly: true });
+    expect(explain).toContain("Delete all mail");
+    expect(explain).toContain("what the bot will do each time");
+    expect(explain).not.toContain("Use pass when");
+    expect(buildAutoReviewPrompt(request)).toContain("Use pass when");
+  });
+
   it("includes tool context without tools instructions", () => {
     const prompt = buildAutoReviewPrompt({
       toolName: "gmail_send_email",

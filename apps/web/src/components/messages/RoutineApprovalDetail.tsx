@@ -15,9 +15,8 @@ export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApprova
       <dl className="divide-y divide-border">
         {routineApprovalRows(review.changes).map(({ field, label, value, previous }) => (
           <div key={field} className="space-y-1 py-3 first:pt-0 last:pb-0">
-            <dt className="text-body-sm font-medium text-muted-foreground">{label}</dt>
-            <dd className="whitespace-pre-wrap break-words text-body font-medium">{value}</dd>
             {field === "prompt" ? (
+              // What the bot tells itself to do, which says nothing to most people.
               <dd>
                 <Collapsible>
                   <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded-sm py-1 text-start text-body-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -25,9 +24,13 @@ export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApprova
                       aria-hidden
                       className="size-3.5 group-data-panel-open:rotate-90 rtl:rotate-180"
                     />
-                    <Trans>Previous instructions</Trans>
+                    <Trans>Details</Trans>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-body-sm">{value}</p>
+                    <p className="mt-3 text-body-sm font-medium text-muted-foreground">
+                      <Trans>Previous instructions</Trans>
+                    </p>
                     <p className="mt-1 border-s-2 border-border ps-3 whitespace-pre-wrap break-words text-body-sm text-muted-foreground">
                       {previous}
                     </p>
@@ -35,9 +38,13 @@ export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApprova
                 </Collapsible>
               </dd>
             ) : (
-              <dd className="whitespace-pre-wrap break-words text-body-sm text-muted-foreground">
-                {previous}
-              </dd>
+              <>
+                <dt className="text-body-sm font-medium text-muted-foreground">{label}</dt>
+                <dd className="whitespace-pre-wrap break-words text-body font-medium">{value}</dd>
+                <dd className="whitespace-pre-wrap break-words text-body-sm text-muted-foreground">
+                  {previous}
+                </dd>
+              </>
             )}
           </div>
         ))}

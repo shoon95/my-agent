@@ -2447,6 +2447,11 @@ msgid "Always allow"
 msgstr "一律允許"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "一律允許"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "一律允許這些項目"
 
@@ -7502,6 +7507,28 @@ msgstr "建立分組"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "建立空間"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "要重新開啟「{0}」嗎？"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "要暫停「{0}」嗎？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Nothing here could put this change in plain words. If you're not sure, deny it."
+msgstr "無法用簡單的話說明這項變更。如果不確定，請拒絕。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time."
+msgstr "這會變更機器人每次執行的內容。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "新增的地址"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

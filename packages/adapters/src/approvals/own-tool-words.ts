@@ -1,20 +1,30 @@
 import type { BuiltinToolName } from "@rakazo/contracts";
 import { isBuiltinToolName } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import { CARD_PHRASES, joinWords, redactSecrets, say } from "@rakazo/core";
+import { CARD_PHRASES, joinWords, redactSecrets, say, writesRoutinePrompt } from "@rakazo/core";
 import { urlSite } from "@rakazo/core/egress";
 import { hostScreenAction } from "../computers/screens/host-screen-action.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
-import { newRoutineWords, objectOf } from "./routine-words.js";
+import { newRoutineWords } from "./routine-words.js";
 import { urlHost } from "./url-host.js";
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
-const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
+const ARGUMENT_PHRASES: CardPhrase[] = [
+  "command",
+  "name",
+  "cc",
+  "bcc",
+  "subject",
+  "body",
+  "text",
+  "title",
+  "amount",
+];
 /** And in every built-in tool. A connected app names its own arguments. */
 const OWN_PHRASES: CardPhrase[] = [
   ...ARGUMENT_PHRASES,
-  ...(["text", "title", "description", "reason", "headers", "kind"] as const),
+  ...(["description", "reason", "headers", "kind"] as const),
   ...(["bot", "group", "skill", "routine", "message", "file", "model", "priority"] as const),
 ];
 /** An id that stands alone, without the name of what it belongs to. */
@@ -34,7 +44,8 @@ const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase | Wor
   remember: { content: "text", path: "file" },
   write_file: { content: "text", path: "file" },
   spawn_bot: { instructions: "instructions", prompt: "message" },
-  skill_create: { content: "text" },
+  skill_create: { content: "instructions", body: "instructions" },
+  skill_update: { content: "instructions", body: "instructions" },
   attach_file: { path: "file" },
   message_bot: { confirm_name: "name", files: "file" },
   ticket_create: { ownerBotId: "owner" },
@@ -82,11 +93,20 @@ const DELETIONS: Partial<Record<BuiltinToolName, { kind: CardPhrase; named: stri
   schedule_cancel: { kind: "routine", named: ["routineId", "name"] },
 };
 
+/** What connected apps call who a call reaches. A bare `To` can also be a date. */
+const APP_RECIPIENT = /^(?:recipients?|to)(?: (?:emails?|address(?:es)?))$|^recipients?$/i;
+
+/** And when it happens. */
+const APP_TIME = /^(start|end)(?: (?:date ?time|date|time|at))?$/i;
+
 /** What the card calls the argument `key`, which reads `name`. */
 export function argumentName(toolName: string, key: string, name: string): string | WordedText {
   const own = isBuiltinToolName(toolName);
   const given = new Map(Object.entries((own && OWN_NAMES[toolName]) || {})).get(key);
   if (given) return typeof given === "string" ? say(given) : given;
+  if (!own && APP_RECIPIENT.test(name)) return say("to");
+  const time = own ? undefined : APP_TIME.exec(name)?.[1];
+  if (time) return say(time.toLowerCase() === "start" ? "starts" : "ends");
   const phrases = own ? OWN_PHRASES : ARGUMENT_PHRASES;
   // `Bot ID` is the id of a bot.
   const [, of = name, id = ""] = (own && /^(.+)( ID)$/.exec(name)) || [];
@@ -149,17 +169,11 @@ export function usingQuestion(
 /** Built-in tools whose values are commands, addresses and page parts, which few people can read. */
 const TECHNICAL_TOOLS: ReadonlySet<string> = new Set<BuiltinToolName>([
   ...(["browser_navigate", "browser_act", "computer_act", "open_path", "launch_app"] as const),
-  ...(["web_fetch", "shell", "sandbox"] as const),
+  ...(["web_fetch", "shell", "sandbox", "user_computer_shell", "user_computer_act"] as const),
 ]);
 
-/**
- * Whether what the approval model wrote can stand for a call's values. A new routine's are the
- * bot's notes to itself, below the lines that say when it runs. Events let others start it, so
- * then they stay in sight, as those of a connected service do.
- */
-export const foldsValues = (toolName: string, args: Record<string, unknown>) =>
-  TECHNICAL_TOOLS.has(toolName) ||
-  (toolName === "schedule_create" && !args.on && objectOf(args.watch)?.kind !== "mcp");
+/** Whether no value of a call stays in sight, whatever it is called. */
+export const isTechnical = (toolName: string) => TECHNICAL_TOOLS.has(toolName);
 
 /** The whole host of a page the bot opens, since a part of it can pass for another site. */
 export function pageHost(
@@ -297,5 +311,21 @@ function pageStep(value: unknown, redact: (text: string) => string): ValueRow {
   return valueRow(
     phrase ? say(phrase) : redact(String(kind)),
     redact(does.filter(Boolean).join(" ")),
+  );
+}
+
+/** What a bot is told to do, which cards never show. */
+export function isInstructions(toolName: string, key: string): boolean {
+  if (key === "instructions") return isBuiltinToolName(toolName);
+  const name = argumentName(toolName, key, "");
+  return typeof name !== "string" && name.marks[0]?.say === "instructions";
+}
+
+/** Whether the call's card leaves out instructions, so that something else must say what they do. */
+export function hidesInstructions(toolName: string, args: Record<string, unknown>): boolean {
+  if (toolName === "schedule_update") return writesRoutinePrompt(args);
+  if (toolName === "create_child_routine") return Boolean(args.prompt);
+  return Object.entries(args).some(
+    ([key, value]) => Boolean(value) && isInstructions(toolName, key),
   );
 }

@@ -45,6 +45,10 @@ costs more, and helps on hard, multi-step work.
 **Approval model** is the model that checks bot actions when approvals are set to **Auto**. A fast,
 inexpensive model works well here. See [Approvals](./approvals.md).
 
+In every mode, it also puts in plain words what a card leaves out, such as a bot's new instructions
+or a routine's prompt. When the card is yours to answer whatever the model thinks, such as in
+**Ask**, it gets only that action, not the chat. In **Auto**, it also reads what you asked for.
+
 ## Per bot and per routine
 
 To give one bot a different model, open its settings, expand **Settings** (**Advanced** on

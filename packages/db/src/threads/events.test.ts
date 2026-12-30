@@ -6369,6 +6369,7 @@ describe("held instruction answers", () => {
       kind: "ask",
       approvalEffectId: "effect-1",
       text: "Update instructions?",
+      detail: "It will mail bob@example.test.",
       status: "pending",
       instructionUpdate: {
         botId: "bot-1",
@@ -6453,7 +6454,8 @@ describe("held instruction answers", () => {
           blocks: [
             expect.objectContaining({
               instructionUpdate: expect.objectContaining({ after: "Never send" }),
-              detail: "- Original\n+ Never send",
+              // It told of the text the bot proposed.
+              detail: undefined,
             }),
           ],
         },

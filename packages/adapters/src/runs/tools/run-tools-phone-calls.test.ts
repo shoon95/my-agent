@@ -1,6 +1,7 @@
 import { findSensitiveArgs, toolRequiresExplicitApproval, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
+import { withoutStarts } from "../../approvals/card-test-utils.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { preparePlaceCall } from "./run-tools-phone-calls.js";
 
@@ -25,8 +26,9 @@ async function card(args: object, { secrets = [] as string[], newLine = false } 
   if ("error" in prepared) throw new Error(prepared.error);
   const { summary } = prepared;
   const options = { summary, sensitive: findSensitiveArgs(prepared.args) };
-  const block = buildApprovalAskBlock("id", "place_call", prepared.args, secrets, options);
-  if (block.kind !== "ask") throw new Error("expected an ask");
+  const block = withoutStarts(
+    buildApprovalAskBlock("id", "place_call", prepared.args, secrets, options),
+  );
   const { text, detail = "", words, actions = [] } = block;
   const other = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
   return {

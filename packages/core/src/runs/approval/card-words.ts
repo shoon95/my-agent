@@ -39,6 +39,13 @@ export const CARD_PHRASES = {
   body: "Body",
   fetch: "Fetch {0}?",
   updateRoutine: "Update “{0}”?",
+  resumeRoutine: "Turn “{0}” back on?",
+  pauseRoutine: "Pause “{0}”?",
+  whyUnexplained: "Nothing here could put this change in plain words. If you're not sure, deny it.",
+  changesWork: "Changes what the bot does each time.",
+  // The sites and email addresses that instructions name for the first time.
+  newAddresses: "New addresses in it",
+  sendsToApp: "Send replies to linked messaging app",
   payOn: "Pay on {0}?",
   payHere: "Complete a payment on this page?",
   sendOn: "Send this on {0}?",
@@ -266,6 +273,7 @@ export const CARD_PHRASES = {
   normal: "Normal",
   high: "High",
   urgent: "Urgent",
+  amount: "Amount",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 
@@ -296,7 +304,7 @@ export function askMarks(ask: {
   return ask.words?.text ?? (ask.instructionUpdate ? say("updateInstructions").marks : undefined);
 }
 
-function moved({ at, say, values }: CardMark, by: number): CardMark {
+export function moveMark({ at, say, values }: CardMark, by: number): CardMark {
   const move = ([from, to]: Span): Span => [from + by, to + by];
   return { at: move(at), say, ...(values ? { values: values.map(move) } : {}) };
 }
@@ -311,14 +319,14 @@ export function joinWords(parts: (string | WordedText)[], separator = ""): Worde
       text += part;
       return;
     }
-    marks.push(...part.marks.map((mark) => moved(mark, start)));
+    marks.push(...part.marks.map((mark) => moveMark(mark, start)));
     text += part.text;
   });
   return { text, marks };
 }
 
 /** Marks a name with its value, which apps draw apart. Not a sentence, so older apps skip it. */
-const ROW = "row";
+export const ROW_MARK = "row";
 
 /** Marks a line that names an action, so that apps can count those they do not show. */
 const ACTION = "action";
@@ -329,11 +337,11 @@ export const actionName = (name: string): WordedText => ({
 });
 
 /** Marks what the bot is about to do and why it asks, which apps show as plain text above the rest. */
-const EXPLAINS = "explains";
+export const EXPLAINS_MARK = "explains";
 
 export function explanation(words: string | WordedText): WordedText {
   const { text, marks } = joinWords([words]);
-  return { text, marks: [{ at: [0, text.length], say: EXPLAINS }, ...marks] };
+  return { text, marks: [{ at: [0, text.length], say: EXPLAINS_MARK }, ...marks] };
 }
 
 /**
@@ -349,8 +357,8 @@ export function row(name: string | WordedText, value: string | WordedText): Word
     [0, label.text.length],
     [from, text.length],
   ];
-  const inside = [...label.marks, ...chosen.marks.map((mark) => moved(mark, from))];
-  return { text, marks: [{ at: [0, text.length], say: ROW, values }, ...inside] };
+  const inside = [...label.marks, ...chosen.marks.map((mark) => moveMark(mark, from))];
+  return { text, marks: [{ at: [0, text.length], say: ROW_MARK, values }, ...inside] };
 }
 
 /** Redacts or cuts the text. Marks from the first change on no longer fit, so they are dropped. */
@@ -410,7 +418,7 @@ export function cardRows(
   const rows: CardRow[] = [];
   const part = ([start, end]: Span) => {
     const inside = marks.filter(({ at }) => at[0] >= start && at[1] <= end);
-    const moves = inside.map((mark) => moved(mark, -start));
+    const moves = inside.map((mark) => moveMark(mark, -start));
     return wordCard(text.slice(start, end), moves, word);
   };
   const lines = (indented: string) => indented.replaceAll("\n  ", "\n");
@@ -425,16 +433,16 @@ export function cardRows(
   const alone = (end: number) => {
     // Without the line breaks that part it from the rows around it.
     const between = part([from, end]).replace(/^\n|\n$/g, "");
-    const worded = marks.some(({ at, say }) => at[0] >= from && at[1] <= end && say !== ROW);
+    const worded = marks.some(({ at, say }) => at[0] >= from && at[1] <= end && say !== ROW_MARK);
     if (between) rows.push({ text: between, ...(worded ? { sentence: true } : {}) });
   };
   for (const mark of marks) {
     const { at, say } = mark;
     if (at[0] < from) continue;
     const line = text.slice(...at);
-    if (say === EXPLAINS && line) {
+    if (say === EXPLAINS_MARK && line) {
       alone(at[0]);
-      const named = marks.find((mark) => mark.say === ROW && `${mark.at}` === `${at}`);
+      const named = marks.find((mark) => mark.say === ROW_MARK && `${mark.at}` === `${at}`);
       const inside = named && namedRow(named);
       rows.push({ ...(inside ?? { text: part(at) }), explains: true });
       from = at[1];
@@ -448,7 +456,7 @@ export function cardRows(
       from = at[1];
       continue;
     }
-    const inside = say === ROW && namedRow(mark);
+    const inside = say === ROW_MARK && namedRow(mark);
     if (!inside) continue;
     alone(at[0]);
     rows.push(inside);

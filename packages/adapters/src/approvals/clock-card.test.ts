@@ -3,14 +3,16 @@ import { findSensitiveArgs, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCardOptions } from "./approval-ask.js";
 import { buildApprovalAskBlock } from "./approval-ask.js";
+import { withoutStarts } from "./card-test-utils.js";
 
 type Tool = ClockOperation["action"];
 const KEPT = "The bot can't change or delete alarms and timers. You can do that in the clock app.";
 
 /** The card as stored, and as `<phrase|its values>` where its English is that phrase to the letter. */
 function card(tool: Tool, args: Record<string, unknown>, options?: ApprovalCardOptions) {
-  const block = buildApprovalAskBlock("effect", tool, args, ["k3y", "a\nb"], options);
-  if (block.kind !== "ask") throw new Error("expected an ask");
+  const block = withoutStarts(
+    buildApprovalAskBlock("effect", tool, args, ["k3y", "a\nb"], options),
+  );
   const { text, detail = "", words } = block;
   const other = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
   const worded = [wordCard(text, words?.text, other), wordCard(detail, words?.detail, other)];

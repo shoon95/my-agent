@@ -21,7 +21,6 @@ import {
   callIdFromClientNonce,
   choicePrompt,
   DISMISSED_SECRET_PROMPT,
-  instructionUpdateDiff,
   isApprovalAskBlock,
   isSecretAskBlock,
   messageReaction,
@@ -581,10 +580,9 @@ async function commitAnswerRunInput(
           ...(editedInstructions !== undefined && pendingAsk.instructionUpdate
             ? {
                 instructionUpdate: { ...pendingAsk.instructionUpdate, after: editedInstructions },
-                detail: instructionUpdateDiff(
-                  pendingAsk.instructionUpdate.before,
-                  editedInstructions,
-                ),
+                // What the card says is about the text the bot proposed, not the one approved.
+                ...{ detail: undefined, detailFolded: undefined },
+                ...(pendingAsk.words ? { words: { ...pendingAsk.words, detail: undefined } } : {}),
               }
             : {}),
         }

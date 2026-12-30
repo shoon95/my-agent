@@ -55,6 +55,11 @@ export interface AutoReviewRequest {
    * redacted.
    */
   outsideOnlyTargets?: string[];
+  /**
+   * The owner decides this call whatever the reviewer says, on a card that hides its instructions:
+   * the reviewer only says in `reason` what they do.
+   */
+  explainOnly?: boolean;
   /** The owner's app language, such as `ko`, for the reason their card shows. */
   language?: string;
 }

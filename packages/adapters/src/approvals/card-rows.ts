@@ -19,7 +19,7 @@ export type CardGroup = { heading?: string; times?: string; again?: boolean; row
 const SHORT_LENGTH = 200;
 
 /** Text as its lines, with a sign for each character that hides or turns others around. */
-const plainLines = (text: string) =>
+export const plainLines = (text: string) =>
   text
     .split(/\r\n|[\n\r\u2028\u2029]/)
     .map((line) => line.split("\t").map(previewLine).join("\t"))

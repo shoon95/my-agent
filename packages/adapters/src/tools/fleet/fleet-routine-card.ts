@@ -1,17 +1,9 @@
 import type { RoutineEventTrigger } from "@rakazo/contracts";
 import type { WordedText } from "@rakazo/core";
-import {
-  isEndOfZonedDay,
-  joinWords,
-  messagingProviderName,
-  redactSecrets,
-  row,
-  say,
-  wallClock,
-} from "@rakazo/core";
+import { joinWords, messagingProviderName, redactSecrets, say } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
-import { valueRow } from "../../approvals/card-rows.js";
-import { cronWords, moment } from "../../approvals/schedule-words.js";
+import { instructionWords } from "../../approvals/instruction-words.js";
+import { cronWords, endWords, moment } from "../../approvals/schedule-words.js";
 import type { RoutineEvents } from "../../routines/routine-triggers.js";
 import type { CardValues } from "./fleet-fields.js";
 import { fleetCard, singleLine } from "./fleet-fields.js";
@@ -93,19 +85,13 @@ export function routineCard(
     rows.push(scheduleRow(schedule.cron, schedule.oneShot, timezone));
     rows.push(["nextRun", moment(schedule.nextRunAt, timezone)]);
   }
-  if (endsAt) {
-    const lastDay = wallClock(endsAt, timezone).slice(0, 10);
-    const day = isEndOfZonedDay(endsAt, timezone) && say("oneDay", lastDay, timezone);
-    rows.push(["ends", day || moment(endsAt, timezone)]);
-  }
+  if (endsAt) rows.push(["ends", endWords(endsAt, timezone)]);
   rows.push(...eventRows(events, ownerDomain, secrets));
   const names: Parameters<typeof fleetCard>[1] = [
     ["name", name],
     ["bot", botName],
   ];
   const { summary, length } = fleetCard("scheduleFor", names, rows, secrets);
-  // Last, with its own lines: where a card has no room for all, the rows above stay in sight.
-  const { text } = valueRow("", redactSecrets(prompt, secrets));
-  const lines = [...summary.lines, row(say("instructions"), text)];
+  const lines = [...summary.lines, ...instructionWords(redactSecrets(prompt, secrets))];
   return { summary: { ...summary, lines }, length: length + prompt.length };
 }

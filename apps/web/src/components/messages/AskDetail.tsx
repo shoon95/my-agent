@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { majorityDirection } from "@rakazo/chat-ui/text-direction";
 import type { CardRow } from "@rakazo/core";
 import type { AskRow } from "@rakazo/i18n/approval-card";
-import { detailLayout, showAllLabel } from "@rakazo/i18n/approval-card";
+import { detailLayout, isLongFact, showAllLabel } from "@rakazo/i18n/approval-card";
 import { Button, cn } from "@rakazo/ui-web";
 import { ChevronRight } from "lucide-react";
 import type { ComponentProps } from "react";
@@ -132,7 +132,14 @@ export function AskDetail({
                   className="flex flex-wrap items-baseline justify-between gap-x-4 px-3.5 py-2.5 text-body leading-[1.45]"
                 >
                   <dt className="text-muted-foreground">{name}</dt>
-                  <dd className="ms-auto min-w-0 break-words text-end font-medium text-foreground">
+                  <dd
+                    className={cn(
+                      "min-w-0 break-words font-medium text-foreground",
+                      isLongFact(text)
+                        ? "mt-0.5 basis-full whitespace-pre-wrap font-normal"
+                        : "ms-auto text-end",
+                    )}
+                  >
                     <bdi>{text}</bdi>
                   </dd>
                 </div>

@@ -1852,7 +1852,7 @@ describe("thread cards", () => {
     },
   );
 
-  it("opens the previous instructions on a routine approval", () => {
+  it("keeps a routine's instructions behind its details on an older card", () => {
     i18n.load("en", {});
     i18n.activate("en");
     const card = renderAsk(
@@ -1868,13 +1868,12 @@ describe("thread cards", () => {
       },
       true,
     );
-    const previous = [...card!.querySelectorAll("button")].find(
-      (button) => button.textContent === "Previous instructions",
+    const details = [...card!.querySelectorAll("button")].find(
+      (button) => button.textContent === "Details",
     );
-    expect(card?.textContent).toContain("Order five");
-    expect(card?.textContent).not.toContain("Order ten");
-    act(() => previous!.click());
-    expect(card?.textContent).toContain("Order ten");
+    expect(card?.textContent).not.toMatch(/Order (five|ten)/);
+    act(() => details!.click());
+    expect(card?.textContent).toMatch(/Order five.*Order ten/);
   });
 
   it("words an answered approval's title and the details under it", () => {
@@ -1887,7 +1886,7 @@ describe("thread cards", () => {
     renderBlocks([{ ...answered, text: title.text, detail: detail.text }]);
     act(() => container.querySelector("button")!.click());
     expect(container.textContent).toBe(
-      `“Trip” 스페이스를 만들까요?한 번 허용됨이름: Trip\n${nine}`,
+      `“Trip” 스페이스를 만들까요?이번만 허용함이름: Trip\n${nine}`,
     );
   });
 
@@ -2494,7 +2493,7 @@ describe("answering approvals together", () => {
     ];
     expect(boxes().map(({ ariaLabel }) => ariaLabel)).toEqual(expect.arrayContaining([a, b]));
     for (const box of boxes().slice(0, 2)) act(() => box.click());
-    press("한 번 허용");
+    press("이번만 허용");
     expect(alert()[1]).toBe(`${a}\n\n${b}`);
   });
 

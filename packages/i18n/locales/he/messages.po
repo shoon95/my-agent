@@ -2446,6 +2446,11 @@ msgid "Always allow"
 msgstr "לאפשר תמיד"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "לאפשר תמיד"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "לאפשר תמיד עבור הפריטים האלה"
 
@@ -7501,6 +7506,28 @@ msgstr "יצירת מקטע"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "יצירת מרחב"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "להפעיל שוב את ”{0}“?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "להשהות את ”{0}“?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Nothing here could put this change in plain words. If you're not sure, deny it."
+msgstr "לא ניתן היה להסביר את השינוי הזה במילים פשוטות. אם יש ספק, דחו אותו."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time."
+msgstr "משנה את מה שהבוט עושה בכל פעם."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "כתובות חדשות"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

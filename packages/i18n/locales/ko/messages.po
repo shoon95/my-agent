@@ -2303,7 +2303,7 @@ msgstr "새 게스트 허용"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 #: packages/i18n/src/approval-action.ts
 msgid "Allow once"
-msgstr "한 번 허용"
+msgstr "이번만 허용"
 
 #: packages/i18n/src/organization-policy.ts
 msgid "Allow permanent approvals"
@@ -2405,7 +2405,7 @@ msgstr "허용 지역"
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Allowed once"
-msgstr "한 번 허용됨"
+msgstr "이번만 허용함"
 
 #: packages/i18n/src/import-need.ts
 msgid "Already connected"
@@ -2445,6 +2445,11 @@ msgid "Always allow"
 msgstr "항상 허용"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "앞으로 묻지 않기"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "이 항목들에 항상 허용"
 
@@ -2462,16 +2467,16 @@ msgstr "자동 실행 업데이트 항상 허용"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Always allow these tools"
-msgstr "이 도구들 항상 허용"
+msgstr "앞으로 묻지 않기"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Always allow this tool"
-msgstr "이 도구 항상 허용"
+msgstr "앞으로 묻지 않기"
 
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Always allowed"
-msgstr "항상 허용됨"
+msgstr "앞으로 묻지 않음"
 
 #: apps/mobile/app/(settings)/approvals.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
@@ -7508,6 +7513,28 @@ msgstr "섹션 만들기"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "스페이스 만들기"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "‎“{0}” 자동 실행을 다시 켤까요?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "‎“{0}” 자동 실행을 잠시 멈출까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Nothing here could put this change in plain words. If you're not sure, deny it."
+msgstr "무엇이 바뀌는지 쉬운 말로 설명하지 못했어요. 잘 모르겠으면 거부해 주세요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time."
+msgstr "봇이 매번 할 일이 바뀌어요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "새로 들어간 주소"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts

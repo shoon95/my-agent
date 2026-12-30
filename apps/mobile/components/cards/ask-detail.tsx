@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { CardRow } from "@rakazo/core";
 import type { AskRow as Row } from "@rakazo/i18n/approval-card";
-import { detailLayout, showAllLabel } from "@rakazo/i18n/approval-card";
+import { detailLayout, isLongFact, showAllLabel } from "@rakazo/i18n/approval-card";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import type { TextStyle, ViewProps } from "react-native";
@@ -98,7 +98,11 @@ export function AskDetail({
           {facts.map(({ name, text }, index) => (
             <View key={index} style={[styles.fact, index > 0 && [styles.under, line]]}>
               <Text style={[typeScale.secondary, { color: tokens.mutedForeground }]}>{name}</Text>
-              <Text style={[styles.said, { color: tokens.foreground }]}>{text}</Text>
+              <Text
+                style={[styles.said, { color: tokens.foreground }, isLongFact(text) && styles.long]}
+              >
+                {text}
+              </Text>
             </View>
           ))}
           {folded ? button : null}
@@ -153,6 +157,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
     fontWeight: fontWeight.medium,
   },
+  long: { flexBasis: "100%", textAlign: "auto", fontWeight: fontWeight.regular },
   allLabel: { ...typeScale.secondary, flexShrink: 1, fontWeight: fontWeight.medium },
   row: { flexDirection: "row", flexWrap: "wrap" },
   name: { fontWeight: fontWeight.medium },

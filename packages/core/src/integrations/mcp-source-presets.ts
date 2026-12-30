@@ -673,6 +673,11 @@ export function mcpPresetForEndpoint(endpoint?: string | null): McpSourcePreset 
 }
 
 /** Homepage URL for a known MCP preset endpoint, so icons fall back to the brand's favicon. */
+/** The site of a server that a card asks about. Its whole address says nothing to most people. */
+export function mcpServerSite(endpoint?: string | null): string | undefined {
+  return endpoint && URL.canParse(endpoint) ? new URL(endpoint).host : undefined;
+}
+
 export function mcpPresetSite(endpoint?: string | null): string | undefined {
   if (!endpoint) return undefined;
   const key = normalizedPresetUrl(endpoint);

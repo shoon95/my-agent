@@ -32,6 +32,7 @@ import {
   readJsonColumn,
   runSecretKind,
 } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
 import { z } from "zod";
 import { koreanToolName, waitingAlert } from "../../approvals/approval-alert.js";
 import type { ApprovalCardOptions } from "../../approvals/approval-ask.js";
@@ -55,6 +56,8 @@ import {
   isAutoReviewCheckerConfigured,
   resolveAutoReviewChecker,
 } from "../../approvals/auto-review.js";
+import { asksByName, prepareNamedApproval } from "../../approvals/named-approval.js";
+import { hidesInstructions } from "../../approvals/own-tool-words.js";
 import { whyAsked } from "../../approvals/why-asked.js";
 import { pagePaymentPrecheck, paysWithWallet } from "../../billing/spending-gate.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
@@ -97,7 +100,6 @@ import { locationInputRefusal, refusal } from "../turn/tool-refusal.js";
 import { connectorReads } from "./connector-reads.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { ToolRequest } from "./run-tool-request.js";
-import { prepareScheduleUpdateApproval } from "./run-tool-request.js";
 import { reviewsCommandWatch, reviewToolCall } from "./run-tool-review.js";
 import { BUILTIN_AGENT_TOOL_NAMES, READ_ONLY_AGENT_TOOLS } from "./run-tool-selection.js";
 import { settleToolUncertainty } from "./run-tool-uncertainty.js";
@@ -449,22 +451,8 @@ export async function gateToolCall(
         : resolvedRules;
   const reviewable =
     mode === "auto" && !mandatoryInAnyRun && !(redoneAction && requiresApprovalByDefault);
-  const injectedReview = reviewable ? deps.autoReview : undefined;
-  const reviewSettings = !reviewable || injectedReview ? null : await ctx.trust.loadApprovalModel();
-  const memberChecker = reviewSettings?.primarySource === "member";
-  const checker = !reviewable
-    ? undefined
-    : reviewSettings
-      ? reviewSettings.primary
-        ? {
-            provider: reviewSettings.primary.provider,
-            model: reviewSettings.primary.modelId,
-            thinkingLevel: reviewSettings.primary.thinkingLevel,
-            credentialId: reviewSettings.primary.credentialId,
-            creditOfferingId: reviewSettings.primary.creditOfferingId,
-          }
-        : null
-      : resolveAutoReviewChecker();
+  const reviewer = reviewable ? await chosenReviewer(ctx) : undefined;
+  const { injectedReview, checker, reviewSettings, memberChecker = false } = reviewer ?? {};
   const checkerConfigured =
     reviewable &&
     (Boolean(injectedReview) ||
@@ -560,8 +548,8 @@ export async function gateToolCall(
   const needsApprovalEarly = plan === "ask" || plan === "judge";
   // The save validates an allowed edit directly. A call that can produce a card
   // needs the same validation and its before-values before the effect is stored.
-  if (name === "schedule_update" && needsApprovalEarly && nextApprovedTool !== name) {
-    const refused = await prepareScheduleUpdateApproval(ctx, request);
+  if (asksByName(name) && needsApprovalEarly && nextApprovedTool !== name) {
+    const refused = await prepareNamedApproval(ctx, request);
     if (refused) return { result: refused };
     effectRequest = request.effectRequest;
   }
@@ -707,7 +695,11 @@ export async function gateToolCall(
           "reject",
         ).expected
       : undefined;
-  const runAutoReview = async () => {
+  const runAutoReview = async (explainOnly = false) => {
+    // The card can do without the words: failing to find who writes them must not keep it back.
+    const judge = explainOnly
+      ? await bestEffort("auto_review.explainer", chosenReviewer(ctx))
+      : reviewer;
     const judged = await reviewToolCall(ctx, {
       name,
       args: sensitive.forReview(args),
@@ -721,10 +713,11 @@ export async function gateToolCall(
       matchingRules: approvalResolved.matchingRules,
       gated,
       applied,
-      injectedReview,
-      checker,
-      reviewSettings,
-      memberChecker,
+      injectedReview: judge?.injectedReview,
+      checker: judge?.checker,
+      reviewSettings: judge?.reviewSettings ?? null,
+      memberChecker: judge?.memberChecker ?? false,
+      explainOnly,
     });
     if (!judged) {
       gateDecision = "ask";
@@ -753,8 +746,15 @@ export async function gateToolCall(
         await runAutoReview();
       }
     }
-  } else if (applied?.duplicate && plan === "ask") {
+  } else if (applied && plan === "ask") {
     gateDecision = "ask";
+    // Its card hides what the bot is told to do, so the approval model says it, whatever the mode.
+    const waiting = !applied.duplicate || applied.effect.status === "intended";
+    if (waiting && nextApprovedTool !== name && hidesInstructions(name, args)) {
+      if (typeof applied.effect.reviewReason === "string")
+        reviewReason = applied.effect.reviewReason;
+      else await runAutoReview(true);
+    }
   }
   if (context.signal.aborted) return { result: pauseForApproval(ctx) };
 
@@ -877,6 +877,29 @@ export async function gateToolCall(
     for (const trust of connectorTrusts) trusted.add(trust);
   }
   return { call };
+}
+
+/** The approval model that judges this run's calls: the member's choice, or the deployment's. */
+async function chosenReviewer(ctx: RunContext) {
+  const injectedReview = ctx.deps.autoReview;
+  const reviewSettings = injectedReview ? null : await ctx.trust.loadApprovalModel();
+  const primary = reviewSettings?.primary;
+  return {
+    injectedReview,
+    reviewSettings,
+    memberChecker: reviewSettings?.primarySource === "member",
+    checker: !reviewSettings
+      ? resolveAutoReviewChecker()
+      : primary
+        ? {
+            provider: primary.provider,
+            model: primary.modelId,
+            thinkingLevel: primary.thinkingLevel,
+            credentialId: primary.credentialId,
+            creditOfferingId: primary.creditOfferingId,
+          }
+        : null,
+  };
 }
 
 function createToolCall(

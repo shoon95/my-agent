@@ -20,6 +20,7 @@ import {
   readableToolName,
   truncate,
 } from "./approval-ask.js";
+import { withoutStarts } from "./card-test-utils.js";
 
 describe("truncate", () => {
   it("does not leave half an emoji before the ellipsis", () => {
@@ -329,7 +330,7 @@ describe("buildApprovalAskBlock", () => {
     expect(block.kind).toBe("ask");
     if (block.kind !== "ask") throw new Error("expected ask block");
     expect(block.text.length).toBeLessThanOrEqual(501);
-    expect(block.detail?.length).toBeLessThanOrEqual(4_020);
+    expect(withoutStarts(block).detail?.length).toBeLessThanOrEqual(4_020);
   });
 
   it("includes an optional review reason as the first detail line", () => {
@@ -368,7 +369,7 @@ describe("buildApprovalAskBlock", () => {
   });
 });
 
-it("shows the instruction change as a line diff with Apply and Dismiss", () => {
+it("says that instructions change, not what they say, with Apply and Dismiss", () => {
   const block = buildApprovalAskBlock(
     "effect-1",
     "update_bot",
@@ -383,7 +384,9 @@ it("shows the instruction change as a line diff with Apply and Dismiss", () => {
   );
   expect(block).toMatchObject({
     kind: "ask",
-    detail: "  Draft only\n+ Ask before sending",
+    detail:
+      "Learned preference\nChanges what the bot does each time.\nNothing here could put this change in plain words. If you're not sure, deny it.",
+    detailFolded: true,
     instructionUpdate: {
       botId: "bot-1",
       before: "Draft only",
@@ -396,6 +399,20 @@ it("shows the instruction change as a line diff with Apply and Dismiss", () => {
   });
   // The stored provenance marker is not card copy.
   expect(JSON.stringify(block)).not.toContain("previousInstructionsFromBaseline");
+});
+
+it.each([
+  ["Asks you before it sends.", "Asks you before it sends."],
+  ["Checker timed out.", "Learned preference"],
+])("puts what the approval model says (%s) in place of the bot's reason", (reviewReason, first) => {
+  const args = {
+    botId: "b",
+    previousInstructions: "",
+    instructions: "Ask",
+    reason: "Learned preference",
+  };
+  const card = buildApprovalAskBlock("effect-1", "update_bot", args, [], { reviewReason });
+  expect(card).toMatchObject({ detail: expect.stringMatching(new RegExp(`^${first}\\n`)) });
 });
 
 it("redacts known secrets in instruction approval details and editable metadata", () => {
@@ -438,6 +455,7 @@ describe("bot management approval cards", () => {
       approvalEffectId: "effect-1",
       text: "Create group “Launch”?",
       detail: "Members: Scout, Writer\nPrompt: use [redacted]",
+      detailFolded: true,
       detailFormat: toolName === "set_child_instructions" ? "code" : "text",
       status: "pending",
       actions:
@@ -492,22 +510,16 @@ describe("bot management approval cards", () => {
     expect(block.detail).toBe("Socks: $9.00");
   });
 
-  it("shows a redacted review reason in both versions of the routine card", () => {
+  it("shows a redacted review reason on the routine card", () => {
     const secret = "fake-review-token";
-    const changes = [{ field: "active", before: true, after: false }] as const;
     const block = buildApprovalAskBlock("effect-1", "schedule_update", {}, [secret], {
       summary: {
         title: "Update “Groceries”?",
         lines: ["Status: Paused", "Previously: Active"],
-        routineUpdate: { changes: [...changes] },
       },
       reviewReason: `Outside content included ${secret}`,
     });
     if (block.kind !== "ask") throw new Error("expected ask block");
-    expect(block.routineUpdate).toEqual({
-      changes,
-      reason: "Outside content included [redacted]",
-    });
     expect(block.detail).toBe(
       "Outside content included [redacted]\nStatus: Paused\nPreviously: Active",
     );
@@ -571,14 +583,18 @@ describe("agent connection response cards", () => {
   });
 });
 
-it("shows a bot's first instructions as plain text", () => {
+it("does not show a bot's first instructions", () => {
   const block = buildApprovalAskBlock(
     "effect-1",
     "update_bot",
     { botId: "bot-1", previousInstructions: "", instructions: "Draft only", reason: "Set in chat" },
     [],
   );
-  expect(block).toMatchObject({ detail: "Draft only" });
+  expect(block).toMatchObject({
+    detail:
+      "Set in chat\nChanges what the bot does each time.\nNothing here could put this change in plain words. If you're not sure, deny it.",
+    detailFolded: true,
+  });
 });
 
 describe("private details on an approval card", () => {
@@ -637,16 +653,14 @@ describe("private details on an approval card", () => {
 
 describe("approval card arguments", () => {
   const detailOf = (toolName: string, args: Record<string, unknown>) => {
-    const block = buildApprovalAskBlock("effect-1", toolName, args, []);
-    if (block.kind !== "ask") throw new Error("expected ask block");
-    return block.detail ?? "";
+    return withoutStarts(buildApprovalAskBlock("effect-1", toolName, args, [])).detail ?? "";
   };
 
   it.each([
     [
       "GMAIL_SEND_EMAIL",
       { recipient_email: "a@example.test", to_email: "b@example.test" },
-      "To email: b@example.test",
+      "To: b@example.test",
     ],
     [
       "GOOGLECALENDAR_CREATE_EVENT",
@@ -691,7 +705,7 @@ describe("approval card arguments", () => {
       email: `r${index}@example.test`,
     }));
     const detail = detailOf("SEND_CAMPAIGN", { body: "b".repeat(5_000), recipients });
-    expect(detail.startsWith("Recipients: [")).toBe(true);
+    expect(detail.startsWith("To: [")).toBe(true);
   });
 
   it("shows a later batched action's destination above an earlier action's long text", () => {
@@ -712,7 +726,7 @@ describe("approval card arguments", () => {
       "Draft post",
       "",
       "Gmail send email",
-      "To email: g@example.test",
+      "To: g@example.test",
       "",
       "Draft post",
     ]);
@@ -740,7 +754,7 @@ describe("approval card arguments", () => {
       { batch: { items: "tools", action: "tool_slug", arguments: "arguments" } },
     );
     if (block.kind !== "ask") throw new Error("expected ask block");
-    expect(block.detail?.split("\n")).toContain("To email: f@example.test");
+    expect(block.detail?.split("\n")).toContain("To: f@example.test");
   });
 
   it.each([
@@ -1193,18 +1207,15 @@ describe("approval card words", () => {
       tool: "mcp__desk__send_email",
       args: { to: "a@example.test", text: "Hi" },
       english: ["Allow Desk send email → a@example.test?", "To: a@example.test\nText: Hi"],
-      worded: ["<allow|Desk send email → a@example.test>", "To: a@example.test\nText: Hi"],
+      worded: ["<allow|Desk send email → a@example.test>", "To: a@example.test\n<text>: Hi"],
     },
     {
       tool: "GMAIL_SEND_EMAIL",
       args: { recipient_email: "a@example.test", bcc: ["b@example.test"], text: "Hi" },
-      english: [
-        "Allow Gmail send email?",
-        "Recipient email: a@example.test\nBcc: b@example.test\nText: Hi",
-      ],
+      english: ["Allow Gmail send email?", "To: a@example.test\nBcc: b@example.test\nText: Hi"],
       worded: [
         "<allow|Gmail send email>",
-        "Recipient email: a@example.test\n<bcc>: b@example.test\nText: Hi",
+        "<to>: a@example.test\n<bcc>: b@example.test\n<text>: Hi",
       ],
     },
     {
@@ -1253,8 +1264,9 @@ describe("approval card words", () => {
       worded: ["<allow|Archive bot>", undefined],
     },
   ])("keeps the English of $tool ($english.0) and marks what an app can word", (card) => {
-    const block = buildApprovalAskBlock("effect", card.tool, card.args, secrets, card.options);
-    if (block.kind !== "ask") throw new Error("expected an ask");
+    const block = withoutStarts(
+      buildApprovalAskBlock("effect", card.tool, card.args, secrets, card.options),
+    );
     expect([block.text, block.detail]).toEqual(card.english);
     expect([
       wordCard(block.text, block.words?.text, other),
@@ -1313,8 +1325,8 @@ describe("approval card words", () => {
 
   /** The names an app draws, each with its value, and what stands alone. */
   const drawn = (tool: string, args: Record<string, unknown>, options = {}) => {
-    const block = buildApprovalAskBlock("id", tool, args, secrets, options);
-    if (block.kind !== "ask" || !block.detail) throw new Error("expected a detail");
+    const block = withoutStarts(buildApprovalAskBlock("id", tool, args, secrets, options));
+    if (!block.detail) throw new Error("expected a detail");
     const rows = cardRows(block.detail, block.words?.detail, other);
     return {
       detail: block.detail,
@@ -1408,8 +1420,8 @@ describe("approval card words", () => {
     });
     const detail = (...tools: object[]) => drawn("apps_execute", { tools }, { batch }).detail;
     const [a, b] = ["a@example.test", "b@example.test"];
-    const first = "Gmail send email #1\nRecipient email: a@example.test\nSubject: Plan";
-    const second = "Gmail send email #2\nRecipient email: b@example.test\nSubject: Plan";
+    const first = "Gmail send email #1\nTo: a@example.test\nSubject: Plan";
+    const second = "Gmail send email #2\nTo: b@example.test\nSubject: Plan";
     const one = detail(send(a, "1\n2"), send(b, ""));
     const other = detail(send(a, ""), send(b, "1\n2"));
     expect(one).toBe(`${first}\n\n${second}\n\nGmail send email #1\nBody: 1\n  2`);
@@ -1421,7 +1433,7 @@ describe("approval card words", () => {
     );
     // How often one runs stands with its number.
     const twice = detail(send(a, "1\n2"), send(a, "1\n2"), send(b, ""));
-    expect(twice).toContain("Gmail send email #1 ×2\nRecipient email: a@example.test");
+    expect(twice).toContain("Gmail send email #1 ×2\nTo: a@example.test");
     // One that says nothing has no line of its own under the names above, nor a number.
     const approvalScope = { connectionId: "apps", connectionName: "Apps" };
     const tools = [send(a, "1\n2"), { slug: "GMAIL_SEND_EMAIL", arguments: {} }, send(b, "")];

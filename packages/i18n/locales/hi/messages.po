@@ -2446,6 +2446,11 @@ msgid "Always allow"
 msgstr "हमेशा अनुमति दें"
 
 #: packages/i18n/src/approval-action.ts
+msgctxt "answer"
+msgid "Always allow"
+msgstr "हमेशा अनुमति दें"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow for these items"
 msgstr "इन आइटम के लिए हमेशा अनुमति दें"
 
@@ -7501,6 +7506,28 @@ msgstr "सेक्शन बनाएं"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "स्पेस बनाएं"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Turn “{0}” back on?"
+msgstr "‎“{0}” को फिर से चालू करें?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pause “{0}”?"
+msgstr "‎“{0}” को रोकें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Nothing here could put this change in plain words. If you're not sure, deny it."
+msgstr "इस बदलाव को आसान शब्दों में समझाया नहीं जा सका। अगर यकीन न हो, तो मना कर दें।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Changes what the bot does each time."
+msgstr "बॉट हर बार जो करता है वह बदल जाएगा।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "New addresses in it"
+msgstr "इसमें नए पते"
 
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
