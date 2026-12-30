@@ -1,0 +1,47 @@
+name: mac-app
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "packages/i18n/src/personal/**"
+      - ".github/workflows/mac-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_MOA: "1"
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global pnpm@12.18.0 --ignore-scripts --no-audit --no-fund
+      - run: pnpm --filter rakazo --filter '@rakazo/desktop...' install --frozen-lockfile
+      # 웹 화면은 켜지는지와 상관없어 만들지 않는다.
+      - name: 모아 앱 만들기
+        working-directory: apps/desktop
+        run: |
+          pnpm build
+          pnpm exec electron-builder --mac dir --arm64 --publish never --config electron-builder.personal.mjs
+          codesign --verify --deep --strict out/mac-arm64/Moa.app
+      - name: 맥에서 켜 보기
+        working-directory: apps/desktop
+        run: |
+          defaults write -g AppleLanguages '("ko-KR")'
+          pnpm check:personal "$RUNNER_TEMP/moa.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moa-screen
+          path: ${{ runner.temp }}/moa.png
+          if-no-files-found: ignore

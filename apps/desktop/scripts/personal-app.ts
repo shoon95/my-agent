@@ -3,6 +3,12 @@ import { readFileSync } from "node:fs";
 // 이 Mac에서 쓸 "모아" 앱(`pnpm pack:personal`)을 만드는 설정. 애플 개발자 계정 없이 만든다.
 
 const NAME = "모아";
+/**
+ * 앱 파일과 그 안의 실행 파일 이름. 한글로 두면 electron-builder가 파일 이름에는 풀어 쓴 한글(NFD)을,
+ * CFBundleName에는 모아 쓴 한글(NFC)을 넣어, 맥에서 켜자마자 꺼진다. 보이는 이름은
+ * `assets/personal`의 InfoPlist.strings가 "모아"로 바꾼다.
+ */
+const FILE_NAME = "Moa";
 
 /** 맥이 권한을 물을 때 보여 주는 말. 앱과 그 안의 맥 도우미가 함께 쓴다. */
 const PROMPTS = {
@@ -42,7 +48,7 @@ export function personalBuild() {
   ) as { build: Build };
   return {
     ...build,
-    productName: NAME,
+    productName: FILE_NAME,
     publish: null,
     protocols: build.protocols.map((protocol) => ({ ...protocol, name: NAME })),
     mac: {
@@ -54,11 +60,16 @@ export function personalBuild() {
       extendInfo: {
         ...build.mac.extendInfo,
         ...PROMPTS,
+        // 파인더와 스포트라이트가 파일 이름 대신 InfoPlist.strings의 이름을 보여 주게 한다.
+        LSHasLocalizedDisplayName: true,
         // 업데이트 주소는 원본 앱의 것이라, 켜 두면 원본 앱을 받으려 한다.
         LSEnvironment: { RAKAZO_DISABLE_AUTO_UPDATE: "1" },
       },
       // 스페인어와 폴란드어 허용 창 문구에는 원래 이름이 들어 있다.
-      extraResources: build.mac.extraResources.filter(({ to }) => !to.endsWith(".lproj")),
+      extraResources: [
+        ...build.mac.extraResources.filter(({ to }) => !to.endsWith(".lproj")),
+        ...["ko.lproj", "en.lproj"].map((to) => ({ from: `assets/personal/${to}`, to })),
+      ],
     },
   };
 }
