@@ -183,6 +183,9 @@ describe("spawned bot creation", () => {
         instructions: "Ask before using the shared screen.",
         computerMode: "dedicated",
         parentBotId: "parent-1",
+        initialMessage: expect.objectContaining({
+          blocks: [{ kind: "meta", text: "Chief 봇이 만들었어요." }],
+        }),
       }),
     );
     expect(result).toEqual({

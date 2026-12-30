@@ -91,6 +91,7 @@ const EXECUTING_RUN_STATUSES = ["leased", "running"] as const;
 type SleepHold =
   | "keep_awake"
   | "user_input"
+  | "used_since_due"
   | "computer_run"
   | "takeover"
   | "background_work"
@@ -418,6 +419,7 @@ export async function sleepComputerIfIdle(
   },
   computerId: string,
   renewHold = false,
+  dueAt?: Date,
 ): Promise<void> {
   if (!renewHold && !computerIdleSleepEnabled()) return;
   let computer = await loadComputer(deps.prisma, computerId);
@@ -517,6 +519,14 @@ export async function sleepComputerIfIdle(
     logHold(policy.reason, "before_checkpoint");
     scheduleComputerSleep(deps.jobs, computerId, policy.until);
     if (policy.reason === "user_input") await sendHeldHeartbeat(deps.sandbox, ref);
+    return;
+  }
+  // A routine's check has no run or lease to find here. This sleep was due before the computer was
+  // last used, so it counts idle time from an older use and must not stop the check.
+  if (!allowanceUsed && dueAt && computer.lastForegroundAt && computer.lastForegroundAt > dueAt) {
+    logHold("used_since_due", "before_checkpoint");
+    scheduleComputerSleep(deps.jobs, computerId);
+    await sendHeldHeartbeat(deps.sandbox, ref);
     return;
   }
   const hold = holdingRun ?? (takeoverHeldUntil ? "takeover" : await backgroundHold());

@@ -383,9 +383,6 @@ async function readComputer(
     sandboxKindCapabilities(bot.computer.kind).nativeShell,
     Boolean(commandEnvironment?.used.length),
   );
-  // Each check queues the next sleep a full idle window out, so a watch with that same interval meets
-  // a sleep that is due right now and would stop the computer under the check. Push it back first.
-  scheduleComputerSleep(deps.jobs, computerId);
   let computer: Awaited<ReturnType<typeof provisionComputer>>;
   try {
     computer = await getLogger().withContext(
@@ -408,14 +405,22 @@ async function readComputer(
     }
     throw new RoutineWatchError(`Could not start the bot's computer: ${errorText(error)}`);
   }
+  // The check's own time budget starts once the computer is up.
+  const botFolder = watchFolder(mode, bot.id);
+  const cwd = resolveBotWorkspaceCwd(mode, bot.id, undefined);
+  // A sleep that was due before now may already be running in another worker. This stamp voids its
+  // claim, or tells it that the computer was used since. If the sleep won, look again shortly.
+  const usedAt = new Date();
+  const inUse = await deps.prisma.computer.updateMany({
+    where: { id: computerId, state: "running", providerRef: computer.providerRef },
+    data: { updatedAt: usedAt, lastForegroundAt: usedAt },
+  });
+  if (inUse.count !== 1) throw new RoutineWatchRetry();
   scheduleComputerSleep(
     deps.jobs,
     bot.computer.id,
     computer.started === true ? routineSleepNotAfter() : undefined,
   );
-  // The check's own time budget starts once the computer is up.
-  const botFolder = watchFolder(mode, bot.id);
-  const cwd = resolveBotWorkspaceCwd(mode, bot.id, undefined);
   ctx.signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
 
   if (watch.kind === "command") {
@@ -454,10 +459,7 @@ async function readComputer(
     const revealed = [...secrets];
     const stderr = redactSecrets(result.stderr, revealed);
     if (result.code !== 0) {
-      const reason = `The check command exited with ${result.code}${stderr ? `: ${clip(stderr)}` : "."}`;
-      throw KILLED_EXIT_CODES.has(result.code)
-        ? new RoutineWatchToolFailure(reason)
-        : new RoutineWatchError(reason);
+      throw checkExitError("The check command exited with", result.code, stderr);
     }
     // Pass the raw JSON. Parsing it here makes a `content` array look like an MCP envelope
     // on the second parse, and the watch pauses.
@@ -488,9 +490,7 @@ async function readComputer(
     cwd,
   );
   if (result.code !== 0) {
-    throw new RoutineWatchError(
-      `Could not list the watched files (exit ${result.code})${result.stderr ? `: ${clip(result.stderr)}` : "."}`,
-    );
+    throw checkExitError("Listing the watched files exited with", result.code, result.stderr);
   }
   const entries: Record<string, string> = {};
   const missing: string[] = [];
@@ -509,6 +509,14 @@ async function readComputer(
   return count > MAX_TRACKED_ENTRIES
     ? { fingerprint, detail: `${count} watched files; something among them changed.` }
     : { fingerprint, entries, detail: null };
+}
+
+/** A check that was stopped from outside gets one more try before the routine pauses. */
+function checkExitError(what: string, code: number, stderr: string): RoutineWatchError {
+  const reason = `${what} ${code}${stderr ? `: ${clip(stderr)}` : "."}`;
+  return KILLED_EXIT_CODES.has(code)
+    ? new RoutineWatchToolFailure(reason)
+    : new RoutineWatchError(reason);
 }
 
 async function run(

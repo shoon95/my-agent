@@ -4621,6 +4621,59 @@ describe("stopThreadRuns", () => {
     expect(deleteMany).not.toHaveBeenCalled();
   });
 
+  it("한국어로 앱을 쓰는 사람에게는 멈춘 일과 자동 실행을 한국어로 알린다", async () => {
+    let seq = 0;
+    const createMessage = vi.fn(async ({ data }: { data: { blocks: MessageBlock[] } }) => ({
+      id: "note",
+      ...data,
+    }));
+    const tx = {
+      $queryRaw: vi.fn(async () => []),
+      $executeRaw: vi.fn(async () => 0),
+      user: {
+        findUnique: vi.fn(async () => ({ locale: "ko-KR" })),
+        findMany: vi.fn(async () => []),
+      },
+      externalEffect: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+      run: {
+        findMany: vi.fn(async () => []),
+        findUnique: vi.fn(async () => ({ status: "cancelled" })),
+        updateManyAndReturn: vi.fn(async () => [
+          { id: "run-1", botId: "bot-1", threadId: "thread-1", trigger: "user" },
+          {
+            id: "run-2",
+            botId: "bot-1",
+            threadId: "thread-1",
+            trigger: "routine",
+            routineId: "routine-1",
+            routine: { name: "풋살 알림" },
+          },
+        ]),
+      },
+      steeringMessage: { deleteMany: vi.fn() },
+      computerExecutionLease: { findMany: vi.fn(async () => []) },
+      thread: {
+        update: vi.fn(async () => ({ nextMessageSeq: ++seq, nextEventSeq: ++seq })),
+      },
+      message: { create: createMessage, findMany: vi.fn(async () => []) },
+      event: {
+        create: vi.fn(async () => ({ seq })),
+        deleteMany: vi.fn(async () => ({ count: 0 })),
+      },
+    } as unknown as Parameters<ReturnType<typeof cancelThreadRuns>>[0];
+
+    await cancelThreadRuns(
+      { spaceId: "space-1", userId: "user-1" },
+      { kind: "bot", botId: "bot-1", threadId: "thread-1" },
+      { botId: "bot-1" },
+    )(tx);
+
+    expect(createMessage.mock.calls.map(([{ data }]) => data.blocks)).toEqual([
+      [{ kind: "meta", text: '"풋살 알림" 자동 실행을 멈췄어요.' }],
+      [{ kind: "meta", text: "멈췄어요. 이미 끝낸 일은 그대로 남아요." }],
+    ]);
+  });
+
   it("snapshots every lease when group members share a team computer", async () => {
     const releaseScreen = vi.fn().mockResolvedValue(undefined);
     const execute = vi.fn(async function* () {

@@ -19,7 +19,7 @@ export interface BackgroundJobPayloads {
   "routine.wakeup": { routineId: string; scheduledFor: string };
   /** Run a failed routine run once more; the payload names the failed run. */
   "routine.retry": { runId: string };
-  "computer.sleep": { computerId: string; renewHold?: boolean };
+  "computer.sleep": { computerId: string; renewHold?: boolean; dueAt?: string };
   /** Tell an API caller's callback address that its task settled; rechecks until it does. */
   "task.callback": { taskId: string };
   "computer.update": { updateId: string };
@@ -304,7 +304,11 @@ const payloadSchemas = {
   }),
   "routine.retry": z.object({ runId: z.string().min(1) }),
   "computer.update": z.object({ updateId: z.string().min(1) }),
-  "computer.sleep": z.object({ computerId: z.string().min(1), renewHold: z.boolean().optional() }),
+  "computer.sleep": z.object({
+    computerId: z.string().min(1),
+    renewHold: z.boolean().optional(),
+    dueAt: z.iso.datetime().optional(),
+  }),
   "task.callback": z.object({ taskId: z.string().min(1) }),
   "computer.control-expire": z.object({
     computerId: z.string().min(1),
@@ -612,7 +616,8 @@ export function routineRetryJob(runId: string, availableAt: Date): BackgroundJob
 export function computerSleepJob(computerId: string, availableAt: Date): BackgroundJob {
   return {
     name: "computer.sleep",
-    payload: { computerId },
+    // A worker may already hold this job when the computer is used again; the handler compares.
+    payload: { computerId, dueAt: availableAt.toISOString() },
     availableAt,
     replaceKey: computerSleepJobKey(computerId),
   };

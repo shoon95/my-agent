@@ -300,7 +300,10 @@ describePostgres("computer stop (PostgreSQL)", () => {
     enqueue.mockClear();
     await runAsSystem("test sweep", () => createIdleComputerSweeper({ prisma: system, jobs })());
     expect(enqueue).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "computer.sleep", payload: { computerId: computer.id } }),
+      expect.objectContaining({
+        name: "computer.sleep",
+        payload: expect.objectContaining({ computerId: computer.id }),
+      }),
     );
   });
 
