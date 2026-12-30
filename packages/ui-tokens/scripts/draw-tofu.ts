@@ -106,6 +106,13 @@ await draw("apps/mobile/assets/notification-icon.png", 72, silhouette, 1.1);
 await draw("apps/mobile/assets/splash-icon.png", 1024, tofu, 0.55);
 await draw("apps/exact/assets/splash.png", 600, tofu, 0.7);
 await draw("apps/mobile/assets/app-mark.png", 192, tofu, 0.92, PLATE);
+await draw(
+  "apps/mobile/ios-widgets/Assets.xcassets/AppMark.imageset/app-mark.png",
+  180,
+  tofu,
+  0.92,
+  PLATE,
+);
 await draw("apps/exact/assets/logo.png", 160, tofu, 0.92, PLATE);
 for (const app of ["mobile", "exact"]) {
   await draw(`apps/${app}/assets/icon.png`, 1024, tofu, 0.92, PLATE);
