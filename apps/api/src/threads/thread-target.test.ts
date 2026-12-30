@@ -4601,7 +4601,7 @@ describe("stopThreadRuns", () => {
     } as unknown as Parameters<ReturnType<typeof cancelThreadRuns>>[0];
 
     await cancelThreadRuns(
-      { spaceId: "space-1" },
+      { spaceId: "space-1", userId: "user-1" },
       { kind: "bot", botId: "bot-1", threadId: "thread-1" },
       undefined,
       { routineId: "routine-1", runId: "run-1" },

@@ -6,6 +6,7 @@ import { encodeLoginSecret, RoutineWatchSchema } from "@rakazo/contracts";
 import { installAuditEventStore, PRIVATE_CHAT_COMPUTER_OFF } from "@rakazo/db";
 import * as Logging from "@rakazo/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { scheduleComputerSleep } from "../computers/computer-idle.js";
 import { ComputerBusyError, provisionComputer } from "../computers/computer-lifecycle.js";
 import { InstalledConnectorProvider } from "../integrations/installed-connectors.js";
 import { McpEventRequestError } from "../mcp/events/event-protocol.js";
@@ -973,6 +974,13 @@ describe("tickRoutineWatch on a computer", () => {
   const scheduledAt = new Date(Date.now() - 1_000);
   const target = { threadId: "thread-1", botId: "bot-1" };
 
+  const running = {
+    id: "computer-1",
+    botId: "bot-1",
+    kind: "fake" as const,
+    providerRef: "fake",
+  };
+
   function setupComputer(
     watch: Record<string, unknown>,
     exec: { stdout?: string; stderr?: string; code?: number } = {},
@@ -981,6 +989,7 @@ describe("tickRoutineWatch on a computer", () => {
       vault?: ReturnType<typeof fakeDatabase>;
       secretStore?: { load(ciphertext: string, recordId: string): Promise<string> };
       shell?: { platform: string; shell: string; home: string };
+      locale?: string;
     },
   ) {
     const updateMany = vi.fn(async () => ({ count: 1 }));
@@ -1006,6 +1015,7 @@ describe("tickRoutineWatch on a computer", () => {
     const deps = {
       prisma: {
         routine: { updateMany },
+        user: { findUnique: vi.fn(async () => ({ locale: options?.locale ?? null })) },
         bot: {
           findUnique: vi.fn(async () => ({
             id: "bot-1",
@@ -1042,6 +1052,73 @@ describe("tickRoutineWatch on a computer", () => {
     };
     return { deps, routine, updateMany, messages, execute, environment };
   }
+
+  it("한국어로 앱을 쓰는 사람에게는 멈춘 까닭을 오류 원문 없이 한국어로 말한다", async () => {
+    vi.mocked(provisionComputer).mockResolvedValueOnce(running);
+    const { deps, routine, updateMany, messages } = setupComputer(
+      { kind: "command", command: "python3 watch.py", everyMinutes: 10 },
+      { stderr: "Traceback", code: 1 },
+      undefined,
+      { locale: "ko-KR" },
+    );
+    await tickRoutineWatch(deps, routine, target, scheduledAt);
+    expect(messages).toEqual([
+      expect.objectContaining({
+        blocks: [
+          {
+            kind: "text",
+            text: '**Inbox watch** 자동 실행을 잠시 멈췄어요. 제 컴퓨터에서 새 소식을 확인하는 중에 문제가 생겼어요.\n\n여기에 "다시 켜 줘"라고 답해 주세요. 무엇이 문제인지 살펴보고 고친 뒤 다시 켤게요.',
+          },
+        ],
+      }),
+    ]);
+    // 봇이 고칠 때 읽는 기록에는 원문이 남는다.
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          watchState: expect.objectContaining({
+            detail: "The check command exited with 1: Traceback",
+          }),
+        }),
+      }),
+    );
+  });
+
+  it.each([137, 143])("밖에서 꺼진 확인(%i)은 한 번 더 해 보고 멈춘다", async (code) => {
+    vi.mocked(provisionComputer).mockResolvedValueOnce(running).mockResolvedValueOnce(running);
+    const { deps, routine, updateMany, messages } = setupComputer(
+      { kind: "command", command: "python3 watch.py", everyMinutes: 10 },
+      { code },
+    );
+    await tickRoutineWatch(deps, routine, target, scheduledAt);
+    expect(updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: {
+          nextRunAt: expect.any(Date),
+          watchState: expect.objectContaining({ retrying: true, fingerprint: "old" }),
+        },
+      }),
+    );
+    expect(messages).toHaveLength(0);
+    const again = { ...routine, watchState: { ...routine.watchState, retrying: true } };
+    await tickRoutineWatch(deps, again, target, scheduledAt);
+    expect(updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ active: false }) }),
+    );
+    expect(messages).toHaveLength(1);
+  });
+
+  it("컴퓨터를 깨우기 전에 곧 시작될 재우기를 먼저 미룬다", async () => {
+    vi.mocked(provisionComputer).mockResolvedValueOnce(running);
+    const { deps, routine } = setupComputer({ kind: "command", command: "true", everyMinutes: 10 });
+    vi.mocked(provisionComputer).mockClear();
+    vi.mocked(scheduleComputerSleep).mockClear();
+    await tickRoutineWatch(deps, routine, target, scheduledAt);
+    expect(vi.mocked(scheduleComputerSleep).mock.calls[0]).toEqual([deps.jobs, "computer-1"]);
+    expect(vi.mocked(scheduleComputerSleep).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(provisionComputer).mock.invocationCallOrder[0]!,
+    );
+  });
 
   it.each(["team", "dedicated"])("checks files in a %s desktop workspace", async (scope) => {
     const computer = {

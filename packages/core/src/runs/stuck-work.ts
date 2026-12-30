@@ -94,6 +94,18 @@ export function stuckWorkStatusMessage(status: ExpirableWaitStatus): string {
   }
 }
 
+/** 위 글을 한국어로 앱을 쓰는 사람의 대화에 남길 때. 실행 기록의 `error`는 영어 글로 찾으므로 바꾸지 않는다. */
+export function koreanStuckWorkStatusMessage(status: ExpirableWaitStatus): string {
+  switch (status) {
+    case "queued":
+      return "오래 기다려도 시작하지 못해서 멈췄어요. 다시 말해 주세요.";
+    case "waiting_input":
+      return "답을 오래 기다리다가 멈췄어요. 이어서 하려면 다시 말해 주세요.";
+    case "waiting_takeover":
+      return "화면에서 해 주시기를 오래 기다리다가 멈췄어요. 이어서 하려면 다시 말해 주세요.";
+  }
+}
+
 export function stuckWorkStatusMessages(): readonly string[] {
   return [...STUCK_WORK_STATUSES, "waiting_input" as const].map((status) =>
     stuckWorkStatusMessage(status),

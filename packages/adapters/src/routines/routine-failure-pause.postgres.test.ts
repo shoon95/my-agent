@@ -113,6 +113,20 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
     expect(await pauseMessages()).toBe(1);
   });
 
+  it("한국어로 앱을 쓰는 사람에게는 한국어로 말한다", async () => {
+    await system.user.update({ where: { id: identity.userId }, data: { locale: "ko-KR" } });
+    const { fail } = await fixture();
+    for (let index = 0; index < ROUTINE_FAILURE_PAUSE_AFTER; index += 1) await fail();
+    const said = await system.message.findFirstOrThrow({
+      where: { threadId: identity.threadId, role: "bot" },
+      orderBy: { seq: "desc" },
+    });
+    expect(JSON.stringify(said.blocks)).toContain(
+      "자동 실행을 잠시 멈췄어요. 5번 잇따라 실패했어요.",
+    );
+    await system.user.update({ where: { id: identity.userId }, data: { locale: null } });
+  });
+
   it("starts over after a success", async () => {
     const { fail, record, read } = await fixture();
     for (let index = 1; index < ROUTINE_FAILURE_PAUSE_AFTER; index += 1) await fail();

@@ -750,7 +750,10 @@ export async function sleepComputerIfIdle(
       deps,
       computer,
       `computer-allowance:${computer.id}:${computer.runningSince?.toISOString() ?? ""}`,
-      `${COMPUTER_ALLOWANCE_USED_ERROR} The computer was saved and stopped.`,
+      {
+        english: `${COMPUTER_ALLOWANCE_USED_ERROR} The computer was saved and stopped.`,
+        korean: "봇 컴퓨터를 쓸 수 있는 시간이 다 됐어요. 컴퓨터는 저장하고 껐어요.",
+      },
     );
 }
 

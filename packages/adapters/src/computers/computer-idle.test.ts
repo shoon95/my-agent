@@ -94,6 +94,14 @@ describe("sandbox idle", () => {
     },
   );
 
+  it("한국어로 앱을 쓰는 사람에게는 한국어로 알린다", async () => {
+    const harness = idleHarness({ exportError: new WorkspaceTooLargeError("files") });
+    harness.prisma.user.findUnique.mockResolvedValue({ locale: "ko" });
+    await sleepComputerIfIdle(harness.deps, harness.computer.id);
+    const { data } = harness.prisma.message.create.mock.calls[0]![0];
+    expect(data.blocks[0].text).toContain("파일이 너무 많아서 저장하지 못했어요.");
+  });
+
   it("defaults to ten minutes when SANDBOX_IDLE_MS is unset", () => {
     expect(computerIdleSleepEnabled()).toBe(true);
     expect(sandboxIdleMs()).toBe(10 * 60 * 1000);
@@ -2516,8 +2524,11 @@ function idleHarness(
     computerRun: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
     bot: {
-      findMany: vi.fn().mockResolvedValue([{ id: "bot", thread: { id: "thread" } }]),
+      findMany: vi
+        .fn()
+        .mockResolvedValue([{ id: "bot", userId: "user", thread: { id: "thread" } }]),
     },
+    user: { findUnique: vi.fn(async (): Promise<{ locale: string } | null> => null) },
   };
   const sandbox = {
     describe: () => ({ capabilities: { persistentHome: options.persistentHome ?? false } }),

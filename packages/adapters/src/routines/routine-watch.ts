@@ -65,6 +65,12 @@ import { endWatchPastItsEnd } from "./routine-end.js";
 import { computerWatchProfile, observeHttpReading, readHttp } from "./routine-http-watch.js";
 import type { RoutineMcpEventBatch, RoutineMcpEvents } from "./routine-mcp-watch.js";
 import { checkRoutineMcpWatch, storedRoutineWatchState } from "./routine-mcp-watch.js";
+import {
+  koreanWatchPaused,
+  koreanWatchQuiet,
+  koreanWatchRetrying,
+  ownerReadsKorean,
+} from "./routine-notice-words.js";
 import { checkRestockPage, compareRestockObservation } from "./routine-restock-watch.js";
 import { storedRoutineFilter } from "./routine-triggers.js";
 import {
@@ -125,6 +131,8 @@ const PROVISION_TIMEOUT_MS = 5 * 60_000;
 /** A busy or still-booting computer is tried again this soon, not counted as a failure. */
 const RETRY_AFTER_MS = 60_000;
 const MAX_DETAIL = 1_500;
+/** SIGKILL and SIGTERM: something stopped the command, such as a restart or full memory. */
+const KILLED_EXIT_CODES = new Set([137, 143]);
 
 export type RoutineWatchDeps = {
   prisma: PrismaClient;
@@ -375,6 +383,9 @@ async function readComputer(
     sandboxKindCapabilities(bot.computer.kind).nativeShell,
     Boolean(commandEnvironment?.used.length),
   );
+  // Each check queues the next sleep a full idle window out, so a watch with that same interval meets
+  // a sleep that is due right now and would stop the computer under the check. Push it back first.
+  scheduleComputerSleep(deps.jobs, computerId);
   let computer: Awaited<ReturnType<typeof provisionComputer>>;
   try {
     computer = await getLogger().withContext(
@@ -443,9 +454,10 @@ async function readComputer(
     const revealed = [...secrets];
     const stderr = redactSecrets(result.stderr, revealed);
     if (result.code !== 0) {
-      throw new RoutineWatchError(
-        `The check command exited with ${result.code}${stderr ? `: ${clip(stderr)}` : "."}`,
-      );
+      const reason = `The check command exited with ${result.code}${stderr ? `: ${clip(stderr)}` : "."}`;
+      throw KILLED_EXIT_CODES.has(result.code)
+        ? new RoutineWatchToolFailure(reason)
+        : new RoutineWatchError(reason);
     }
     // Pass the raw JSON. Parsing it here makes a `content` array look like an MCP envelope
     // on the second parse, and the watch pauses.
@@ -772,7 +784,9 @@ export async function tickRoutineWatch(
             spaceId: routine.spaceId,
             ...target,
             role: "system",
-            text: `The **${routine.name}** routine's ${label} check failed: ${error.message} I'll keep checking.`,
+            text: (await ownerReadsKorean(deps.prisma, routine.userId))
+              ? koreanWatchRetrying(routine.name, watch)
+              : `The **${routine.name}** routine's ${label} check failed: ${error.message} I'll keep checking.`,
           });
         }
       }
@@ -807,7 +821,9 @@ export async function tickRoutineWatch(
         spaceId: routine.spaceId,
         ...target,
         role: "bot",
-        text: `I paused the **${routine.name}** routine because its change check failed: ${reason}\n\nReply here and I'll help fix it.`,
+        text: (await ownerReadsKorean(deps.prisma, routine.userId))
+          ? koreanWatchPaused(routine.name, watch)
+          : `I paused the **${routine.name}** routine because its change check failed: ${reason}\n\nReply here and I'll help fix it.`,
       });
     }
     return { run: false };
@@ -840,12 +856,14 @@ export async function tickRoutineWatch(
   });
   if (claimed.count !== 1) return { run: false };
   if (watch.loud) {
+    const first = outcome.state.outcome === "baseline";
     await postRoutineWatchMessage(deps, {
       spaceId: routine.spaceId,
       ...target,
       role: "system",
-      text:
-        outcome.state.outcome === "baseline"
+      text: (await ownerReadsKorean(deps.prisma, routine.userId))
+        ? koreanWatchQuiet(routine.name, first)
+        : first
           ? `${routine.name} routine: watching for changes`
           : `${routine.name} routine: no changes`,
     });
