@@ -1,6 +1,7 @@
 import type { CardPhrase, WordedText } from "@rakazo/core";
 import {
   actionName,
+  diffLines,
   explanation,
   formatCron,
   joinWords,
@@ -108,18 +109,29 @@ const DETAIL_NAMES = new Map<string, CardPhrase>([
 const PROMPTS_LENGTH = 3_600;
 const NEW_PROMPT_LENGTH = 3_000;
 
-/** Two instructions, or where both would not fit, the sentences that only one of them has. */
+/** The sentences of instructions, and the words of one that runs on without an end. */
+const pieces = (text: string) =>
+  text
+    .split(/(?<=[.!?。]\s|\n)/)
+    .flatMap((part) => (part.length > 300 ? (part.match(/\S{1,40}\s*|\s+/g) ?? []) : [part]));
+
+/** Two instructions, or where both would not fit, only what changed between them, in order. */
 function changedText(before: string, after: string) {
   if (before.length + after.length <= PROMPTS_LENGTH) return { before, after };
-  const sentences = (text: string) => text.split(/(?<=[.!?。]\s|\n)/);
-  const only = (text: string, other: string, room: number) => {
-    const known = new Set(sentences(other).map((sentence) => sentence.trim()));
-    const kept = sentences(text).map((sentence) => (known.has(sentence.trim()) ? "…" : sentence));
-    const short = kept.join("").replace(/…+/g, "… ").trim();
+  const lines = diffLines(pieces(before), pieces(after));
+  // What stands next to a change stays, as it tells where a moved or a dropped sentence was.
+  const near = (at: number) =>
+    [lines[at - 1], lines[at + 1]].some((line) => line && line.sign !== " ");
+  const only = (sign: "-" | "+", room: number) => {
+    const kept = lines.map((line, at) => {
+      if (line.sign === " ") return near(at) ? line.text : "\0";
+      return line.sign === sign ? line.text : "";
+    });
+    const short = kept.join("").replace(/\0+/g, "… ").trim();
     return short.length > room ? `${short.slice(0, room)}…` : short;
   };
-  const next = only(after, before, NEW_PROMPT_LENGTH);
-  return { before: only(before, after, PROMPTS_LENGTH - next.length), after: next };
+  const next = only("+", NEW_PROMPT_LENGTH);
+  return { before: only("-", PROMPTS_LENGTH - next.length), after: next };
 }
 
 /**

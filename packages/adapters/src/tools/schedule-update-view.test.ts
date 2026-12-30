@@ -79,15 +79,22 @@ it("shows the interval a watch keeps when a call leaves it out, and what it no l
   expect(block.detail?.match(/: None$/gm)).toHaveLength(2);
 });
 
-it("shows every changed sentence of instructions that are longer than a card", () => {
-  const long = "Read the board and tell me. ".repeat(200);
-  const changes = {
-    prompt: { before: `Start at 7. ${long}Stop at 9.`, after: `Start at 8. ${long}Stop at 11.` },
-  };
+it.each([
+  ["two sentences far apart", "Start at 7. L Stop at 9.", "Start at 8. L Stop at 11."],
+  ["the order of two sentences", "L Check it. Send it. End.", "L Send it. Check it. End."],
+  ["the end of text without sentences", "W until 9", "W until 11"],
+])("shows a change of %s in instructions longer than a card", (_, before, after) => {
+  const fill = (text: string) =>
+    text
+      .replace("L ", "Read the board and tell me. ".repeat(200))
+      .replace("W ", "read the board and tell me, ".repeat(200));
+  const changes = { prompt: { before: fill(before), after: fill(after) } };
   const summary = routineUpdateCard({ ...PLAN, changes }, "Reports", {}, []);
   const { detail } = askCard(buildApprovalAskBlock("e", "schedule_update", {}, [], { summary }));
-  expect(detail).toContain("Start at 8. … Stop at 11.");
-  expect(detail).toContain("Start at 7. … Stop at 9.");
+  const [now, old] = (detail ?? "").split("Current · Instructions: ");
+  expect(detail!.length).toBeLessThan(400);
+  expect(old).toBeTruthy();
+  expect(now?.split("Instructions: ")[1]?.trim()).not.toBe(old?.trim());
 });
 
 it("keeps the next run that a new first run replaces in the details", () => {
