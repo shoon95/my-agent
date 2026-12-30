@@ -781,6 +781,7 @@ describe("tickRoutineWatch", () => {
       kind: "fake",
       providerRef: "fake",
     });
+    Object.assign(deps.prisma, { computer: { updateMany: vi.fn(async () => ({ count: 1 })) } });
     let mtime = "1.123";
     deps.sandbox = {
       execute: vi.fn(async function* () {
@@ -973,6 +974,13 @@ describe("tickRoutineWatch on a computer", () => {
   const scheduledAt = new Date(Date.now() - 1_000);
   const target = { threadId: "thread-1", botId: "bot-1" };
 
+  const running = {
+    id: "computer-1",
+    botId: "bot-1",
+    kind: "fake" as const,
+    providerRef: "fake",
+  };
+
   function setupComputer(
     watch: Record<string, unknown>,
     exec: { stdout?: string; stderr?: string; code?: number } = {},
@@ -981,9 +989,11 @@ describe("tickRoutineWatch on a computer", () => {
       vault?: ReturnType<typeof fakeDatabase>;
       secretStore?: { load(ciphertext: string, recordId: string): Promise<string> };
       shell?: { platform: string; shell: string; home: string };
+      locale?: string;
     },
   ) {
     const updateMany = vi.fn(async () => ({ count: 1 }));
+    const useComputer = vi.fn(async () => ({ count: 1 }));
     const messages: unknown[] = [];
     const tx = {
       $queryRaw: vi.fn(async () => []),
@@ -1006,6 +1016,8 @@ describe("tickRoutineWatch on a computer", () => {
     const deps = {
       prisma: {
         routine: { updateMany },
+        computer: { updateMany: useComputer },
+        user: { findUnique: vi.fn(async () => ({ locale: options?.locale ?? null })) },
         bot: {
           findUnique: vi.fn(async () => ({
             id: "bot-1",
@@ -1040,8 +1052,118 @@ describe("tickRoutineWatch on a computer", () => {
       watch,
       watchState: { checkedAt: "x", outcome: "unchanged", fingerprint: "old", detail: null },
     };
-    return { deps, routine, updateMany, messages, execute, environment };
+    return { deps, routine, updateMany, messages, execute, environment, useComputer };
   }
+
+  it("한국어로 앱을 쓰는 사람에게는 멈춘 까닭을 오류 원문 없이 한국어로 말한다", async () => {
+    vi.mocked(provisionComputer).mockResolvedValueOnce(running);
+    const { deps, routine, updateMany, messages } = setupComputer(
+      { kind: "command", command: "python3 watch.py", everyMinutes: 10 },
+      { stderr: "Traceback", code: 1 },
+      undefined,
+      { locale: "ko-KR" },
+    );
+    await tickRoutineWatch(deps, routine, target, scheduledAt);
+    expect(messages).toEqual([
+      expect.objectContaining({
+        blocks: [
+          {
+            kind: "text",
+            text: '**Inbox watch** 자동 실행을 잠시 멈췄어요. 제 컴퓨터에서 새 소식을 확인하는 중에 문제가 생겼어요.\n\n여기에 "다시 켜 줘"라고 답해 주세요. 무엇이 문제인지 살펴보고 고친 뒤 다시 켤게요.',
+          },
+        ],
+      }),
+    ]);
+    // 봇이 고칠 때 읽는 기록에는 원문이 남는다.
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          watchState: expect.objectContaining({
+            detail: "The check command exited with 1: Traceback",
+          }),
+        }),
+      }),
+    );
+  });
+
+  it.each([137, 143])("밖에서 꺼진 확인(%i)은 한 번 더 해 보고 멈춘다", async (code) => {
+    vi.mocked(provisionComputer).mockResolvedValueOnce(running).mockResolvedValueOnce(running);
+    const { deps, routine, updateMany, messages } = setupComputer(
+      { kind: "command", command: "python3 watch.py", everyMinutes: 10 },
+      { code },
+    );
+    await tickRoutineWatch(deps, routine, target, scheduledAt);
+    expect(updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: {
+          nextRunAt: expect.any(Date),
+          watchState: expect.objectContaining({ retrying: true, fingerprint: "old" }),
+        },
+      }),
+    );
+    expect(messages).toHaveLength(0);
+    const again = { ...routine, watchState: { ...routine.watchState, retrying: true } };
+    await tickRoutineWatch(deps, again, target, scheduledAt);
+    expect(updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ active: false }) }),
+    );
+    expect(messages).toHaveLength(1);
+  });
+
+  it("파일 확인도 밖에서 꺼지면 한 번 더 해 보고 멈춘다", async () => {
+    vi.mocked(provisionComputer).mockResolvedValueOnce(running).mockResolvedValueOnce(running);
+    const { deps, routine, updateMany } = setupComputer(
+      { kind: "files", paths: ["inbox/"] },
+      { code: 143 },
+    );
+    await tickRoutineWatch(deps, routine, target, scheduledAt);
+    expect(updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: {
+          nextRunAt: expect.any(Date),
+          watchState: expect.objectContaining({ retrying: true, fingerprint: "old" }),
+        },
+      }),
+    );
+    const again = { ...routine, watchState: { ...routine.watchState, retrying: true } };
+    await tickRoutineWatch(deps, again, target, scheduledAt);
+    expect(updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ active: false }) }),
+    );
+  });
+
+  it("명령을 돌리기 직전에 컴퓨터를 쓰는 중이라고 적는다", async () => {
+    vi.mocked(provisionComputer).mockResolvedValueOnce(running);
+    const { deps, routine, execute, useComputer } = setupComputer({
+      kind: "command",
+      command: "true",
+      everyMinutes: 10,
+    });
+    await tickRoutineWatch(deps, routine, target, scheduledAt);
+    expect(useComputer).toHaveBeenCalledWith({
+      where: { id: "computer-1", state: "running", providerRef: "fake" },
+      data: { updatedAt: expect.any(Date), lastForegroundAt: expect.any(Date) },
+    });
+    expect(useComputer.mock.invocationCallOrder[0]).toBeLessThan(
+      execute.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("재우기가 먼저 시작됐으면 명령을 돌리지 않고 곧 다시 확인한다", async () => {
+    vi.mocked(provisionComputer).mockResolvedValueOnce(running);
+    const { deps, routine, execute, updateMany, messages, useComputer } = setupComputer({
+      kind: "command",
+      command: "true",
+      everyMinutes: 10,
+    });
+    useComputer.mockResolvedValueOnce({ count: 0 });
+    await tickRoutineWatch(deps, routine, target, scheduledAt);
+    expect(execute).not.toHaveBeenCalled();
+    expect(messages).toHaveLength(0);
+    expect(updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: { nextRunAt: expect.any(Date) } }),
+    );
+  });
 
   it.each(["team", "dedicated"])("checks files in a %s desktop workspace", async (scope) => {
     const computer = {

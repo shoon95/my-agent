@@ -783,6 +783,7 @@ function noticePrisma(run: ReturnType<typeof candidate>, stamps: NoticeStamp[]) 
 
 function expireClient(run: ReturnType<typeof candidate>, options?: { cancelled?: number }) {
   const client = {
+    user: { findUnique: vi.fn(async () => null) },
     space: { findUnique: vi.fn(async () => null) },
     externalEffect: { deleteMany: vi.fn(async () => ({ count: 0 })) },
     run: {

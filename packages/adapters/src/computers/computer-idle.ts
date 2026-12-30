@@ -30,7 +30,12 @@ import { getLogger } from "@rakazo/logging";
 import { activeCodingAgent } from "../cloud-agents/coding-agent-activity.js";
 import { RemoteDiskAgentHomeStore } from "../storage/home-remote-disk.js";
 import { diskUpdate, measureComputerDisk } from "./computer-disk.js";
-import { activeLimitReached, idleState, sandboxIdleMs } from "./computer-idle-policy.js";
+import {
+  activeLimitReached,
+  FOREGROUND_USE_MS,
+  idleState,
+  sandboxIdleMs,
+} from "./computer-idle-policy.js";
 import {
   ABANDONED_SUSPEND_CLAIM_MS,
   computerIdleSleepEnabled,
@@ -91,6 +96,7 @@ const EXECUTING_RUN_STATUSES = ["leased", "running"] as const;
 type SleepHold =
   | "keep_awake"
   | "user_input"
+  | "recent_use"
   | "computer_run"
   | "takeover"
   | "background_work"
@@ -418,6 +424,7 @@ export async function sleepComputerIfIdle(
   },
   computerId: string,
   renewHold = false,
+  queued = false,
 ): Promise<void> {
   if (!renewHold && !computerIdleSleepEnabled()) return;
   let computer = await loadComputer(deps.prisma, computerId);
@@ -517,6 +524,15 @@ export async function sleepComputerIfIdle(
     logHold(policy.reason, "before_checkpoint");
     scheduleComputerSleep(deps.jobs, computerId, policy.until);
     if (policy.reason === "user_input") await sendHeldHeartbeat(deps.sandbox, ref);
+    return;
+  }
+  // A queued sleep, however old, must not stop a routine's check. A direct call asks for the
+  // sleep now.
+  const inUseUntil = (computer.lastForegroundAt?.getTime() ?? 0) + FOREGROUND_USE_MS;
+  if (!allowanceUsed && !holdingRun && queued && inUseUntil > Date.now()) {
+    logHold("recent_use", "before_checkpoint");
+    scheduleComputerSleep(deps.jobs, computerId, new Date(inUseUntil));
+    await sendHeldHeartbeat(deps.sandbox, ref);
     return;
   }
   const hold = holdingRun ?? (takeoverHeldUntil ? "takeover" : await backgroundHold());
@@ -750,7 +766,10 @@ export async function sleepComputerIfIdle(
       deps,
       computer,
       `computer-allowance:${computer.id}:${computer.runningSince?.toISOString() ?? ""}`,
-      `${COMPUTER_ALLOWANCE_USED_ERROR} The computer was saved and stopped.`,
+      {
+        english: `${COMPUTER_ALLOWANCE_USED_ERROR} The computer was saved and stopped.`,
+        korean: "봇 컴퓨터를 쓸 수 있는 시간이 다 됐어요. 컴퓨터는 저장하고 껐어요.",
+      },
     );
 }
 

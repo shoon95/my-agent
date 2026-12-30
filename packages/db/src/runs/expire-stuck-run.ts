@@ -1,7 +1,13 @@
 import type { RealtimeFanout } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import type { ExpirableWaitStatus } from "@rakazo/core";
-import { ACTIVE_RUN_STATUSES, stuckWorkStatusMessage, waitExpireAfterMs } from "@rakazo/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  koreanStuckWorkStatusMessage,
+  stuckWorkStatusMessage,
+  waitExpireAfterMs,
+} from "@rakazo/core";
+import { readsKorean } from "../account/reads-korean.js";
 import { expireComputerExecutionLeases } from "../computers/computers.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { TransactionConflictError, withTransactionRetry } from "../database/transaction-retry.js";
@@ -112,7 +118,7 @@ export async function expireStuckRun(
 
   const run = await tx.run.findUniqueOrThrow({
     where: { id: input.runId },
-    select: { spaceId: true, threadId: true, botId: true, taskId: true },
+    select: { spaceId: true, threadId: true, botId: true, taskId: true, userId: true },
   });
   const sibling = await tx.run.findFirst({
     where: {
@@ -129,7 +135,9 @@ export async function expireStuckRun(
     });
   }
 
-  const text = stuckWorkStatusMessage(input.status);
+  const text = (await readsKorean(tx, run.userId))
+    ? koreanStuckWorkStatusMessage(input.status)
+    : stuckWorkStatusMessage(input.status);
   const blocks: MessageBlock[] = [{ kind: "meta", text }];
   // This notice belongs to the transcript even when the cancelled run is hidden.
   const message = await createThreadMessageInTransaction(tx, {

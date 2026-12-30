@@ -28,6 +28,7 @@ import {
   fakeBoatProvider,
 } from "../providers/computer/boat/boat-sandbox.test-support.js";
 import { e2bCreateOptions } from "../providers/computer/e2b/e2b-sandbox.js";
+import { createBackgroundJobHandlers } from "../runs/wakeups/background-job-handlers.js";
 import { InMemoryJobQueue } from "../runs/wakeups/in-memory-job-queue.js";
 import { HomeSaveConflictError } from "../storage/home-object-store.js";
 import {
@@ -93,6 +94,14 @@ describe("sandbox idle", () => {
       expect(harness.prisma.message.create).toHaveBeenCalledTimes(2);
     },
   );
+
+  it("한국어로 앱을 쓰는 사람에게는 한국어로 알린다", async () => {
+    const harness = idleHarness({ exportError: new WorkspaceTooLargeError("files") });
+    harness.prisma.user.findUnique.mockResolvedValue({ locale: "ko" });
+    await sleepComputerIfIdle(harness.deps, harness.computer.id);
+    const { data } = harness.prisma.message.create.mock.calls[0]![0];
+    expect(data.blocks[0].text).toContain("파일이 너무 많아서 저장하지 못했어요.");
+  });
 
   it("defaults to ten minutes when SANDBOX_IDLE_MS is unset", () => {
     expect(computerIdleSleepEnabled()).toBe(true);
@@ -209,6 +218,25 @@ describe("sandbox idle", () => {
       expect(harness.jobs.enqueue).not.toHaveBeenCalled();
     },
   );
+
+  it.each([0, 30_000])("예약된 재우기는 %i ms 전에 쓴 컴퓨터를 끄지 않는다", async (sinceUse) => {
+    vi.stubEnv("SANDBOX_IDLE_MS", "30000");
+    const harness = idleHarness();
+    const now = Date.now();
+    Object.assign(harness.computer, { lastForegroundAt: new Date(now - sinceUse) });
+    const handlers = createBackgroundJobHandlers(
+      harness.deps as unknown as Parameters<typeof createBackgroundJobHandlers>[0],
+    );
+    const sleep = () => handlers["computer.sleep"]({ computerId: harness.computer.id });
+
+    await sleep();
+    expect(harness.sandbox.stop).not.toHaveBeenCalled();
+    expect(harness.jobs.enqueue).toHaveBeenCalledOnce();
+
+    Object.assign(harness.computer, { lastForegroundAt: new Date(now - 65_000) });
+    await sleep();
+    expect(harness.sandbox.stop).toHaveBeenCalledOnce();
+  });
 
   it("leaves a held computer whose heartbeat finds the sandbox gone to its recovery", async () => {
     const harness = idleHarness();
@@ -2516,8 +2544,11 @@ function idleHarness(
     computerRun: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
     bot: {
-      findMany: vi.fn().mockResolvedValue([{ id: "bot", thread: { id: "thread" } }]),
+      findMany: vi
+        .fn()
+        .mockResolvedValue([{ id: "bot", userId: "user", thread: { id: "thread" } }]),
     },
+    user: { findUnique: vi.fn(async (): Promise<{ locale: string } | null> => null) },
   };
   const sandbox = {
     describe: () => ({ capabilities: { persistentHome: options.persistentHome ?? false } }),

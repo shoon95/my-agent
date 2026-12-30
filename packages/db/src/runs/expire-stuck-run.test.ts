@@ -1,4 +1,8 @@
-import { stuckWorkStatusMessage, TAKEOVER_COMPUTER_SKIPPED_STATE } from "@rakazo/core";
+import {
+  koreanStuckWorkStatusMessage,
+  stuckWorkStatusMessage,
+  TAKEOVER_COMPUTER_SKIPPED_STATE,
+} from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { Prisma } from "../database/client.js";
 import { TransactionConflictError } from "../database/transaction-retry.js";
@@ -8,6 +12,7 @@ const updatedAt = new Date("2026-09-27T12:00:00.000Z");
 const now = new Date("2026-09-28T13:00:00.000Z");
 
 function tx(options?: {
+  locale?: string;
   cancelled?: number;
   sibling?: boolean;
   steering?: boolean;
@@ -21,6 +26,7 @@ function tx(options?: {
   const client = {
     $queryRaw: vi.fn(async () => []),
     $executeRaw: vi.fn(async () => 0),
+    user: { findUnique: vi.fn(async () => ({ locale: options?.locale ?? null })) },
     space: { findUnique: vi.fn(async () => null) },
     externalEffect: {
       deleteMany: vi.fn(async () => ({ count: 0 })),
@@ -177,6 +183,27 @@ describe("expireStuckRun", () => {
 
     expect(result).not.toBeNull();
     expect(client.run.updateMany).toHaveBeenCalled();
+  });
+
+  it("한국어로 앱을 쓰는 사람의 대화에는 한국어로 남기고, 실행의 error는 그대로 둔다", async () => {
+    const client = tx({ locale: "ko-KR" });
+    await expireStuckRun(client as unknown as Prisma.TransactionClient, {
+      runId: "run-1",
+      threadId: "thread-1",
+      status: "queued",
+      updatedAt,
+      now,
+    });
+    expect(client.snapshot().messages).toEqual([
+      expect.objectContaining({
+        blocks: [{ kind: "meta", text: koreanStuckWorkStatusMessage("queued") }],
+      }),
+    ]);
+    expect(client.run.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ error: stuckWorkStatusMessage("queued") }),
+      }),
+    );
   });
 
   it("cancels the wait, leaves the status line, and continues pending steering", async () => {

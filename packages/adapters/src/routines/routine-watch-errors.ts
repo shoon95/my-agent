@@ -8,8 +8,9 @@ export class RoutineWatchError extends Error {}
 export class RoutineWatchRetry extends Error {}
 
 /**
- * Thrown when an integration could not be read. Nothing tells a passing outage from a fault the
- * user has to fix, so the routine pauses only when its next check fails too.
+ * Thrown when an integration could not be read, or a check command was killed from outside. Nothing
+ * tells a passing outage from a fault the user has to fix, so the routine pauses only when its next
+ * check fails too.
  */
 export class RoutineWatchToolFailure extends RoutineWatchError {}
 

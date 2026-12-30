@@ -2,6 +2,7 @@ import { isServerRunError, normalizeRunError } from "@rakazo/core";
 import type { Prisma, PrismaClient, Routine, ThreadEvents } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import type { RoutineRunRef } from "./routine-backoff.js";
+import { koreanFailuresPaused, ownerReadsKorean } from "./routine-notice-words.js";
 import { routineHomeThreadId } from "./routine-thread.js";
 import { postRoutineWatchMessage } from "./routine-watch.js";
 
@@ -101,7 +102,7 @@ export async function pauseRoutineAfterRepeatedFailures(
     }),
   );
   if (!paused) return;
-  const { kind, summary } = normalizeRunError(paused.error);
+  const { kind, summary, recovery } = normalizeRunError(paused.error);
   getLogger().warn("routine.paused_after_failures", {
     "routine.id": run.routineId,
     "space.id": run.spaceId,
@@ -124,7 +125,9 @@ export async function pauseRoutineAfterRepeatedFailures(
     threadId,
     botId: run.botId,
     role: "bot",
-    text: `I paused the **${paused.name}** routine because its last ${ROUTINE_FAILURE_PAUSE_AFTER} runs failed: ${summary}\n\nReply here and I'll help fix it.`,
+    text: (await ownerReadsKorean(deps.prisma, run.userId))
+      ? koreanFailuresPaused(paused.name, ROUTINE_FAILURE_PAUSE_AFTER, recovery)
+      : `I paused the **${paused.name}** routine because its last ${ROUTINE_FAILURE_PAUSE_AFTER} runs failed: ${summary}\n\nReply here and I'll help fix it.`,
   });
 }
 

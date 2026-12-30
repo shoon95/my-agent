@@ -155,7 +155,9 @@ describe("spawned bot creation", () => {
 
     const result = await spawnBot(
       {
-        prisma: {} as PrismaClient,
+        prisma: {
+          user: { findUnique: async () => ({ locale: "ko" }) },
+        } as unknown as PrismaClient,
         jobs: { enqueue: vi.fn() } as unknown as JobPublisher,
       },
       {
@@ -181,6 +183,9 @@ describe("spawned bot creation", () => {
         instructions: "Ask before using the shared screen.",
         computerMode: "dedicated",
         parentBotId: "parent-1",
+        initialMessage: expect.objectContaining({
+          blocks: [{ kind: "meta", text: "Chief 봇이 만들었어요." }],
+        }),
       }),
     );
     expect(result).toEqual({

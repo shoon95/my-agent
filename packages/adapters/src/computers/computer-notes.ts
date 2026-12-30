@@ -4,6 +4,7 @@ import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   isUniqueViolation,
+  readsKorean,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
@@ -25,7 +26,12 @@ export async function reportStuckComputer(
     deps,
     computer,
     `computer-stuck:${computer.id}:${computer.runningSince?.toISOString() ?? ""}`,
-    "The computer could not be saved and stopped, so it is still running. Recover it to start again from its last save.",
+    {
+      english:
+        "The computer could not be saved and stopped, so it is still running. Recover it to start again from its last save.",
+      korean:
+        "봇 컴퓨터를 저장하고 끄지 못해서 아직 켜져 있어요. 컴퓨터 화면에서 복구를 누르면 마지막으로 저장한 때부터 다시 시작해요.",
+    },
   );
 }
 
@@ -34,17 +40,18 @@ export async function postComputerNote(
   deps: { prisma: PrismaClient; events: ThreadEvents },
   computer: { id: string; spaceId: string },
   clientNonce: string,
-  text: string,
+  text: { english: string; korean: string },
 ): Promise<void> {
-  const blocks = [{ kind: "meta" as const, text }];
   const bots = await deps.prisma.bot.findMany({
     where: { computerId: computer.id },
-    select: { id: true, thread: { select: { id: true } } },
+    select: { id: true, userId: true, thread: { select: { id: true } } },
   });
   for (const bot of bots) {
     if (!bot.thread) continue;
     const threadId = bot.thread.id;
     try {
+      const korean = await readsKorean(deps.prisma, bot.userId);
+      const blocks = [{ kind: "meta" as const, text: korean ? text.korean : text.english }];
       const seq = await deps.prisma.$transaction(async (tx) => {
         const existing = await tx.message.findUnique({
           where: { threadId_clientNonce: { threadId, clientNonce } },
@@ -89,6 +96,9 @@ export async function announceUnsavedHome(
     deps,
     computer,
     `computer-unsaved:${computer.id}:${computer.runningSince?.toISOString() ?? ""}:${computer.homeRevisionAt?.toISOString() ?? ""}:${error.limit}`,
-    `${error.message}. It will keep running unsaved. Remove large files or files you no longer need so it can be saved.`,
+    {
+      english: `${error.message}. It will keep running unsaved. Remove large files or files you no longer need so it can be saved.`,
+      korean: `봇 컴퓨터의 ${error.limit === "bytes" ? "파일이 너무 커서" : "파일이 너무 많아서"} 저장하지 못했어요. 저장되지 않은 채로 계속 켜져 있어요. 필요 없는 파일을 지워 달라고 봇에게 말해 주세요.`,
+    },
   );
 }

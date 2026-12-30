@@ -5,6 +5,7 @@ export * from "./account/audit-events.js";
 export * from "./account/bootstrap-user.js";
 export * from "./account/chat-preferences.js";
 export * from "./account/product-email-sends.js";
+export * from "./account/reads-korean.js";
 export * from "./account/security-events.js";
 export * from "./account/sessions.js";
 export * from "./artifacts/artifact-versions.js";

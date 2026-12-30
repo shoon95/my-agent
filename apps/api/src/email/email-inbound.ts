@@ -26,6 +26,7 @@ import {
   createThreadMessageInTransaction,
   isPrivateBot,
   isUniqueViolation,
+  readsKorean,
   SpaceDeletionInProgressError,
   spacePaused,
   storedEmailAttachments,
@@ -252,7 +253,7 @@ export async function receiveBotEmail(deps: EmailInboundDeps, recipient: string,
     if (!noWords && !email.authenticated && sender === ownerEmail && addressed) {
       await noteUnverifiedOwnerMail(
         deps,
-        { id: bot.id, spaceId: bot.spaceId, threadId: thread.id },
+        { id: bot.id, spaceId: bot.spaceId, threadId: thread.id, userId: bot.userId },
         target,
       );
     }
@@ -516,11 +517,14 @@ const UNVERIFIED_NOTICE_INTERVAL_MS = 24 * 60 * 60 * 1000;
  */
 async function noteUnverifiedOwnerMail(
   deps: EmailInboundDeps,
-  bot: { id: string; spaceId: string; threadId: string },
+  bot: { id: string; spaceId: string; threadId: string; userId: string },
   name: string,
 ) {
   const due = new Date(Date.now() - UNVERIFIED_NOTICE_INTERVAL_MS);
-  const blocks = [{ kind: "meta" as const, text: UNVERIFIED_OWNER_MAIL_NOTE }];
+  const text = (await readsKorean(deps.prisma, bot.userId))
+    ? KOREAN_UNVERIFIED_OWNER_MAIL_NOTE
+    : UNVERIFIED_OWNER_MAIL_NOTE;
+  const blocks = [{ kind: "meta" as const, text }];
   // The claim and the note commit together: instances receiving copies at once post one note,
   // and a note that fails to save, or whose chat the bot's mode just hid, leaves the day's slot
   // free for the next message.
@@ -562,6 +566,8 @@ async function noteUnverifiedOwnerMail(
 
 export const UNVERIFIED_OWNER_MAIL_NOTE =
   "An email from your address couldn't be verified, so it wasn't acted on.";
+const KOREAN_UNVERIFIED_OWNER_MAIL_NOTE =
+  "내 메일 주소에서 온 메일이 있는데, 정말 내가 보낸 것인지 확인하지 못해서 따르지 않았어요.";
 
 /** Longest subject or sender name the bot sees; only the body has its own, larger cap. */
 const HEADER_MAX_CHARS = 500;

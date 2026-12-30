@@ -34,6 +34,7 @@ import {
   expireComputerExecutionLeases,
   legacyTeamHomeKey,
   pageImageStorageKeys,
+  readsKorean,
   recordComputerRunEnd,
   retireMemberComputers,
   runAsSystem,
@@ -128,7 +129,14 @@ export async function spawnBot(
         : {
             initialMessage: {
               role: "system",
-              blocks: [{ kind: "meta", text: `Created by ${input.spawnedBy.name}` }],
+              blocks: [
+                {
+                  kind: "meta",
+                  text: (await readsKorean(deps.prisma, input.spawnedBy.userId))
+                    ? `${input.spawnedBy.name} 봇이 만들었어요.`
+                    : `Created by ${input.spawnedBy.name}`,
+                },
+              ],
               runId: input.runId,
             },
           }),

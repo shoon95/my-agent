@@ -9,6 +9,7 @@ import {
   conversationRunsWhere,
   createThreadMessageInTransaction,
   expireComputerExecutionLeases,
+  readsKorean,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   transientRunEventsWhere,
 } from "@rakazo/db";
@@ -39,8 +40,12 @@ export function isStopMessage(input: {
 
 export const STOPPED_BY_MESSAGE_NOTE = "Stopped. Anything already done stays done.";
 
-export function stoppedRoutineNote(routineName: string) {
-  return `Stopped the routine "${routineName}".`;
+const KOREAN_STOPPED_BY_MESSAGE_NOTE = "멈췄어요. 이미 끝낸 일은 그대로 남아요.";
+
+export function stoppedRoutineNote(routineName: string, korean = false) {
+  return korean
+    ? `"${routineName}" 자동 실행을 멈췄어요.`
+    : `Stopped the routine "${routineName}".`;
 }
 
 /** A helper card's message, or the specific run selected in the routines list. */
@@ -83,7 +88,7 @@ export async function stopThreadRuns(
  * helper or routine run. Call finishThreadStop after commit.
  */
 export function cancelThreadRuns(
-  actor: Pick<Actor, "spaceId">,
+  actor: Pick<Actor, "spaceId" | "userId">,
   target: StopTarget,
   note?: { botId: string },
   scope?: StopScope,
@@ -166,12 +171,19 @@ export function cancelThreadRuns(
     }
     const named = (run: (typeof cancelled)[number]) =>
       run.trigger === "routine" && run.routine && run.routineId ? run.routine.name : undefined;
+    const korean =
+      cancelled.some((run) => note || named(run)) && (await readsKorean(tx, actor.userId));
     const routineNotes = [
       ...new Map(
         cancelled.flatMap((run) => {
           const name = named(run);
           return name
-            ? [[run.routineId, { botId: run.botId, text: stoppedRoutineNote(name) }] as const]
+            ? [
+                [
+                  run.routineId,
+                  { botId: run.botId, text: stoppedRoutineNote(name, korean) },
+                ] as const,
+              ]
             : [];
         }),
       ).values(),
@@ -179,7 +191,12 @@ export function cancelThreadRuns(
     const notes = [
       ...routineNotes,
       ...(note && cancelled.some((run) => !named(run))
-        ? [{ botId: note.botId, text: STOPPED_BY_MESSAGE_NOTE }]
+        ? [
+            {
+              botId: note.botId,
+              text: korean ? KOREAN_STOPPED_BY_MESSAGE_NOTE : STOPPED_BY_MESSAGE_NOTE,
+            },
+          ]
         : []),
     ];
     for (const { botId, text } of notes) {
