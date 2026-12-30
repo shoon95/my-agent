@@ -46,6 +46,8 @@ export type RoutineView = {
   nextRun: string | null;
   endAt?: string;
   everyMinutes?: number;
+  /** What it watches and what narrows that, where an update edits it. */
+  watch?: Record<string, unknown>;
   on: ReturnType<typeof routineEventsView>;
 };
 
@@ -63,6 +65,7 @@ export function routineChanges(before: RoutineView, after: RoutineView) {
     "nextRun",
     "endAt",
     "everyMinutes",
+    "watch",
     "on",
   ] as const) {
     if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
@@ -83,7 +86,7 @@ type RoutinePlan = {
   endsAt?: Date | null;
   everyMinutes?: number;
   /** What it watches once saved, where the call edits that: also what the call left as it was. */
-  watch?: { loud?: boolean };
+  watch?: object;
   changes: ReturnType<typeof routineChanges>;
 };
 
@@ -101,18 +104,22 @@ const DETAIL_NAMES = new Map<string, CardPhrase>([
   ["on", "triggers"],
 ]);
 
-/** Room for old and new instructions together, below what a card's details hold. */
-const PROMPTS_LENGTH = 3_000;
-const BEFORE_CHANGE = 100;
+/** Room for old and new instructions, which together stay below what a card's details hold. */
+const PROMPTS_LENGTH = 3_600;
+const NEW_PROMPT_LENGTH = 3_000;
 
-/** Two instructions from shortly before they part, where both in full would not fit. */
-function fromChange(before: string, after: string) {
+/** Two instructions, or where both would not fit, the sentences that only one of them has. */
+function changedText(before: string, after: string) {
   if (before.length + after.length <= PROMPTS_LENGTH) return { before, after };
-  let same = 0;
-  while (same < after.length && before[same] === after[same]) same += 1;
-  const from = same - BEFORE_CHANGE;
-  const cut = (text: string) => (from > 0 ? `…${text.slice(from)}` : text);
-  return { before: cut(before), after: cut(after) };
+  const sentences = (text: string) => text.split(/(?<=[.!?。]\s|\n)/);
+  const only = (text: string, other: string, room: number) => {
+    const known = new Set(sentences(other).map((sentence) => sentence.trim()));
+    const kept = sentences(text).map((sentence) => (known.has(sentence.trim()) ? "…" : sentence));
+    const short = kept.join("").replace(/…+/g, "… ").trim();
+    return short.length > room ? `${short.slice(0, room)}…` : short;
+  };
+  const next = only(after, before, NEW_PROMPT_LENGTH);
+  return { before: only(before, after, PROMPTS_LENGTH - next.length), after: next };
 }
 
 /**
@@ -175,19 +182,21 @@ export function routineUpdateCard(
       if (retimed) return before == null ? [] : [old];
       return [row(name, shown(after)), old];
     });
-  // A new watch is quiet unless it says so. For a saved one, going quiet is a change.
-  const quiet = plan.watch?.loud === false ? { loud: false } : {};
-  // What narrowed the events and is gone once saved.
-  const asked = typeof args.watch === "string" ? args.watch : JSON.stringify(args.watch ?? {});
-  const cleared = ["contains", "where"].filter(
-    (key) => plan.watch && asked.includes(`"${key}"`) && !(key in plan.watch),
-  );
   const named = (key: string) => argumentName("schedule_create", key, actionName(key).text);
+  // What a new watch leaves unsaid is a change for a saved one: going quiet, or a condition less.
+  const [was, now] = [changes.watch?.before, changes.watch?.after].map(
+    (value) => (value ?? {}) as Record<string, unknown>,
+  ) as [Record<string, unknown>, Record<string, unknown>];
   const others = [
-    ...Object.entries({ ...given.rest, ...quiet }).map(([key, value]) =>
-      row(named(key), clean(value)),
-    ),
-    ...cleared.map((key) => row(named(key), say("none"))),
+    ...Object.entries(given.rest)
+      .filter(([key]) => key !== "loud")
+      .map(([key, value]) => row(named(key), clean(value))),
+    ...(Boolean(was.loud) === Boolean(now.loud)
+      ? []
+      : [row(named("loud"), say(now.loud ? "on" : "off"))]),
+    ...["contains", "where"]
+      .filter((key) => key in was && !(key in now))
+      .map((key) => row(named(key), say("none"))),
   ];
   return {
     redacted: true,
@@ -202,7 +211,7 @@ export function routineUpdateCard(
       ...(prompt ? [explanation(say("changesWork"))] : []),
       ...rowsOf(short),
       ...others,
-      ...(prompt ? rowsOf({ prompt: fromChange(clean(prompt.before), clean(prompt.after)) }) : []),
+      ...(prompt ? rowsOf({ prompt: changedText(clean(prompt.before), clean(prompt.after)) }) : []),
     ],
   };
 }

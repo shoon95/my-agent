@@ -353,6 +353,9 @@ export async function updateScheduleFromTool(
         active: existing.active,
         ...describeRoutineTiming(existing),
         everyMinutes: existingWatch?.everyMinutes,
+        ...(input.watch !== undefined
+          ? { watch: { ...existingWatch, ...storedEvents.eventFilters.watch } }
+          : {}),
         on: routineEventsView(existing),
       },
       {
@@ -363,6 +366,7 @@ export async function updateScheduleFromTool(
         active,
         ...timing,
         everyMinutes: watch?.everyMinutes,
+        ...(input.watch !== undefined ? { watch: { ...watch, ...events.eventFilters.watch } } : {}),
         on: routineEventsView(events),
       },
     ),
