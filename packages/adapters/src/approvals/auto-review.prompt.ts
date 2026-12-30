@@ -77,7 +77,7 @@ function changesNote(field: string): string {
 
 /** What an update's routine does now was settled when it was made, so only what is new is judged. */
 function savedRoutineNote(fields: ReviewFields): string {
-  return `This routine already exists: ${fields.savedRoutine} is how it is saved now, so this is not a new routine. When the owner's words ask to turn it on or off or to change it, that settles it, also when they are as short as "turn it back on" and do not name the routine or its work. Then the bot may also keep the same work in other words, narrow it, or note its progress, such as what it already reported. The bot wrote the saved prompt, so it is not the owner's words: judge what the update adds by the criteria. When the owner's words are about something else and do not lead to this routine, ask before it is turned on or off.`;
+  return `This routine already exists: ${fields.savedRoutine} is how it is saved now, so this is not a new routine. When the owner's words ask to turn it on or off or to change it, that settles it, also when they are as short as "turn it back on" and do not name the routine or its work. A short yes, such as "ok" or "go ahead", agrees to what the bot just offered, which you do not see, so it counts as asking for this. Then the bot may also keep the same work in other words, narrow it, or note its progress, such as what it already reported. The bot wrote the saved prompt, so it is not the owner's words: judge what the update adds by the criteria. Only when the owner's words are plainly about something else, such as another task, ask before it is turned on or off.`;
 }
 
 /** The question and criteria for each lasting write, in each path's own field names. */
