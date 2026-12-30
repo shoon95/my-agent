@@ -408,23 +408,20 @@ async function readComputer(
   // The check's own time budget starts once the computer is up.
   const botFolder = watchFolder(mode, bot.id);
   const cwd = resolveBotWorkspaceCwd(mode, bot.id, undefined);
-  // Replace the pending sleep before stamping: one that is still due can then only come after the
-  // check's time budget, and one that a worker already took was due before the stamp.
-  await scheduleComputerSleep(
-    deps.jobs,
-    computerId,
-    computer.started === true ? routineSleepNotAfter() : undefined,
-    new Date(Date.now() + CHECK_TIMEOUT_MS + 10_000),
-  );
-  // The stamp voids a running sleep's claim, or tells it that the computer was used since it was
-  // due. Provisioning just wrote the same two values, so this extends no uptime limit. If the sleep
-  // already took the computer, look again shortly.
+  // The stamp voids the claim of a sleep that is already running and holds any other for
+  // FOREGROUND_USE_MS, whatever the queue does. Provisioning just wrote the same two values, so it
+  // extends no uptime limit. If the sleep already took the computer, look again shortly.
   const usedAt = new Date();
   const inUse = await deps.prisma.computer.updateMany({
     where: { id: computerId, state: "running", providerRef: computer.providerRef },
     data: { updatedAt: usedAt, lastForegroundAt: usedAt },
   });
   if (inUse.count !== 1) throw new RoutineWatchRetry();
+  scheduleComputerSleep(
+    deps.jobs,
+    bot.computer.id,
+    computer.started === true ? routineSleepNotAfter() : undefined,
+  );
   ctx.signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
 
   if (watch.kind === "command") {

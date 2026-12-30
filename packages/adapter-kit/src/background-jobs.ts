@@ -616,7 +616,7 @@ export function routineRetryJob(runId: string, availableAt: Date): BackgroundJob
 export function computerSleepJob(computerId: string, availableAt: Date): BackgroundJob {
   return {
     name: "computer.sleep",
-    // A worker may already hold this job when the computer is used again; the handler compares.
+    // Marks a queued sleep, which leaves a computer in recent use alone.
     payload: { computerId, dueAt: availableAt.toISOString() },
     availableAt,
     replaceKey: computerSleepJobKey(computerId),

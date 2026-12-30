@@ -218,20 +218,26 @@ describe("sandbox idle", () => {
     },
   );
 
-  it("시작될 때가 지난 뒤에 다시 쓴 컴퓨터는 이미 시작된 재우기가 끄지 않는다", async () => {
-    const harness = idleHarness();
-    const usedAt = new Date();
-    Object.assign(harness.computer, { lastForegroundAt: usedAt });
-    const sleep = (dueAt: number) =>
-      sleepComputerIfIdle(harness.deps, harness.computer.id, false, new Date(dueAt));
+  it.each([-1, 30_000])(
+    "예약된 재우기는 예정 시각(사용 %i ms 뒤)과 상관없이 65초 안에 쓴 컴퓨터를 끄지 않는다",
+    async (dueAfterUse) => {
+      vi.stubEnv("SANDBOX_IDLE_MS", "30000");
+      const harness = idleHarness();
+      const now = Date.now();
+      const usedAt = now - Math.max(dueAfterUse, 0);
+      Object.assign(harness.computer, { lastForegroundAt: new Date(usedAt) });
+      const dueAt = new Date(usedAt + dueAfterUse);
+      const sleep = () => sleepComputerIfIdle(harness.deps, harness.computer.id, false, dueAt);
 
-    await sleep(usedAt.getTime() - 1);
-    expect(harness.sandbox.stop).not.toHaveBeenCalled();
-    expect(harness.jobs.enqueue).toHaveBeenCalledOnce();
+      await sleep();
+      expect(harness.sandbox.stop).not.toHaveBeenCalled();
+      expect(harness.jobs.enqueue).toHaveBeenCalledOnce();
 
-    await sleep(usedAt.getTime() + 60_000);
-    expect(harness.sandbox.stop).toHaveBeenCalledOnce();
-  });
+      Object.assign(harness.computer, { lastForegroundAt: new Date(now - 65_000) });
+      await sleep();
+      expect(harness.sandbox.stop).toHaveBeenCalledOnce();
+    },
+  );
 
   it("leaves a held computer whose heartbeat finds the sandbox gone to its recovery", async () => {
     const harness = idleHarness();

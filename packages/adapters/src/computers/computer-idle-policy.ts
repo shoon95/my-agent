@@ -13,6 +13,12 @@ export const DEFAULT_COMPUTER_MAX_ACTIVE_MS = 2 * 60 * 60 * 1000;
  * for at most this long. COMPUTER_BACKGROUND_WORK_MAX_ACTIVE_MS configures it; 0 disables it.
  */
 const DEFAULT_BACKGROUND_WORK_MAX_ACTIVE_MS = 2 * 60 * 60 * 1000;
+/**
+ * How long a use holds the computer when nothing else shows it. A routine's check has no run or
+ * lease, so this covers its whole 60-second budget and the time to end.
+ */
+export const FOREGROUND_USE_MS = 65_000;
+
 export function sandboxIdleMs(): number {
   const raw = Number(process.env.SANDBOX_IDLE_MS ?? DEFAULT_SANDBOX_IDLE_MS);
   return Number.isFinite(raw) && raw >= 30_000 ? raw : DEFAULT_SANDBOX_IDLE_MS;

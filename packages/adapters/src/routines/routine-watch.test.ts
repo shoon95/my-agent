@@ -6,7 +6,6 @@ import { encodeLoginSecret, RoutineWatchSchema } from "@rakazo/contracts";
 import { installAuditEventStore, PRIVATE_CHAT_COMPUTER_OFF } from "@rakazo/db";
 import * as Logging from "@rakazo/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { scheduleComputerSleep } from "../computers/computer-idle.js";
 import { ComputerBusyError, provisionComputer } from "../computers/computer-lifecycle.js";
 import { InstalledConnectorProvider } from "../integrations/installed-connectors.js";
 import { McpEventRequestError } from "../mcp/events/event-protocol.js";
@@ -1133,28 +1132,14 @@ describe("tickRoutineWatch on a computer", () => {
     );
   });
 
-  it("예약된 재우기를 확인 뒤로 미룬 다음, 명령을 돌리기 직전에 컴퓨터를 쓴 시각을 적는다", async () => {
+  it("명령을 돌리기 직전에 컴퓨터를 쓰는 중이라고 적는다", async () => {
     vi.mocked(provisionComputer).mockResolvedValueOnce(running);
     const { deps, routine, execute, useComputer } = setupComputer({
       kind: "command",
       command: "true",
       everyMinutes: 10,
     });
-    let replaced = false;
-    vi.mocked(scheduleComputerSleep).mockImplementationOnce(
-      async (_jobs, _id, _after, notBefore) => {
-        // 확인은 길어도 60초 안에 끝난다. 다음 재우기는 그 뒤에 온다.
-        expect(notBefore!.getTime()).toBeGreaterThan(Date.now() + 60_000);
-        await new Promise((resolve) => setImmediate(resolve));
-        replaced = true;
-      },
-    );
-    useComputer.mockImplementationOnce(async () => {
-      expect(replaced).toBe(true);
-      return { count: 1 };
-    });
     await tickRoutineWatch(deps, routine, target, scheduledAt);
-    expect(replaced).toBe(true);
     expect(useComputer).toHaveBeenCalledWith({
       where: { id: "computer-1", state: "running", providerRef: "fake" },
       data: { updatedAt: expect.any(Date), lastForegroundAt: expect.any(Date) },

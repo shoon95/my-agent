@@ -30,7 +30,12 @@ import { getLogger } from "@rakazo/logging";
 import { activeCodingAgent } from "../cloud-agents/coding-agent-activity.js";
 import { RemoteDiskAgentHomeStore } from "../storage/home-remote-disk.js";
 import { diskUpdate, measureComputerDisk } from "./computer-disk.js";
-import { activeLimitReached, idleState, sandboxIdleMs } from "./computer-idle-policy.js";
+import {
+  activeLimitReached,
+  FOREGROUND_USE_MS,
+  idleState,
+  sandboxIdleMs,
+} from "./computer-idle-policy.js";
 import {
   ABANDONED_SUSPEND_CLAIM_MS,
   computerIdleSleepEnabled,
@@ -91,7 +96,7 @@ const EXECUTING_RUN_STATUSES = ["leased", "running"] as const;
 type SleepHold =
   | "keep_awake"
   | "user_input"
-  | "used_since_due"
+  | "recent_use"
   | "computer_run"
   | "takeover"
   | "background_work"
@@ -521,11 +526,12 @@ export async function sleepComputerIfIdle(
     if (policy.reason === "user_input") await sendHeldHeartbeat(deps.sandbox, ref);
     return;
   }
-  // A routine's check has no run or lease to find here. This sleep was due before the computer was
-  // last used, so it counts idle time from an older use and must not stop the check.
-  if (!allowanceUsed && dueAt && computer.lastForegroundAt && computer.lastForegroundAt > dueAt) {
-    logHold("used_since_due", "before_checkpoint");
-    scheduleComputerSleep(deps.jobs, computerId);
+  // A queued sleep, however old, must not stop a routine's check. A call without a due time is an
+  // explicit one.
+  const inUseUntil = (computer.lastForegroundAt?.getTime() ?? 0) + FOREGROUND_USE_MS;
+  if (!allowanceUsed && !holdingRun && dueAt && inUseUntil > Date.now()) {
+    logHold("recent_use", "before_checkpoint");
+    scheduleComputerSleep(deps.jobs, computerId, new Date(inUseUntil));
     await sendHeldHeartbeat(deps.sandbox, ref);
     return;
   }

@@ -18,20 +18,19 @@ export function computerIdleSleepEnabled(): boolean {
   return process.env.SANDBOX_IDLE_MS?.trim() !== "0";
 }
 
-/** Never rejects. Await it only when the sleep it replaces must be gone before going on. */
-export async function scheduleComputerSleep(
+export function scheduleComputerSleep(
   jobs: JobPublisher,
   computerId: string,
   notAfter?: Date,
   notBefore?: Date,
-): Promise<void> {
+): void {
   if (!computerId || !computerIdleSleepEnabled()) return;
   const idleAt = Date.now() + sandboxIdleMs();
   const at = Math.max(
     notAfter ? Math.min(idleAt, notAfter.getTime()) : idleAt,
     notBefore?.getTime() ?? 0,
   );
-  await jobs.enqueue(computerSleepJob(computerId, new Date(at))).catch((error) => {
+  jobs.enqueue(computerSleepJob(computerId, new Date(at))).catch((error) => {
     // The idle sweeper queues a fresh check for every running computer.
     getLogger().warn("computer.sleep_schedule_failed", { "computer.id": computerId, error });
   });
