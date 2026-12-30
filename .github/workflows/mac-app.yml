@@ -1,0 +1,53 @@
+name: mac-app
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "packages/i18n/src/personal/**"
+      - ".github/workflows/mac-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_MOA: "1"
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # PR에서는 서명을 건너뛰는데, 서명이 없으면 실제로 설치하는 앱과 달라진다. 인증서 없는 임시 서명만 쓴다.
+      CSC_FOR_PULL_REQUEST: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global pnpm@12.18.0 --ignore-scripts --no-audit --no-fund
+      - run: pnpm --filter rakazo --filter '@rakazo/desktop...' install --frozen-lockfile
+      # 웹 화면은 켜지는지와 상관없어 만들지 않는다.
+      - name: 모아 앱 만들기
+        working-directory: apps/desktop
+        run: |
+          pnpm build
+          pnpm exec electron-builder --mac dir --arm64 --publish never --config electron-builder.personal.mjs
+          codesign --verify --deep --strict out/mac-arm64/Moa.app
+      - name: 맥에서 켜 보기
+        working-directory: apps/desktop
+        run: |
+          defaults write -g AppleLanguages '("ko-KR")'
+          pnpm check:personal "$RUNNER_TEMP/moa.png"
+          # 앱 이름이 무엇이든, 켜 보기가 진짜 키체인에 암호화 열쇠를 남겼으면 실패한다.
+          security dump-keychain > "$RUNNER_TEMP/keychain.txt"
+          if grep "Safe Storage" "$RUNNER_TEMP/keychain.txt"; then exit 1; fi
+          echo "진짜 키체인을 쓰지 않았어요."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moa-screen
+          path: ${{ runner.temp }}/moa.png
+          if-no-files-found: ignore

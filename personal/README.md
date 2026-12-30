@@ -212,7 +212,15 @@ python3 -B tests/media.py
 CI=1 CSC_IDENTITY_AUTO_DISCOVERY=false pnpm --filter @rakazo/desktop pack:personal
 ```
 
-`apps/desktop/out/mac-arm64/모아.app`이 생긴다. 쓰던 앱을 종료하고 이 파일을 `/Applications`에 넣는다.
+`apps/desktop/out/mac-arm64/Moa.app`이 생긴다. 파일 이름은 영문이고 파인더, 스포트라이트, 메뉴에는 "모아"로 보인다. 한글 파일 이름을 쓰면 맥에서 켜자마자 꺼진다.
+
+설치하기 전에 진짜로 켜지는지 확인한다. 빈 임시 자료로 잠깐 켰다가 끄므로 쓰던 앱과 로그인은 건드리지 않는다.
+
+```sh
+pnpm --filter @rakazo/desktop check:personal
+```
+
+통과하면 쓰던 앱을 종료하고 `Moa.app`을 `/Applications`에 넣는다.
 
 - 이름만 모아다. 로그인과 설정은 예전처럼 `~/Library/Application Support/Rakazo`에 있고, 앱 식별자도 `dev.rakazo.desktop` 그대로다. 이 폴더의 이름을 바꾸거나 지우면 로그인과 설정이 사라진다.
 - 예전 `/Applications/Rakazo.app`이 있으면 새 앱에서 로그인이 남아 있는지 본 뒤 사용자에게 묻고 휴지통으로 옮긴다. 둘 다 두면 링크를 눌렀을 때 예전 앱이 열릴 수 있다. Dock에 고정해 둔 예전 앱도 새 앱으로 바꿔야 한다.

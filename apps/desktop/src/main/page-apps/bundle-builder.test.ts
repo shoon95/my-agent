@@ -12,6 +12,7 @@ describe("pageAppInfo", () => {
         CFBundleIconFile: "icon.icns",
         CFBundleURLTypes: [{ CFBundleURLSchemes: ["rakazo"] }],
         CFBundleShortVersionString: "0.16.0",
+        LSHasLocalizedDisplayName: true,
         ElectronAsarIntegrity: { "Resources/app.asar": { hash: "abc" } },
       },
       "Deal Tracker",

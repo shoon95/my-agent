@@ -603,7 +603,8 @@ const deepLinks = hasSingleInstanceLock
 if (!hasSingleInstanceLock) app.quit();
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return;
-  if (app.isPackaged) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+  // 임시 자료로 켠 시험용 앱은 쓰던 앱의 링크와 페이지 앱을 가져가지 않는다.
+  if (app.isPackaged && !PERFORMANCE_USER_DATA) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
   installPermissions(session.defaultSession);
   const userDataDir = app.getPath("userData");
   startDesktopLocale(
@@ -901,7 +902,7 @@ app.whenReady().then(async () => {
   );
   handleIpc("desktop.passkeys.rpIds", () => passkeyRpIds);
   registerPhoneAccessIpc(userStackDir);
-  registerPageApps(userDataDir);
+  registerPageApps(userDataDir, { refresh: !PERFORMANCE_USER_DATA });
   handleIpc("desktop.monitoring.enabled", () => reportsErrors);
   registerMenuIpc(() => installApplicationMenu());
   registerWindowControls();

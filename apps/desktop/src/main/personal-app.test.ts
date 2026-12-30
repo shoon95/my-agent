@@ -18,7 +18,16 @@ afterEach(() => {
 
 describe("모아로 만든 맥 앱", () => {
   it("보이는 이름만 바꾸고, 로그인과 권한을 찾는 이름은 그대로 둔다", () => {
-    expect(config.productName).toBe("모아");
+    // 파일 이름은 영문이어야 맥에서 켜지고, 보이는 이름은 따로 넣는다.
+    expect(config.productName).toBe("Moa");
+    expect(config.mac.extendInfo.LSHasLocalizedDisplayName).toBe(true);
+    for (const folder of ["ko.lproj", "en.lproj"]) {
+      const from = `assets/personal/${folder}`;
+      expect(config.mac.extraResources).toContainEqual({ from, to: folder });
+      const names = readFileSync(path.join(root, from, "InfoPlist.strings"), "utf8");
+      expect(names).toContain('"CFBundleDisplayName" = "모아";');
+      expect(names).toContain('"CFBundleName" = "모아";');
+    }
     // 자료 폴더와 키체인 항목은 package.json의 productName을, 맥 권한은 appId를 따른다.
     expect(packageJson.productName).toBe("Rakazo");
     expect(config.appId).toBe("dev.rakazo.desktop");

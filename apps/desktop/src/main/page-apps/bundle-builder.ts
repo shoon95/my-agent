@@ -25,6 +25,9 @@ const UNUSED = [
   "Resources/speech",
   "Resources/app-update.yml",
   "Resources/Assets.car",
+  // 모아의 이름이 들어 있어, 두면 따로 설치한 앱도 모아로 보인다.
+  "Resources/ko.lproj/InfoPlist.strings",
+  "Resources/en.lproj/InfoPlist.strings",
   "embedded.provisionprofile",
 ];
 
@@ -43,6 +46,7 @@ export function pageAppInfo(info: Plist, name: string, bundleId: string): Plist 
     CFBundleIconName: _icon,
     CFBundleURLTypes: _links,
     ElectronTeamID: _team,
+    LSHasLocalizedDisplayName: _localized,
     ...kept
   } = info;
   return {
