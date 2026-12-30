@@ -82,6 +82,8 @@ type RoutinePlan = {
   nextRunAt: string | null;
   endsAt?: Date | null;
   everyMinutes?: number;
+  /** What it watches once saved, where the call edits that: also what the call left as it was. */
+  watch?: { loud?: boolean };
   changes: ReturnType<typeof routineChanges>;
 };
 
@@ -117,7 +119,8 @@ export function routineUpdateCard(
   const fact = (name: CardPhrase, words: string | WordedText) => explanation(row(say(name), words));
   const at = plan.nextRunAt && moment(new Date(plan.nextRunAt), timezone);
   // What a call sets that no change names: a delay, a first run, and what a watch looks at.
-  const { delayMinutes, delaySeconds, startAt, watch } = args;
+  const { delayMinutes, delaySeconds, startAt } = args;
+  const watch = args.watch == null ? undefined : (plan.watch ?? args.watch);
   const set = Object.entries({ delayMinutes, delaySeconds, startAt, watch }).filter(
     ([, value]) => value != null && value !== "",
   );
@@ -154,9 +157,20 @@ export function routineUpdateCard(
       if (retimed) return before == null ? [] : [old];
       return [row(name, shown(after)), old];
     });
-  const others = Object.entries(given.rest).map(([key, value]) =>
-    row(argumentName("schedule_create", key, actionName(key).text), clean(value)),
+  // A new watch is quiet unless it says so. For a saved one, going quiet is a change.
+  const quiet = plan.watch?.loud === false ? { loud: false } : {};
+  // What narrowed the events and is gone once saved.
+  const asked = typeof args.watch === "string" ? args.watch : JSON.stringify(args.watch ?? {});
+  const cleared = ["contains", "where"].filter(
+    (key) => plan.watch && asked.includes(`"${key}"`) && !(key in plan.watch),
   );
+  const named = (key: string) => argumentName("schedule_create", key, actionName(key).text);
+  const others = [
+    ...Object.entries({ ...given.rest, ...quiet }).map(([key, value]) =>
+      row(named(key), clean(value)),
+    ),
+    ...cleared.map((key) => row(named(key), say("none"))),
+  ];
   return {
     redacted: true,
     title: say(turned ?? "updateRoutine", title),

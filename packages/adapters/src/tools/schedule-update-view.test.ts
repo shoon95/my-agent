@@ -63,3 +63,16 @@ it("shows the new time of a routine and keeps the old one in the details", () =>
   expect(block.detail).toContain("Current · Schedule: Every day at 8:00 AM");
   expect(block.detail).toContain("Current · Check every: 30 minutes");
 });
+
+it("shows the interval a watch keeps when a call leaves it out, and what it no longer does", () => {
+  const watch = { kind: "mcp", mcpEvent: { serverId: "server-1", name: "report.ready" } };
+  const args = { routineId: "r", watch: { ...watch, loud: false, contains: "" } };
+  const saved = { ...watch, everyMinutes: 30, loud: false };
+  const plan = { ...PLAN, everyMinutes: 30, watch: saved };
+  const summary = routineUpdateCard(plan, "Reports", args, []);
+  const block = askCard(buildApprovalAskBlock("e", "schedule_update", args, [], { summary }));
+  expect(inSightOf(block)).toContain("Check every: 30 minutes");
+  expect(block.detail).not.toContain("15 minutes");
+  expect(block.detail).toMatch(/: false$/m);
+  expect(block.detail).toContain("Only when it contains: None");
+});
