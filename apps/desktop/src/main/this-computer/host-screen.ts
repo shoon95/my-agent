@@ -13,13 +13,15 @@ import type { CuaHostScreenOptions } from "@rakazo/adapters/cua-host-screen";
 import { createCuaHostScreen, cuaDriverConnector } from "@rakazo/adapters/cua-host-screen";
 import type { HostScreen, HostScreenScope, ScreenDestination } from "@rakazo/adapters/host-screen";
 import { EXPIRED_LIVE_GRANT_MESSAGE, HostScreenError } from "@rakazo/adapters/host-screen";
+import { shownName } from "../i18n.js";
 
 export const SCREEN_LOCKED_MESSAGE =
   "The user's screen is locked, so their apps can't be seen or used. Ask them to unlock it, then try again.";
 export const SCREEN_DRIVER_DOWNLOAD_MESSAGE =
   "Screen control couldn't be set up on this computer. Ask the user to check their internet connection, then try again.";
-export const SCREEN_PERMISSION_MESSAGE =
-  "Rakazo needs Accessibility and Screen Recording access on this Mac. Ask the user to allow Rakazo in System Settings > Privacy & Security, quit and reopen Rakazo, then try again.";
+export const SCREEN_PERMISSION_MESSAGE = shownName(
+  "Rakazo needs Accessibility and Screen Recording access on this Mac. Ask the user to allow Rakazo in System Settings > Privacy & Security, quit and reopen Rakazo, then try again.",
+);
 
 /** The parts of Electron's macOS permission API this uses. */
 export interface ScreenPermissionApi {

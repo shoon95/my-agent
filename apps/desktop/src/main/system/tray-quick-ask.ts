@@ -7,7 +7,7 @@ import { bestEffort } from "@rakazo/logging";
 import type { BrowserWindow, MenuItemConstructorOptions, WebContents } from "electron";
 import { app, Menu, nativeImage, Tray } from "electron";
 import { desktop } from "../desktop-state.js";
-import { onDesktopLocaleChange, t } from "../i18n.js";
+import { onDesktopLocaleChange, shownName, t } from "../i18n.js";
 import { handleIpc } from "../ipc/ipc.js";
 import { revealSecondInstanceWindow, secondInstanceWindow } from "../windows/second-instance.js";
 import { createBadgeHandler } from "./badge.js";
@@ -199,7 +199,7 @@ export function registerDesktopTrayQuickAsk(
           ]
         : []),
       { type: "separator" },
-      { role: "quit", label: t("Quit {name}", { name: app.name }) },
+      { role: "quit", label: t("Quit {name}", { name: shownName(app.name) }) },
     ];
     const menuOwner = currentContents();
     const recentBots = menuOwner && recentByWindow.get(menuOwner);
@@ -304,7 +304,7 @@ export function registerDesktopTrayQuickAsk(
           tray?.destroy();
           tray = undefined;
         });
-        tray.setToolTip("Rakazo");
+        tray.setToolTip(shownName("Rakazo"));
         if (isMac) updateUnreadTitle();
         refreshMenu();
       })(),

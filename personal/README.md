@@ -204,6 +204,20 @@ python3 -B tests/media.py
 | `MCP_OAUTH_GOOGLE_NARROW_SCOPES=true`                           | API와 워커     | Gmail, Calendar, Drive마다 위에 적은 권한만 요청한다.                                                                                                                                                                                                                                                                                                                                                                                   |
 | `EXPO_PUBLIC_MOA=1`                                             | 웹을 빌드할 때 | 화면과 설치한 웹 앱의 이름을 모아로 보여 준다. 주소, 크레딧과 Cloud 이름은 그대로다.                                                                                                                                                                                                                                                                                                                                                    |
 
+## 맥 앱 만들고 설치하기
+
+이 저장소의 Node와 pnpm 버전을 맞춘 뒤 저장소 폴더에서 실행한다. 애플 개발자 계정은 필요 없다.
+
+```sh
+CI=1 CSC_IDENTITY_AUTO_DISCOVERY=false pnpm --filter @rakazo/desktop pack:personal
+```
+
+`apps/desktop/out/mac-arm64/모아.app`이 생긴다. 쓰던 앱을 종료하고 이 파일을 `/Applications`에 넣는다.
+
+- 이름만 모아다. 로그인과 설정은 예전처럼 `~/Library/Application Support/Rakazo`에 있고, 앱 식별자도 `dev.rakazo.desktop` 그대로다. 이 폴더의 이름을 바꾸거나 지우면 로그인과 설정이 사라진다.
+- 예전 `/Applications/Rakazo.app`이 있으면 새 앱에서 로그인이 남아 있는지 본 뒤 사용자에게 묻고 휴지통으로 옮긴다. 둘 다 두면 링크를 눌렀을 때 예전 앱이 열릴 수 있다. Dock에 고정해 둔 예전 앱도 새 앱으로 바꿔야 한다.
+- 새로 만든 앱은 서명이 매번 달라서 맥이 마이크 같은 권한과 키체인 접근을 다시 물을 수 있다. 이름과는 관계없다.
+
 ## 본체를 우리 코드로 설치하기
 
 `apps/`, `packages/`, `infra/sandboxes/`의 변경은 merge만으로 집 서버에 들어가지 않는다. 집 서버에서 이미지를 만들어 아래 순서로 설치한다. 서버에서 만들면 CPU 종류가 맞고, 이미지를 옮기거나 보관함에 올릴 일이 없다.

@@ -27,7 +27,11 @@ vi.mock("electron", () => ({
     setApplicationMenu: () => {},
   },
 }));
-vi.mock("../i18n.js", () => ({ t: (text: string) => text, desktopLocale: () => "en" }));
+vi.mock("../i18n.js", () => ({
+  t: (text: string) => text,
+  shownName: (text: string) => text,
+  desktopLocale: () => "en",
+}));
 vi.mock("../setup/setup-store.js", () => ({ readSetup: mocks.readSetup }));
 vi.mock("../setup/setup-window.js", () => ({
   leftBehindStopSettled: mocks.leftBehindStopSettled,

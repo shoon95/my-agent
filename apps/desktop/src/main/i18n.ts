@@ -2,6 +2,7 @@ import type { TextDirection } from "@rakazo/core/text-direction";
 import { textDirectionForLocale } from "@rakazo/core/text-direction";
 import { translate } from "@rakazo/core/translate";
 import { matchUiLocale } from "@rakazo/core/ui-locale";
+import { withPersonalName, withPersonalNames } from "@rakazo/i18n/personal-name";
 import type { DesktopCatalogTag, DesktopMessages } from "./locale-catalogs.js";
 import { desktopCatalogTags, loadDesktopCatalog } from "./locale-catalogs.js";
 
@@ -17,7 +18,13 @@ let writtenLocale: string | null = null;
 let saving: Promise<void> = Promise.resolve();
 
 export function t(message: string, values?: Record<string, string | number>): string {
-  return translate(desktopMessages(), message, values);
+  // 이름은 우리 문구에서만 바꾸고 값은 나중에 채운다. 받는 사람 주소처럼 확인받을 값은 그대로 보여야 한다.
+  return translate(ENGLISH_MESSAGES, shownName(translate(activeMessages, message)), values);
+}
+
+/** `EXPO_PUBLIC_MOA=1`로 만든 앱에서는 글 속의 앱 이름을 모아로 보여 준다. */
+export function shownName(text: string): string {
+  return process.env.EXPO_PUBLIC_MOA === "1" ? withPersonalName(text) : text;
 }
 
 export function desktopLocale(): DesktopLocale {
@@ -26,7 +33,14 @@ export function desktopLocale(): DesktopLocale {
 
 /** The active translations, keyed by the English text; empty for English. */
 export function desktopMessages(): DesktopMessages {
-  return activeMessages;
+  if (process.env.EXPO_PUBLIC_MOA !== "1") return activeMessages;
+  // 설정과 연결 끊김 화면은 이 목록에 있는 글만 바꾼다. 영어는 목록이 비어 있으므로 한국어 목록의
+  // 영어 원문을 쓰고, 이름만 적힌 자리도 함께 넣는다.
+  const english = Object.keys(loadDesktopCatalog("ko") ?? {}).map((text) => [text, text]);
+  return withPersonalNames({
+    ...(activeLocale === "en" ? Object.fromEntries(english) : activeMessages),
+    Rakazo: "Rakazo",
+  });
 }
 
 function activateLocale(locale: DesktopLocale): void {
