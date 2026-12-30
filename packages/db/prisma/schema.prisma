@@ -73,7 +73,7 @@ model User {
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
   avatarStyle                 String                       @default("organic")
-  botAvatarSet                String                       @default("organic")
+  botAvatarSet                String                       @default("rakazo")
   /// Null lets each client keep its previous device preference.
   composerModelPicker          Boolean?
   streamReplies                Boolean?
@@ -1526,7 +1526,7 @@ model Bot {
   instructions      String            @default("")
   instructionHistory Json @default("[]")
   color             String
-  avatarSet         String            @default("organic")
+  avatarSet         String            @default("rakazo")
   avatarSetPinned   Boolean           @default(false)
   notifyOnFinish    Boolean           @default(true)
   pinned            Boolean           @default(false)

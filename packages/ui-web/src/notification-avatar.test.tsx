@@ -33,11 +33,13 @@ it.each<[string, { color: string; avatarSet?: "rakazo" }]>([
   const [body] = tags(portrait, "path");
   const bodyGeometry = bot.avatarSet === "rakazo" ? { d: body!.d } : body!;
   expect(tags(chat, "path")).toContainEqual(expect.objectContaining(bodyGeometry));
-  if (bot.avatarSet === "rakazo") expect(chat).toContain(`data-color="${body!.fill}"`);
+  if (bot.avatarSet === "rakazo")
+    expect(chat).toContain(`fill="${tags(portrait, "rect")[0]!.fill}"`);
   for (const transform of tags(portrait, "g").flatMap((group) => group.transform ?? [])) {
     expect(chat).toContain(`transform="${transform}"`);
   }
-  const eyes = [...tags(portrait, "rect"), ...tags(portrait, "ellipse")];
+  // 두부의 rect는 뒤판이고 눈은 ellipse뿐이다.
+  const eyes = tags(portrait, bot.avatarSet === "rakazo" ? "ellipse" : "rect");
   expect(eyes).toHaveLength(2);
   const chatEyes = [...tags(chat, "rect"), ...tags(chat, "ellipse")];
   for (const eye of eyes) expect(chatEyes).toContainEqual(expect.objectContaining(eye));

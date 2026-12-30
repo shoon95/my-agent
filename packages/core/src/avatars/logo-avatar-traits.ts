@@ -21,10 +21,8 @@ export function logoAvatarTraits(identity: string, color?: string) {
   const phase = random();
   const side = random() > 0.5 ? 1 : -1;
   const energy = 0.92 + random() * 0.16;
-  const colorDef = resolvePersonaColorDef(identity, color || seededLogoAvatarColor(identity));
   return {
-    color: colorDef.hex,
-    originalOrange: colorDef.id === "orange",
+    color: resolvePersonaColorDef(identity, color || seededLogoAvatarColor(identity)).hex,
     blinkMs,
     blinkVariant,
     blinkDelayMs,

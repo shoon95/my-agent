@@ -19,9 +19,11 @@ import { illustratedAvatar } from "./illustrated-avatar.js";
 import {
   LOGO_AVATAR_BODY_Y,
   LOGO_AVATAR_EYES,
+  LOGO_AVATAR_PAINT,
   LOGO_AVATAR_VIEWBOX,
   LOGO_BODY_PATH,
-  logoAvatarEyeInk,
+  logoAvatarMouth,
+  logoAvatarPlate,
 } from "./logo-avatar-art.js";
 import { logoAvatarTraits } from "./logo-avatar-traits.js";
 
@@ -51,13 +53,15 @@ export function notificationAvatarSource(
     viewBox = SHIPPED_BOT_AVATAR_VIEWBOX;
     body = `<path d="${shippedBotAvatarShapePath(parsed.shapeIndex)}" fill="${color}"/>${barEyes(SHIPPED_BOT_AVATAR_EYES, botEyeInk(color, tokens))}`;
   } else if (bot.avatarSet === "rakazo") {
-    const fill = logoAvatarTraits(bot.id, color).color;
+    const plate = logoAvatarPlate(logoAvatarTraits(bot.id, color).color);
+    const paint = LOGO_AVATAR_PAINT;
     const { width, height, leftCx, rightCx, cy } = LOGO_AVATAR_EYES;
     const eyes = [leftCx, rightCx]
       .map((cx) => `<ellipse cx="${cx}" cy="${cy}" rx="${width / 2}" ry="${height / 2}"/>`)
       .join("");
     viewBox = LOGO_AVATAR_VIEWBOX;
-    body = `<g transform="translate(0 ${LOGO_AVATAR_BODY_Y})"><path d="${LOGO_BODY_PATH}" fill="${fill}"/><g fill="${logoAvatarEyeInk(fill, tokens)}">${eyes}</g></g>`;
+    // 푸시에 실을 수 있는 크기에 맞게 윗면과 볼은 뺀다.
+    body = `<rect width="100" height="100" rx="23" fill="${plate}"/><g transform="translate(0 ${LOGO_AVATAR_BODY_Y})"><path d="${LOGO_BODY_PATH}" fill="${paint.mid}"/><g fill="${paint.ink}">${eyes}</g><path d="${logoAvatarMouth("idle")}" fill="none" stroke="${paint.ink}" stroke-width="2" stroke-linecap="round"/></g>`;
   } else {
     const seed = avatarIdentitySeed(bot.id);
     viewBox = ORGANIC_AVATAR_VIEWBOX;

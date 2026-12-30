@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { BOT_COLORS } from "@rakazo/contracts";
 import { captureScreenshot } from "../helpers/helpers";
@@ -477,7 +476,7 @@ test("thinking ponders in one direction with a long squint and a small reconside
     expect(avatar.reconsiderLooksUp).toBe(true);
     expect(avatar.rest).toEqual([0, -2]);
     expect(avatar.squint).toEqual([0.8, 0.68, 1]);
-    expect(avatar.eyeCenters).toEqual([40.5, 59.5]);
+    expect(avatar.eyeCenters).toEqual([35.5, 64.5]);
     for (const [start, end] of avatar.holds) expect(start).toEqual(end);
   }
 });
@@ -582,7 +581,7 @@ test("expressive gaze reads at24/32/38px and stays on the logo silhouette", asyn
             bounds[1]!.x +
               bounds[1]!.width / 2 -
               (bounds[0]!.x + bounds[0]!.width / 2) -
-              (19 * Number(avatar.getAttribute("width"))) / 100,
+              (29 * Number(avatar.getAttribute("width"))) / 100,
           ),
         );
         for (const eye of eyes) {
@@ -590,7 +589,7 @@ test("expressive gaze reads at24/32/38px and stays on the logo silhouette", asyn
           for (let angle = 0; angle < 16; angle++) {
             const point = new DOMPoint(
               Number(eye.getAttribute("cx")) + 5.2 * Math.cos((angle * Math.PI) / 8),
-              40 + 8 * Math.sin((angle * Math.PI) / 8),
+              47 + 6.2 * Math.sin((angle * Math.PI) / 8),
             ).matrixTransform(intoArtwork);
             minAlpha = Math.min(
               minAlpha,
@@ -733,73 +732,6 @@ test("native small-size indicators keep one-pixel strokes and omit fine detail i
       }
     }
   }
-});
-
-test("directional vector rim follows the source edge falloff without whitening the face", async ({
-  page,
-}) => {
-  const original = await readFile(
-    new URL(
-      "../../../../packages/ui-tokens/assets/Rakazo.icon/Assets/orange-bot.png",
-      import.meta.url,
-    ),
-  );
-  await page.goto("/e2e/fixtures/logo-avatars.html?compare=1&theme=light");
-  const art = await page
-    .getByRole("img", { name: "Idle", exact: true })
-    .locator(".logo-avatar-art")
-    .evaluate((node) => node.outerHTML);
-  const proof = await page.evaluate(
-    async ({ art, original }) => {
-      const pixels = async (src: string) => {
-        const image = new Image();
-        image.src = src;
-        await image.decode();
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 1024;
-        const context = canvas.getContext("2d")!;
-        context.drawImage(image, 0, 0, 1024, 1024);
-        return context.getImageData(0, 0, 1024, 1024).data;
-      };
-      const source = await pixels(original);
-      const vector = await pixels(
-        `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">${art}</svg>`)}`,
-      );
-      const rgba = (data: Uint8ClampedArray, x: number, y: number) =>
-        Array.from(data.slice((y * 1024 + x) * 4, (y * 1024 + x) * 4 + 4));
-      const y = 420;
-      const opaque = Array.from({ length: 1024 }, (_, x) => x).filter(
-        (x) => rgba(source, x, y)[3]! > 245,
-      );
-      const left = opaque[0]!,
-        right = opaque[opaque.length - 1]!;
-      const sample = (data: Uint8ClampedArray, side: "left" | "right", inset: number) =>
-        rgba(data, side === "left" ? left + inset : right - inset, y);
-      return {
-        sourceLeft: sample(source, "left", 4),
-        vectorLeft: sample(vector, "left", 4),
-        sourceRight: sample(source, "right", 4),
-        vectorRight: sample(vector, "right", 4),
-        leftInside: sample(vector, "left", 40),
-        rightInside: sample(vector, "right", 40),
-        sourceHotspot: rgba(source, 580, 220),
-        vectorHotspot: rgba(vector, 580, 220),
-        outsideAlpha: rgba(vector, 512, 20)[3],
-      };
-    },
-    { art, original: `data:image/png;base64,${original.toString("base64")}` },
-  );
-  expect(proof.vectorRight[2]! - proof.rightInside[2]!).toBeGreaterThan(25);
-  expect(proof.vectorLeft[2]! - proof.leftInside[2]!).toBeGreaterThan(15);
-  expect(proof.vectorRight[1]! - proof.vectorLeft[1]!).toBeGreaterThan(25);
-  for (const [actual, source] of [
-    [proof.vectorLeft, proof.sourceLeft],
-    [proof.vectorRight, proof.sourceRight],
-    [proof.vectorHotspot, proof.sourceHotspot],
-  ])
-    for (let channel = 0; channel < 3; channel++)
-      expect(Math.abs(actual![channel]! - source![channel]!)).toBeLessThan(30);
-  expect(proof.outsideAlpha).toBe(0);
 });
 
 test("seed colours persist through rerenders and reloads at actual avatar sizes", async ({

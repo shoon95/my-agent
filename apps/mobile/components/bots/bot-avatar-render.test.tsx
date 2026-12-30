@@ -2,8 +2,10 @@
 
 import {
   avatarIdentitySeed,
+  LOGO_AVATAR_PAINT,
   LOGO_BODY_PATH,
   logoAvatarFrame,
+  logoAvatarPlate,
   logoAvatarTraits,
   organicAvatarPath,
   seededLogoAvatarColor,
@@ -102,15 +104,15 @@ describe("BotAvatar", () => {
       );
     send(1, true);
     const frame = logoAvatarFrame("thinking", logoAvatarTraits("bot-1", "#10B981"), 0, true);
-    expect(latestEye()).toMatchObject({ cx: 40.5 + frame.eyeX, cy: 49 + frame.eyeY });
+    expect(latestEye()).toMatchObject({ cx: 35.5 + frame.eyeX, cy: 56 + frame.eyeY });
     send(2, false);
-    expect(latestEye()).toMatchObject({ cx: 40.5, cy: 49 });
+    expect(latestEye()).toMatchObject({ cx: 35.5, cy: 56 });
   });
 
   it("uses the same shared seed colour as SSR for a bot without a saved colour", () => {
     const node = render("", "rakazo");
     expect(
-      node.querySelector(`stop[data-stop-color="${seededLogoAvatarColor("bot-1").toLowerCase()}"]`),
+      node.querySelector(`rect[data-fill="${logoAvatarPlate(seededLogoAvatarColor("bot-1"))}"]`),
     ).not.toBeNull();
   });
   let root: Root | undefined;
@@ -278,8 +280,9 @@ describe("BotAvatar", () => {
     expect(bodies(view)).toContain(LOGO_BODY_PATH);
     expect(bodies(view)).not.toContain(organicAvatarPath(avatarIdentitySeed("bot-1")));
     expect(view.querySelector("img, image")).toBeNull();
-    expect(view.querySelectorAll("ellipse")).toHaveLength(2);
-    expect(view.querySelector("radialGradient")).not.toBeNull();
+    // 눈 두 개와 눈마다 반짝임 하나.
+    expect(view.querySelectorAll("ellipse")).toHaveLength(4);
+    expect(view.querySelector("linearGradient")).not.toBeNull();
   });
 
   it("keeps a custom picture when the stored set is Rakazo", () => {
@@ -298,20 +301,26 @@ describe("BotAvatar", () => {
     const matrices = updates.flatMap((update) =>
       Array.isArray(update.matrix) ? [update.matrix] : [],
     );
-    expect(matrices).toHaveLength(5);
+    expect(matrices).toHaveLength(6);
     for (const matrix of matrices) {
       expect(matrix).toHaveLength(6);
       expect(matrix.every(Number.isFinite)).toBe(true);
     }
-    expect(updates.filter((update) => "cx" in update)).toHaveLength(2);
+    expect(updates.filter((update) => "cx" in update)).toHaveLength(4);
     expect(updates.every((update) => !("transform" in update))).toBe(true);
   });
 
-  it("keeps eyes legible on a saved dark body in the light theme", () => {
+  it("puts a saved dark colour behind the tofu and keeps its eyes dark", () => {
     const view = render("#101014", "rakazo");
+    expect(view.querySelector(`rect[data-fill="${logoAvatarPlate("#101014")}"]`)).not.toBeNull();
     expect(
       Array.from(view.querySelectorAll("ellipse"), (eye) => eye.getAttribute("data-fill")),
-    ).toEqual(["#FFF", "#FFF"]);
+    ).toEqual([
+      LOGO_AVATAR_PAINT.ink,
+      LOGO_AVATAR_PAINT.ink,
+      LOGO_AVATAR_PAINT.gloss,
+      LOGO_AVATAR_PAINT.gloss,
+    ]);
   });
 
   it.each([

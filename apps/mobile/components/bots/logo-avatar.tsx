@@ -4,14 +4,15 @@ import {
   LOGO_AVATAR_BODY_Y,
   LOGO_AVATAR_EYES,
   LOGO_AVATAR_VIEWBOX,
+  LOGO_BLUSH_PATH,
   LOGO_BODY_PATH,
-  LOGO_LEFT_HAND_PATH,
-  LOGO_RIGHT_HAND_PATH,
-  LOGO_AVATAR_LIGHTING as lighting,
-  logoAvatarEyeInk,
+  LOGO_GLOSS_PATH,
+  LOGO_TOP_PATH,
   logoAvatarFrame,
-  logoAvatarPaint,
+  logoAvatarMouth,
+  logoAvatarPlate,
   logoAvatarTraits,
+  LOGO_AVATAR_PAINT as paint,
 } from "@rakazo/core";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo } from "react";
@@ -30,9 +31,7 @@ import Svg, {
   Ellipse,
   G,
   LinearGradient,
-  Mask,
   Path,
-  RadialGradient,
   Rect,
   Stop,
 } from "react-native-svg";
@@ -67,10 +66,6 @@ export function LogoAvatar({
     () => logoAvatarTraits(identity || color || "default", color),
     [identity, color],
   );
-  const paint = useMemo(
-    () => logoAvatarPaint(traits.color, traits.originalOrange),
-    [traits.color, traits.originalOrange],
-  );
   const reduced = useReducedMotion();
   const onScreen = useAvatarOnScreen();
   const canMove = size >= 24 && motion !== "static" && (motion !== "lazy" || activity !== "idle");
@@ -90,7 +85,6 @@ export function LogoAvatar({
       frame.value.bodyY + 84 * (1 - frame.value.bodyScale),
     ],
   }));
-  const eyeInk = logoAvatarEyeInk(traits.color, tokens);
   const eyes = LOGO_AVATAR_EYES;
   const eyeProps = (cx: number) => () => {
     "worklet";
@@ -100,8 +94,24 @@ export function LogoAvatar({
       ry: (eyes.height / 2) * frame.value.lid * frame.value.blink,
     };
   };
+  const glintProps = (cx: number) => () => {
+    "worklet";
+    const open = frame.value.lid * frame.value.blink;
+    return {
+      cx: cx + 1.5 + frame.value.eyeX,
+      cy: eyes.cy + LOGO_AVATAR_BODY_Y + frame.value.eyeY - 2.2 * open,
+      ry: 1.5 * open,
+    };
+  };
+  const leftGlint = useAnimatedProps(glintProps(eyes.leftCx));
+  const rightGlint = useAnimatedProps(glintProps(eyes.rightCx));
   const leftEye = useAnimatedProps(eyeProps(eyes.leftCx));
   const rightEye = useAnimatedProps(eyeProps(eyes.rightCx));
+  // 입은 눈을 따라 움직여, 책이나 화면을 볼 때 얼굴이 함께 돌아간다.
+  const mouth = useAnimatedProps(() => ({
+    opacity: 1,
+    matrix: [1, 0, 0, 1, frame.value.eyeX, frame.value.eyeY],
+  }));
   const page = useAnimatedProps(() => ({
     opacity: 1,
     matrix: [1, 0, 0, 1, frame.value.pageX, frame.value.pageY],
@@ -127,168 +137,11 @@ export function LogoAvatar({
         <ClipPath id={`plate-${id}`}>
           <Rect width={100} height={100} rx={23} />
         </ClipPath>
-        <ClipPath id={`body-${id}`}>
-          <Path d={LOGO_BODY_PATH} />
-        </ClipPath>
-        <RadialGradient id={`fill-${id}`} {...lighting.body}>
-          <Stop stopColor={paint.base} />
-          <Stop offset=".48" stopColor={paint.base} />
+        <LinearGradient id={`fill-${id}`} x1="0" y1="0" x2=".25" y2="1">
+          <Stop stopColor={paint.light} />
+          <Stop offset=".55" stopColor={paint.mid} />
           <Stop offset="1" stopColor={paint.edge} />
-        </RadialGradient>
-        <RadialGradient id={`shade-${id}`} {...lighting.flank}>
-          <Stop stopColor={paint.flank} stopOpacity=".94" />
-          <Stop offset=".4" stopColor={paint.flank} stopOpacity=".94" />
-          <Stop offset=".65" stopColor={paint.flank} stopOpacity=".76" />
-          <Stop offset=".85" stopColor={paint.flank} stopOpacity=".22" />
-          <Stop offset="1" stopColor={paint.flank} stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient
-          id={`light-${id}`}
-          gradientUnits={lighting.crown.gradientUnits}
-          cx={lighting.crown.cx}
-          cy={lighting.crown.cy}
-          r={lighting.crown.r}
-          gradientTransform={lighting.crown.gradientTransform}
-        >
-          <Stop stopColor="white" stopOpacity={lighting.crown.peak} />
-          <Stop offset=".4" stopColor="white" stopOpacity={lighting.crown.shoulder} />
-          <Stop offset="1" stopColor="white" stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient id={`left-${id}`} {...lighting.leftHand}>
-          <Stop stopColor={paint.base} />
-          <Stop offset=".28" stopColor={paint.base} />
-          <Stop offset="1" stopColor={paint.shadow} />
-        </RadialGradient>
-        <RadialGradient id={`right-${id}`} {...lighting.rightHand}>
-          <Stop stopColor={paint.base} />
-          <Stop offset=".28" stopColor={paint.base} />
-          <Stop offset="1" stopColor={paint.shadow} />
-        </RadialGradient>
-        <RadialGradient
-          id={`left-light-${id}`}
-          {...lighting.leftHand}
-          r={lighting.handLight.radius}
-        >
-          <Stop stopColor="white" stopOpacity={lighting.handLight.leftPeak} />
-          <Stop offset="1" stopColor="white" stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient
-          id={`right-light-${id}`}
-          {...lighting.rightHand}
-          r={lighting.handLight.radius}
-        >
-          <Stop stopColor="white" stopOpacity={lighting.handLight.rightPeak} />
-          <Stop offset="1" stopColor="white" stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient id={`left-contact-${id}`} {...lighting.leftContact}>
-          <Stop stopColor={paint.contact} stopOpacity=".72" />
-          <Stop offset=".45" stopColor={paint.contact} stopOpacity=".64" />
-          <Stop offset=".65" stopColor={paint.contact} stopOpacity=".3" />
-          <Stop offset=".9" stopColor={paint.contact} stopOpacity=".04" />
-          <Stop offset="1" stopColor={paint.contact} stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient id={`right-contact-${id}`} {...lighting.rightContact}>
-          <Stop stopColor={paint.contact} stopOpacity=".72" />
-          <Stop offset=".45" stopColor={paint.contact} stopOpacity=".64" />
-          <Stop offset=".65" stopColor={paint.contact} stopOpacity=".3" />
-          <Stop offset=".9" stopColor={paint.contact} stopOpacity=".04" />
-          <Stop offset="1" stopColor={paint.contact} stopOpacity="0" />
-        </RadialGradient>
-        <LinearGradient
-          id={`rim-direction-${id}`}
-          gradientUnits="userSpaceOnUse"
-          x1="0"
-          y1="0"
-          x2="100"
-          y2="0"
-        >
-          <Stop stopColor="white" stopOpacity=".25" />
-          <Stop offset=".5" stopColor="white" stopOpacity=".72" />
-          <Stop offset="1" stopColor="white" />
         </LinearGradient>
-        <LinearGradient
-          id={`rim-lower-fade-${id}`}
-          gradientUnits="userSpaceOnUse"
-          x1="0"
-          y1="0"
-          x2="0"
-          y2="100"
-        >
-          <Stop stopColor="white" stopOpacity="0" />
-          <Stop offset=".36" stopColor="white" stopOpacity="0" />
-          <Stop offset=".58" stopColor="white" />
-          <Stop offset="1" stopColor="white" />
-        </LinearGradient>
-        <LinearGradient
-          id={`rim-upper-cut-${id}`}
-          gradientUnits="userSpaceOnUse"
-          x1="0"
-          y1="0"
-          x2="0"
-          y2="100"
-        >
-          <Stop stopColor="black" stopOpacity="0" />
-          <Stop offset=".36" stopColor="black" stopOpacity="0" />
-          <Stop offset=".58" stopColor="black" />
-          <Stop offset="1" stopColor="black" />
-        </LinearGradient>
-        <Mask
-          id={`rim-upper-mask-${id}`}
-          maskUnits="userSpaceOnUse"
-          maskType="luminance"
-          x="0"
-          y="0"
-          width="100"
-          height="110"
-        >
-          <Rect width="100" height="110" fill={`url(#rim-direction-${id})`} />
-          <Rect width="100" height="110" fill={`url(#rim-upper-cut-${id})`} />
-          <Rect width="100" height="110" fill={`url(#rim-left-trim-${id})`} />
-        </Mask>
-        <Mask
-          id={`rim-lower-mask-${id}`}
-          maskUnits="userSpaceOnUse"
-          maskType="luminance"
-          x="0"
-          y="0"
-          width="100"
-          height="110"
-        >
-          <Rect width="100" height="110" fill={`url(#rim-lower-fade-${id})`} />
-        </Mask>
-        <RadialGradient id={`rim-left-trim-${id}`} {...lighting.rimLeftTrim}>
-          <Stop stopColor="black" stopOpacity=".6" />
-          <Stop offset=".9" stopColor="black" stopOpacity=".6" />
-          <Stop offset=".94" stopColor="black" stopOpacity=".5" />
-          <Stop offset=".965" stopColor="black" stopOpacity="0" />
-          <Stop offset="1" stopColor="black" stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient id={`rim-upper-${id}`} {...lighting.rimUpper}>
-          <Stop stopColor={paint.rim} stopOpacity="0" />
-          <Stop offset=".818" stopColor={paint.rim} stopOpacity="0" />
-          <Stop offset=".855" stopColor={paint.rim} stopOpacity=".035" />
-          <Stop offset=".882" stopColor={paint.rim} stopOpacity=".14" />
-          <Stop offset=".9" stopColor={paint.rim} stopOpacity=".42" />
-          <Stop offset=".918" stopColor={paint.rim} stopOpacity=".53" />
-          <Stop offset=".941" stopColor={paint.rim} stopOpacity=".2" />
-          <Stop offset=".973" stopColor={paint.rim} stopOpacity="0" />
-          <Stop offset="1" stopColor={paint.rim} stopOpacity="0" />
-        </RadialGradient>
-        {(["Left", "Right"] as const).map((side) => (
-          <RadialGradient
-            key={side}
-            id={`rim-${side.toLowerCase()}-${id}`}
-            {...lighting[side === "Left" ? "rimLeft" : "rimRight"]}
-          >
-            <Stop stopColor={paint.rim} stopOpacity="0" />
-            <Stop offset=".873" stopColor={paint.rim} stopOpacity="0" />
-            <Stop offset=".891" stopColor={paint.rim} stopOpacity={side === "Left" ? 0.22 : 0.46} />
-            <Stop offset=".912" stopColor={paint.rim} stopOpacity={side === "Left" ? 0.22 : 0.46} />
-            <Stop offset=".93" stopColor={paint.rim} stopOpacity={side === "Left" ? 0.1 : 0.2} />
-            <Stop offset=".955" stopColor={paint.rim} stopOpacity="0" />
-            <Stop offset="1" stopColor={paint.rim} stopOpacity="0" />
-          </RadialGradient>
-        ))}
         <ClipPath id={`pages-${id}`}>
           <Path d="M26 79Q37 75 47 80V91Q37 87 26 91ZM53 80Q63 75 74 79V91Q63 87 53 91Z" />
         </ClipPath>
@@ -300,33 +153,33 @@ export function LogoAvatar({
         </ClipPath>
       </Defs>
       <G clipPath={`url(#plate-${id})`}>
-        <Rect width={100} height={100} rx={23} fill={tokens.sidebar} />
+        <Rect width={100} height={100} rx={23} fill={logoAvatarPlate(traits.color)} />
         <AnimatedG animatedProps={body}>
           <G transform={`translate(0 ${LOGO_AVATAR_BODY_Y})`}>
             <Path d={LOGO_BODY_PATH} fill={`url(#fill-${id})`} />
-            <Path d={LOGO_BODY_PATH} fill={`url(#shade-${id})`} />
-            <Path d={LOGO_BODY_PATH} fill={`url(#light-${id})`} />
-            <G clipPath={`url(#body-${id})`}>
-              <Path
-                d={LOGO_BODY_PATH}
-                fill={`url(#rim-upper-${id})`}
-                mask={`url(#rim-upper-mask-${id})`}
-              />
-              <G mask={`url(#rim-lower-mask-${id})`}>
-                <Path d={LOGO_BODY_PATH} fill={`url(#rim-left-${id})`} />
-                <Path d={LOGO_BODY_PATH} fill={`url(#rim-right-${id})`} />
-              </G>
-
-              <Path d={LOGO_BODY_PATH} fill={`url(#left-contact-${id})`} />
-              <Path d={LOGO_BODY_PATH} fill={`url(#right-contact-${id})`} />
-              <Path d={LOGO_LEFT_HAND_PATH} fill={`url(#left-${id})`} />
-              <Path d={LOGO_RIGHT_HAND_PATH} fill={`url(#right-${id})`} />
-              <Path d={LOGO_LEFT_HAND_PATH} fill={`url(#left-light-${id})`} />
-              <Path d={LOGO_RIGHT_HAND_PATH} fill={`url(#right-light-${id})`} />
-            </G>
+            <Path d={LOGO_TOP_PATH} fill={paint.top} />
+            <Path
+              d={LOGO_GLOSS_PATH}
+              fill="none"
+              stroke={paint.gloss}
+              strokeOpacity={paint.glossOpacity}
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            <Path d={LOGO_BLUSH_PATH} fill={paint.blush} fillOpacity={paint.blushOpacity} />
+            <AnimatedPath
+              animatedProps={mouth}
+              d={logoAvatarMouth(activity)}
+              fill="none"
+              stroke={paint.ink}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
           </G>
-          <AnimatedEllipse animatedProps={leftEye} rx={eyes.width / 2} fill={eyeInk} />
-          <AnimatedEllipse animatedProps={rightEye} rx={eyes.width / 2} fill={eyeInk} />
+          <AnimatedEllipse animatedProps={leftEye} rx={eyes.width / 2} fill={paint.ink} />
+          <AnimatedEllipse animatedProps={rightEye} rx={eyes.width / 2} fill={paint.ink} />
+          <AnimatedEllipse animatedProps={leftGlint} rx={1.5} fill={paint.gloss} />
+          <AnimatedEllipse animatedProps={rightGlint} rx={1.5} fill={paint.gloss} />
           {size >= 24 ? (
             <G
               fill="none"
