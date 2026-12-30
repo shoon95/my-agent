@@ -47,5 +47,9 @@ describe("모아로 만든 맥 앱", () => {
     expect(desktopMessages()["Welcome to Rakazo"]).toBe("모아에 오신 것을 환영합니다");
     expect(desktopMessages().Rakazo).toBe("모아");
     expect(t("Can’t reach Rakazo Cloud")).toBe("Rakazo Cloud에 연결할 수 없습니다");
+
+    startDesktopLocale("en", "en");
+    expect(t("Open Rakazo")).toBe("Open 모아");
+    expect(desktopMessages()["Welcome to Rakazo"]).toBe("Welcome to 모아");
   });
 });

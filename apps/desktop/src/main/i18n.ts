@@ -18,7 +18,7 @@ let writtenLocale: string | null = null;
 let saving: Promise<void> = Promise.resolve();
 
 export function t(message: string, values?: Record<string, string | number>): string {
-  return shownName(translate(desktopMessages(), message, values));
+  return shownName(translate(activeMessages, message, values));
 }
 
 /** `EXPO_PUBLIC_MOA=1`로 만든 앱에서는 글 속의 앱 이름을 모아로 보여 준다. */
@@ -32,10 +32,14 @@ export function desktopLocale(): DesktopLocale {
 
 /** The active translations, keyed by the English text; empty for English. */
 export function desktopMessages(): DesktopMessages {
-  // 설정과 연결 끊김 화면은 이 목록만 받아 스스로 옮기므로, 이름만 적힌 자리도 함께 넣는다.
-  return process.env.EXPO_PUBLIC_MOA === "1"
-    ? { ...withPersonalNames(activeMessages), Rakazo: withPersonalName("Rakazo") }
-    : activeMessages;
+  if (process.env.EXPO_PUBLIC_MOA !== "1") return activeMessages;
+  // 설정과 연결 끊김 화면은 이 목록에 있는 글만 바꾼다. 영어는 목록이 비어 있으므로 한국어 목록의
+  // 영어 원문을 쓰고, 이름만 적힌 자리도 함께 넣는다.
+  const english = Object.keys(loadDesktopCatalog("ko") ?? {}).map((text) => [text, text]);
+  return withPersonalNames({
+    ...(activeLocale === "en" ? Object.fromEntries(english) : activeMessages),
+    Rakazo: "Rakazo",
+  });
 }
 
 function activateLocale(locale: DesktopLocale): void {
