@@ -140,13 +140,10 @@ export interface ReplyState {
   assistantTurnText: string;
   midTurnUserTexts: string[];
   midTurnProgressCount: number;
-  turnStartedAtMs: number;
   /** A message from the person mid-task starts a fresh budget from here (see "steered"). */
   progressBudgetStart: number;
   /** The first interim message after one may answer the person at once. */
   steeringReplyPending: boolean;
-  /** The bot called a browser or desktop tool, so it may say at once that this will take a while. */
-  computerTaskStarted: boolean;
   steeringResets: number;
   lastSteeringResetAt: number;
   /**
@@ -154,12 +151,17 @@ export interface ReplyState {
    * nothing follows the last step.
    */
   workingNotes: string[];
+  /**
+   * Whether the latest working note was written with the current call, so a question that call asks
+   * is about it. `response` is the model response the note came with.
+   */
+  noteBeforeCall: { response?: number } | undefined;
   /** Text taken out before steps so far, joined as written, so a secret split across two is hidden. */
   narrationSoFar: string;
   /** What the bot wrote since its last step: empty means nothing follows the last step. */
   textSinceLastStep: string;
-  /** The working line shows a note; tool status lines wait until the bot writes again. */
-  narrationStatus: string | undefined;
+  /** The running tool's status line as last sent, shown again when a note leaves the live view. */
+  toolStatus: { text: string; [key: string]: unknown } | undefined;
   /**
    * Tool calls that land mid-sentence wait here until the narration catches up to a
    * sentence boundary, so the step chips never render in the middle of a clause.

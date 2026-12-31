@@ -23,15 +23,14 @@ import { messageBot, unresolvedBotError } from "../../messaging/bot-messages.js"
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
 import { stopBackgroundHelper } from "../../tasks/running-helpers.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { UPDATE_HELD_REASON } from "../assembly/run-replies.prompt.js";
 import {
-  canPostLongTaskHeadsUp,
-  canPostUnwatchedUpdate,
-  canPublishDurableProgress,
+  canPostUpdate,
   flushProgress,
+  hideNarration,
   publishInterimMessage,
   publishMidTurnNarration,
   publishNarrationBeforeAsk,
-  showNarrationStatus,
 } from "../lifecycle/run-progress.js";
 import {
   clampUserProgressMessage,
@@ -324,31 +323,24 @@ export const messagingTools: ToolHandlers = {
     // allowance meant for that answer.
     const answering = reply.steeringReplyPending;
     reply.steeringReplyPending = false;
-    await showNarrationStatus(ctx, await publishMidTurnNarration(ctx));
+    await hideNarration(ctx, await publishMidTurnNarration(ctx));
     // A mid-task message handled meanwhile may have granted a new allowance; keep it.
     reply.steeringReplyPending ||= answering;
     const result = truncated
       ? {
           ok: true,
           truncated: true,
-          note: `This progress update was cut off at ${maxLength} characters and the user only saw the truncated version above — it did NOT deliver your full content. message_user is for short interim beats only, never the final answer. Put your complete answer in your normal final reply instead of relying on this truncated update.`,
+          note: `This message was cut off at ${maxLength} characters and the user only saw the truncated version — it did NOT deliver your full content. Put your complete answer in your normal final reply.`,
         }
       : { ok: true };
     // The person already has this text, unless it answers a message they just sent.
     const repeat = !reply.steeringReplyPending && reply.midTurnUserTexts.at(-1) === text;
-    // An update that can't be a chat message yet is shown as the working line, so the bot has
-    // nothing to resend. As the bot's latest word, it becomes the reply if the bot writes none.
-    if (
-      !repeat &&
-      ctx.replyMode === "chat" &&
-      !canPublishDurableProgress(reply) &&
-      !canPostLongTaskHeadsUp(ctx) &&
-      !canPostUnwatchedUpdate(ctx)
-    ) {
+    // An update the person should not get mid-task is kept back, and the bot is told so. As the
+    // bot's latest word, it becomes the reply if the bot writes none.
+    if (!repeat && ctx.replyMode === "chat" && !canPostUpdate(ctx)) {
       reply.workingNotes.length = 0;
       reply.lastDiscardedMidTurnNarration = text;
-      await showNarrationStatus(ctx, text);
-      return call.finish({ ...result, posted: false, reason: "working_status_only" });
+      return call.finish({ ok: true, posted: false, reason: UPDATE_HELD_REASON });
     }
     if (!repeat) await publishInterimMessage(ctx, text, true);
     // The person already has this message; notes written before it are no longer a missing answer.

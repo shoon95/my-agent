@@ -43,7 +43,10 @@ import {
   VOICE_CALL_INSTRUCTION,
   voiceCallInstruction,
 } from "../assembly/run-instructions.prompt.js";
-import { REACTION_SILENT_REPLY_GUIDANCE } from "../assembly/run-replies.prompt.js";
+import {
+  REACTION_SILENT_REPLY_GUIDANCE,
+  resultOnlyGuidance,
+} from "../assembly/run-replies.prompt.js";
 import { workInstruction } from "../assembly/work.prompt.js";
 import { createRunWorkspaceCheckpoint } from "../lifecycle/run-lifecycle.js";
 import { runNotificationsEnabled } from "../lifecycle/run-notifications.js";
@@ -1706,8 +1709,7 @@ describe("userTurnInstructions", () => {
   ];
   const archiveBot =
     "archive_bot safely archives a bot in this space, yourself included. Use it when the user asks to remove a bot, or when another bot is finished and unused. The user can restore it or permanently delete it later. confirm_name must exactly match its name.";
-  const replyGuidance =
-    "Send progress updates only when the work will take minutes, such as long computer tasks or multi-step jobs, never for quick replies or to announce that you are starting. Once you are working in a browser or on a desktop on a task that will take a few minutes, tell the person right away with message_user that it will take a while. Send at most a few brief updates, not one per tool call. message_user is cut off at 500 characters: put the complete final answer in your normal reply, never in message_user, and never assume an update already delivered it.";
+  const replyGuidance = resultOnlyGuidance();
   const stableTail = [
     "For charts, load render_plot with find_tool and pass the chart spec and data directly.",
     expect.stringContaining("show_products"),
@@ -2068,7 +2070,7 @@ describe("userTurnInstructions", () => {
     expect(text).toContain("list_secrets");
     expect(text).toContain("web_search");
     expect(text).toContain("destination_write");
-    expect(text).toContain("Always put the complete final answer in your normal reply.");
+    expect(text).toContain("your last reply must hold the complete answer on its own");
   });
 
   it("points standing rules to instructions only when update_bot is offered", () => {

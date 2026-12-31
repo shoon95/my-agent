@@ -6,10 +6,10 @@ import {
   completionMessageSegments,
   DELEGATED_EMPTY_NOTICE,
   emptyDelegatedToolTurnShouldFail,
-  longWorkProgressGuidance,
   messagesModeReplyGuidance,
   REACTION_SILENT_REPLY_GUIDANCE,
   ROUTINE_SILENT_REPLY_GUIDANCE,
+  resultOnlyGuidance,
   runAllowsSilentEmpty,
   runPromotesMidTurnNarration,
   runReplyGuidance,
@@ -649,12 +649,12 @@ describe("runReplyGuidance", () => {
     expect(mayOpenModelStream(null, "worker-1", 3, false)).toBe(false);
   });
 
-  it("keeps progress guidance for user-triggered runs", () => {
+  it("asks for the result alone on user-triggered runs", () => {
     expect(runPromotesMidTurnNarration("user")).toBe(true);
     expect(runPromotesMidTurnNarration("messaging")).toBe(true);
-    expect(runReplyGuidance("user")).toBe(longWorkProgressGuidance());
+    expect(runReplyGuidance("user")).toBe(resultOnlyGuidance());
     expect(runReplyGuidance("user")).toContain("message_user");
-    expect(runReplyGuidance("messaging")).toBe(longWorkProgressGuidance());
+    expect(runReplyGuidance("messaging")).toBe(resultOnlyGuidance());
   });
 });
 
@@ -674,7 +674,7 @@ describe("runReplyMode", () => {
   });
 
   it("gives each mode its own guidance", () => {
-    expect(runReplyGuidance("user", "chat")).toBe(longWorkProgressGuidance());
+    expect(runReplyGuidance("user", "chat")).toBe(resultOnlyGuidance());
     expect(runReplyGuidance("user", "messages")).toBe(messagesModeReplyGuidance());
     expect(messagesModeReplyGuidance()).toContain("message_user");
   });

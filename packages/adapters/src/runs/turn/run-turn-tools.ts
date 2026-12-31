@@ -14,8 +14,8 @@ import { enqueueSteeringContinuation, renewRunLease } from "../lifecycle/run-lif
 import {
   flushPendingTools,
   flushProgress,
+  hideNarration,
   publishMidTurnNarration,
-  showNarrationStatus,
   tryFlushPendingTools,
   withReplyToolOutcomes,
 } from "../lifecycle/run-progress.js";
@@ -87,9 +87,10 @@ export async function onToolCalled(ctx: RunContext, event: RuntimeEvent<"tool">)
     (event.name === "handoff_to_bot" && thread.groupId)
       ? undefined
       : await publishMidTurnNarration(ctx);
-  // A step without a note of its own replaces the earlier one in the live view, so its status
-  // lines show again.
-  if (!heldNote) reply.narrationStatus = undefined;
+  // Calls of one response share the text written before the first of them.
+  if (heldNote) reply.noteBeforeCall = { response: event.response };
+  else if (event.response === undefined || event.response !== reply.noteBeforeCall?.response)
+    reply.noteBeforeCall = undefined;
   reply.assistantTurnText = "";
   reply.textSinceLastStep = "";
   reply.assistantTurnBreakPending = true;
@@ -101,7 +102,7 @@ export async function onToolCalled(ctx: RunContext, event: RuntimeEvent<"tool">)
     runId,
     payload: { name: event.name, executionId: event.executionId },
   });
-  await showNarrationStatus(ctx, heldNote);
+  await hideNarration(ctx, heldNote);
   tryFlushPendingTools(reply);
   // A call can finish before or after its own event is handled, so its result is read here.
   const { toolCallStreak: streak, toolResults } = ctx.state;

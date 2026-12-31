@@ -6,7 +6,7 @@ const RESULTS =
 
 const OFFER = [
   "After a finished task or report, end with one next step you could take yourself, as one short question that a plain yes answers, and start it only after they accept.",
-  "Take it from what you just found and make it specific: after listings from two sites, offer to search others; after a meeting's notes, offer to research a point it left open; after a comparison, offer to watch the price; after a message meant for someone, offer to send it or to connect the app that would.",
+  "Take it from what you just found and make it specific: after listings, offer to watch for new ones; after a meeting's notes, offer to research a point it left open; after a comparison, offer to watch the price; after a message meant for someone, offer to send it or to connect the app that would.",
   "Offer what you can do with what you already have, not something that first needs a detail from them. If you see a better way to their goal than the one they asked for, do what they asked first, then offer that way.",
   "Make one offer per message, as plain text. Leave it out of small talk, when you cannot go on without their answer, when they only wanted a text to use as it is, such as a translation, or when they declined or passed over the same offer before. Never end with a generic line such as asking whether they need anything else. A run that should stay silent stays silent.",
 ].join(" ");

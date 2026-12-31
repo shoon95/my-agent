@@ -22,6 +22,7 @@ import { subagentMarksUnread } from "../lifecycle/run-notifications.js";
 import {
   canPublishDurableNarration,
   flushProgress,
+  hideNarration,
   holdsTransientProgress,
   isSilentEnding,
   mayBeSilentEnding,
@@ -29,7 +30,6 @@ import {
   publishInterimMessage,
   publishMidTurnNarration,
   recordExplicitNoResponse,
-  showNarrationStatus,
   tryFlushPendingTools,
 } from "../lifecycle/run-progress.js";
 import {
@@ -374,7 +374,6 @@ function settleHeldTurn(ctx: RunContext, held: HeldSilentTurn, stripFromReply: b
 async function streamText(ctx: RunContext, event: RuntimeEvent<"text">, held: HeldSilentTurn) {
   const { reply } = ctx.state;
   reply.assistantTurnText += event.text;
-  if (event.text) reply.narrationStatus = undefined;
   reply.textSinceLastStep += event.text;
   let separator = "";
   if (reply.assistantTurnBreakPending && event.text) {
@@ -420,23 +419,22 @@ async function streamProgress(ctx: RunContext, event: RuntimeEvent<"progress">) 
   // Tool status lines are not the model writing.
   if (!event.activity) ctx.state.toolCallStreak = { key: undefined, count: 0 };
   if (holdsTransientProgress(ctx)) return;
-  // The bot's own note stays the working line until it writes again.
-  if (event.activity && reply.narrationStatus && !event.modelRetry) return;
-  const text = event.modelRetry && !event.text ? (reply.narrationStatus ?? "") : event.text;
   // Publish batched text before the status and remember it for subsequent deltas.
   await flushProgress(ctx);
+  const payload = {
+    text: redactSecrets(event.text, ctx.secrets),
+    ...(event.activity ? { activity: true } : {}),
+    ...(event.step ? { step: redactedStep(event.step, ctx.secrets) } : {}),
+    ...(event.modelRetry && event.text ? { modelRetry: true } : {}),
+  };
+  if (event.activity && !event.modelRetry) reply.toolStatus = event.text ? payload : undefined;
   await deps.events.append({
     spaceId: run.spaceId,
     threadId: thread.id,
     botId: bot.id,
     type: "thread.progress",
     runId,
-    payload: {
-      text: redactSecrets(text, ctx.secrets),
-      ...(event.activity ? { activity: true } : {}),
-      ...(event.step ? { step: redactedStep(event.step, ctx.secrets) } : {}),
-      ...(event.modelRetry && event.text ? { modelRetry: true } : {}),
-    },
+    payload,
   });
 }
 
@@ -450,7 +448,7 @@ async function onSteered(ctx: RunContext, event: RuntimeEvent<"steered">) {
   reply.assistantTurnBreakPending = true;
   if (ctx.replyMode === "messages") {
     await flushProgress(ctx);
-    await showNarrationStatus(ctx, await publishMidTurnNarration(ctx));
+    await hideNarration(ctx, await publishMidTurnNarration(ctx));
   }
   if (!event.fromRunUser) return;
   const now = Date.now();
@@ -490,9 +488,7 @@ async function onSteered(ctx: RunContext, event: RuntimeEvent<"steered">) {
     await publishInterimMessage(ctx, text);
   }
   reply.progressBudgetStart = reply.midTurnProgressCount;
-  reply.turnStartedAtMs = now;
   reply.steeringReplyPending = true;
-  reply.narrationStatus = undefined;
 }
 
 /**

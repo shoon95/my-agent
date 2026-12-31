@@ -14,8 +14,6 @@ import {
 } from "@rakazo/core";
 import type { Run } from "@rakazo/db";
 import { storedMessageBlocks } from "@rakazo/db";
-import { USER_COMPUTER_SCREEN_TOOLS } from "../../computers/host/user-computer-tools.js";
-import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../../models/model-vision.js";
 import type { ReplyState, RunContext } from "../assembly/run-context.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import {
@@ -29,13 +27,12 @@ import {
   isPlaceholderText,
 } from "../assembly/silent-reply.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
-import { PAGE_BROWSER_TOOL_NAMES } from "../tools/run-tool-selection.js";
 import {
   clampUserProgressMessage,
   extractNarrationText,
   isUserProgressClientNonce,
-  midTurnProgressBudgetAllows,
-  narrationStatusLine,
+  POSSIBLE_NOTE_MAX_LENGTH,
+  UNWATCHED_UPDATES_MAX_PER_RUN,
   USER_PROGRESS_MESSAGE_MAX_LENGTH,
   userProgressClientNonce,
 } from "./user-progress.js";
@@ -58,16 +55,15 @@ export async function createReplyState(
     assistantTurnText: "",
     midTurnUserTexts: [],
     midTurnProgressCount: 0,
-    turnStartedAtMs: run.startedAt?.getTime() ?? Date.now(),
     progressBudgetStart: 0,
     steeringReplyPending: false,
-    computerTaskStarted: false,
     steeringResets: 0,
     lastSteeringResetAt: Number.NEGATIVE_INFINITY,
     workingNotes: [],
+    noteBeforeCall: undefined,
     textSinceLastStep: "",
     narrationSoFar: "",
-    narrationStatus: undefined,
+    toolStatus: undefined,
     pendingToolNames: [],
     toolCalls: [],
     toolOutcomes: new Map(),
@@ -99,53 +95,20 @@ export function recordExplicitNoResponse(reply: ReplyState, text: string) {
   reply.explicitNoResponse ||= isExactNoResponse(text) || /\bNO_RESPONSE\b/.test(text);
 }
 
-/** Durable interim messages only on genuinely long turns, capped per run. */
-export function canPublishDurableProgress(reply: ReplyState) {
-  return (
-    reply.steeringReplyPending ||
-    midTurnProgressBudgetAllows(progressSinceBudgetStart(reply), Date.now() - reply.turnStartedAtMs)
-  );
-}
-
 /**
- * A scheduled or delivered run has nobody watching its working line, so an update meant for the
- * person is posted at once, within the run's cap.
+ * Whether message_user may post before the run ends. A person waiting on the reply gets only the
+ * finished result, unless they wrote while the bot worked. Nobody waits on a scheduled, delivered
+ * or bot-to-bot run, and its reply may stay out of sight, so there it posts, within the cap.
  */
-export function canPostUnwatchedUpdate(ctx: RunContext) {
-  const { trigger } = ctx.run;
+export function canPostUpdate({ run, state: { reply } }: RunContext) {
+  if (reply.steeringReplyPending) return true;
+  const unwatched =
+    run.trigger === "bot_message" ||
+    (runAllowsSilentEmpty(run.trigger) && !isConversationalRun(run.trigger));
   return (
-    runAllowsSilentEmpty(trigger) &&
-    !isConversationalRun(trigger) &&
-    midTurnProgressBudgetAllows(progressSinceBudgetStart(ctx.state.reply), Infinity)
+    unwatched &&
+    reply.midTurnProgressCount - reply.progressBudgetStart < UNWATCHED_UPDATES_MAX_PER_RUN
   );
-}
-
-const BROWSER_AND_DESKTOP_TOOLS = new Set([
-  ...IMAGE_RETURNING_COMPUTER_TOOLS,
-  ...PAGE_BROWSER_TOOL_NAMES,
-  ...USER_COMPUTER_SCREEN_TOOLS,
-]);
-
-export function noteComputerTaskStep(reply: ReplyState, toolName: string) {
-  if (BROWSER_AND_DESKTOP_TOOLS.has(toolName)) reply.computerTaskStarted = true;
-}
-
-/**
- * Browser and desktop tasks often take minutes, so the run's first interim message may tell
- * the person so at once. Runs nobody is waiting on keep the fresh-turn rule.
- */
-export function canPostLongTaskHeadsUp(ctx: RunContext) {
-  const { reply } = ctx.state;
-  return (
-    reply.computerTaskStarted &&
-    reply.midTurnProgressCount === 0 &&
-    isConversationalRun(ctx.run.trigger) &&
-    !runAllowsSilentEmpty(ctx.run.trigger)
-  );
-}
-
-function progressSinceBudgetStart(reply: ReplyState) {
-  return reply.midTurnProgressCount - reply.progressBudgetStart;
 }
 
 /** The next interim message's nonce; it uses up the allowance for answering the person. */
@@ -188,8 +151,9 @@ export function narrationBecomesMessages(ctx: RunContext) {
   return ctx.replyMode === "chat" && runPromotesMidTurnNarration(ctx.run.trigger);
 }
 
+/** Text written before a step is posted only when it may answer what the person just sent. */
 export function canPublishDurableNarration(ctx: RunContext) {
-  return narrationBecomesMessages(ctx) && canPublishDurableProgress(ctx.state.reply);
+  return narrationBecomesMessages(ctx) && ctx.state.reply.steeringReplyPending;
 }
 
 export function flushPendingTools(reply: ReplyState) {
@@ -236,6 +200,20 @@ function progressHeldForSilence(ctx: RunContext) {
   return !reply.hasStreamedText && mayBeSilentEnding(ctx, reply.pendingProgress);
 }
 
+/**
+ * Between steps bots write short notes to themselves, so short text after a step stays out of the
+ * live view until it is longer than such a note. A call speaks the text while it is written.
+ */
+function progressHeldAsNote(ctx: RunContext) {
+  const { reply } = ctx.state;
+  return (
+    !reply.hasStreamedText &&
+    reply.toolCalls.length > 0 &&
+    !ctx.source.voiceCall &&
+    reply.pendingProgress.length <= POSSIBLE_NOTE_MAX_LENGTH
+  );
+}
+
 /** Live streamed prefix that may still become a silent sentinel or an allowed group placeholder. */
 export function mayBeSilentEnding(
   ctx: Pick<RunContext, "groupReplyOptional" | "allowSilentEmptyRun">,
@@ -279,7 +257,8 @@ export async function flushProgress(ctx: RunContext) {
     ctx.scripted ||
     !reply.pendingProgress ||
     holdsTransientProgress(ctx) ||
-    progressHeldForSilence(ctx)
+    progressHeldForSilence(ctx) ||
+    progressHeldAsNote(ctx)
   )
     return;
   await deps.events.append({
@@ -300,9 +279,9 @@ export async function flushProgress(ctx: RunContext) {
 }
 
 /**
- * Text the bot wrote before a step. It is posted as an interim message when the budget allows
+ * Text the bot wrote before a step. It is posted when it may answer the person's mid-task message
  * and it fits; otherwise it is a note on that step, kept out of the reply. Returns the note so
- * the caller can show it as the working line.
+ * the caller can take it out of the live view.
  */
 export async function publishMidTurnNarration(ctx: RunContext, beforeConnectCard = false) {
   const { run } = ctx;
@@ -338,7 +317,6 @@ export async function publishMidTurnNarration(ctx: RunContext, beforeConnectCard
     (canPublishDurableNarration(ctx) || (beforeConnectCard && narrationBecomesMessages(ctx)))
   ) {
     reply.workingNotes.length = 0;
-    reply.narrationStatus = undefined;
     await publishInterimMessage(ctx, text);
     return undefined;
   }
@@ -354,8 +332,8 @@ export async function publishMidTurnNarration(ctx: RunContext, beforeConnectCard
 
 /**
  * Text the bot wrote before asking is what the person needs to answer, and a paused run
- * never reaches the final reply that would bring held notes back. Posts it whole, ahead of
- * the question.
+ * never reaches the final reply that would bring held notes back. Posts the latest text whole,
+ * ahead of the question; a note from an earlier step is the bot's own working, never context.
  */
 export async function publishNarrationBeforeAsk(ctx: RunContext) {
   const { run } = ctx;
@@ -364,16 +342,13 @@ export async function publishNarrationBeforeAsk(ctx: RunContext) {
   const extracted = extractNarrationText(reply.messageSegments, reply.currentTextSegment);
   const pending = redactSecretsAfter(reply.narrationSoFar, extracted.text, ctx.secrets).trim();
   reply.narrationSoFar += extracted.text;
-  // Messages mode shows only the latest text, as at the end of a turn.
-  const held =
-    ctx.replyMode === "chat" ? reply.workingNotes : pending ? [] : reply.workingNotes.slice(-1);
-  // Held notes were redacted against the secrets known when they were held; check them again.
-  const text = redactSecrets([...held, pending].filter(Boolean).join("\n\n"), ctx.secrets);
+  // A held note was redacted against the secrets known when it was held; check it again.
+  const note = reply.noteBeforeCall ? reply.workingNotes.at(-1) : undefined;
+  const text = redactSecrets(pending || (note ?? ""), ctx.secrets);
   if (!text) return;
   reply.messageSegments = extracted.remaining;
   reply.currentTextSegment = "";
   reply.workingNotes.length = 0;
-  reply.narrationStatus = undefined;
   reply.assembled = "";
   reply.hasStreamedText = false;
   reply.pendingProgress = "";
@@ -382,10 +357,10 @@ export async function publishNarrationBeforeAsk(ctx: RunContext) {
 }
 
 /**
- * Replaces the text streamed so far with the note as the working line. Runs that hold their
- * narration back (routines, peers, background work) keep their live view.
+ * Takes a note out of the live view, leaving the running tool's own status line. Runs that hold
+ * their narration back (routines, peers, background work) keep their live view.
  */
-export async function showNarrationStatus(ctx: RunContext, note: string | undefined) {
+export async function hideNarration(ctx: RunContext, note: string | undefined) {
   const { deps, run, runId, bot, thread } = ctx;
   if (
     !note ||
@@ -394,13 +369,18 @@ export async function showNarrationStatus(ctx: RunContext, note: string | undefi
     isBackgroundRunTrigger(run.trigger)
   )
     return;
-  ctx.state.reply.narrationStatus = narrationStatusLine(note);
-  await deps.events.append({
-    spaceId: run.spaceId,
-    threadId: thread.id,
-    botId: bot.id,
-    type: "thread.progress",
-    runId,
-    payload: { reset: true, text: ctx.state.reply.narrationStatus, activity: true },
-  });
+  const { toolStatus } = ctx.state.reply;
+  // Apps keep a status's step only outside a reset, so the status follows as its own event.
+  for (const payload of [
+    { reset: true, text: "", activity: true },
+    ...(toolStatus ? [toolStatus] : []),
+  ])
+    await deps.events.append({
+      spaceId: run.spaceId,
+      threadId: thread.id,
+      botId: bot.id,
+      type: "thread.progress",
+      runId,
+      payload,
+    });
 }

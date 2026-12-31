@@ -187,7 +187,7 @@ export const conversationTools: ConnectorTool[] = [
     name: "message_user",
     // Read lazily: the cap comes from process.env, which may be filled after import.
     get description() {
-      return `Send a short message to the user in this chat now; your turn continues. No tool logs, thinking or play-by-play. Cut off silently at ${messageUserMaxLength()} characters, so never put a report, final answer or other long content here.`;
+      return `Send a short message to the user in this chat now; your turn continues. Only to answer what they sent as you work, or when told to; progress is not shown. Cut off silently at ${messageUserMaxLength()} characters, so never put a report or final answer here.`;
     },
     get inputSchema() {
       return {

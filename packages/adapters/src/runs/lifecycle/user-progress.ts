@@ -7,37 +7,18 @@ import { isToolActivityBlock, sliceWellFormed } from "@rakazo/core";
  */
 export const USER_PROGRESS_MESSAGE_MAX_LENGTH = 500;
 
-/** Durable interim chat messages wait until a turn is genuinely long. */
-export const MID_TURN_PROGRESS_MIN_TURN_AGE_MS = 60_000;
-
-/** A note shown as the working line instead of a message is cut to this length. */
-export const NARRATION_STATUS_MAX_LENGTH = 60;
-
-/** One short line for the working indicator: whitespace collapsed, cut with "…". */
-export function narrationStatusLine(text: string): string {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length <= NARRATION_STATUS_MAX_LENGTH
-    ? line
-    : `${sliceWellFormed(line, NARRATION_STATUS_MAX_LENGTH).trimEnd()}…`;
-}
+/**
+ * After a step, live text this short may still be a note on the next step, which the person
+ * never sees. It waits until it grows past this or the turn ends.
+ */
+export const POSSIBLE_NOTE_MAX_LENGTH = 160;
 
 /** A mid-task message from the run's person restarts the interim budget at most this often. */
 export const STEERING_RESETS_MAX_PER_RUN = 3;
 export const STEERING_RESET_MIN_GAP_MS = 60_000;
 
-/** Cap on durable interim chat messages (message_user + promoted narration) per run. */
-export const MID_TURN_PROGRESS_MAX_PER_RUN = 3;
-
-/**
- * Whether the run may post another durable interim chat message right now.
- * Short turns stay silent in durable chat; long turns keep a few replyable
- * beats without flooding the thread.
- */
-export function midTurnProgressBudgetAllows(publishedCount: number, turnAgeMs: number): boolean {
-  return (
-    publishedCount < MID_TURN_PROGRESS_MAX_PER_RUN && turnAgeMs >= MID_TURN_PROGRESS_MIN_TURN_AGE_MS
-  );
-}
+/** Cap on the messages a run nobody is watching may post before it ends. */
+export const UNWATCHED_UPDATES_MAX_PER_RUN = 3;
 
 /**
  * The message_user cap: `RAKAZO_MESSAGE_USER_MAX_CHARS` when it is a positive integer,
