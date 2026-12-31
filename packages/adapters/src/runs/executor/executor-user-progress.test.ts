@@ -1284,11 +1284,11 @@ describe("notes that can't be posted as messages", () => {
     });
   });
 
-  it("still says when an update was cut off, whether it was posted or kept back", async () => {
+  it("says an update was cut off only when the person got the cut text", async () => {
     const long = `Checking ${"every invoice ".repeat(60)}`.trim();
     const cutOff = { truncated: true, note: expect.stringContaining("cut off") };
     const fresh = await updateTurn([long]);
-    expect(fresh.results).toEqual([{ ...held, ...cutOff }]);
+    expect(fresh.results).toEqual([held]);
     expect(fresh.sent).toEqual([]);
     const posted = await updateTurn([long], { trigger: "routine" });
     expect(posted.results).toEqual([{ ...postedUpdate, ...cutOff }]);
@@ -1561,6 +1561,25 @@ describe("text written before a question", () => {
         ],
       });
       expect(sentTexts(messages)).toEqual(["Three pyramids are left."]);
+    },
+  );
+
+  it.each([
+    ["the same response", 1, ["Two orders fit."]],
+    ["an earlier step", 2, []],
+  ] as const)(
+    "handles a note from %s when the question has no text of its own",
+    async (_, response, sent) => {
+      const { messages, pauseRunForInput } = await runTurn("", false, undefined, [], "fyi", {
+        runtimeEvents: [
+          { type: "text", text: "Two orders fit." },
+          { type: "tool", name: "read_file", args: {}, executionId: "call-1", response: 1 },
+          { type: "tool", name: "ask_user", args: {}, executionId: "ask-1", response },
+          { type: "ask", text: "Which order?" },
+        ],
+      });
+      expect(sentTexts(messages)).toEqual(sent);
+      expect(pauseRunForInput).toHaveBeenCalledOnce();
     },
   );
 

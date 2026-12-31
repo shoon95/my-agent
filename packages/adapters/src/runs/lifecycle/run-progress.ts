@@ -60,6 +60,7 @@ export async function createReplyState(
     steeringResets: 0,
     lastSteeringResetAt: Number.NEGATIVE_INFINITY,
     workingNotes: [],
+    noteBeforeCall: undefined,
     textSinceLastStep: "",
     narrationSoFar: "",
     toolStatus: undefined,
@@ -332,7 +333,7 @@ export async function publishMidTurnNarration(ctx: RunContext, beforeConnectCard
 /**
  * Text the bot wrote before asking is what the person needs to answer, and a paused run
  * never reaches the final reply that would bring held notes back. Posts the latest text whole,
- * ahead of the question; notes from earlier steps are the bot's own working.
+ * ahead of the question; a note from an earlier step is the bot's own working, never context.
  */
 export async function publishNarrationBeforeAsk(ctx: RunContext) {
   const { run } = ctx;
@@ -342,7 +343,8 @@ export async function publishNarrationBeforeAsk(ctx: RunContext) {
   const pending = redactSecretsAfter(reply.narrationSoFar, extracted.text, ctx.secrets).trim();
   reply.narrationSoFar += extracted.text;
   // A held note was redacted against the secrets known when it was held; check it again.
-  const text = redactSecrets(pending || (reply.workingNotes.at(-1) ?? ""), ctx.secrets);
+  const note = reply.noteBeforeCall ? reply.workingNotes.at(-1) : undefined;
+  const text = redactSecrets(pending || (note ?? ""), ctx.secrets);
   if (!text) return;
   reply.messageSegments = extracted.remaining;
   reply.currentTextSegment = "";

@@ -151,6 +151,11 @@ export interface ReplyState {
    * nothing follows the last step.
    */
   workingNotes: string[];
+  /**
+   * Whether the latest working note was written with the current call, so a question that call asks
+   * is about it. `response` is the model response the note came with.
+   */
+  noteBeforeCall: { response?: number } | undefined;
   /** Text taken out before steps so far, joined as written, so a secret split across two is hidden. */
   narrationSoFar: string;
   /** What the bot wrote since its last step: empty means nothing follows the last step. */

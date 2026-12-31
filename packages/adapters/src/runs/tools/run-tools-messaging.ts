@@ -330,7 +330,7 @@ export const messagingTools: ToolHandlers = {
       ? {
           ok: true,
           truncated: true,
-          note: `This progress update was cut off at ${maxLength} characters and the user only saw the truncated version above — it did NOT deliver your full content. message_user is for short interim beats only, never the final answer. Put your complete answer in your normal final reply instead of relying on this truncated update.`,
+          note: `This message was cut off at ${maxLength} characters and the user only saw the truncated version — it did NOT deliver your full content. Put your complete answer in your normal final reply.`,
         }
       : { ok: true };
     // The person already has this text, unless it answers a message they just sent.
@@ -340,7 +340,7 @@ export const messagingTools: ToolHandlers = {
     if (!repeat && ctx.replyMode === "chat" && !canPostUpdate(ctx)) {
       reply.workingNotes.length = 0;
       reply.lastDiscardedMidTurnNarration = text;
-      return call.finish({ ...result, posted: false, reason: UPDATE_HELD_REASON });
+      return call.finish({ ok: true, posted: false, reason: UPDATE_HELD_REASON });
     }
     if (!repeat) await publishInterimMessage(ctx, text, true);
     // The person already has this message; notes written before it are no longer a missing answer.

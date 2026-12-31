@@ -87,6 +87,10 @@ export async function onToolCalled(ctx: RunContext, event: RuntimeEvent<"tool">)
     (event.name === "handoff_to_bot" && thread.groupId)
       ? undefined
       : await publishMidTurnNarration(ctx);
+  // Calls of one response share the text written before the first of them.
+  if (heldNote) reply.noteBeforeCall = { response: event.response };
+  else if (event.response === undefined || event.response !== reply.noteBeforeCall?.response)
+    reply.noteBeforeCall = undefined;
   reply.assistantTurnText = "";
   reply.textSinceLastStep = "";
   reply.assistantTurnBreakPending = true;
