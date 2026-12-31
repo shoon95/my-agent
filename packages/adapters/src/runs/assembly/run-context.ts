@@ -21,7 +21,7 @@ import type {
   ToolStepCall,
 } from "@rakazo/contracts";
 import type { ToolStepOutcome } from "@rakazo/core";
-import { createStreamingRedactor, toolResultTaintsRun } from "@rakazo/core";
+import { containsSecret, createStreamingRedactor, toolResultTaintsRun } from "@rakazo/core";
 import {
   isToolEffectIdempotencyKey,
   toolEffectIdempotencyKey,
@@ -227,6 +227,8 @@ export interface RunState {
   routineItemNotes?: RoutineItemNote[];
   /** From this run's own listings, for its approval cards. */
   calendarNames?: CalendarNames;
+  /** Links the pages this run fetched wrote to their own sites; see ownSiteLinks. */
+  listedUrls?: Set<string>;
   lease: RunLeaseState;
   computerUse: RunComputerUseState;
   /**
@@ -679,6 +681,11 @@ export async function saveTurnCheckpoint(
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
   saved.calendarNames = ctx.state.calendarNames;
+  if (ctx.state.listedUrls) {
+    // 한 번만 쓰기로 한 위치 좌표가 든 링크는 저장하지 않는다.
+    const coordinates = ctx.state.locationSecrets ?? [];
+    saved.listedUrls = [...ctx.state.listedUrls].filter((url) => !containsSecret(url, coordinates));
+  }
   const blob = ctx.state.locationSecrets
     ? serializeTurnCheckpoint(saved, ctx.state.locationSecrets)
     : JSON.stringify(saved);
@@ -819,6 +826,7 @@ export function restoreTurnCheckpointEffects(
       ctx.state.routineItemNotes = routineItemNotes.safeParse(saved.routineItemNotes).data;
     }
     ctx.state.calendarNames = CalendarNames.safeParse(saved.calendarNames).data;
+    if (saved.listedUrls) ctx.state.listedUrls = new Set(saved.listedUrls);
     return turnCheckpoint;
   } catch (error) {
     if (error instanceof PausedTurnToolsUnavailableError) throw error;

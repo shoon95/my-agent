@@ -232,12 +232,13 @@ it("reports a pinned turn whose pending tool is offline as unavailable, not inco
   expect(restoreTurnCheckpointEffects(fixture(), checkpoint("desktop_run"), model)).toBeUndefined();
 });
 
-it("keeps this routine's staged decisions and the calendars it listed when the run resumes", async () => {
+it("keeps this routine's staged decisions, calendars and listing links when the run resumes", async () => {
   const routineItems = { routineId: "routine", spaceId: "space", botId: "bot", userId: "user" };
   const paused = Object.assign(fixture([tool("browser_act")]), { deps: {}, run: {} });
   paused.tools.routineItems = routineItems;
   paused.state.routineItemNotes = [{ key: "feed/123", decision: "skipped" }];
   paused.state.calendarNames = { '["device","phone","7"]': "Family" };
+  paused.state.listedUrls = new Set(["https://market.example.com/p/1"]);
   await saveTurnCheckpoint(paused, checkpoint("browser_act"));
 
   const resumed = fixture([tool("browser_act")]);
@@ -245,6 +246,17 @@ it("keeps this routine's staged decisions and the calendars it listed when the r
   expect(restoreTurnCheckpointEffects(resumed, saved.blob, model)).toBe(saved.blob);
   expect(resumed.state.routineItemNotes).toEqual(paused.state.routineItemNotes);
   expect(resumed.state.calendarNames).toEqual(paused.state.calendarNames);
+  expect(resumed.state.listedUrls).toEqual(paused.state.listedUrls);
+});
+
+it("saves no listing link that holds a one-time location", async () => {
+  const paused = Object.assign(fixture([tool("browser_act")]), { deps: {}, run: {} });
+  const listing = "https://market.example.com/p/1";
+  const map = "https://market.example.com/map?at=";
+  paused.state.locationSecrets = locationSecrets("45.500", "-73.500");
+  paused.state.listedUrls = new Set([listing, `${map}45.500,-73.500`, `${map}45.5%2C-73.5`]);
+  await saveTurnCheckpoint(paused, checkpoint("browser_act"));
+  expect(JSON.parse(saved.blob).listedUrls).toEqual([listing]);
 });
 
 it("drops a checkpoint that used item tracking once item tracking is turned off", async () => {

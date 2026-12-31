@@ -19,6 +19,7 @@ import {
 import { SAVE_APP_REGISTRATION } from "../../mcp/app-registration/app-registration.tool-definition.js";
 import { mcpAppViewArguments, mcpAppViewResult } from "../../mcp/mcp-app.js";
 import { addMcpServerFromTool, removeMcpServerFromTool } from "../../mcp/mcp-server-tool.js";
+import { ownSiteLinks } from "../../pages/listing-photos.js";
 import { serviceCallFromTool } from "../../payments/paid-service-tools.js";
 import { collectLogIds } from "../../providers/integration/composio/composio-connector.js";
 import { storeMcpAppHtml } from "../../storage/thread-artifacts.js";
@@ -209,9 +210,12 @@ export const integrationTools: ToolHandlers = {
   async web_fetch(ctx, call) {
     const { context } = ctx;
     const { args } = call;
-    return call.finish(
-      await webFetchFromTool(ctx.providers.web, context, args, ctx.computer.modelSeesImages),
-    );
+    const { web } = ctx.providers;
+    const page = await webFetchFromTool(web, context, args, ctx.computer.modelSeesImages);
+    // 묻지 않고 연 페이지는 실행 기록에 남지 않으므로 여기서 모아 둔다.
+    ctx.state.listedUrls ??= new Set();
+    for (const url of ownSiteLinks(page)) ctx.state.listedUrls.add(url);
+    return call.finish(page);
   },
   async service_call(ctx, call) {
     if (!paidServicesOffered(ctx)) return call.finish({ error: "Paid services are unavailable." });

@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolCall } from "../runs/tools/run-tool-gate.js";
+import { integrationTools } from "../runs/tools/run-tools-integrations.js";
 import { withListingPhotos } from "./listing-photos.js";
 
 const readPage = vi.fn();
@@ -19,8 +20,18 @@ const page = (image: string, about = listing) => ({
   body: `<html><head><meta property="og:url" content="${about}"><meta property="og:image" content="${image}"></head></html>`,
 });
 
-function show(options: { opened?: boolean; tools?: string[]; blocked?: string } = {}) {
-  const { opened = true, tools = ["web_fetch"] } = options;
+type Effect = { kind: string; request: { url: string }; result: unknown };
+
+function show(
+  options: {
+    opened?: boolean;
+    tools?: string[];
+    blocked?: string;
+    effects?: Effect[];
+    listed?: Set<string>;
+  } = {},
+) {
+  const { opened = true, tools = ["web_fetch"], effects = [] } = options;
   const ctx = {
     run: { id: "run-1", spaceId: "space-1", userId: "user-1" },
     bot: { id: "bot-1" },
@@ -29,6 +40,7 @@ function show(options: { opened?: boolean; tools?: string[]; blocked?: string } 
     runId: "run-1",
     context: { signal: new AbortController().signal },
     tools: { offered: tools.map((name) => ({ name })) },
+    state: { listedUrls: options.listed },
     trust: {
       searchResultUrls: new Set<string>(),
       loadSharedUrls: async () => [],
@@ -38,7 +50,12 @@ function show(options: { opened?: boolean; tools?: string[]; blocked?: string } 
     },
     deps: {
       artifacts: {},
-      prisma: { externalEffect: { findFirst: async () => (opened ? { id: "effect-1" } : null) } },
+      prisma: {
+        externalEffect: {
+          findFirst: async () => (opened ? { id: "effect-1" } : null),
+          findMany: async () => effects,
+        },
+      },
     },
   } as unknown as RunContext;
   return withListingPhotos(ctx, { effectKey: "call-1" } as ToolCall, [jacket], {
@@ -68,6 +85,50 @@ it("keeps the photo the listing's page names, never the address the bot wrote", 
 it("contacts no site for a listing this run was not given, or without web_fetch", async () => {
   expect(await show({ opened: false })).toEqual([jacket]);
   expect(await show({ tools: [] })).toEqual([jacket]);
+  expect(readPage).not.toHaveBeenCalled();
+});
+
+it("keeps the photo of a listing the run saw in a site's own list or opened in the browser", async () => {
+  const list = (url: string, link = listing): Effect => ({
+    kind: "web_fetch",
+    request: { url },
+    result: { url, title: "Search", text: `Jacket (${link})\n700,000` },
+  });
+  const search = "https://www.market.example.com/search?q=jacket";
+  const kept = [{ ...jacket, photoId: "photo-1" }];
+  expect(await show({ opened: false, effects: [list(search)] })).toEqual(kept);
+  // 묻지 않고 읽은 목록은 실행 기록 없이 이 실행의 기억에만 있다.
+  const reading = {
+    context: {},
+    computer: {},
+    providers: { web: { fetch: async () => list(search).result } },
+    state: {},
+  } as unknown as RunContext;
+  const call = { args: { url: search }, finish: async (page: unknown) => page };
+  await integrationTools.web_fetch!(reading, call as unknown as ToolCall);
+  expect(await show({ opened: false, listed: reading.state.listedUrls })).toEqual(kept);
+  const browsed: Effect = {
+    kind: "browser_navigate",
+    request: { url: listing },
+    result: { url: listing, title: "Jacket" },
+  };
+  expect(await show({ opened: false, effects: [browsed] })).toEqual(kept);
+
+  readPage.mockClear();
+  // 다른 사이트가 적은 링크, 목록에 없는 주소, 차단한 사이트는 열지 않는다.
+  for (const effects of [
+    [list("https://evil.test/list")],
+    [list(search, `${listing}23`)],
+    [{ ...list(search), result: { error: "timed out" } }],
+    [{ ...browsed, result: null }],
+    [{ ...browsed, result: { error: "Someone is using the computer" } }],
+    [{ ...browsed, result: { ok: false, url: listing } }],
+    [{ ...browsed, result: { uncertain: true, url: listing } }],
+  ])
+    expect(await show({ opened: false, effects })).toEqual([jacket]);
+  expect(await show({ opened: false, effects: [list(search)], blocked: "example.com" })).toEqual([
+    jacket,
+  ]);
   expect(readPage).not.toHaveBeenCalled();
 });
 
