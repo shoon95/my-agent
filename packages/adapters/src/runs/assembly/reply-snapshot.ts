@@ -25,7 +25,6 @@ const ReplySnapshotSchema = z.object({
   lastDiscardedMidTurnNarration: z.string(),
   explicitNoResponse: z.boolean(),
   publishedTerminalSubagent: z.boolean(),
-  computerTaskStarted: z.boolean(),
   assistantTurnBreakPending: z.boolean(),
   progressBudgetStart: z.number(),
   // Added after the first release of this snapshot, so a saved reply without them keeps the
@@ -33,7 +32,6 @@ const ReplySnapshotSchema = z.object({
   steeringReplyPending: z.boolean().optional(),
   steeringResets: z.number().optional(),
   lastSteeringResetAt: z.number().optional(),
-  turnStartedAtMs: z.number().optional(),
 });
 export type ReplySnapshot = z.infer<typeof ReplySnapshotSchema>;
 
@@ -68,7 +66,6 @@ export function snapshotReply(reply: ReplyState): ReplySnapshot {
     lastDiscardedMidTurnNarration: reply.lastDiscardedMidTurnNarration,
     explicitNoResponse: reply.explicitNoResponse,
     publishedTerminalSubagent: reply.publishedTerminalSubagent,
-    computerTaskStarted: reply.computerTaskStarted,
     assistantTurnBreakPending: reply.assistantTurnBreakPending,
     progressBudgetStart: reply.progressBudgetStart,
     steeringReplyPending: reply.steeringReplyPending,
@@ -77,7 +74,6 @@ export function snapshotReply(reply: ReplyState): ReplySnapshot {
     ...(Number.isFinite(reply.lastSteeringResetAt) && {
       lastSteeringResetAt: reply.lastSteeringResetAt,
     }),
-    turnStartedAtMs: reply.turnStartedAtMs,
   };
 }
 

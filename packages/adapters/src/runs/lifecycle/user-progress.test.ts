@@ -2,7 +2,7 @@ import type { MessageBlock } from "@rakazo/contracts";
 import { isToolActivityBlock } from "@rakazo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
-import { longWorkProgressGuidance, midTaskMessagePrompt } from "../assembly/run-replies.prompt.js";
+import { midTaskMessagePrompt, resultOnlyGuidance } from "../assembly/run-replies.prompt.js";
 import {
   assistantTurnSeparator,
   botMessageOutcomeFromMidTurn,
@@ -11,12 +11,7 @@ import {
   finalBlocksAfterMidTurnProgress,
   isProgressMessageTruncated,
   isUserProgressClientNonce,
-  MID_TURN_PROGRESS_MAX_PER_RUN,
-  MID_TURN_PROGRESS_MIN_TURN_AGE_MS,
   messageUserMaxLength,
-  midTurnProgressBudgetAllows,
-  NARRATION_STATUS_MAX_LENGTH,
-  narrationStatusLine,
   USER_PROGRESS_MESSAGE_MAX_LENGTH,
   userProgressClientNonce,
 } from "./user-progress.js";
@@ -63,7 +58,7 @@ describe("messageUserMaxLength", () => {
     expect(messageUserMaxLength()).toBe(USER_PROGRESS_MESSAGE_MAX_LENGTH);
     expect(messageUserTool().inputSchema.properties.message.maxLength).toBe(500);
     expect(messageUserTool().description).toContain("Cut off silently at 500 characters");
-    expect(longWorkProgressGuidance()).toContain("message_user is cut off at 500 characters");
+    expect(resultOnlyGuidance()).toContain("message_user is cut off at 500 characters");
   });
 
   it("applies RAKAZO_MESSAGE_USER_MAX_CHARS to the schema, description, and guidance", () => {
@@ -71,7 +66,7 @@ describe("messageUserMaxLength", () => {
     expect(messageUserMaxLength()).toBe(4_000);
     expect(messageUserTool().inputSchema.properties.message.maxLength).toBe(4_000);
     expect(messageUserTool().description).toContain("Cut off silently at 4000 characters");
-    expect(longWorkProgressGuidance()).toContain("message_user is cut off at 4000 characters");
+    expect(resultOnlyGuidance()).toContain("message_user is cut off at 4000 characters");
   });
 
   it.each(["", " ", "0", "-5", "12.5", "NaN", "Infinity", "lots", "4000chars", "1e3", "0x10"])(
@@ -98,24 +93,6 @@ describe("isProgressMessageTruncated", () => {
   it("measures against a caller-supplied cap", () => {
     expect(isProgressMessageTruncated("x".repeat(4_000), 4_000)).toBe(false);
     expect(isProgressMessageTruncated("x".repeat(4_001), 4_000)).toBe(true);
-  });
-});
-
-describe("midTurnProgressBudgetAllows", () => {
-  it("stays silent while a turn is still fresh", () => {
-    expect(midTurnProgressBudgetAllows(0, MID_TURN_PROGRESS_MIN_TURN_AGE_MS - 1)).toBe(false);
-  });
-
-  it("allows a few beats once a turn is long", () => {
-    const age = MID_TURN_PROGRESS_MIN_TURN_AGE_MS;
-    expect(midTurnProgressBudgetAllows(0, age)).toBe(true);
-    expect(midTurnProgressBudgetAllows(MID_TURN_PROGRESS_MAX_PER_RUN - 1, age)).toBe(true);
-  });
-
-  it("stops posting once the per-run cap is reached", () => {
-    const age = MID_TURN_PROGRESS_MIN_TURN_AGE_MS * 10;
-    expect(midTurnProgressBudgetAllows(MID_TURN_PROGRESS_MAX_PER_RUN, age)).toBe(false);
-    expect(midTurnProgressBudgetAllows(MID_TURN_PROGRESS_MAX_PER_RUN + 1, age)).toBe(false);
   });
 });
 
@@ -197,20 +174,6 @@ describe("assistantTurnSeparator", () => {
     expect(assistantTurnSeparator("Done.", "")).toBe("");
     expect(assistantTurnSeparator("Done.\n", "Next.")).toBe("");
     expect(assistantTurnSeparator("Done.", " Next.")).toBe("");
-  });
-});
-
-describe("narrationStatusLine", () => {
-  it("makes one short line of a note", () => {
-    expect(narrationStatusLine("  Checking\nthe   totals.  ")).toBe("Checking the totals.");
-    const line = narrationStatusLine("x".repeat(NARRATION_STATUS_MAX_LENGTH + 5));
-    expect(line).toBe(`${"x".repeat(NARRATION_STATUS_MAX_LENGTH)}…`);
-  });
-
-  it("does not leave half an emoji before the ellipsis", () => {
-    const line = narrationStatusLine(`${"a".repeat(59)}😀 tail`);
-    expect(line).toBe(`${"a".repeat(59)}…`);
-    expect(() => encodeURIComponent(line)).not.toThrow();
   });
 });
 

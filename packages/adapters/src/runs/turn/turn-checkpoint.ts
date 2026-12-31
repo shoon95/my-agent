@@ -36,7 +36,6 @@ const replyMetadata = new Set([
   "progressBudgetStart",
   "steeringResets",
   "lastSteeringResetAt",
-  "turnStartedAtMs",
   "count",
   "durationMs",
   "succeeded",

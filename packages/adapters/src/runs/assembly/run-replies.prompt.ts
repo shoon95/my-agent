@@ -7,9 +7,25 @@ import {
 import { messageUserMaxLength } from "../lifecycle/user-progress.js";
 import { NO_RESPONSE } from "./silent-reply.js";
 
-export function longWorkProgressGuidance(maxLength = messageUserMaxLength()): string {
-  return `Send progress updates only when the work will take minutes, such as long computer tasks or multi-step jobs, never for quick replies or to announce that you are starting. Once you are working in a browser or on a desktop on a task that will take a few minutes, tell the person right away with message_user that it will take a while. Send at most a few brief updates, not one per tool call. message_user is cut off at ${maxLength} characters: put the complete final answer in your normal reply, never in message_user, and never assume an update already delivered it.`;
+/**
+ * The person sees the result, never the work: the app itself shows that the bot is busy.
+ * `messageUser` is false where the bot has no message_user.
+ */
+export function resultOnlyGuidance(maxLength = messageUserMaxLength(), messageUser = true): string {
+  return [
+    "The person wants the finished result, not a report on your work. The app shows them that you are working, so while you work never write what you are doing, what you found so far or what you will do next, however long it takes.",
+    "They do not see text you write before a tool call, so your last reply must hold the complete answer on its own.",
+    messageUser &&
+      `Use message_user only to answer something they send while you work, or where your instructions ask for it; message_user is cut off at ${maxLength} characters.`,
+    "Ask for what only they can give, such as a sign-in or an approval, as soon as you need it.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
+
+/** What message_user returns when its text stays out of the chat until the work is done. */
+export const UPDATE_HELD_REASON =
+  "not shown: the person gets only your finished result. Put anything they need from this in your final reply, and send no more updates while you work.";
 
 const LONG_AS_PAGE =
   "Something long they asked for, such as a trip plan or a comparison, goes on a page with save_page, and you text what it holds; a short draft or list goes in a message whole.";
@@ -17,10 +33,10 @@ const LONG_AS_MESSAGES =
   "Something long they asked for, such as a draft or a plan, may be longer; send its parts, such as each day of a plan, as separate messages.";
 
 export function messagesModeReplyGuidance(): string {
-  return `Reply like a text message: one to three short sentences, with no headings or bold labels. Leave out what they didn't ask for and offer more instead of writing it. ${LONG_AS_PAGE} To send more than one message, call message_user for each but the last, which is your final text after your last tool call. Never repeat a message. They see only those messages; text you write while working is private. If your answer will take more than a moment, such as a search or a plan to write, first send a quick message with message_user saying you're on it.`;
+  return `Reply like a text message: one to three short sentences, with no headings or bold labels. Leave out what they didn't ask for and offer more instead of writing it. ${LONG_AS_PAGE} To send more than one message, call message_user for each but the last, which is your final text after your last tool call. Never repeat a message. They see only those messages; text you write while working is private. Message them only results and answers, never what you are doing or about to do: the app shows them that you are working.`;
 }
 
-export const ROUTINE_SILENT_REPLY_GUIDANCE = `If this routine's prompt, or the instructions it points to, says to stay silent when there is nothing to report, or makes reporting depend on a condition that does not hold, the entire final assistant reply must be exactly ${NO_RESPONSE} — no surrounding prose, no variants, no progress updates, no all-clear, and no meta note that you are staying silent. An instruction to leave the reply empty or write nothing means the same: reply ${NO_RESPONSE}. Do not call message_user unless you have something to report. Carry the owner’s latest answers into the requested work, including partial answers to earlier questions. Ask only for input or action still needed. If ask_user pauses a requested deliverable, include the completed portion in its detail. If that work exceeds the 4,000-character detail limit, do not call ask_user: send the full deliverable and the outstanding question together in your final reply.`;
+export const ROUTINE_SILENT_REPLY_GUIDANCE = `If this routine's prompt, or the instructions it points to, says to stay silent when there is nothing to report, or makes reporting depend on a condition that does not hold, the entire final assistant reply must be exactly ${NO_RESPONSE} — no surrounding prose, no variants, no progress updates, no all-clear, and no meta note that you are staying silent. An instruction to leave the reply empty or write nothing means the same: reply ${NO_RESPONSE}. Do not call message_user unless you have something to report. Never report your progress. Carry the owner’s latest answers into the requested work, including partial answers to earlier questions. Ask only for input or action still needed. If ask_user pauses a requested deliverable, include the completed portion in its detail. If that work exceeds the 4,000-character detail limit, do not call ask_user: send the full deliverable and the outstanding question together in your final reply.`;
 
 export const REACTION_SILENT_REPLY_GUIDANCE = `The user reacted with an emoji to your message. Reply only if the reaction calls for it, such as a correction after 👎, a go-ahead on something you proposed, or a question. Otherwise the entire final assistant reply must be exactly ${NO_RESPONSE}, with no message_user call.`;
 
@@ -78,7 +94,7 @@ export function runReplyGuidance(trigger: string, replyMode: ReplyMode = "chat")
   if (replyMode === "messages") return messagesModeReplyGuidance();
   if (trigger === "reaction") return REACTION_SILENT_REPLY_GUIDANCE;
   if (isBackgroundRunTrigger(trigger)) return TICKET_SILENT_REPLY_GUIDANCE;
-  return runAllowsSilentEmpty(trigger) ? ROUTINE_SILENT_REPLY_GUIDANCE : longWorkProgressGuidance();
+  return runAllowsSilentEmpty(trigger) ? ROUTINE_SILENT_REPLY_GUIDANCE : resultOnlyGuidance();
 }
 
 export function replyGuidanceForOfferedTools(
@@ -87,14 +103,17 @@ export function replyGuidanceForOfferedTools(
 ): string | undefined {
   if (disabled?.has("save_page")) guidance = guidance.replace(LONG_AS_PAGE, LONG_AS_MESSAGES);
   if (!disabled?.has("message_user")) return guidance;
-  if (guidance === longWorkProgressGuidance()) {
-    return "Always put the complete final answer in your normal reply.";
+  if (guidance === resultOnlyGuidance()) {
+    return resultOnlyGuidance(undefined, false);
   }
   if (guidance === REACTION_SILENT_REPLY_GUIDANCE) {
     return guidance.replace(", with no message_user call.", ".");
   }
   if (guidance === ROUTINE_SILENT_REPLY_GUIDANCE) {
-    return guidance.replace(" Do not call message_user unless you have something to report.", "");
+    return guidance.replace(
+      " Do not call message_user unless you have something to report. Never report your progress.",
+      "",
+    );
   }
   return guidance.includes("message_user") ? undefined : guidance;
 }

@@ -56,7 +56,6 @@ import { transitToolHandlers } from "../../transit/transit-tools.js";
 import { weatherToolHandlers } from "../../weather/weather-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
-import { noteComputerTaskStep } from "../lifecycle/run-progress.js";
 import { logToolRefusal } from "../turn/tool-completion-audit.js";
 import { locationInputRefusal, refusal, refusalCode } from "../turn/tool-refusal.js";
 import { resultIsOwnWork } from "./own-work-results.js";
@@ -489,7 +488,6 @@ async function dispatchTool(
     request.heldForApproval = true;
     request.ignoresAllowRules = true;
   }
-  noteComputerTaskStep(ctx.state.reply, request.name);
   const gate = await gateToolCall(ctx, request, observer);
   if ("result" in gate) {
     const ownProfile = name === "update_bot" && !argumentGiven(args.bot_id);

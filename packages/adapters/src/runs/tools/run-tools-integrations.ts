@@ -29,8 +29,8 @@ import { publishMessage } from "../assembly/run-messages.js";
 import { runScopedToolExecutionId } from "../lifecycle/run-effects.js";
 import {
   flushProgress,
+  hideNarration,
   publishMidTurnNarration,
-  showNarrationStatus,
 } from "../lifecycle/run-progress.js";
 import { modelCreditBillingEnabled } from "../turn/run-model.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
@@ -240,7 +240,7 @@ export const integrationTools: ToolHandlers = {
     const { deps, run, runId, context } = ctx;
     const { args, executionId, applied } = call;
     await flushProgress(ctx);
-    await showNarrationStatus(ctx, await publishMidTurnNarration(ctx, true));
+    await hideNarration(ctx, await publishMidTurnNarration(ctx, true));
     const presets = (await deps.mcpSourcePresets?.()) ?? [];
     const result = await connectApp(
       deps,
