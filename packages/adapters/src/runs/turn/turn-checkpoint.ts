@@ -74,6 +74,8 @@ export interface TurnCheckpoint {
   routineItemsEnabled?: true;
   routineItemNotes?: unknown;
   calendarNames?: unknown;
+  /** Links the pages this run fetched wrote to their own sites. */
+  listedUrls?: string[];
   /** Only explicit sequential checkpoints guarantee an unstarted tail. */
   executionMode?: "parallel" | "sequential";
 }

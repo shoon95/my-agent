@@ -28,7 +28,7 @@ function show(
     tools?: string[];
     blocked?: string;
     effects?: Effect[];
-    listed?: string[];
+    listed?: Set<string>;
   } = {},
 ) {
   const { opened = true, tools = ["web_fetch"], effects = [] } = options;
@@ -40,9 +40,9 @@ function show(
     runId: "run-1",
     context: { signal: new AbortController().signal },
     tools: { offered: tools.map((name) => ({ name })) },
+    state: { listedUrls: options.listed },
     trust: {
       searchResultUrls: new Set<string>(),
-      listedUrls: new Set(options.listed),
       loadSharedUrls: async () => [],
       loadTrustedSites: async () => new Set<string>(),
       loadApprovalRules: async () =>
@@ -98,16 +98,15 @@ it("keeps the photo of a listing the run saw in a site's own list or opened in t
   const kept = [{ ...jacket, photoId: "photo-1" }];
   expect(await show({ opened: false, effects: [list(search)] })).toEqual(kept);
   // 묻지 않고 읽은 목록은 실행 기록 없이 이 실행의 기억에만 있다.
-  const listedUrls = new Set<string>();
   const reading = {
     context: {},
     computer: {},
     providers: { web: { fetch: async () => list(search).result } },
-    trust: { listedUrls },
+    state: {},
   } as unknown as RunContext;
   const call = { args: { url: search }, finish: async (page: unknown) => page };
   await integrationTools.web_fetch!(reading, call as unknown as ToolCall);
-  expect(await show({ opened: false, listed: [...listedUrls] })).toEqual(kept);
+  expect(await show({ opened: false, listed: reading.state.listedUrls })).toEqual(kept);
   const browsed: Effect = {
     kind: "browser_navigate",
     request: { url: listing },

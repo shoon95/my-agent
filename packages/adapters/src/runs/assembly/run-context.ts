@@ -225,6 +225,8 @@ export interface RunState {
   routineItemNotes?: RoutineItemNote[];
   /** From this run's own listings, for its approval cards. */
   calendarNames?: CalendarNames;
+  /** Links the pages this run fetched wrote to their own sites; see ownSiteLinks. */
+  listedUrls?: Set<string>;
   lease: RunLeaseState;
   computerUse: RunComputerUseState;
   /**
@@ -393,8 +395,6 @@ export interface RunTools {
 export type RunTrust = ReturnType<typeof createRunTrustLoaders> & {
   /** Exact URLs a web search returned; fetching one needs no approval. */
   searchResultUrls: Set<string>;
-  /** Links the pages this run fetched wrote to their own sites; see ownSiteLinks. */
-  listedUrls: Set<string>;
 };
 
 export interface RunProviders {
@@ -679,6 +679,7 @@ export async function saveTurnCheckpoint(
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
   saved.calendarNames = ctx.state.calendarNames;
+  if (ctx.state.listedUrls) saved.listedUrls = [...ctx.state.listedUrls];
   const blob = ctx.state.locationSecrets
     ? serializeTurnCheckpoint(saved, ctx.state.locationSecrets)
     : JSON.stringify(saved);
@@ -819,6 +820,7 @@ export function restoreTurnCheckpointEffects(
       ctx.state.routineItemNotes = routineItemNotes.safeParse(saved.routineItemNotes).data;
     }
     ctx.state.calendarNames = CalendarNames.safeParse(saved.calendarNames).data;
+    if (saved.listedUrls) ctx.state.listedUrls = new Set(saved.listedUrls);
     return turnCheckpoint;
   } catch (error) {
     if (error instanceof PausedTurnToolsUnavailableError) throw error;

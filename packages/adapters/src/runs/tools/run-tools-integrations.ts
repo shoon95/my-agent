@@ -213,7 +213,8 @@ export const integrationTools: ToolHandlers = {
     const { web } = ctx.providers;
     const page = await webFetchFromTool(web, context, args, ctx.computer.modelSeesImages);
     // 묻지 않고 연 페이지는 실행 기록에 남지 않으므로 여기서 모아 둔다.
-    for (const url of ownSiteLinks(page)) ctx.trust.listedUrls.add(url);
+    ctx.state.listedUrls ??= new Set();
+    for (const url of ownSiteLinks(page)) ctx.state.listedUrls.add(url);
     return call.finish(page);
   },
   async service_call(ctx, call) {

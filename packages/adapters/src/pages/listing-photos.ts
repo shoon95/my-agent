@@ -50,7 +50,7 @@ async function seenListings(ctx: RunContext): Promise<ReadonlySet<string>> {
     },
     select: { kind: true, result: true },
   });
-  const seen = new Set(ctx.trust.listedUrls);
+  const seen = new Set(ctx.state.listedUrls);
   for (const { kind, result } of effects) {
     if (kind === "browser_navigate") {
       // 이동이 거절되거나 확실하지 않으면 브라우저가 그 주소를 열었다고 볼 수 없다.
