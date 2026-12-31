@@ -1,3 +1,4 @@
+import type { PageBrowserResult } from "@rakazo/adapter-kit";
 import type { ProductItem } from "@rakazo/contracts";
 import { extractLinksFromText, productPhotoUrl, resolveActionApprovalDetail } from "@rakazo/core";
 import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
@@ -47,12 +48,15 @@ async function seenListings(ctx: RunContext): Promise<ReadonlySet<string>> {
       kind: { in: ["web_fetch", "browser_navigate"] },
       status: { in: PASSED_EFFECT_STATUSES },
     },
-    select: { kind: true, request: true, result: true },
+    select: { kind: true, result: true },
   });
   const seen = new Set(ctx.trust.listedUrls);
-  for (const { kind, request, result } of effects) {
+  for (const { kind, result } of effects) {
     if (kind === "browser_navigate") {
-      const opened = normalizedHttpUrl(String((request as { url?: unknown } | null)?.url ?? ""));
+      // 이동이 거절되거나 확실하지 않으면 브라우저가 그 주소를 열었다고 볼 수 없다.
+      const page = result as Partial<PageBrowserResult> | null;
+      if (!page?.url || page.ok === false || page.uncertain || page.error) continue;
+      const opened = normalizedHttpUrl(page.url);
       if (opened) seen.add(opened);
       continue;
     }

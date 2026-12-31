@@ -108,7 +108,11 @@ it("keeps the photo of a listing the run saw in a site's own list or opened in t
   const call = { args: { url: search }, finish: async (page: unknown) => page };
   await integrationTools.web_fetch!(reading, call as unknown as ToolCall);
   expect(await show({ opened: false, listed: [...listedUrls] })).toEqual(kept);
-  const browsed: Effect = { kind: "browser_navigate", request: { url: listing }, result: null };
+  const browsed: Effect = {
+    kind: "browser_navigate",
+    request: { url: listing },
+    result: { url: listing, title: "Jacket" },
+  };
   expect(await show({ opened: false, effects: [browsed] })).toEqual(kept);
 
   readPage.mockClear();
@@ -117,6 +121,10 @@ it("keeps the photo of a listing the run saw in a site's own list or opened in t
     [list("https://evil.test/list")],
     [list(search, `${listing}23`)],
     [{ ...list(search), result: { error: "timed out" } }],
+    [{ ...browsed, result: null }],
+    [{ ...browsed, result: { error: "Someone is using the computer" } }],
+    [{ ...browsed, result: { ok: false, url: listing } }],
+    [{ ...browsed, result: { uncertain: true, url: listing } }],
   ])
     expect(await show({ opened: false, effects })).toEqual([jacket]);
   expect(await show({ opened: false, effects: [list(search)], blocked: "example.com" })).toEqual([
