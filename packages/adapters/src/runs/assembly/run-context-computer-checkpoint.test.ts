@@ -249,6 +249,16 @@ it("keeps this routine's staged decisions, calendars and listing links when the 
   expect(resumed.state.listedUrls).toEqual(paused.state.listedUrls);
 });
 
+it("saves no listing link that holds a one-time location", async () => {
+  const paused = Object.assign(fixture([tool("browser_act")]), { deps: {}, run: {} });
+  const listing = "https://market.example.com/p/1";
+  const map = "https://market.example.com/map?at=";
+  paused.state.locationSecrets = locationSecrets("45.500", "-73.500");
+  paused.state.listedUrls = new Set([listing, `${map}45.500,-73.500`, `${map}45.5%2C-73.5`]);
+  await saveTurnCheckpoint(paused, checkpoint("browser_act"));
+  expect(JSON.parse(saved.blob).listedUrls).toEqual([listing]);
+});
+
 it("drops a checkpoint that used item tracking once item tracking is turned off", async () => {
   const paused = Object.assign(fixture([tool("browser_act")]), { deps: {}, run: {} });
   paused.tools.routineItems = {
