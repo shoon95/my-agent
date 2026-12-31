@@ -23,6 +23,18 @@ const live = () => ({
 const PAGE_TIMEOUT_MS = 10_000;
 const PAGE_MAX_BYTES = 3 * 1024 * 1024;
 
+/** web_fetch로 읽은 페이지가 자기 사이트로 적어 둔 링크. 다른 사이트로 가는 링크는 뺀다. */
+export function ownSiteLinks(result: unknown): string[] {
+  const page = result as { url?: unknown; text?: unknown } | null;
+  if (typeof page?.url !== "string" || typeof page.text !== "string") return [];
+  const site = urlSite(page.url);
+  if (!site) return [];
+  return extractLinksFromText(page.text).flatMap((link) => {
+    const url = normalizedHttpUrl(link);
+    return url && urlSite(url) === site ? [url] : [];
+  });
+}
+
 /**
  * 이 실행이 이미 연 페이지로 알게 된 매물 주소. 브라우저로 연 주소와, web_fetch로 읽은 페이지가 자기 사이트의
  * 매물로 적어 둔 링크다. 검색 목록만 읽고 카드를 만들어도 사진을 받을 수 있다. 주소를 그 사이트가 직접 썼으므로 봇이
@@ -37,21 +49,14 @@ async function seenListings(ctx: RunContext): Promise<ReadonlySet<string>> {
     },
     select: { kind: true, request: true, result: true },
   });
-  const seen = new Set<string>();
+  const seen = new Set(ctx.trust.listedUrls);
   for (const { kind, request, result } of effects) {
     if (kind === "browser_navigate") {
       const opened = normalizedHttpUrl(String((request as { url?: unknown } | null)?.url ?? ""));
       if (opened) seen.add(opened);
       continue;
     }
-    const page = result as { url?: unknown; text?: unknown } | null;
-    if (typeof page?.url !== "string" || typeof page.text !== "string") continue;
-    const site = urlSite(page.url);
-    if (!site) continue;
-    for (const link of extractLinksFromText(page.text)) {
-      const url = normalizedHttpUrl(link);
-      if (url && urlSite(url) === site) seen.add(url);
-    }
+    for (const url of ownSiteLinks(result)) seen.add(url);
   }
   return seen;
 }

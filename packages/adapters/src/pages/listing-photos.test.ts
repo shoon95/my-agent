@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolCall } from "../runs/tools/run-tool-gate.js";
+import { integrationTools } from "../runs/tools/run-tools-integrations.js";
 import { withListingPhotos } from "./listing-photos.js";
 
 const readPage = vi.fn();
@@ -22,7 +23,13 @@ const page = (image: string, about = listing) => ({
 type Effect = { kind: string; request: { url: string }; result: unknown };
 
 function show(
-  options: { opened?: boolean; tools?: string[]; blocked?: string; effects?: Effect[] } = {},
+  options: {
+    opened?: boolean;
+    tools?: string[];
+    blocked?: string;
+    effects?: Effect[];
+    listed?: string[];
+  } = {},
 ) {
   const { opened = true, tools = ["web_fetch"], effects = [] } = options;
   const ctx = {
@@ -35,6 +42,7 @@ function show(
     tools: { offered: tools.map((name) => ({ name })) },
     trust: {
       searchResultUrls: new Set<string>(),
+      listedUrls: new Set(options.listed),
       loadSharedUrls: async () => [],
       loadTrustedSites: async () => new Set<string>(),
       loadApprovalRules: async () =>
@@ -89,6 +97,17 @@ it("keeps the photo of a listing the run saw in a site's own list or opened in t
   const search = "https://www.market.example.com/search?q=jacket";
   const kept = [{ ...jacket, photoId: "photo-1" }];
   expect(await show({ opened: false, effects: [list(search)] })).toEqual(kept);
+  // 묻지 않고 읽은 목록은 실행 기록 없이 이 실행의 기억에만 있다.
+  const listedUrls = new Set<string>();
+  const reading = {
+    context: {},
+    computer: {},
+    providers: { web: { fetch: async () => list(search).result } },
+    trust: { listedUrls },
+  } as unknown as RunContext;
+  const call = { args: { url: search }, finish: async (page: unknown) => page };
+  await integrationTools.web_fetch!(reading, call as unknown as ToolCall);
+  expect(await show({ opened: false, listed: [...listedUrls] })).toEqual(kept);
   const browsed: Effect = { kind: "browser_navigate", request: { url: listing }, result: null };
   expect(await show({ opened: false, effects: [browsed] })).toEqual(kept);
 

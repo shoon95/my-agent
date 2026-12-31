@@ -290,7 +290,7 @@ export async function createRunContext(
         ? parts.records.routineItems
         : undefined,
     },
-    trust: { ...trustLoaders, searchResultUrls },
+    trust: { ...trustLoaders, searchResultUrls, listedUrls: new Set() },
     memory: {
       native: parts.turnContext.nativeMemoryEnabled,
       semantic: parts.turnContext.semanticMemoryEnabled ? semanticMemory : null,
