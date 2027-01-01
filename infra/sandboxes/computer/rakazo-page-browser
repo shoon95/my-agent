@@ -2122,7 +2122,7 @@ PURCHASE_HELPERS = r"""
     return !text.includes("₩") && parts.some((part) => TOPIC.test(part)) && parts.every((part) => TOPIC.test(part) || DEAL_NAME.test(part));
   }
   const inFormOrDialog = (el) => Boolean(submittedForm(el) || el.closest(`form, ${DIALOG}`));
-  // 메일함이나 설정 목록의 한 줄인지. 모든 줄이 같은 모양으로 단추를 하나씩 가진 가장 가까운 목록만 보고, 그중 둘
+  // 메일함이나 설정 목록의 한 줄인지. 한 줄에 단추가 하나씩인 가장 가까운 목록만 보고, 그중 둘
   // 이상이 가는 곳의 이름이며 일을 하는 말이나 칸, 금액이 없을 때만 그렇다.
   const PRESSED = "a, button, [role=button], [onclick]";
   const FOLDER = /^(?:(?:전체|받은|보낸|안\s*읽은|중요|스팸|내게\s*쓴)\s*(?:메일|편지)함?|휴지통)$/;
@@ -2132,10 +2132,13 @@ PURCHASE_HELPERS = r"""
     const controlsIn = (box) => [...(box.matches(PRESSED) ? [box] : []), ...box.querySelectorAll(PRESSED)].filter(visible);
     let list = el.parentElement;
     while (list && list !== document.body && controlsIn(list).length < 3) list = list.parentElement;
-    // 머리글, 본문, 바닥글에 하나씩 있는 단추는 목록이 아니다.
-    const shape = (control) => (control === list ? "" : `${shape(control.parentElement)}>${control.tagName}`);
-    if (!list || list === document.body || inFormOrDialog(el) || [...list.children].some((row) => controlsIn(row).length > 1)
-      || new Set(controlsIn(list).map(shape)).size > 1 || list.querySelector("header, main, footer, [role=main]") || list.querySelector(FIELD) || ANY_AMOUNT.test(list.innerText || "")) return false;
+    // 단추가 바로 나란히 있거나 목록으로 표시한 줄에 있을 때만. 머리글, 본문, 바닥글에 하나씩 있는 단추는 목록이 아니다.
+    const inRows = (box) => [...box.children].every((row) => {
+      const inside = controlsIn(row);
+      return !inside.length || (inside.length === 1 && (inside[0] === row || row.matches("li, [role=listitem]")));
+    });
+    if (!list || list === document.body || inFormOrDialog(el) || !inRows(list)
+      || list.querySelector(FIELD) || ANY_AMOUNT.test(list.innerText || "")) return false;
     const names = controlsIn(list).filter((other) => other !== el).map((other) => uncounted(wordsOf(other)[0] || ""));
     return !names.some((name) => ACTS.test(name)) && names.filter((name) => place.test(name)).length >= 2;
   }
@@ -2151,7 +2154,7 @@ PURCHASE_HELPERS = r"""
     if (says([KOREAN.yes]) && !isChoice(el) && asksToPay(el)) return true;
     if (isPlainLink(el) || isChoice(el)) return says(KOREAN.orders) && chargeShown();
     if (says(KOREAN.orders)) return true;
-    if (says(KOREAN.names) && !el.closest("nav, [role=navigation], [role=menu], [role=menubar]") 
+    if (says(KOREAN.names) && !el.closest("nav, [role=navigation], [role=menu], [role=menubar]")
       && (chargeShown() || !texts.every((text) => DEAL_NAME.test(uncounted(text))) || !amongPlaces(el))) return true;
     if (says(KOREAN.counts) && chargeShown()) return true;
     if (says(KOREAN.bills) && billedHere()) return true;

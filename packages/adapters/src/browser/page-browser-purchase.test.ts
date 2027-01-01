@@ -1348,6 +1348,9 @@ ${button("확인")}</div>`;
     const settings = ["프로필", "알림", "결제", "보안"];
     expect(among(folders, "결제")).toBeNull();
     expect(among(settings, "결제")).toBeNull();
+    expect(
+      page(`<div>${settings.map((label) => button(label)).join("")}</div>`).intent("결제"),
+    ).toBeNull();
     expect(among(folders, "결제", total)?.amount).toBe("29,900원");
     for (const labels of [
       ["취소", "결제"],
@@ -1375,6 +1378,7 @@ ${button("확인")}</div>`;
       regions,
       `<div>${regions}</div>`,
       `<div>${home}</div><div>${button("결제")}</div><div>${help}</div>`,
+      `<div><div>${home}</div><div>${button("결제")}</div><div>${help}</div></div>`,
     ])
       expect(page(html).intent("결제")?.reason, html).toBe("final_step");
   });
