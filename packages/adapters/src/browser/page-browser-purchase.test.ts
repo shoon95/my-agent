@@ -1326,6 +1326,7 @@ ${button("확인")}</div>`;
       expect(mail, label).toBeNull();
     }
     expect(ask(total + button("청구·결제"))?.amount).toBe("29,900원");
+    expect(among(["프로필", "알림", "청구·결제"], "청구·결제", total)?.amount).toBe("29,900원");
     expect(ask(`<form>${button("청구·결제", 'type="submit"')}</form>`)).not.toBeNull();
     expect(ask(`<div role="dialog">${button("청구·결제")}</div>`)).not.toBeNull();
     // 자리를 모르는 클릭이나 Enter도 분류 이름 때문에 묻지 않는다.
@@ -1368,6 +1369,14 @@ ${button("확인")}</div>`;
       const shop = page(`<div>${menu}<${body}>${button("결제")}</${body}></div>`);
       expect(shop.intent("결제")?.reason, head).toBe("final_step");
     }
+    const [home, help] = [button("홈"), button("고객센터")];
+    const regions = `<header>${home}</header><main>${button("결제")}</main><footer>${help}</footer>`;
+    for (const html of [
+      regions,
+      `<div>${regions}</div>`,
+      `<div>${home}</div><div>${button("결제")}</div><div>${help}</div>`,
+    ])
+      expect(page(html).intent("결제")?.reason, html).toBe("final_step");
   });
 
   it("leaves choices, edits and history alone on a page that takes a card, but not a vague step", () => {
