@@ -2113,16 +2113,49 @@ PURCHASE_HELPERS = r"""
   // A choice of how to pay or what to see, not a step.
   const isChoice = (el) => !submittedForm(el) && (el.hasAttribute("aria-pressed")
     || ["tab", "radio", "switch", "checkbox", "option"].includes(el.getAttribute("role")));
+  // "청구·결제", "여행·예약"처럼 일이 아니라 분야를 나란히 적은 분류의 이름. "예약·결제"나 "청구/납부"는 단추일 수 있다.
+  const TOPIC = /^(?:청구|영수증|내역|금융|쇼핑|여행|교통|문화|혜택|프로모션|광고|알림|계정|보안|고객센터)$/;
+  const DEAL_NAME = /^(?:결제|주문|구매|예약|예매)$/;
+  const uncounted = (text) => phrase(text).replace(/\s*\(?\d[\d,]*\+?\)?$/, "");
+  function namesTopics(text) {
+    const parts = uncounted(text).split(/\s*[·ᆞ・/,&]\s*|\s+및\s+/);
+    return !text.includes("₩") && parts.some((part) => TOPIC.test(part)) && parts.every((part) => TOPIC.test(part) || DEAL_NAME.test(part));
+  }
+  const inFormOrDialog = (el) => Boolean(submittedForm(el) || el.closest(`form, ${DIALOG}`));
+  // 메일함이나 설정 목록의 한 줄인지. 한 줄에 단추가 하나씩인 가장 가까운 목록만 보고, 그중 둘
+  // 이상이 가는 곳의 이름이며 일을 하는 말이나 칸, 금액이 없을 때만 그렇다.
+  const PRESSED = "a, button, [role=button], [onclick]";
+  const FOLDER = /^(?:(?:전체|받은|보낸|안\s*읽은|중요|스팸|내게\s*쓴)\s*(?:메일|편지)함?|휴지통)$/;
+  const PLACE = new RegExp(`${FOLDER.source}|^(?:전체|홈|프로모션|광고|소셜|뉴스레터|업데이트|프로필|계정|알림|보안|개인정보|(?:환경\\s*)?설정|공지(?:사항)?|고객센터|마이페이지)$`);
+  const ACTS = /(?:하기|담기|취소|이전|다음|닫기|완료|확인|찜)$/;
+  function amongPlaces(el, place = PLACE) {
+    const controlsIn = (box) => [...(box.matches(PRESSED) ? [box] : []), ...box.querySelectorAll(PRESSED)].filter(visible);
+    let list = el.parentElement;
+    while (list && list !== document.body && controlsIn(list).length < 3) list = list.parentElement;
+    // 같은 종류의 단추가 바로 나란히 있거나 목록으로 표시한 줄에 있을 때만. 머리글, 본문, 바닥글에 하나씩 있는 단추는 목록이 아니다.
+    const inRows = (box) => [...box.children].every((row) => {
+      const inside = controlsIn(row);
+      return !inside.length || (inside.length === 1 && (inside[0] === row || row.matches("li, [role=listitem]")));
+    });
+    if (!list || list === document.body || inFormOrDialog(el) || !inRows(list) || new Set(controlsIn(list).map((control) => control.tagName)).size > 1
+      || list.querySelector(FIELD) || ANY_AMOUNT.test(list.innerText || "")) return false;
+    const names = controlsIn(list).filter((other) => other !== el).map((other) => uncounted(wordsOf(other)[0] || ""));
+    return !names.some((name) => ACTS.test(name)) && names.filter((name) => place.test(name)).length >= 2;
+  }
   function koreanFinalStep(words, el) {
     // Something this long that is not a button is a part of the page that also takes clicks.
     if (!words.some(inKorean) || (words[0].length > 300 && !el.matches("a, button, input, [role=button]"))) return false;
-    const texts = koreanTexts(words, el);
+    const all = koreanTexts(words, el);
+    // 금액이 보이는 화면에서는 이름만으로 믿지 않고, 메일함 목록 안에 있을 때만 분류로 본다.
+    const topic = all.some(namesTopics) && !inFormOrDialog(el) && (!chargeShown() || amongPlaces(el, FOLDER));
+    const texts = topic ? all.filter((text) => !namesTopics(text)) : all;
     const says = (patterns) => patterns.some((pattern) => texts.some((text) => pattern.test(text)));
     if (says(KOREAN.pays)) return !(isChoice(el) && says([KOREAN.method]));
     if (says([KOREAN.yes]) && !isChoice(el) && asksToPay(el)) return true;
     if (isPlainLink(el) || isChoice(el)) return says(KOREAN.orders) && chargeShown();
     if (says(KOREAN.orders)) return true;
-    if (says(KOREAN.names) && !el.closest("nav, [role=navigation], [role=menu], [role=menubar]")) return true;
+    if (says(KOREAN.names) && !el.closest("nav, [role=navigation], [role=menu], [role=menubar]")
+      && (chargeShown() || !texts.every((text) => DEAL_NAME.test(uncounted(text))) || !amongPlaces(el))) return true;
     if (says(KOREAN.counts) && chargeShown()) return true;
     if (says(KOREAN.bills) && billedHere()) return true;
     if (says(KOREAN.begins) && pricedHere() && (onFileHere() || texts.some(namesAmount))) return true;

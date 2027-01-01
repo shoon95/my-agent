@@ -1305,6 +1305,88 @@ ${button("확인")}</div>`;
     expect(ask(`${total}<nav>${button("결제")}</nav>`)).not.toBeNull();
   });
 
+  const list = (labels: string[]) =>
+    `<ul>${labels.map((label) => `<li>${button(label)}</li>`).join("\n")}</ul>`;
+  const among = (labels: string[], name: string, around = "") =>
+    page(`${around}\n${list(labels)}`).intent(name);
+  const total = "<p>총 결제금액 29,900원</p>\n";
+
+  it("does not take the name of a mail category for a payment, but asks in a form or beside money", () => {
+    for (const label of [
+      "청구·결제",
+      "청구ㆍ결제",
+      "결제/영수증",
+      "쇼핑 및 구매",
+      "여행・예약",
+      "청구·결제 3",
+    ]) {
+      expect(ask(button(label)), label).toBeNull();
+      // 결제 메일의 금액이 보여도 메일함 목록 안에서는 분류다.
+      const mail = among(["전체메일", "받은메일함 3", label, "휴지통"], label, total);
+      expect(mail, label).toBeNull();
+    }
+    expect(ask(total + button("청구·결제"))?.amount).toBe("29,900원");
+    expect(among(["프로필", "알림", "청구·결제"], "청구·결제", total)?.amount).toBe("29,900원");
+    expect(ask(`<form>${button("청구·결제", 'type="submit"')}</form>`)).not.toBeNull();
+    expect(ask(`<div role="dialog">${button("청구·결제")}</div>`)).not.toBeNull();
+    // 자리를 모르는 클릭이나 Enter도 분류 이름 때문에 묻지 않는다.
+    expect(page(button("청구·결제")).helper.paymentPage().purchase).toBeNull();
+    for (const label of [
+      "청구·결제하기",
+      "청구·결제\n결제",
+      "29,900원 청구·결제",
+      "청구/납부",
+      "주문/결제",
+      "예약·결제",
+      "확인 및 결제",
+    ])
+      expect(reason(label), label).toBe("final_step");
+  });
+
+  it("does not take one of a list of places for a payment, but asks among steps or beside money", () => {
+    const folders = ["전체메일", "받은메일함 3", "프로모션", "결제", "휴지통"];
+    const settings = ["프로필", "알림", "결제", "보안"];
+    expect(among(folders, "결제")).toBeNull();
+    expect(among(settings, "결제")).toBeNull();
+    expect(
+      page(`<div>${settings.map((label) => button(label)).join("")}</div>`).intent("결제"),
+    ).toBeNull();
+    expect(among(folders, "결제", total)?.amount).toBe("29,900원");
+    for (const labels of [
+      ["취소", "결제"],
+      ["장바구니 담기", "선물하기", "찜", "결제"],
+      ["신용카드", "계좌이체", "휴대폰", "결제"],
+      ["프로필", "알림", "이전", "결제"],
+      ["프로필 29,900원", "프로필", "알림", "결제"],
+    ])
+      expect(among(labels, "결제")?.reason, labels.join()).toBe("final_step");
+    for (const label of ["결제 승인", "결제 동의", "주문서 제출"])
+      expect(among(["프로필", "알림", label], label)?.reason, label).toBe("final_step");
+    expect(page(`<form>${list(settings)}</form>`).intent("결제")?.reason).toBe("final_step");
+    // 머리글의 메뉴는 본문에 홀로 있는 결제 단추와 같은 목록이 아니다.
+    for (const [head, body] of [
+      ["header", "main"],
+      ["div", "div"],
+    ]) {
+      const menu = `<${head}><a href="/">홈</a><a href="/help">고객센터</a></${head}>`;
+      const shop = page(`<div>${menu}<${body}>${button("결제")}</${body}></div>`);
+      expect(shop.intent("결제")?.reason, head).toBe("final_step");
+    }
+    // 이동 링크 옆에 있는 결제 단추도 그 링크들과 같은 목록이 아니다.
+    const links = ['<a href="/">홈</a>', button("결제"), '<a href="/help">고객센터</a>'];
+    for (const html of [links.join(""), `<li>${links.join("</li><li>")}</li>`])
+      expect(page(`<div>${html}</div>`).intent("결제")?.reason, html).toBe("final_step");
+    const [home, help] = [button("홈"), button("고객센터")];
+    const regions = `<header>${home}</header><main>${button("결제")}</main><footer>${help}</footer>`;
+    for (const html of [
+      regions,
+      `<div>${regions}</div>`,
+      `<div>${home}</div><div>${button("결제")}</div><div>${help}</div>`,
+      `<div><div>${home}</div><div>${button("결제")}</div><div>${help}</div></div>`,
+    ])
+      expect(page(html).intent("결제")?.reason, html).toBe("final_step");
+  });
+
   it("leaves choices, edits and history alone on a page that takes a card, but not a vague step", () => {
     const quiet = [
       "결제수단 변경",
