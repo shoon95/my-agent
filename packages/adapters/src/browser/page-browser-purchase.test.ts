@@ -1305,6 +1305,44 @@ ${button("확인")}</div>`;
     expect(ask(`${total}<nav>${button("결제")}</nav>`)).not.toBeNull();
   });
 
+  it("does not take the name of a mail category for a payment, even beside a mail about one", () => {
+    const mails = "<p>총 결제금액 29,900원</p>";
+    for (const label of ["청구·결제", "청구ㆍ결제", "결제/영수증", "쇼핑 및 구매", "여행・예약"])
+      for (const around of ["", mails])
+        expect(ask(around + button(label)), `${label} ${around}`).toBeNull();
+    // 자리를 모르는 클릭이나 Enter도 분류 이름 때문에 묻지 않는다.
+    expect(page(button("청구·결제")).helper.paymentPage().purchase).toBeNull();
+    // 결제하는 말이 하나라도 있으면 묻는다.
+    for (const label of [
+      "청구·결제하기",
+      "청구·결제\n결제",
+      "주문/결제",
+      "예약·결제",
+      "확인 및 결제",
+    ])
+      expect(reason(label), label).toBe("final_step");
+  });
+
+  it("does not take one of a list of places for a payment, but asks among steps or beside money", () => {
+    const list = (labels: string[], around = "") =>
+      `${around}<ul>${labels.map((label) => `<li>${button(label, `id="${label.replaceAll(" ", "")}"`)}</li>`).join("\n")}</ul>`;
+    const among = (labels: string[], around = "") => ask(list(labels, around), "#결제");
+    const folders = ["전체메일", "받은메일함 3", "프로모션", "결제", "휴지통"];
+    const settings = ["프로필", "알림", "결제", "보안"];
+    expect(among(folders)).toBeNull();
+    expect(among(settings)).toBeNull();
+    expect(among(folders, "<p>총 결제금액 29,900원</p>\n")?.amount).toBe("29,900원");
+    for (const labels of [
+      ["취소", "결제"],
+      ["장바구니 담기", "선물하기", "찜", "결제"],
+      ["신용카드", "계좌이체", "휴대폰", "결제"],
+      ["프로필", "알림", "이전", "결제"],
+      ["프로필 29,900원", "프로필", "알림", "결제"],
+    ])
+      expect(among(labels)?.reason, labels.join()).toBe("final_step");
+    expect(ask(`<form>${list(settings)}</form>`, "#결제")?.reason).toBe("final_step");
+  });
+
   it("leaves choices, edits and history alone on a page that takes a card, but not a vague step", () => {
     const quiet = [
       "결제수단 변경",
