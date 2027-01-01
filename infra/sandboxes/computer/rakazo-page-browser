@@ -2132,12 +2132,12 @@ PURCHASE_HELPERS = r"""
     const controlsIn = (box) => [...(box.matches(PRESSED) ? [box] : []), ...box.querySelectorAll(PRESSED)].filter(visible);
     let list = el.parentElement;
     while (list && list !== document.body && controlsIn(list).length < 3) list = list.parentElement;
-    // 단추가 바로 나란히 있거나 목록으로 표시한 줄에 있을 때만. 머리글, 본문, 바닥글에 하나씩 있는 단추는 목록이 아니다.
+    // 같은 종류의 단추가 바로 나란히 있거나 목록으로 표시한 줄에 있을 때만. 머리글, 본문, 바닥글에 하나씩 있는 단추는 목록이 아니다.
     const inRows = (box) => [...box.children].every((row) => {
       const inside = controlsIn(row);
       return !inside.length || (inside.length === 1 && (inside[0] === row || row.matches("li, [role=listitem]")));
     });
-    if (!list || list === document.body || inFormOrDialog(el) || !inRows(list)
+    if (!list || list === document.body || inFormOrDialog(el) || !inRows(list) || new Set(controlsIn(list).map((control) => control.tagName)).size > 1
       || list.querySelector(FIELD) || ANY_AMOUNT.test(list.innerText || "")) return false;
     const names = controlsIn(list).filter((other) => other !== el).map((other) => uncounted(wordsOf(other)[0] || ""));
     return !names.some((name) => ACTS.test(name)) && names.filter((name) => place.test(name)).length >= 2;

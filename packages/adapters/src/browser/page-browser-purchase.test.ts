@@ -1372,6 +1372,10 @@ ${button("확인")}</div>`;
       const shop = page(`<div>${menu}<${body}>${button("결제")}</${body}></div>`);
       expect(shop.intent("결제")?.reason, head).toBe("final_step");
     }
+    // 이동 링크 옆에 있는 결제 단추도 그 링크들과 같은 목록이 아니다.
+    const links = ['<a href="/">홈</a>', button("결제"), '<a href="/help">고객센터</a>'];
+    for (const html of [links.join(""), `<li>${links.join("</li><li>")}</li>`])
+      expect(page(`<div>${html}</div>`).intent("결제")?.reason, html).toBe("final_step");
     const [home, help] = [button("홈"), button("고객센터")];
     const regions = `<header>${home}</header><main>${button("결제")}</main><footer>${help}</footer>`;
     for (const html of [
