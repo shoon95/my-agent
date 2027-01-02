@@ -2462,6 +2462,10 @@ msgstr "これらの所有者は常に許可"
 msgid "Always allow for these recipients"
 msgstr "これらの受信者は常に許可"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "このルーティンでは常に許可"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "ルーティンの更新を常に許可"
@@ -13074,6 +13078,10 @@ msgstr "1回限りの購入です。クレジットは失効しません。"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "1回限りの購入です。月間の使用量を使い切った後に使われ、有効期限はありません。"
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "1件のルーティン"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

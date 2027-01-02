@@ -2462,6 +2462,10 @@ msgstr "Altijd toestaan voor deze eigenaren"
 msgid "Always allow for these recipients"
 msgstr "Altijd toestaan voor deze ontvangers"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Altijd toestaan voor deze routine"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Routinewijzigingen altijd toestaan"
@@ -13074,6 +13078,10 @@ msgstr "Eenmalige aankoop. Tegoed vervalt niet."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Eenmalige aankoop. Wordt gebruikt na je maandelijkse gebruik en verloopt niet."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Eén routine"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

@@ -2457,6 +2457,10 @@ msgstr "Завжди дозволяти для цих власників"
 msgid "Always allow for these recipients"
 msgstr "Завжди дозволяти для цих одержувачів"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Завжди дозволяти для цієї рутини"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Завжди дозволяти оновлення рутин"
@@ -13069,6 +13073,10 @@ msgstr "Одноразова покупка. Кредити не згорают�
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Разова покупка. Використовується після місячного ліміту й не згорає."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Одна рутина"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

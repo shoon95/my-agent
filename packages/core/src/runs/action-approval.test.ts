@@ -28,7 +28,9 @@ import {
   resolveActionApproval,
   resolveActionApprovalDetail,
   resolveActionApprovalForTools,
+  routineToolRuleValue,
   savedContextWriteNeedsReview,
+  standingApprovalTool,
   toolRequiresApproval,
   toolRequiresExplicitApproval,
   toolResultTaintsRun,
@@ -497,6 +499,45 @@ describe("resolveActionApproval", () => {
         rules: [...alwaysAllowDestination, ...requireDestination],
       }),
     ).toBe("ask");
+  });
+
+  it("lets one routine's rule decide for that routine alone", () => {
+    const decide = (routineId: string, rules: ActionApprovalRule[]) =>
+      resolveActionApprovalForTools({
+        tools: [
+          {
+            name: "schedule_update",
+            aliases: [routineToolRuleValue("schedule_update", routineId)],
+          },
+        ],
+        rules,
+      }).decision;
+    const tool = (
+      effect: ActionApprovalRule["effect"],
+      matchValue: string,
+    ): ActionApprovalRule => ({
+      effect,
+      matchKind: "tool",
+      matchValue,
+    });
+    const one = routineToolRuleValue("schedule_update", "routine-1");
+    const rules = [tool("require_approval", "schedule_update"), tool("always_allow", one)];
+    expect(decide("routine-1", rules)).toBe("allow");
+    expect(decide("routine-2", rules)).toBe("ask");
+    // 모든 자동 실행을 막은 규칙은 그대로 이긴다.
+    expect(decide("routine-1", [tool("deny", "schedule_update"), tool("always_allow", one)])).toBe(
+      "deny",
+    );
+  });
+
+  it("saves a routine card's Always allow for that routine, and none for making or deleting", () => {
+    expect(standingApprovalTool("schedule_update", { routineId: " routine-1 " })).toBe(
+      routineToolRuleValue("schedule_update", "routine-1"),
+    );
+    expect(standingApprovalTool("schedule_update", {})).toBeUndefined();
+    expect(standingApprovalTool("schedule_create", { name: "News" })).toBeUndefined();
+    expect(standingApprovalTool("schedule_cancel", { routineId: "routine-1" })).toBeUndefined();
+    expect(standingApprovalTool("shell", { command: "ls" })).toBe("shell");
   });
 
   it("allows actions by default when no rules match", () => {

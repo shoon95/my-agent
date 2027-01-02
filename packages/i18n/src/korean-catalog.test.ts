@@ -53,6 +53,10 @@ describe("한국어 화면", () => {
   });
   it("모르는 도구, 앱, 직접 만든 스킬은 받은 그대로 둔다", () => {
     use("ko");
+    const routine = rule('routine-tool/["schedule_update","routine-1"]');
+    expect(approvalRuleTitle({ ...routine, routine: { name: "아침 뉴스" } })).toBe(
+      "예약 수정 · 아침 뉴스",
+    );
     expect(approvalRuleTitle(rule("my_tool"))).toBe("My tool");
     expect(catalogDescription("Something new")).toBe("Something new");
     const [description] = Object.keys(KOREAN_SKILLS);

@@ -2462,6 +2462,10 @@ msgstr "Всегда разрешать для этих владельцев"
 msgid "Always allow for these recipients"
 msgstr "Всегда разрешать для этих получателей"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Всегда разрешать для этой задачи"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Всегда разрешать изменения задач"
@@ -13074,6 +13078,10 @@ msgstr "Разовая покупка. Кредиты не сгорают."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Разовая покупка. Расходуется после месячного лимита и не сгорает."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Одна задача"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

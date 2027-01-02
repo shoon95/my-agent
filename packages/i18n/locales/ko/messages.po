@@ -2461,6 +2461,10 @@ msgstr "이 소유자들에 항상 허용"
 msgid "Always allow for these recipients"
 msgstr "이 수신자들에 항상 허용"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "이 자동 실행은 묻지 않기"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "자동 실행 업데이트 항상 허용"
@@ -13091,6 +13095,10 @@ msgstr "일회성 구매. 크레딧은 만료되지 않습니다."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "일회성 구매입니다. 월간 사용량을 다 쓴 후에 사용되며 만료되지 않습니다."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "자동 실행 하나"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

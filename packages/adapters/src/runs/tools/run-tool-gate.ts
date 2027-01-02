@@ -14,6 +14,7 @@ import {
   planActionGate,
   repeatsDeniedAction,
   resolveActionApprovalForTools,
+  routineToolRuleFor,
   SITE_SENDING_TOOLS,
   savedContextWriteNeedsReview,
   textEditsGiven,
@@ -419,10 +420,14 @@ export async function gateToolCall(
     !toolRequiresApproval(name, viaConnector);
   // Never ask refuses a capture that outside content could have requested.
   const outsideScreenshot = attachesScreenshot && request.heldForApproval;
-  const resolvedRules = resolveActionApprovalForTools({
+  const routineRule = viaConnector ? undefined : routineToolRuleFor(name, args);
+  const approvalCall = {
     tools: approvalToolNames.map((toolName) => ({
       name: toolName,
-      aliases: toolName === approvalName ? approvalAliases : undefined,
+      aliases:
+        toolName === approvalName
+          ? [...approvalAliases, ...(routineRule ? [routineRule] : [])]
+          : undefined,
       connectorKind:
         toolName === approvalName
           ? connectorKind
@@ -441,13 +446,18 @@ export async function gateToolCall(
         }
       : undefined,
     site: fetchSite,
-    rules: await ctx.trust.loadApprovalRules(),
-  });
+  };
+  const rules = await ctx.trust.loadApprovalRules();
+  const resolvedRules = resolveActionApprovalForTools({ ...approvalCall, rules });
   const approvalResolved =
     unidentifiedAction && resolvedRules.decision === "allow"
       ? { ...resolvedRules, decision: "ask" as const }
       : ignoresAllowRules && resolvedRules.source === "always_allow"
-        ? { ...resolvedRules, source: "default" as const }
+        ? // 허용 규칙을 쓰지 않을 때는 그보다 넓은 "항상 묻기" 규칙이 다시 정한다.
+          resolveActionApprovalForTools({
+            ...approvalCall,
+            rules: rules.filter((rule) => rule.effect !== "always_allow"),
+          })
         : resolvedRules;
   const reviewable =
     mode === "auto" && !mandatoryInAnyRun && !(redoneAction && requiresApprovalByDefault);

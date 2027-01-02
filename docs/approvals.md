@@ -38,6 +38,8 @@ and the instructions a bot writes for itself stay under **Details**, on every ki
 
 - **Allow once**: just this time.
 - **Always allow this tool**, or **Always allow** a site: stop asking for it.
+- **Always allow for this routine**, on a card that changes a routine: stop asking about that one
+  routine. Other routines still ask, and a card that makes or deletes one has no such button.
 - **Deny**: the bot doesn't do it and carries on.
 
 Cards never block the chat. Keep talking to the bot, and answer the card whenever you're ready. You

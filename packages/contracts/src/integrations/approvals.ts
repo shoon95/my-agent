@@ -14,10 +14,14 @@ export const ActionApprovalRuleSchema = z.object({
   createdAt: z.string(),
   /** Whose tool a rule is for, by the name the member gave the server. Its slug can be an id. */
   server: z.object({ name: z.string(), tool: z.string() }).optional(),
+  /** 자동 실행 하나에만 맞는 규칙의 대상. 지워졌거나 볼 수 없으면 없다. */
+  routine: z.object({ name: z.string() }).optional(),
 });
 export type ActionApprovalRule = z.infer<typeof ActionApprovalRuleSchema>;
 
 export const ALWAYS_ALLOW_BATCH_LABEL = "Always allow these tools";
+/** 자동 실행을 바꾸는 카드의 단추. 저장하는 규칙은 그 자동 실행에만 맞는다. */
+export const ALWAYS_ALLOW_ROUTINE_LABEL = "Always allow for this routine";
 /** A site rule with this value covers every site. */
 export const ANY_SITE_RULE_VALUE = "*";
 /** The approval answer that saves an Always allow rule for every site. */

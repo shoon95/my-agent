@@ -8,6 +8,7 @@ import { BUILTIN_TOOL_NAMES, parseConnectionToolRuleValue } from "@rakazo/contra
 import { appToolLabel, humanizeToolName } from "../../messages/events.js";
 import type { ActionApprovalRule, ApprovalMode } from "../action-approval.js";
 import { connectorToolRequiresApproval, toolAllowsStandingApproval } from "../action-approval.js";
+import { parseRoutineToolRuleValue } from "./routine-rule.js";
 
 /** The order rule lists group by: what goes through, what asks, what is refused. */
 export const APPROVAL_RULE_EFFECTS = ["always_allow", "require_approval", "deny"] as const;
@@ -121,7 +122,7 @@ export function connectorToolApprovalIdentity(
 
 /** A site reads as itself; a tool, app or older category by its name. */
 export function approvalRuleLabel(
-  rule: ActionApprovalRule & Pick<StoredActionApprovalRule, "server">,
+  rule: ActionApprovalRule & Pick<StoredActionApprovalRule, "server" | "routine">,
 ): string {
   if (rule.server) return `${connectionToolActionLabel(rule.server.tool)} · ${rule.server.name}`;
   if (rule.matchKind === "connection_tool") {
@@ -129,6 +130,8 @@ export function approvalRuleLabel(
     if (target) return `${connectionToolActionLabel(target.path)} · ${target.connectionName}`;
   }
   if (rule.matchKind === "site") return rule.matchValue;
+  const routine = rule.matchKind === "tool" && parseRoutineToolRuleValue(rule.matchValue);
+  if (routine) return `${humanizeToolName(routine.tool)} · ${rule.routine?.name ?? "One routine"}`;
   if (rule.matchKind === "tool" && rule.matchValue.startsWith(APP_TOOL_RULE_PREFIX)) {
     try {
       const parts: unknown = JSON.parse(rule.matchValue.slice(APP_TOOL_RULE_PREFIX.length));

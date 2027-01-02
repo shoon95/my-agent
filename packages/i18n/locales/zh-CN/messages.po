@@ -2462,6 +2462,10 @@ msgstr "对这些所有者始终允许"
 msgid "Always allow for these recipients"
 msgstr "对这些收件人始终允许"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "始终允许此例行任务"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "始终允许更新例行任务"
@@ -13074,6 +13078,10 @@ msgstr "单次购买，额度不会过期。"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "一次性购买。在每月用量用完后使用，永不过期。"
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "一个例行任务"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

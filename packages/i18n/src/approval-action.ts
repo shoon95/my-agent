@@ -6,9 +6,13 @@ import type {
   SensitiveKind,
   ToolApprovalValue,
 } from "@rakazo/contracts";
-import { ALWAYS_ALLOW_BATCH_LABEL, ANY_SITE_RULE_VALUE } from "@rakazo/contracts";
+import {
+  ALWAYS_ALLOW_BATCH_LABEL,
+  ALWAYS_ALLOW_ROUTINE_LABEL,
+  ANY_SITE_RULE_VALUE,
+} from "@rakazo/contracts";
 import type { ApprovalRuleChoice } from "@rakazo/core";
-import { approvalRuleLabel, CARD_NOT_WAITING_ERROR } from "@rakazo/core";
+import { approvalRuleLabel, CARD_NOT_WAITING_ERROR, parseRoutineToolRuleValue } from "@rakazo/core";
 import { toolDisplayName } from "./korean-catalog.js";
 import { errorText } from "./user-error.js";
 
@@ -16,6 +20,7 @@ export function alwaysAllowActionLabel(label: string, site?: string): string {
   // The card's title names the site, and the short label keeps the buttons on one line.
   if (site) return t({ message: "Always allow", context: "answer" });
   if (label === ALWAYS_ALLOW_BATCH_LABEL) return t`Always allow these tools`;
+  if (label === ALWAYS_ALLOW_ROUTINE_LABEL) return t`Always allow for this routine`;
   return t`Always allow this tool`;
 }
 
@@ -63,6 +68,11 @@ export function localizedRuleChoices(choices: ApprovalRuleChoice[]): ApprovalRul
 export function approvalRuleTitle(rule: ActionApprovalRule): string {
   if (rule.matchKind === "site" && rule.matchValue === ANY_SITE_RULE_VALUE) return t`Every site`;
   const label = approvalRuleLabel(rule);
+  const routine = rule.matchKind === "tool" && parseRoutineToolRuleValue(rule.matchValue);
+  if (routine) {
+    const tool = toolDisplayName(routine.tool, label.split(" · ")[0]!);
+    return `${tool} · ${rule.routine?.name ?? t`One routine`}`;
+  }
   return rule.matchKind === "tool" ? toolDisplayName(rule.matchValue, label) : label;
 }
 

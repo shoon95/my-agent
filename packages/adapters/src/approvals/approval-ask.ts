@@ -2,6 +2,7 @@ import type { ConnectorTool, ToolBatch } from "@rakazo/adapter-kit";
 import type { AskReceipt, MessageBlock } from "@rakazo/contracts";
 import {
   ALWAYS_ALLOW_BATCH_LABEL,
+  ALWAYS_ALLOW_ROUTINE_LABEL,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   draftBatchEntry,
   OutgoingDraft,
@@ -24,11 +25,12 @@ import {
   previewLine,
   protectedValues,
   redactSecrets,
+  routineToolRuleFor,
   SITE_SENDING_TOOLS,
   sanitizeMessagingLabel,
   say,
   sliceWellFormed,
-  toolAllowsStandingApproval,
+  standingApprovalTool,
 } from "@rakazo/core";
 import { urlSite } from "@rakazo/core/egress";
 import {
@@ -195,7 +197,7 @@ function approvalAskBlock(
   secrets: string[],
   options?: ApprovalCardOptions,
 ): MessageBlock {
-  const onceOnly = !toolAllowsStandingApproval(toolName) || Boolean(options?.onceOnly);
+  const onceOnly = !standingApprovalTool(toolName, args) || Boolean(options?.onceOnly);
   const draft = options?.allowOutgoingDraft
     ? outgoingDraftForApproval(options, args, secrets)
     : undefined;
@@ -258,7 +260,12 @@ function approvalAskBlock(
             ]
           : [
               { id: "allow", label: "Allow once" },
-              { id: "always", label: "Always allow this tool" },
+              {
+                id: "always",
+                label: routineToolRuleFor(toolName, args)
+                  ? ALWAYS_ALLOW_ROUTINE_LABEL
+                  : "Always allow this tool",
+              },
               { id: "deny", label: "Deny" },
             ],
     };

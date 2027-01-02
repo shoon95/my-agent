@@ -2462,6 +2462,10 @@ msgstr "לאפשר תמיד עבור הבעלים האלה"
 msgid "Always allow for these recipients"
 msgstr "לאפשר תמיד עבור הנמענים האלה"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "לאפשר תמיד לרוטינה הזו"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "לאפשר תמיד עדכוני רוטינה"
@@ -13074,6 +13078,10 @@ msgstr "רכישה חד-פעמית. הקרדיטים לא פגים."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "רכישה חד-פעמית. משמשת אחרי ניצול השימוש החודשי ואינה פגה."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "רוטינה אחת"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

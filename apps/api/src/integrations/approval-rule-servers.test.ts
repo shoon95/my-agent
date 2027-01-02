@@ -50,6 +50,25 @@ describe("listed approval rules", () => {
     ]);
   });
 
+  it("names the routine of a rule for one, when the member may see it", async () => {
+    const findMany = vi.fn(async () => [{ id: "routine-1", name: "Morning news" }]);
+    const rules = await listedApprovalRules(
+      { routine: { findMany } } as unknown as Parameters<typeof listedApprovalRules>[0],
+      actor,
+      [
+        rule('routine-tool/["schedule_update","routine-1"]'),
+        rule('routine-tool/["schedule_update","gone"]'),
+      ],
+    );
+    expect(rules.map(approvalRuleLabel)).toEqual([
+      "Schedule update · Morning news",
+      "Schedule update · One routine",
+    ]);
+    expect(findMany.mock.calls[0]).toMatchObject([
+      { where: { id: { in: ["routine-1", "gone"] }, spaceId: "space-1" } },
+    ]);
+  });
+
   it("names no server when two have the slug, since the rule is for both", async () => {
     const servers = [
       { slug: "my__notes", name: "Company" },

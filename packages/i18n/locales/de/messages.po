@@ -2462,6 +2462,10 @@ msgstr "Für diese Eigentümer immer erlauben"
 msgid "Always allow for these recipients"
 msgstr "Für diese Empfänger immer erlauben"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Für diese Routine immer erlauben"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Routine-Änderungen immer erlauben"
@@ -13074,6 +13078,10 @@ msgstr "Einmalkauf. Guthaben verfällt nicht."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Einmalkauf. Wird nach deiner monatlichen Nutzung verbraucht und verfällt nicht."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Eine Routine"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."
