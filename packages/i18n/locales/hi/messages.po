@@ -2462,6 +2462,10 @@ msgstr "इन स्वामियों के लिए हमेशा अ�
 msgid "Always allow for these recipients"
 msgstr "इन प्राप्तकर्ताओं के लिए हमेशा अनुमति दें"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "इस रूटीन के लिए हमेशा अनुमति दें"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "रूटीन अपडेट की हमेशा अनुमति दें"
@@ -13074,6 +13078,10 @@ msgstr "एक-बार की खरीदारी। क्रेडिट �
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "एक बार की खरीद। आपके मासिक उपयोग के बाद इस्तेमाल होती है और इसकी समय-सीमा खत्म नहीं होती।"
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "एक रूटीन"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

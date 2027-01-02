@@ -15,6 +15,7 @@ export {
 
 import { urlSite } from "../primitives/egress.js";
 import { isRecord } from "../primitives/records.js";
+import { parseRoutineToolRuleValue, routineToolRuleFor } from "./approval/routine-rule.js";
 import { argumentGiven, writesRoutinePrompt } from "./given-arguments.js";
 import { HTTP_LINK, productLinks } from "./show-products-links.js";
 
@@ -284,6 +285,18 @@ const MCP_CONTINUATION_RULE_NAME =
 export function toolAllowsStandingApproval(toolName: string): boolean {
   const name = toolName.trim().toLowerCase();
   return !toolRequiresExplicitApproval(name) && !MCP_CONTINUATION_RULE_NAME.test(name);
+}
+
+/** 자동 실행을 만들거나 지우는 도구. 같은 것을 다시 묻는 일이 없다. */
+const ONE_ROUTINE_TOOLS = new Set(["schedule_create", "schedule_cancel", "create_child_routine"]);
+
+/**
+ * 이 호출의 카드에서 "항상 허용"을 누르면 저장할 규칙의 값. 자동 실행 카드는 그 자동 실행만
+ * 말하므로 바꿀 때는 그것만 저장하고, 만들거나 지울 때는 저장할 것이 없다.
+ */
+export function standingApprovalTool(toolName: string, request: unknown): string | undefined {
+  if (ONE_ROUTINE_TOOLS.has(toolName) || !toolAllowsStandingApproval(toolName)) return undefined;
+  return toolName === "schedule_update" ? routineToolRuleFor(toolName, request) : toolName;
 }
 
 /**
@@ -640,7 +653,8 @@ function ruleSpecificity(rule: ActionApprovalRule): number {
     case "connection_tool":
       return 4;
     case "tool":
-      return 3;
+      // 자동 실행 하나의 규칙이 모든 자동 실행을 바꾸는 도구의 규칙보다 좁다.
+      return parseRoutineToolRuleValue(rule.matchValue) ? 4 : 3;
     case "connector":
       return 2;
     case "category":

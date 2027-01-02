@@ -2462,6 +2462,10 @@ msgstr "Bu sahipler için her zaman izin ver"
 msgid "Always allow for these recipients"
 msgstr "Bu alıcılar için her zaman izin ver"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Bu rutin için her zaman izin ver"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Rutin güncellemelerine her zaman izin ver"
@@ -13074,6 +13078,10 @@ msgstr "Tek seferlik satın alma. Krediler sona ermez."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Tek seferlik satın alma. Aylık kullanımından sonra kullanılır ve süresi dolmaz."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Bir rutin"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

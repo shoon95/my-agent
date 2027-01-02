@@ -2456,6 +2456,10 @@ msgstr "Selalu izinkan untuk pemilik ini"
 msgid "Always allow for these recipients"
 msgstr "Selalu izinkan untuk penerima ini"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Selalu izinkan untuk rutinitas ini"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Selalu izinkan pembaruan rutinitas"
@@ -13068,6 +13072,10 @@ msgstr "Pembelian satu kali. Kredit tidak kedaluwarsa."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Pembelian satu kali. Digunakan setelah penggunaan bulanan Anda habis dan tidak kedaluwarsa."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Satu rutinitas"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

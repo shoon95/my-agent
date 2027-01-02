@@ -2456,6 +2456,10 @@ msgstr "Consenti sempre per questi proprietari"
 msgid "Always allow for these recipients"
 msgstr "Consenti sempre per questi destinatari"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Consenti sempre per questa routine"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Consenti sempre gli aggiornamenti delle routine"
@@ -13068,6 +13072,10 @@ msgstr "Acquisto una tantum. I crediti non scadono."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Acquisto una tantum. Usato dopo l’utilizzo mensile e non scade."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Una routine"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

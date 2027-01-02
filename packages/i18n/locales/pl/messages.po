@@ -2462,6 +2462,10 @@ msgstr "Zawsze zezwalaj dla tych właścicieli"
 msgid "Always allow for these recipients"
 msgstr "Zawsze zezwalaj dla tych odbiorców"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Zawsze zezwalaj dla tej rutyny"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Zawsze zezwalaj na zmiany rutyn"
@@ -13074,6 +13078,10 @@ msgstr "Zakup jednorazowy. Środki nie wygasają."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Zakup jednorazowy. Wykorzystywany po wyczerpaniu miesięcznego użycia i nie wygasa."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Jedna rutyna"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

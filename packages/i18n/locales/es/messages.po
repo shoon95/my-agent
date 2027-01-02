@@ -2462,6 +2462,10 @@ msgstr "Permitir siempre para estos propietarios"
 msgid "Always allow for these recipients"
 msgstr "Permitir siempre para estos destinatarios"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Permitir siempre para esta rutina"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Permitir siempre cambios en rutinas"
@@ -13074,6 +13078,10 @@ msgstr "Compra única. Los créditos no vencen."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Compra única. Se usa después de tu uso mensual y no caduca."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Una rutina"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

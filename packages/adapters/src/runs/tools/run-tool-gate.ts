@@ -14,6 +14,7 @@ import {
   planActionGate,
   repeatsDeniedAction,
   resolveActionApprovalForTools,
+  routineToolRuleFor,
   SITE_SENDING_TOOLS,
   savedContextWriteNeedsReview,
   textEditsGiven,
@@ -419,10 +420,14 @@ export async function gateToolCall(
     !toolRequiresApproval(name, viaConnector);
   // Never ask refuses a capture that outside content could have requested.
   const outsideScreenshot = attachesScreenshot && request.heldForApproval;
+  const routineRule = viaConnector ? undefined : routineToolRuleFor(name, args);
   const resolvedRules = resolveActionApprovalForTools({
     tools: approvalToolNames.map((toolName) => ({
       name: toolName,
-      aliases: toolName === approvalName ? approvalAliases : undefined,
+      aliases:
+        toolName === approvalName
+          ? [...approvalAliases, ...(routineRule ? [routineRule] : [])]
+          : undefined,
       connectorKind:
         toolName === approvalName
           ? connectorKind

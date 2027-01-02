@@ -27,6 +27,7 @@ import {
   resolveAskChoice,
   resumePrompt,
   standingApprovalSite,
+  standingApprovalTool,
   toolAllowsStandingApproval,
 } from "@rakazo/core";
 import { approvalEffectKey } from "@rakazo/core/node/approval-effect-key";
@@ -370,9 +371,9 @@ async function commitAnswerRunInput(
       let tools: NonNullable<ReturnType<typeof storedBatchActions>> = [];
       if (!site && approvalEffect.kind !== "web_fetch") {
         try {
-          const actions = storedBatchActions(approvalEffect.batchActions, approvalEffect.id) ?? [
-            approvalEffect.kind,
-          ];
+          const actions =
+            storedBatchActions(approvalEffect.batchActions, approvalEffect.id) ??
+            [standingApprovalTool(approvalEffect.kind, approvalEffect.request) ?? []].flat();
           tools = await currentStandingApproval(
             tx,
             { userId: input.answeredByUserId, spaceId: input.spaceId },

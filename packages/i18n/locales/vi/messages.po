@@ -2462,6 +2462,10 @@ msgstr "Luôn cho phép với các chủ sở hữu này"
 msgid "Always allow for these recipients"
 msgstr "Luôn cho phép với các người nhận này"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "Luôn cho phép với tác vụ định kỳ này"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "Luôn cho phép cập nhật tác vụ định kỳ"
@@ -13074,6 +13078,10 @@ msgstr "Mua một lần. Tín dụng không hết hạn."
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "Mua một lần. Dùng sau khi hết mức dùng hằng tháng và không hết hạn."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "Một tác vụ định kỳ"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

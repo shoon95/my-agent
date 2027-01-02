@@ -2462,6 +2462,10 @@ msgstr "السماح دائمًا لهؤلاء المالكين"
 msgid "Always allow for these recipients"
 msgstr "السماح دائمًا لهؤلاء المستلمين"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "السماح دائمًا لهذا الروتين"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "السماح دائمًا بتحديثات الروتين"
@@ -13074,6 +13078,10 @@ msgstr "شراء لمرة واحدة. لا تنتهي صلاحية الرصيد.
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "شراء لمرة واحدة. يُستخدم بعد نفاد استخدامك الشهري ولا تنتهي صلاحيته."
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "روتين واحد"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

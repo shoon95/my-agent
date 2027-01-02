@@ -2456,6 +2456,10 @@ msgstr "อนุญาตเสมอสำหรับเจ้าของเ
 msgid "Always allow for these recipients"
 msgstr "อนุญาตเสมอสำหรับผู้รับเหล่านี้"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow for this routine"
+msgstr "อนุญาตสำหรับรูทีนนี้เสมอ"
+
 #: packages/i18n/src/routine-approval.ts
 msgid "Always allow routine updates"
 msgstr "อนุญาตการอัปเดตรูทีนเสมอ"
@@ -13068,6 +13072,10 @@ msgstr "ซื้อครั้งเดียว เครดิตไม่�
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "One-time purchase. Used after your monthly usage and does not expire."
 msgstr "ซื้อครั้งเดียว ใช้หลังจากการใช้งานรายเดือนหมด และไม่มีวันหมดอายุ"
+
+#: packages/i18n/src/approval-action.ts
+msgid "One routine"
+msgstr "รูทีนเดียว"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."

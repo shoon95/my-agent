@@ -2,6 +2,7 @@ import type { ToolBatch } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import type { CardPhrase } from "@rakazo/core";
 import {
+  ALWAYS_ALLOW_ROUTINE_LABEL,
   allowedTogether,
   CARD_PHRASES,
   cardRows,
@@ -466,9 +467,29 @@ describe("bot management approval cards", () => {
             ]
           : [
               { id: "allow", label: "Allow once" },
-              { id: "always", label: "Always allow this tool" },
+              // 새 자동 실행의 카드는 그것만 말하므로 저장할 규칙이 없다.
+              ...(toolName === "create_child_routine"
+                ? []
+                : [{ id: "always", label: "Always allow this tool" }]),
               { id: "deny", label: "Deny" },
             ],
+    });
+  });
+
+  it("names the one routine an Always allow on its change is for", () => {
+    const block = buildApprovalAskBlock(
+      "effect-1",
+      "schedule_update",
+      { routineId: "routine-1", active: false },
+      [],
+      { summary: { title: "Pause?", lines: [] } },
+    );
+    expect(block).toMatchObject({
+      actions: [
+        { id: "allow" },
+        { id: "always", label: ALWAYS_ALLOW_ROUTINE_LABEL },
+        { id: "deny" },
+      ],
     });
   });
 

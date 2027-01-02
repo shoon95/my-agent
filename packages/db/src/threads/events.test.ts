@@ -3277,6 +3277,10 @@ describe("answerRunInput approvals", () => {
   };
   const scopedApproval = connectionToolRuleValue(scopedAction);
 
+  const routineCalls: Record<string, object> = {
+    "one routine's change": { kind: "schedule_update", request: { routineId: "routine-1" } },
+    "a new routine on an older card": { kind: "schedule_create", request: { name: "News" } },
+  };
   it.each([
     [
       "a batch",
@@ -3300,16 +3304,18 @@ describe("answerRunInput approvals", () => {
       null,
       ["mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL"],
     ],
-  ])("saves only current actions for %s", async (_, batchActions, saved, organizationId = null) => {
+    ["one routine's change", null, ['routine-tool/["schedule_update","routine-1"]']],
+    ["a new routine on an older card", null, []],
+  ])("saves only current actions for %s", async (name, batchActions, saved, orgId = null) => {
     const tx = {
       $queryRaw: vi.fn((query: TemplateStringsArray) =>
         Promise.resolve(
           Array.isArray(query) && query.join("").includes("FROM mcp_servers")
-            ? [{ revision: 2, organizationId }]
+            ? [{ revision: 2, organizationId: orgId }]
             : [{ id: "thread-1" }],
         ),
       ),
-      mcpServer: { findUnique: async () => ({ organizationId }), findMany: async () => [] },
+      mcpServer: { findUnique: async () => ({ organizationId: orgId }), findMany: async () => [] },
       connection: { findMany: async () => [] },
       message: {
         findFirst: vi.fn().mockResolvedValue({
@@ -3345,6 +3351,7 @@ describe("answerRunInput approvals", () => {
           kind: "mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL",
           request: { tools: [{ tool_slug: "GMAIL_SEND_EMAIL" }] },
           batchActions,
+          ...routineCalls[name],
         }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         update: vi.fn().mockResolvedValue({ id: "effect-1" }),

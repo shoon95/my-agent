@@ -27,6 +27,7 @@ import {
   expandSkillReferencesInPrompt,
   inboundRoutineBlock,
   meetingTranscriptMessage,
+  routineToolRuleValue,
 } from "@rakazo/core";
 import { approvalEffectKey, toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
 import type { PrismaClient } from "@rakazo/db";
@@ -1210,6 +1211,31 @@ describe("connector read-only metadata and approval enforcement", () => {
     expect(askDetail(f)).not.toContain("webhook");
     expect(reviewMock).not.toHaveBeenCalled();
     if (asks) expect(pausedActionIds(f)).toEqual(["allow", "always", "deny"]);
+  });
+
+  // 자동 실행 카드의 "항상 허용"은 그 자동 실행에만 맞고, 다른 것은 계속 묻는다.
+  it.each([
+    ["schedule_update", "routine-1", false],
+    ["schedule_update", "routine-2", ["allow", "always", "deny"]],
+    ["schedule_cancel", "routine-1", ["allow", "deny"]],
+  ] as const)("runs %s on a routine when %s is always allowed", async (name, allowed, asks) => {
+    const f = fixture({
+      name,
+      builtin: true,
+      trigger: "webhook",
+      rules: [
+        {
+          effect: "always_allow",
+          matchKind: "tool",
+          matchValue: routineToolRuleValue("schedule_update", allowed),
+        },
+      ],
+    });
+    f.setCalls([{ args: { routineId: "routine-1", active: false }, executionId: "call-1" }]);
+    // 여기서는 자동 실행을 저장할 수 없어, 허용된 변경은 문을 지난 뒤 실패한다.
+    await f.run(!asks);
+    expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks ? 1 : 0);
+    if (asks) expect(pausedActionIds(f)).toEqual(asks);
   });
 
   it("writes shared memory directly, including when an always-allow rule exists", async () => {

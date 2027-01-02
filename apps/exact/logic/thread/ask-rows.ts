@@ -1,5 +1,9 @@
 import type { AskReceipt, MessageBlock } from "@rakazo/contracts";
-import { ALWAYS_ALLOW_BATCH_LABEL, receiptItems } from "@rakazo/core/action-approval";
+import {
+  ALWAYS_ALLOW_BATCH_LABEL,
+  ALWAYS_ALLOW_ROUTINE_LABEL,
+  receiptItems,
+} from "@rakazo/core/action-approval";
 import {
   askOptionLetter,
   isApprovalAskBlock,
@@ -54,7 +58,8 @@ function approvalLabel(action: AskAction, site: string | undefined): string {
   if (action.id === "allow") return "Allow once";
   if (action.id === "always") {
     if (site) return `Always allow ${site}`;
-    if (action.label === ALWAYS_ALLOW_BATCH_LABEL) return action.label;
+    if (action.label === ALWAYS_ALLOW_BATCH_LABEL || action.label === ALWAYS_ALLOW_ROUTINE_LABEL)
+      return action.label;
     return "Always allow this tool";
   }
   if (action.id === "deny") return "Deny";
