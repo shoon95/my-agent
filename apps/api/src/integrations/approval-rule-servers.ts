@@ -2,7 +2,12 @@ import { mcpCatalogGroups, mcpToolName } from "@rakazo/adapters";
 import type { ActionApprovalRule, Actor } from "@rakazo/contracts";
 import { parseRoutineToolRuleValue } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { mcpServerIn, routineActorVisibleWhere, visibleBotWhere } from "@rakazo/db";
+import {
+  mcpServerIn,
+  routineActorVisibleWhere,
+  safeIsSpaceOwner,
+  visibleBotWhere,
+} from "@rakazo/db";
 
 type StoredRule = Omit<
   ActionApprovalRule,
@@ -19,7 +24,7 @@ type StoredRule = Omit<
  * 자동 실행 하나의 규칙은 id만 담고 있어 그 이름을 함께 준다.
  */
 export async function listedApprovalRules(
-  prisma: Pick<PrismaClient, "mcpServer" | "routine">,
+  prisma: Pick<PrismaClient, "mcpServer" | "routine" | "spaceMember">,
   actor: Actor,
   rows: StoredRule[],
 ): Promise<ActionApprovalRule[]> {
@@ -45,7 +50,7 @@ export async function listedApprovalRules(
         where: {
           id: { in: routineIds },
           spaceId: actor.spaceId,
-          bot: visibleBotWhere(actor.userId, false),
+          bot: visibleBotWhere(actor.userId, await safeIsSpaceOwner(prisma, actor)),
           AND: [routineActorVisibleWhere(actor.userId)],
         },
         select: { id: true, name: true },

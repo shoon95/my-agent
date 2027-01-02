@@ -5122,6 +5122,29 @@ describe("Auto Review of new sites", () => {
       expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
     });
 
+    it("keeps an ask rule for every routine when one routine's allow does not count", async () => {
+      reviewMock.mockResolvedValue({ decision: "pass", reason: "Matches", model: "mock" });
+      const f = fixture({
+        builtin: true,
+        autoReview: true,
+        sourceRole: "user",
+        prompt: "Find news daily",
+        rules: [
+          { effect: "require_approval", matchKind: "tool", matchValue: "schedule_update" },
+          {
+            effect: "always_allow",
+            matchKind: "tool",
+            matchValue: routineToolRuleValue("schedule_update", "routine-1"),
+          },
+        ],
+      });
+      const args = { routineId: "routine-1", prompt: "Summarize the news" };
+      f.setCalls([search, { name: "schedule_update", args, executionId: "call-2" }]);
+      await f.run();
+      expect(isApprovalPausedResult(f.results[1])).toBe(true);
+      expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
+    });
+
     it("asks before any routine written after outside content, even one naming no site", async () => {
       const f = fixture({ builtin: true, sourceRole: "user", prompt: "Find news daily" });
       f.setCalls([search, schedule("Every day summarize the news")]);
